@@ -15,7 +15,7 @@ from dash import html, dcc
 from app.callbacks.callback_navbar import MERGED_VIEWS
 from app.core.state import get_app_data
 from app.core.catalogue_summary import VIEWS
-from app.core.sources import CAUTION, DATA_SOURCES, DOCS
+from app.core.sources import CAUTION, DATA_SOURCES, DOCS, SATCHECKER_ACKNOWLEDGEMENT, SATCHECKER_CREDIT
 from app.core.version import build
 from app.layouts.components.filters.orbit_filter import ORBIT_HELP
 
@@ -147,47 +147,70 @@ def create_explore_layout(view_key=None):
 
 
 def create_sources_layout():
-    def source(title, who, href, text):
-        return html.Article([html.H2(title, className="st-home-card-title"),
-                             html.P([html.A(who, href=href, target="_blank", rel="noopener noreferrer",
-                                            className="st-home-link"), ". ", text], className="st-home-card-text")],
-                            className="st-home-card")
+    def link(words, href):
+        return html.A(words, href=href, target="_blank", rel="noopener noreferrer", className="st-home-link")
+
+    def source(title, who, href, *text, id=None):
+        """One source, one card (owner, 27 Dec 2026: none in the text above): what it's for, who publishes it, what we take."""
+        rest = [t for t in text if not isinstance(t, html.Details)]
+        more = [t for t in text if isinstance(t, html.Details)]
+        return html.Article([html.H3(title, className="st-home-card-title"),
+                             html.P(link(who, href), className="st-src-who"),
+                             html.P(rest, className="st-home-card-text"), *more],
+                            className="st-home-card", **({"id": id} if id else {}))
     return _page(
         "Sources and credits",
-        "SatTrack takes its data only from the original publishers and updates it every six hours (catalogue details "
-        "once a day).",
-        # D-118 (owner's wording option b, 23 Dec 2026): the promise above stays; the one compiled source on its own line
-        html.P(["Upcoming launches: ",
-                html.A("Launch Library 2 (The Space Devs)", href="https://thespacedevs.com", target="_blank",
-                       rel="noopener noreferrer", className="st-home-link"),
-                ", a compiled schedule. Once a launch has happened, its objects come from Space-Track and GCAT."],
-               className="st-home-card-text", id="sources-launches"),
-        # D-126, D-128: the frequencies are the fourth recorded exception, on their own line for the same reason
-        html.P(["Radio frequencies: ",
-                html.A("SatNOGS DB", href="https://db.satnogs.org", target="_blank", rel="noopener noreferrer",
-                       className="st-home-link"),
-                ", a catalogue kept by volunteers, shared under ",
-                html.A("CC BY-SA 4.0", href="https://creativecommons.org/licenses/by-sa/4.0/", target="_blank",
-                       rel="noopener noreferrer", className="st-home-link"),
-                ". Satellite status data: AMSAT, ",
-                html.A("https://status.amsat.org", href="https://status.amsat.org", target="_blank",
-                       rel="noopener noreferrer", className="st-home-link"), "."],
-               className="st-home-card-text", id="sources-radio"),
+        "SatTrack takes its data from the original publishers wherever it can. Orbits update every six hours; catalogue "
+        "details, groupings and radio frequencies once a day.",
+        html.H2("The data", className="st-home-h2"),
         html.Div([
             *[source(*entry) for entry in DATA_SOURCES],   # also cited in the list download
-            source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",
-                   "Worked out in your browser from the element sets with the SGP4 model (MIT). The globe is CesiumJS "
-                   "(Apache-2.0) with Natural Earth imagery (public domain). The maps on the Explore pages use "
-                   "Natural Earth country outlines (public domain)."),
-            source("Passes", "IANA Time Zone Database", "https://www.iana.org/time-zones",
-                   "The Passes page suggests a starting place from your device's time zone, using the database's "
-                   "table of zones and their principal places (public domain). Pass times are worked out in your "
-                   "browser from the element sets; the tonight list uses CelesTrak's space stations group. Look "
-                   "now turns a phone compass's magnetic north into true north with NOAA's World Magnetic Model "
-                   "(public domain)."),
+            # D-118: a recorded exception, a compiled schedule
+            source("Upcoming launches", "Launch Library 2 (The Space Devs)", "https://thespacedevs.com",
+                   "A compiled schedule. Once a launch has happened, its objects come from Space-Track and GCAT.",
+                   id="sources-launches"),
+            source("Coming down", "USSPACECOM via Space-Track.org", "https://www.space-track.org/",
+                   "Forecasts of when and where objects will re-enter (its Tracking and Impact Prediction messages)."),
+            source("History", "GCAT (J. McDowell, planet4589.org)", "https://planet4589.org/space/gcat/",
+                   "Every launch and object since 1957: what went up, what broke up, and what came down and where. "
+                   "CC BY 4.0."),
+            # D-126, D-128: a recorded exception, kept by volunteers
+            source("Radio frequencies", "SatNOGS DB", "https://db.satnogs.org",
+                   "A catalogue kept by volunteers. ",
+                   link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"), ".", id="sources-radio"),
+            source("Heard on the radio", "AMSAT, https://status.amsat.org", "https://status.amsat.org",
+                   "Satellite status data: how many times each satellite was reported and when, never who by. The names "
+                   "operators use come from AMSAT, or from CelesTrak's amateur radio group. CC BY 4.0.", id="sources-amsat"),
+            # D-096: a recorded exception, credited word for word wherever its orbit history is shown
+            source("Orbit history, 2026", "SatChecker (IAU CPS SatHub)", "https://cps.iau.org",
+                   SATCHECKER_CREDIT + ". January to mid-November 2026, on the Orbit changes pages only. Other years come "
+                   "straight from Space-Track.",
+                   html.Details([html.Summary("SatChecker's acknowledgement"),
+                                 html.P(SATCHECKER_ACKNOWLEDGEMENT, className="st-home-card-text")]),
+                   id="sources-orbit-history"),
+            source("Country names", "ISO 3166, through pycountry", "https://pypi.org/project/pycountry/",
+                   "The names of owners' countries."),
+            source("Launch site countries", "GeoNames", "https://www.geonames.org",
+                   "Matches the country names GCAT uses and says which country a launch site is in. CC BY 4.0."),
             source("Place names", "Natural Earth", "https://www.naturalearthdata.com",
-                   "The Passes page's place names, such as \"near Leeds\", and its big-city buttons come from "
-                   "Natural Earth's 1:10m populated places (public domain), looked up in your browser."),
+                   "The Passes page's place names, such as \"near Leeds\", and its big-city buttons, from Natural Earth's "
+                   "1:10m populated places. Public domain."),
+            source("Time zones", "IANA Time Zone Database", "https://www.iana.org/time-zones",
+                   "The Passes page suggests a starting place from your device's time zone. Public domain."),
+            source("Compass", "NOAA, World Magnetic Model", "https://www.ncei.noaa.gov/products/world-magnetic-model",
+                   "Look now turns a phone compass's magnetic north into true north. Public domain."),
+            source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",
+                   "Works out positions and pass times in your browser from the element sets, with the SGP4 model. MIT."),
+        ], className="st-points", id="sources-data"),
+        html.P("Close passes, orbit changes and a new launch's likely path are SatTrack's own estimates from this data. "
+               "Each page says how they are worked out.", className="st-home-card-text", id="sources-own"),
+        html.H2("The globes and maps", className="st-home-h2"),
+        html.Div([
+            source("The Earth", "Natural Earth", "https://www.naturalearthdata.com",
+                   "The Earth's picture on every globe, and the outlines on the maps (public domain)."),
+            source("The tracker's globe", "CesiumJS", "https://cesium.com/platform/cesiumjs/",
+                   "Draws the globes in the tracker, re-entries and close passes (Apache-2.0). Those on the front page and "
+                   "Upcoming launches are SatTrack's own."),
             # look refresh (owner, 13 Dec 2026): the pictures behind and on the globe; NASA's own pages
             # (vendor/sky_faces.py, vendor/night_lights.py)
             source("Sky", "NASA/Goddard Space Flight Center Scientific Visualization Studio", "https://svs.gsfc.nasa.gov/4851",
@@ -196,7 +219,7 @@ def create_sources_layout():
             source("City lights", "NASA Earth Observatory", "https://science.nasa.gov/earth/earth-observatory/",
                    "Black Marble 2016 (Suomi NPP VIIRS): the city lights on the globe's night side, the lights only, "
                    "recoloured."),
-        ], className="st-points"),
+        ], className="st-points", id="sources-pictures"),
         html.Section([
             html.H2("Using the data", className="st-home-h2"),
             html.P(CAUTION, id="sources-caution"),

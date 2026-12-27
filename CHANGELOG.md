@@ -55,6 +55,12 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.41.1] - 2026-12-27
+
+### Fixed
+- Sources lists everything SatTrack uses today. Added: re-entry forecasts, launch and re-entry history, the source of
+  2026's orbit history, country names, and AMSAT's licence. Each source now has its own card.
+
 ## [2.41.0] - 2026-12-27
 
 Upcoming launches, redrawn: each launch on a live globe, with where it's likely heading.
