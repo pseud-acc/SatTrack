@@ -122,8 +122,9 @@ def test_each_label_opens_its_page_lit_with_aria_current(page, base_url):
 @pytest.mark.parametrize("width", [1366, 390])
 def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(browser, base_url, width):
     """Laptop: Tools opens its list by click and keyboard (Enter on its first entry, Escape back on the button, a click
-    elsewhere closes it), and Passes over me opens /passes with Tools lit. Phone: while Passes is the only tool the
-    Tools tab goes straight to it (owner, 24 Dec 2026: "go straight to Passes for now")."""
+    elsewhere closes it), and Passes over me opens /passes with Tools lit. Phone: the Tools tab opens the same list by
+    tap, whole on the screen, since Radio satellites joined it (D-128); it went straight to Passes while that was the
+    only tool (owner, 24 Dec 2026: "go straight to Passes for now")."""
     context = context_for(browser, width)
     phone = width < 768
     try:
@@ -137,9 +138,17 @@ def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(brow
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
             expect(menu).to_be_hidden()
             if phone:
-                button.tap()
-                expect(pg).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
-                expect(menu).to_be_hidden()
+                for ident, address in (("nav-tools-radio", "/radio"), ("nav-tools-passes", "/passes")):
+                    pg.goto(base_url + path, wait_until="load")
+                    expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
+                    button.tap()
+                    expect(menu).to_be_visible(timeout=TIMEOUT)
+                    box, vw = pg.locator(f"#{ident}").bounding_box(), pg.viewport_size["width"]
+                    assert box["x"] >= 0 and box["x"] + box["width"] <= vw and box["height"] >= 44
+                    assert box["y"] >= 0 and box["y"] + box["height"] <= button.bounding_box()["y"]   # above the tabs
+                    pg.locator(f"#{ident}").tap()
+                    expect(pg).to_have_url(re.compile(address + "$"), timeout=TIMEOUT)
+                    expect(pg.locator("#nav-tools-menu")).to_be_hidden(timeout=TIMEOUT)
                 expect(pg.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
                 continue
             button.click()

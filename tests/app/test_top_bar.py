@@ -49,7 +49,8 @@ def test_five_labels_and_the_tools_menu_in_the_owners_order():
         ("Tools", None), ("Data", "/data")]
     tools = model[4]
     assert tools["menu"] == "nav-tools-menu" and tools["items"] == [
-        {"id": "nav-tools-passes", "label": "Passes over me", "href": "/passes"}]
+        {"id": "nav-tools-passes", "label": "Passes over me", "href": "/passes"},
+        {"id": "nav-tools-radio", "label": "Radio satellites", "href": "/radio"}]   # D-128
 
 
 def test_the_tools_menu_is_a_button_and_a_list_on_both_kinds_of_page(client):
@@ -58,7 +59,8 @@ def test_the_tools_menu_is_a_button_and_a_list_on_both_kinds_of_page(client):
     assert re.search(r'<button type="button" class="nav-link st-nav-tools" id="nav-tools" aria-expanded="false" '
                      r'aria-controls="nav-tools-menu" data-st-menu="nav-tools-menu">', text)
     assert re.search(r'<div class="st-nav-pop" id="nav-tools-menu" hidden><a href="/passes" class="st-nav-pop-item" '
-                     r'id="nav-tools-passes">Passes over me</a></div>', text)
+                     r'id="nav-tools-passes">Passes over me</a><a href="/radio" class="st-nav-pop-item" '
+                     r'id="nav-tools-radio">Radio satellites</a></div>', text)
     dash = json.dumps(create_navbar(), cls=PlotlyJSONEncoder)
     assert '"aria-controls": "nav-tools-menu"' in dash and '"id": "nav-tools-passes"' in dash
 

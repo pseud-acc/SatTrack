@@ -849,7 +849,7 @@ def test_the_server_bar_is_the_dash_bars_twin(client, expected):
     the search box (with the same fleets and pages) and "Data updated" too."""
     want = dash_bar(client)
     assert [w[0] for w in want if "-pv-" not in w[0]] == ["nav-home", "nav-viz", "nav-fleets", "nav-events", "nav-history",
-                                    "nav-tools-passes", "nav-data",
+                                    "nav-tools-passes", "nav-tools-radio", "nav-data",
                                     "foot-sources", "foot-faq", "foot-about", "foot-data-docs", "foot-changelog",
                                     "foot-issues"]
     sid = read("objects.json.gz")["records"][0]["satcat_id"]

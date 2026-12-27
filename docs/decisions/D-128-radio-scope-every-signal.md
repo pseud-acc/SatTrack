@@ -66,6 +66,18 @@ understate beginners; how visitors will react is judgement, not measured.
   "Possibly Voice" (435.4 MHz) lands in amateur.
 - **Published drift:** `satnogs_downlink_drift_ppb` is carried, as SO-50 is found near 436.793 MHz, not its listed 436.795.
 
+## As built (the page, 27 Dec 2026)
+- **`/radio` under Tools**, one page. Which satellites (Amateur, or All signals) and when (any time, or Above me now) are
+  separate choices with the same columns, after the owner found one switch for both "confusing". Search covers names and
+  numbers and says why a match is not in the list.
+- **Two-way, not receive-only, is the filter:** 65 of 337 amateur satellites have a transmit frequency and draw 95% of
+  AMSAT's heard reports in the sample of 26 Dec. A listener can hear those too, so "receive only" would only hide them.
+- **Doppler:** the change in distance over one second, on both frequencies, with SatNOGS's published drift allowed for.
+  Checked against Python's sgp4 to the 1 kHz shown (`tests/e2e/test_radio.py`).
+- **A pass is above 10 degrees**, looking 24 hours ahead. A satellite that never sets shows its place in the sky.
+- **The satellite page's section is closed** until asked for, and opens for a radio link.
+- **The place** is guessed from the time zone, shared with Passes, and stays in the browser (D-081).
+
 ## Consequences
 - An entry's last-edited date matters more: old entries are shown, so the date is always beside them.
 - D-126's finding stands that few GEO communications satellites have an entry (11 of 416). A page without entries shows no
