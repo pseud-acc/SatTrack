@@ -4,7 +4,7 @@ SatTrack's own code is AGPL-3.0-only (see [NOTICE.md](NOTICE.md) and [LICENSE](L
 fonts, pictures and data below, each under its own licence. Those licences are not changed by SatTrack's. Where a
 licence asks for its text or a notice to travel with the files, the "Licence text" column says where it is.
 
-Checked 13 Dec 2026 against `vendor/cesium.lock`, `vendor/shell/`, `assets/`, `pyproject.toml`,
+Checked 13 Dec 2026 (the data table: 27 Dec 2026) against `vendor/cesium.lock`, `vendor/shell/`, `assets/`, `pyproject.toml`,
 `pipeline/pyproject.toml`, the Sources page (`app/core/sources.py`, `app/layouts/layout_pages.py`) and the ROADMAP's
 "Licensing & attribution checklist". Update this file in any PR that adds, removes or upgrades one of them.
 
@@ -66,6 +66,13 @@ The code's licence does not cover any data. These rules are already in the app a
 | Time zones (Passes page) | IANA Time Zone Database | Public domain |
 | Place names (Passes page) and country outlines (Explore maps) | Natural Earth | Public domain |
 | Magnetic declination (Look now) | NOAA NCEI, World Magnetic Model (WMM.COF) | Public domain (US government work) |
+| Re-entry forecasts (TIP messages) | USSPACECOM via Space-Track.org | As for orbits above. |
+| Orbit history, 1 Jan to mid-Nov 2026 (Orbit changes pages only) | USSPACECOM via Space-Track.org, retrieved through the IAU CPS SatHub SatChecker | D-096: SatChecker's credit and acknowledgement, word for word, wherever shown (`app/core/sources.py`). |
+| Upcoming launches | Launch Library 2 (The Space Devs) | Credit "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time (D-118). |
+| Radio frequencies | SatNOGS DB | CC BY-SA 4.0. Kept in a file of its own (D-126, D-128). |
+| Amateur radio status reports and names | AMSAT, https://status.amsat.org | CC BY 4.0. Counts and times only (D-126). |
+| Country names | ISO 3166, through the pycountry package | LGPL-2.1-only (note 3). |
+| Country name matching, and the country a launch site is in | GeoNames, through the geonamescache package | CC BY 4.0. |
 
 ## Notes
 

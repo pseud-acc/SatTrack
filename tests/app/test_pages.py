@@ -134,6 +134,43 @@ def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
         "Public element sets must not be used for conjunction (collision) assessment.")
 
 
+def test_sources_names_every_publisher_the_pipeline_downloads_from(callbacks):
+    """A source added to the pipeline without its credit on Sources fails here. Each host the ingestion code names
+    maps to the credit a visitor must be able to read; None is a host whose data no visitor sees, with the reason."""
+    import re
+    from pathlib import Path
+    credit = {
+        "www.space-track.org": "USSPACECOM via Space-Track.org", "planet4589.org": "GCAT (J. McDowell, planet4589.org)",
+        "celestrak.org": "CelesTrak (Dr T.S. Kelso)", "ll.thespacedevs.com": "Launch Library 2 (The Space Devs)",
+        "db.satnogs.org": "SatNOGS DB", "status.amsat.org": "https://status.amsat.org",
+        "satchecker.cps.iau.org": "IAU CPS SatHub SatChecker", "data.iana.org": "IANA Time Zone Database",
+        "www.iana.org": "IANA Time Zone Database", "raw.githubusercontent.com": "Natural Earth",
+        "www.naturalearthdata.com": "Natural Earth", "www.ncei.noaa.gov": "NOAA's World Magnetic Model",
+        "github.com": None, "www.sattrackapp.com": None}   # SatTrack's own addresses, and a documentation link
+    code = Path(__file__).resolve().parents[2] / "pipeline" / "ingestion" / "sattrack_ingest"
+    hosts = {h for p in code.rglob("*.py") for h in re.findall(r"https?://([A-Za-z0-9.-]+[A-Za-z0-9])", p.read_text(encoding="utf-8"))}
+    assert hosts <= set(credit), f"no credit on the Sources page for {sorted(hosts - set(credit))}"
+    whole = text(page(callbacks, "/sources"))
+    for host in hosts:
+        assert credit[host] is None or credit[host] in whole, host
+    for package in ("pycountry", "GeoNames"):   # packaged lists, with no host in the code
+        assert package in whole
+
+
+def test_sources_carries_satcheckers_two_lines_word_for_word(callbacks):
+    """D-096: the credit and the acknowledgement, the same words the pipeline writes into the data."""
+    import ast
+    from pathlib import Path
+    from app.core import sources
+    tree = ast.parse((Path(__file__).resolve().parents[2] / "pipeline" / "ingestion" / "sattrack_ingest" /
+                      "orbit_history_products.py").read_text(encoding="utf-8"))
+    theirs = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+              and getattr(n.targets[0], "id", "").startswith("SATCHECKER_")}
+    shown = text(by_id(page(callbacks, "/sources"), "sources-orbit-history"))
+    for name in ("SATCHECKER_CREDIT", "SATCHECKER_ACKNOWLEDGEMENT"):
+        assert getattr(sources, name) == theirs[name] and theirs[name] in shown
+
+
 def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_sources(callbacks):
     """D-071 (owner, 1 Dec 2026): the creator's name and role only (no picture, no LinkedIn or email); the repo and
     its issues. Look refresh (owner, 12 Dec 2026): a short credits line, the publishers' own attribution lines, that
