@@ -211,6 +211,16 @@ def test_the_full_history_csv_zip_is_served_as_an_attachment(client):
     assert client.get("/data/objects.csv.zip").status_code == 404          # only datasets the pipeline zips
 
 
+def test_the_fleet_daily_sample_follows_the_contract():
+    jsonschema = pytest.importorskip("jsonschema")
+    d = json.loads(gzip.decompress((APP_DATA_DIR / "fleet_daily.json.gz").read_bytes()))
+    schema = json.loads((REPO_ROOT / "app" / "contracts" / "fleet_daily.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(d, schema)
+    keys = [(r["fleet_kind"], r["fleet_name"], r["date"]) for r in d["records"]]
+    assert len(set(keys)) == len(keys) == d["count"]
+    assert all(0 <= r["working"] <= r["in_orbit"] <= r["launched_total"] - r["came_down_total"] for r in d["records"])
+
+
 def test_the_fleet_yearly_sample_follows_the_contract_and_is_served(client):
     import jsonschema
     d = json.loads(gzip.decompress((APP_DATA_DIR / "fleet_yearly.json.gz").read_bytes()))

@@ -678,6 +678,18 @@ Payloads of the fleet that came down to Earth in the year (`orbit_end_kind` came
 Source: SatTrack-derived: see `app__fleet_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 29).
 {% enddocs %}
 
+{% docs col__fleet_came_down_total %}
+Payloads of the fleet that came down to Earth up to and including the day (`orbit_end_kind` came_down_to_earth, by GCAT currentcat `DDate`). E.g. 1,911 Starlink payloads by 21 Dec 2026.
+
+Source: SatTrack-derived: see `app__fleet_daily`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
+{% docs col__fleet_date %}
+The day a fleet_daily record is for, by GCAT's dates: a day on which one of the fleet's counts changed; until the next record nothing changed. E.g. 2018-02-22, when the first two Starlink payloads were launched.
+
+Source: SatTrack-derived: see `app__fleet_daily`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
 {% docs col__fleet_entered_orbit %}
 Payloads of the fleet launched in the year, by GCAT launch date (satcat `LDate`). E.g. 3,169 Starlink payloads in 2025; 3,175 for SpaceX as current operator (GCAT, 27 Nov 2026).
 
@@ -726,6 +738,12 @@ When (UTC) and in which pipeline run SatTrack last saw the fleet with this name:
 Source: SatTrack-derived: see `int__xsrc__fleet_group_name_history`, `dim__fleet_group_name` (Batch 30).
 {% enddocs %}
 
+{% docs col__fleet_in_orbit %}
+Payloads of the fleet in Earth orbit at the end of the day: launched by then and not yet come down, or in Earth orbit now (`flag_earth_orbit`); lost payloads count on no day. E.g. 11,165 Starlink payloads on 21 Dec 2026.
+
+Source: SatTrack-derived: see `app__fleet_daily` (Batch 35).
+{% enddocs %}
+
 {% docs col__fleet_in_orbit_end_of_year %}
 Payloads of the fleet in Earth orbit on 31 December: launched by then and not yet come down, or in Earth orbit now (`flag_earth_orbit`); lost payloads count in no past year. E.g. 9,395 Starlink payloads at the end of 2025; 34 GPS at the end of 1995.
 
@@ -738,10 +756,22 @@ What a fleet_yearly record's fleet is: `constellation` (a CelesTrak constellatio
 Source: SatTrack-derived: see `app__fleet_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/; CelesTrak https://celestrak.org/NORAD/elements/ (Batch 29).
 {% enddocs %}
 
+{% docs col__fleet_launched_total %}
+Payloads of the fleet launched up to and including the day, by GCAT launch date (satcat `LDate`). E.g. 2 for Starlink on 22 Feb 2018; 13,076 on 21 Dec 2026.
+
+Source: SatTrack-derived: see `app__fleet_daily`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
 {% docs col__fleet_name %}
 The constellation, satellite system or operator group a fleet_yearly record counts, under the lifecycle mart's own name (`satellite_program_display_name`, `lifecycle_satellite_system_name`, `current_operator_group_name` or `operator_group_name`). E.g. "Starlink", "GPS", "SpaceX".
 
 Source: SatTrack-derived: see `app__fleet_yearly` (Batch 29).
+{% enddocs %}
+
+{% docs col__fleet_working %}
+Of the fleet's payloads in Earth orbit at the end of the day, those GCAT says were still operating (psatcat `TOp` '*', or a later end of operations). E.g. 35 GPS payloads on 21 Apr 2026.
+
+Source: SatTrack-derived: see `app__fleet_daily`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
 {% enddocs %}
 
 {% docs col__fleet_working_end_of_year %}

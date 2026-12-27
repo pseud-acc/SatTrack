@@ -17,7 +17,7 @@ Only when every file passes are the temp files renamed over the published ones (
 manifest.json (file, rows, sha256, generated_at, run id, as-of dates). On any failure nothing is replaced, so the
 last good files stay in place.
 A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary, history_yearly,
-fleet_yearly, fleet_names, debris_breakups and satellite_lifecycle) never stops the files the tracker needs: when its
+fleet_yearly, fleet_daily, fleet_names, debris_breakups and satellite_lifecycle) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
 the manifest's `skipped_datasets` with the reason and reported on stderr.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
@@ -29,7 +29,7 @@ and SHA-256.
 Output: DATA_DIR/app/: satcat_tle.csv, last_data_update.csv, objects.json.{br,gz}, object_detail.json.{br,gz},
 reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_cohorts.json.{br,gz},
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz},
-fleet_yearly.json.{br,gz}, fleet_names.json.{br,gz}, debris_breakups.json.{br,gz}, satellite_lifecycle.json.{br,gz} and
+fleet_yearly.json.{br,gz}, fleet_daily.json.{br,gz}, fleet_names.json.{br,gz}, debris_breakups.json.{br,gz}, satellite_lifecycle.json.{br,gz} and
 satellite_lifecycle.csv.zip (the same records as a CSV with their definitions), zones.json.{br,gz}, places.json.{br,gz},
 wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), close_pass_history_index.json.{br,gz} (D-111: one record per close-pass history day, from
@@ -196,6 +196,11 @@ DATASETS = {
     # (94 kB Brotli) on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break.
     "fleet_yearly": {"schema": 1, "key": ["fleet_kind", "fleet_name", "year"], "min_records": 1_000,
                      "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
+    # The same fleets by day (D-131, the Fleets pages' Over time chart; the owner, 27 Dec 2026): running totals on each day
+    # one changed, by fleet_yearly's rules, so a year's last record equals its fleet_yearly figures. From the lifecycle
+    # mart; optional (without it the chart is by year). 45,779 records on the 24 Dec 2026 files: fewer than 1,000 means a break.
+    "fleet_daily": {"schema": 1, "key": ["fleet_kind", "fleet_name", "date"], "min_records": 1_000,
+                    "attribution": HISTORY_ATTRIBUTION, "caution": None, "run": "details", "optional": True},
     # Every name each constellation, satellite system and operator group has had (D-120 decision 11, as built): one
     # record per fleet code and name, kept from run to run, so the app can redirect a former name's address to the
     # current one. From the enrichment unit; optional: a missing mart or a failed check leaves only this dataset out

@@ -332,3 +332,5 @@ those that only launched satellites (launch-only operators), all D-061 operator 
 former operator name's slug is made by `operator_slugs([name])` (the name as a slug, `-uncertain` for GCAT's "?"); a
 clash slug with a hash suffix belongs to a live page, so it is never an alias. A former name's Satellites list
 (`/fleets/<old slug>/satellites.json|csv`) redirects to the current page's list too.
+
+**27 Dec 2026:** the Over time chart is by day once `fleet_daily` is published: D-131.

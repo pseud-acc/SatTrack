@@ -16,6 +16,7 @@
 - No JavaScript or console error, no failed request, no off-site request beyond the page shell's, no CSP report.
 """
 import re
+from datetime import date, timedelta
 
 import pytest
 from playwright.sync_api import expect
@@ -187,10 +188,16 @@ def test_see_these_on_the_globe_opens_the_tracker_with_the_fleet_set(page, base_
     assert page.errors == []
 
 
-def test_download_csv_saves_the_yearly_series(page, base_url):
+def test_the_csvs_save_the_days_and_the_year_ends(page, base_url):
     page.goto(f"{base_url}/fleets/gps#pane-fleet-over", wait_until="load")
-    expect(page.locator("#fleet-csv")).to_have_text("Download this chart's data (CSV)")
+    expect(page.locator("#fleet-daily-csv")).to_have_text("Download this chart's data (CSV)")
+    with page.expect_download() as info:
+        page.locator("#fleet-daily-csv").click()
+    assert info.value.suggested_filename == "sattrack-gps-daily.csv"
+    days = [ln for ln in open(info.value.path(), encoding="utf-8").read().splitlines() if not ln.startswith("#")]
+    assert len(days) - 1 == len(daily(page)["days"])
     page.locator("#fleet-show-table").click()
+    expect(page.locator("#fleet-csv")).to_have_text("Download these yearly figures (CSV)")
     with page.expect_download() as info:
         page.locator("#fleet-csv").click()
     download = info.value
@@ -311,10 +318,10 @@ def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
 def test_the_chart_is_drawn_from_the_series(page, base_url):
     page.goto(f"{base_url}/fleets/starlink#pane-fleet-over", wait_until="load")
     wait_until(page, "() => !!document.querySelector('#fleet-chart svg')")
-    series = page.evaluate("JSON.parse(document.querySelector('#fleet-chart').dataset.series)")
-    n = len(series["years"])
-    assert page.locator("#fleet-chart svg .fl-hit").count() == n
-    assert page.locator("#fleet-chart svg .fl-add").count() == sum(1 for v in series["add"] if v)
+    n = len(daily(page)["days"])
+    # a stepped line has two points a day a figure changed
+    assert page.locator("#fleet-chart svg .fl-launched").get_attribute("d").count(",") == 2 * n
+    assert page.locator("#fleet-chart svg .fl-wline").get_attribute("d").count(",") == 2 * n
     assert page.errors == []
 
 
@@ -392,26 +399,35 @@ TIP_JS = """() => { const t = document.getElementById('fleet-tip'); if (!t || t.
           vw: document.documentElement.clientWidth, vh: window.innerHeight, flipped: t.classList.contains('fl-tip-left')}; }"""
 
 
-def expected_tip(series, i):
-    year = series["years"][i]
-    return [str(year), f"Working: {series['w'][i]:,}", f"In orbit, not working: {series['i'][i]:,}",
-            f"Entered orbit: {'+' if series['add'][i] else ''}{series['add'][i]:,}", f"Came down: {series['down'][i]:,}",
-            f"In orbit at the end of {year}: {series['w'][i] + series['i'][i]:,}"]
+def daily(pg):
+    return pg.evaluate("JSON.parse(document.querySelector('#fleet-chart').dataset.daily)")
 
 
-def check_tip(tip, series, i):
-    assert tip, i
-    lines, want = tip["lines"], expected_tip(series, i)
-    assert lines[0].startswith(want[0]) and lines[1:] == want[1:], (lines, want)
+def expected_tip(series, day):
+    """The card of one day (days since 1 Jan 1970), from the page's own figures: the last change on or before it."""
+    at = max(i for i, d in enumerate(series["days"]) if d <= day)
+    was = (series["launched"][at - 1], series["down"][at - 1]) if at else (0, 0)
+    up, down = series["launched"][at] - was[0], series["down"][at] - was[1]
+    when = date(1970, 1, 1) + timedelta(days=day)
+    same = series["days"][at] == day
+    return ([f"{when.day} {when.strftime('%b %Y')}", f"Launched so far: {series['launched'][at]:,}", f"Working: {series['w'][at]:,}",
+             f"In orbit, not working: {series['i'][at]:,}", f"Came down so far: {series['down'][at]:,}"]
+            + ([f"Launched that day: +{up:,}"] if same and up else []) + ([f"Came down that day: {down:,}"] if same and down else [])
+            + [f"In orbit: {series['w'][at] + series['i'][at]:,}"])
+
+
+def check_tip(tip, series, day):
+    assert tip, day
+    assert tip["lines"] == expected_tip(series, day)
     assert 0 <= tip["left"] and tip["right"] <= tip["vw"] and 0 <= tip["top"] and tip["bottom"] <= tip["vh"], tip
 
 
 @pytest.mark.parametrize("width, path", [(1366, "starlink"), (390, "starlink"), (1366, LONGEST_OPERATOR),
                                          (390, LONGEST_OPERATOR)])
-def test_the_chart_has_a_hover_card_for_every_year(browser, base_url, width, path):
-    """Mouse at 1366, touch at 390: the card names the year, each series with its value (entered orbit signed) and the
+def test_the_chart_has_a_hover_card_for_every_day(browser, base_url, width, path):
+    """Mouse at 1366, touch at 390: the card names the day, each running total, what happened that day and the
     total in orbit; it stays inside the window, flipping left near the right edge; a tap elsewhere hides it; the arrow
-    keys step through the years."""
+    keys step through the days a figure changed."""
     touch = width < 500
     context = browser.new_context(viewport={"width": width, "height": 900}, has_touch=touch, is_mobile=touch)
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
@@ -421,33 +437,41 @@ def test_the_chart_has_a_hover_card_for_every_year(browser, base_url, width, pat
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(f"{base_url}/fleets/{path}#pane-fleet-over", wait_until="load")
         pg.wait_for_function("() => !!document.querySelector('#fleet-chart svg')")
-        series = pg.evaluate("JSON.parse(document.querySelector('#fleet-chart').dataset.series)")
-        n = len(series["years"])
-        hits = pg.locator("#fleet-chart svg .fl-hit")
+        series = daily(pg)
+        first, last = series["days"][0], series["to"]
         pg.locator("#fleet-chart").scroll_into_view_if_needed()
-        for i in (0, n // 2, n - 1):
-            box = hits.nth(i).bounding_box()
-            x, y = box["x"] + box["width"] / 2, box["y"] + 40
+        box = pg.locator("#fleet-chart svg").bounding_box()
+        left, right = 44, 44 if width < 520 else 56   # the axis labels' room
+        for part in (0.002, 0.5, 0.998):
+            x, y = box["x"] + left + part * (box["width"] - left - right), box["y"] + 40
             if touch:
                 pg.touchscreen.tap(x, y)
             else:
                 pg.mouse.move(x, y)
             tip = pg.evaluate(TIP_JS)
-            check_tip(tip, series, i)
+            day = pg.evaluate("window.sattrackPage.tip.day")
+            assert abs(day - (first + part * (last - first + 1))) <= 2 + (last - first) / (box["width"] - left - right)
+            check_tip(tip, series, day)
             w = tip["right"] - tip["left"]
             if x + 14 + w > tip["vw"] - 8 and x - 14 - w >= 8:   # no room on the right, room on the left: it flips
                 assert tip["flipped"] and tip["right"] <= x, tip
-            if touch and i == n - 1:
-                assert tip["flipped"], tip   # on a phone the last year is always near the edge
+            if touch and part > 0.9:
+                assert tip["flipped"], tip   # on a phone the last day is always near the edge
         if touch:
             pg.touchscreen.tap(20, pg.locator("h1").bounding_box()["y"] + 5)
         else:
             pg.mouse.move(5, 5)
         assert pg.evaluate(TIP_JS) is None
         pg.locator("#fleet-chart svg").focus()
-        check_tip(pg.evaluate(TIP_JS), series, n - 1)
-        pg.keyboard.press("ArrowLeft")
-        check_tip(pg.evaluate(TIP_JS), series, n - 2)
+        check_tip(pg.evaluate(TIP_JS), series, last)
+        changes = [d for d in series["days"] if d < last]
+        for want in changes[-1:-3:-1]:   # back through the days a figure changed
+            pg.keyboard.press("ArrowLeft")
+            check_tip(pg.evaluate(TIP_JS), series, want)
+        pg.keyboard.press("ArrowRight")
+        check_tip(pg.evaluate(TIP_JS), series, changes[-1])
+        pg.keyboard.press("Home")
+        check_tip(pg.evaluate(TIP_JS), series, first)
         pg.keyboard.press("Escape")
         assert pg.evaluate(TIP_JS) is None
         assert errors == []
@@ -693,9 +717,8 @@ def test_show_as_table_opens_the_charts_figures(page, base_url):
     expect(table).to_be_hidden()
     page.locator("#fleet-show-table").click()
     expect(table).to_be_visible()
-    series = page.evaluate("JSON.parse(document.querySelector('#fleet-chart').dataset.series)")
     first = page.locator("#fleet-yearly tbody tr").first.locator("td")
-    assert first.nth(1).inner_text().replace(",", "") == str(series["w"][-1])
+    assert first.nth(1).inner_text() == page.evaluate("document.getElementById('fleet-working').textContent")
     page.locator("#fleet-show-table").click()
     expect(table).to_be_hidden()
     page.locator("#fleet-show-table").focus()

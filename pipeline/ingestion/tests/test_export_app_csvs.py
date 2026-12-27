@@ -591,6 +591,7 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           "satellite_lifecycle.csv.zip": 1,
                                                           # the ISS under its current operator, 1998
                                                           "fleet_yearly.json.br": 1, "fleet_yearly.json.gz": 1,
+                                                          "fleet_daily.json.br": 1, "fleet_daily.json.gz": 1,
                                                           "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1,
                                                           "fleet_names.json.br": 3, "fleet_names.json.gz": 3,
                                                           # radio (D-126): only what is on a tracked satellite
@@ -680,7 +681,7 @@ def test_analyses_follow_the_export_rules():
                                                     "object_detail", "reentries_recent", "reentry_summary",
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
                                                     "history_summary", "history_yearly", "satellite_lifecycle",
-                                                    "fleet_yearly", "launches_upcoming", "fleet_names",
+                                                    "fleet_yearly", "fleet_daily", "launches_upcoming", "fleet_names",
                                                     "debris_breakups", "transmitters", "amateur_reports",
                                                     "amateur_names"}
 
@@ -882,7 +883,7 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
                                   "reentry_launch_cohorts", "reentry_predictions", "groupings", "history_summary",
-                                  "history_yearly", "satellite_lifecycle", "fleet_yearly", "fleet_names",
+                                  "history_yearly", "satellite_lifecycle", "fleet_yearly", "fleet_daily", "fleet_names",
                                   "transmitters", "amateur_reports", "amateur_names"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
@@ -1069,7 +1070,7 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "groupings.json.br", "groupings.json.gz",
                           "history_yearly.json.br", "history_yearly.json.gz",   # reads no re-entry mart
                           "satellite_lifecycle.json.br", "satellite_lifecycle.json.gz", "satellite_lifecycle.csv.zip",
-                          "fleet_yearly.json.br", "fleet_yearly.json.gz",
+                          "fleet_yearly.json.br", "fleet_yearly.json.gz", "fleet_daily.json.br", "fleet_daily.json.gz",
                           "launches_upcoming.json.br", "launches_upcoming.json.gz",   # nor these (D-118)
                           "fleet_names.json.br", "fleet_names.json.gz",               # nor these (D-120)
                           "transmitters.json.br", "transmitters.json.gz",             # nor these (D-126)
@@ -1101,7 +1102,7 @@ def test_a_core_dataset_is_never_optional():
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
         *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly",
-        "satellite_lifecycle", "fleet_yearly", "launches_upcoming", "fleet_names", "debris_breakups",
+        "satellite_lifecycle", "fleet_yearly", "fleet_daily", "launches_upcoming", "fleet_names", "debris_breakups",
         "transmitters", "amateur_reports", "amateur_names"}
 
 
@@ -1549,6 +1550,7 @@ def test_without_the_lifecycle_mart_only_the_history_datasets_are_left_out(run_e
     assert "history_yearly.json.br" not in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [(s["dataset"], s["reason"]) for s in skipped] == [("debris_breakups", "marts not built yet"),
+                                                               ("fleet_daily", "marts not built yet"),
                                                                ("fleet_yearly", "marts not built yet"),
                                                                ("history_summary", "marts not built yet"),
                                                                ("history_yearly", "marts not built yet"),
@@ -2007,6 +2009,54 @@ def test_fleet_yearly_envelope_and_floor(run_export):
         "dataset": "fleet_yearly", "schema": 1, "key": ["fleet_kind", "fleet_name", "year"], "run_id": ENRICH_RUN,
         "caution": None}
     assert doc["attribution"] == export_app_csvs.HISTORY_ATTRIBUTION
+
+
+# ---- fleet_daily: the same fleets by day (the owner, 27 Dec 2026; D-131) --------------------------------------------
+
+def independent_day_count(records, kind, name, day):
+    """One fleet's figures at the end of a day, counted from the Full history records with plain Python."""
+    field = {"satellite_system": "lifecycle_satellite_system_name", "current_operator": "current_operator_group_name",
+             "launch_operator": "operator_group_name", "constellation": "satellite_program_display_name"}[kind]
+    out = {"launched_total": 0, "came_down_total": 0, "in_orbit": 0, "working": 0}
+    for r in records:
+        if r["sat_type_class"] != "P" or not r["gcat_launch_date"] or r[field] != name or r["gcat_launch_date"] > day:
+            continue
+        if kind == "constellation" and not (r["satellite_program_display_name_source"] or "").startswith("celestrak"):
+            continue
+        out["launched_total"] += 1
+        down = r["descent_date"][:10] if r["orbit_end_kind"] == "came_down_to_earth" else None
+        if down and down <= day:
+            out["came_down_total"] += 1
+        elif down or (r["orbit_end_kind"] == "in_orbit" and r["flag_earth_orbit"] == 1):
+            out["in_orbit"] += 1
+            end = r["end_operation_date"]
+            out["working"] += r["flag_still_operating"] == 1 or bool(end and end[:10] > day)
+    return out
+
+
+def test_fleet_daily_is_each_days_count_and_ends_each_year_on_fleet_yearly(run_export):
+    files = run_export(*ISS, lifecycle=FLEET)
+    doc = read_dataset(files, "fleet_daily")
+    full = read_dataset(files, "satellite_lifecycle")["records"]
+    assert (doc["key"], doc["caution"], doc["attribution"]) == (["fleet_kind", "fleet_name", "date"], None,
+                                                                export_app_csvs.HISTORY_ATTRIBUTION)
+    counts = ("launched_total", "came_down_total", "in_orbit", "working")
+    by_fleet = {}
+    for r in doc["records"]:
+        assert {k: r[k] for k in counts} == independent_day_count(full, r["fleet_kind"], r["fleet_name"], r["date"]), r
+        by_fleet.setdefault((r["fleet_kind"], r["fleet_name"]), []).append(r)
+    assert [(r["date"], *(r[k] for k in counts)) for r in by_fleet[("constellation", "Starlink")]] == [
+        ("2020-01-07", 2, 0, 2, 2), ("2024-04-01", 2, 0, 2, 1), ("2024-05-01", 2, 1, 1, 1)]
+    lost = by_fleet[("current_operator", "Lost Co")]   # launched, but its time in orbit has no known end
+    assert [(r["date"], *(r[k] for k in counts)) for r in lost] == [("1990-01-01", 1, 0, 0, 0)]
+    zero = dict.fromkeys(counts, 0)
+    for y in read_dataset(files, "fleet_yearly")["records"]:
+        rows = by_fleet[(y["fleet_kind"], y["fleet_name"])]
+        end, before = ([r for r in rows if r["date"] <= f"{year}-12-31"][-1:] or [zero] for year in (y["year"], y["year"] - 1))
+        end, before = end[0], before[0]
+        assert (end["in_orbit"], end["working"]) == (y["in_orbit_end_of_year"], y["working_end_of_year"]), y
+        assert end["launched_total"] - before["launched_total"] == y["entered_orbit"], y
+        assert end["came_down_total"] - before["came_down_total"] == y["came_down"], y
 
 
 def test_the_fleet_yearly_floor_is_set():
