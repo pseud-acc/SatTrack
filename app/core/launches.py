@@ -245,8 +245,8 @@ def orbit_words(r):
     if e:
         return f"Similar flights from here went different ways, **{round(e['low'], -1)} to {round(e['high'], -1)} km** up."
     if not r["orbit"]:
-        return "Its orbit hasn’t been announced."
-    return f"It’s heading for {ORBIT_SAID.get(r['orbit_code']) or _plain(r['orbit'])}."
+        return "Its orbit hasn’t been announced, so no path is drawn."
+    return f"It’s heading for {ORBIT_SAID.get(r['orbit_code']) or _plain(r['orbit'])}. {launch_orbits.why_none(r['purpose'], r['orbit_code'])}"
 
 
 def sure_words(r):
