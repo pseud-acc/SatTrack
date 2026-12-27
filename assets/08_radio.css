@@ -65,6 +65,8 @@
 .rd-main2 dd { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .rd-pass { border-top: 1px solid var(--st-line); padding-top: 12px; margin-top: 12px; }
 .rd-pass svg { display: block; width: 100%; height: auto; }
+.rd-pass .rd-drop { stroke: var(--st-muted); stroke-dasharray: 2 4; }
+.rd-pass svg .rd-dir { fill: var(--st-muted); }
 .rd-axis { stroke: var(--st-control); }
 .rd-path { fill: none; stroke: var(--st-payload); stroke-width: 2.5; }
 .rd-dot { fill: var(--st-payload); }
@@ -133,3 +135,5 @@
   .rd-place button { margin-left: 6px; }
 }
 @media (max-width: 350px) { .rd-side { padding-inline: 6px; } .x-frame .rd-tune, .x-frame .rd-tune th { font-size: 11.5px; } .x-frame .rd-tune th { width: 34px; } }
+.rd-orbit { margin: 2px 0 12px; }
+.rd-orbit .rd-mu { display: inline; }

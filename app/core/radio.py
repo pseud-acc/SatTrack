@@ -32,6 +32,7 @@ from datetime import datetime, timedelta
 
 from flask import request
 
+from app.helper.helper__app_data import ORBIT_NAMES
 from app.core.page_shell import SITE, TRACKER, Shell, html_response
 
 ROUTE = "/radio"
@@ -59,6 +60,12 @@ def now():
 
 def _time(value):
     return datetime.fromisoformat(str(value)[:19]) if value else None
+
+
+def orbit_name(record):
+    """'Low Earth orbit', in the site's own names, or None."""
+    name = ORBIT_NAMES.get(record.get("orbit_class"))
+    return f"{name}, highly elliptical" if name and record.get("flag_highly_elliptical") == 1 else name
 
 
 def day(value):
@@ -207,6 +214,7 @@ class Radio:
         if self._json is None:
             rows = [{"id": s.id, "n": s.name, "c": s.catalog if s.catalog != s.name else None,
                      "o": [s.record.get(k) for k in ELEMENTS], "p": s.record.get("orbital_period"),
+                     "b": orbit_name(s.record),
                      "h": [s.heard_at.isoformat() if s.heard_at else None, s.heard, s.telemetry, s.not_heard] if s.listed else None,
                      "w": int(s.followed), "s": s.amateur + s.other} for s in self.satellites.values()]
             doc = {"attribution": ["Frequencies: SatNOGS DB (https://db.satnogs.org), CC BY-SA 4.0",

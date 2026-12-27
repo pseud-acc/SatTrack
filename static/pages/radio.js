@@ -218,6 +218,8 @@
     var top = pts.reduce(function (b, q, k) { return q[1] > pts[b][1] ? k : b; }, 0), five = [0, 10, 20, 30, 40];
     five.forEach(function (k) { el.appendChild(svg("circle", { cx: X(k), cy: Y(pts[k][1]), r: 3.5, class: "rd-dot" })); });
     el.appendChild(svg("text", { x: X(top), y: Y(pts[top][1]) - 10, "text-anchor": "middle" }, "highest, " + Math.round(p.peak.el) + "° up"));
+    var gap = Math.floor(Math.max(0, Y(pts[top][1]) - 28));   // no empty sky above a low pass
+    el.setAttribute("viewBox", "0 " + gap + " " + W + " " + (H - gap));
     var line = function (label, f, strong) {
       return h("tr", null, h("th", { scope: "row" }, label), five.map(function (k) { return h("td", null, strong ? h("b", null, f(k)) : f(k)); }));
     };
@@ -227,6 +229,33 @@
       line("Listen", function (k) { return mhz(hear(g, v[k])); }), g.a && g.u !== null ? line("Send", function (k) { return mhz(send(g, v[k])); }) : null)),
       h("p", { class: "rd-mu rd-small" }, "MHz, allowing for the satellite's motion (Doppler)" + (g.k === "linear" ? ", at the middle of the band." : ".")
         + (g.x ? " Its frequency has drifted from the published one, which is allowed for too." : ""))];
+  }
+  // A satellite that never sets has no pass to draw: where it sits in the sky instead, by compass direction and height, with
+  // the path it follows over a day if it moves enough to matter
+  function spotChart(s, l) {
+    var W = 360, H = 124, base = H - 26, r = rec(s), now = Date.now(), mid = Math.round(l.az / 45) * 45, pts = [], i;
+    var off = function (az) { return ((az - mid + 540) % 360) - 180; };
+    for (i = 0; i <= 96; i++) { var q = eng.look(r, obs, now + i * HOUR / 4); if (q) pts.push([off(q.az), q.el]); }
+    var far = pts.reduce(function (m, q) { return Math.max(m, Math.abs(q[0])); }, 0), half = far <= 85 ? 90 : 180;
+    var moves = pts.reduce(function (m, q) { return Math.max(m, Math.abs(q[1] - l.el), Math.abs(q[0] - off(l.az)) * Math.cos(l.el * Math.PI / 180)); }, 0);
+    var still = moves <= 2, drawn = moves > 8;   // a smaller path would be hidden behind the dot
+    var X = function (d) { return W / 2 + (W / 2 - 24) * d / half; }, Y = function (e) { return base - (base - 28) * Math.max(0, e) / 90; };
+    var el = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Where it is in the sky: " + core.dir16(l.az) + ", " + Math.round(l.el) + " degrees above the horizon" });
+    el.appendChild(svg("line", { x1: 0, x2: W, y1: base, y2: base, class: "rd-axis" }));
+    for (i = -half; i <= half; i += half / 2) el.appendChild(svg("text", { x: X(i), y: H - 6, "text-anchor": "middle", class: "rd-dir" }, core.dir16((mid + i + 360) % 360)));
+    if (drawn) {
+      var run = [], flush = function () { if (run.length > 1) el.appendChild(svg("polyline", { points: run.join(" "), class: "rd-path" })); run = []; };
+      pts.forEach(function (q, k) { if (k && Math.abs(q[0] - pts[k - 1][0]) > half) flush(); run.push(X(q[0]).toFixed(1) + "," + Y(q[1]).toFixed(1)); });
+      flush();
+    }
+    var x = X(off(l.az)), y = Y(l.el);
+    el.appendChild(svg("line", { x1: x, x2: x, y1: base, y2: y, class: "rd-drop" }));
+    el.appendChild(svg("circle", { cx: x, cy: y, r: 5, class: "rd-dot" }));
+    el.appendChild(svg("text", { x: x, y: y - 11, "text-anchor": "middle" }, (drawn ? "now, " : "") + Math.round(l.el) + "° up"));
+    var top = Math.floor(Math.max(0, pts.reduce(function (m, q) { return Math.min(m, Y(q[1])); }, y) - 28));   // no empty sky above it
+    el.setAttribute("viewBox", "0 " + top + " " + W + " " + (H - top));
+    return [el, h("p", { class: "rd-mu rd-small" }, still ? "It stays at this spot day and night, so a fixed dish can point at it."
+      : drawn ? "The line is its path over the next 24 hours." : "It wanders up to " + Math.ceil(moves) + "° from this spot over the next 24 hours.")];
   }
   var kindWords = function (g) { return g.a ? LONG[g.k] : g.t + (g.m && g.t.indexOf(g.m) < 0 ? " (" + g.m + ")" : ""); };
   function reminder(s, g, p) {
@@ -259,10 +288,16 @@
     var b = BANDS.find(function (x) { return x[0] === S.band; });
     return function (g) { return (S.all || g.a) && (!S.kind || (S.kind === "two" ? g.a && g.u !== null : g.k === S.kind)) && g.d >= b[2] && g.d < b[3]; };
   }
+  // "Low Earth orbit. Circles the Earth every 1 h 35 min.": why a pass is short, long, or never ends
+  function orbitLine(s) {
+    if (!s.b) return null;
+    var m = Math.round(s.p || 0), time = m < 90 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "");
+    return h("p", { class: "rd-orbit" }, h("b", null, s.b), h("span", { class: "rd-mu" }, /^Geostat/.test(s.b) ? ". Circles once a day, in step with the Earth's turning." : /^Geosyn/.test(s.b) ? ". Circles about once a day." : m ? ". Circles the Earth every " + time + "." : "."));
+  }
   function panel(s) {
     var g = s.s.find(allowed()) || s.s[0], p = S.next[s.id], heard = s.h, now = Date.now();
     var l = S.place && p && (p.always || p.rise.t <= now) ? eng.look(rec(s), obs, now) : null, v = l ? away(rec(s), now) : null;
-    var rest = s.s.filter(function (x) { return x !== g; }), out = [h("h2", null, s.n, s.c ? h("span", { class: "rd-mu" }, " " + s.c) : null),
+    var rest = s.s.filter(function (x) { return x !== g; }), out = [h("h2", null, s.n, s.c ? h("span", { class: "rd-mu" }, " " + s.c) : null), orbitLine(s),
       h("dl", { class: "rd-main2" }, h("div", null, h("dt", null, "Listen, MHz"), h("dd", null, band(g.d, g.D))), g.a ? h("div", null, h("dt", null, "Transmit, MHz"), h("dd", null, band(g.u, g.U) || "Receive only")) : null),
       h("p", { class: "rd-mu" }, kindWords(g) + (g.a && g.c ? ", access tone " + g.c + " Hz" : "") + (g.i ? ", inverting: tune up to transmit lower" : "") + ". Last edited " + day(g.e) + "."),
       g.a ? null : h("p", { class: "rd-warn" }, "Not an amateur channel. It may be silent, and listening may be restricted where you live."),
@@ -274,7 +309,7 @@
         h("p", { class: "rd-mu" }, lasts(p) + ", " + core.dir16(p.rise.az) + " to " + core.dir16(p.set.az)), passChart(s, g, p)));
       if (p.rise.t > now) remind = h("button", { type: "button", class: "st-btn st-btn-primary", id: "rd-remind", onclick: function () { download("sattrack-" + s.id + "-radio.ics", reminder(s, g, p)); } }, "Remind me");
     } else if (S.place && s.id in S.next) {
-      out.push(h("div", { class: "rd-pass" }, p ? [h("h3", null, "Always above your horizon"), live] : h("p", null, "It doesn't rise above 10° here in the next 24 hours.")));
+      out.push(h("div", { class: "rd-pass" }, p ? [h("h3", null, "Always above your horizon"), live].concat(l ? spotChart(s, l) : []) : h("p", null, "It doesn't rise above 10° here in the next 24 hours.")));
     }
     out.push(links(s, remind));
     if (rest.length) {
