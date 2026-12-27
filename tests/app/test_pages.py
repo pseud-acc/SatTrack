@@ -145,7 +145,7 @@ def test_sources_names_every_publisher_the_pipeline_downloads_from(callbacks):
         "db.satnogs.org": "SatNOGS DB", "status.amsat.org": "https://status.amsat.org",
         "satchecker.cps.iau.org": "IAU CPS SatHub SatChecker", "data.iana.org": "IANA Time Zone Database",
         "www.iana.org": "IANA Time Zone Database", "raw.githubusercontent.com": "Natural Earth",
-        "www.naturalearthdata.com": "Natural Earth", "www.ncei.noaa.gov": "NOAA's World Magnetic Model",
+        "www.naturalearthdata.com": "Natural Earth", "www.ncei.noaa.gov": "NOAA, World Magnetic Model",
         "github.com": None, "www.sattrackapp.com": None}   # SatTrack's own addresses, and a documentation link
     code = Path(__file__).resolve().parents[2] / "pipeline" / "ingestion" / "sattrack_ingest"
     hosts = {h for p in code.rglob("*.py") for h in re.findall(r"https?://([A-Za-z0-9.-]+[A-Za-z0-9])", p.read_text(encoding="utf-8"))}
@@ -155,6 +155,19 @@ def test_sources_names_every_publisher_the_pipeline_downloads_from(callbacks):
         assert credit[host] is None or credit[host] in whole, host
     for package in ("pycountry", "GeoNames"):   # packaged lists, with no host in the code
         assert package in whole
+
+
+def test_every_source_is_a_card_and_none_is_in_the_text_above(callbacks):
+    """Owner, 27 Dec 2026: a source named in a paragraph is hard to find, so each has a card that starts with its publisher."""
+    tree = page(callbacks, "/sources")
+    cards = [n for n in walk(tree) if n.get("type") == "Article"]
+    assert len(cards) >= 19
+    for card in cards:
+        title, who = card["props"]["children"][:2]
+        assert title["type"] == "H3" and who["props"]["className"] == "st-src-who", text(card)
+    in_cards = {n["props"]["href"] for c in cards for n in walk(c) if n.get("type") == "A"}
+    outside = [n["props"]["href"] for n in walk(tree) if n.get("type") == "A" and n["props"]["href"] not in in_cards]
+    assert all("pseud-acc.github.io" in h for h in outside), outside   # only our own column definitions
 
 
 def test_sources_carries_satcheckers_two_lines_word_for_word(callbacks):

@@ -59,7 +59,7 @@ version is deployed.
 
 ### Fixed
 - Sources lists everything SatTrack uses today. Added: re-entry forecasts, launch and re-entry history, the source of
-  2026's orbit history, country names, and AMSAT's licence. It is grouped into the data, and the globes and maps.
+  2026's orbit history, country names, and AMSAT's licence. Each source now has its own card.
 
 ## [2.41.0] - 2026-12-27
 
