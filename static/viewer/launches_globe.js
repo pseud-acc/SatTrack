@@ -6,6 +6,7 @@ import { StoryGlobe, place } from "./story_globe.js";
 
 const GOLD = "#e2b765", QUIET = "#9fb0c8", PALE = "#cfd9e8", RAD = Math.PI / 180, RE = 6378.137;
 const REFRESH_MS = 20_000;
+const RING = 42164 / RE, ringAt = (lon) => [RING * Math.cos(lon * RAD), RING * Math.sin(lon * RAD), 0];   // geostationary: over the equator, one lap a day
 
 // One lap of an orbit through the pad, Earth-fixed, from its tilt and height; the climb takes the first 24 degrees
 export function orbitFrom([lat, lon], [tilt, height], south, from = 0, to = 360) {
@@ -97,12 +98,22 @@ export function mount(root, config) {
 
   // ---- globes ----
   const view = (o) => ({ lat: Math.max(-50, Math.min(50, o.at[0] * 0.75)), lon: o.at[1] + (o.south ? -10 : 14), zoom: 1.05 });
+  // Far enough out for the whole ring: from high over the pole where there is height for it; on a phone from lower, its near
+  // side running off the picture. `low` moves the Earth up as the globe draws back, as the near side takes more room
+  function ringView(g, o) {
+    const W = g.canvas.clientWidth, H = g.canvas.clientHeight, f = g.room(W, H), side = Math.min(f.x, W - f.x);
+    const R = wide.matches ? Math.min(side / 7.4, f.y * 2 / 14.5) : Math.min(side / 6.8, H / 8), zoom = R / f.r;
+    g.low = { by: wide.matches ? R * 1.3 : 0, at: zoom };
+    return { lat: wide.matches ? 70 : 48, lon: o.at[1] + 10, zoom };
+  }
   function scene(id, others) {   // one launch: its site, its climb and the orbit it is likely to reach; the others' sites quiet
     const o = L[id];
     if (!o) return { mode: 1, hot: GOLD };
     const quiet = new Map(others.filter((x) => L[x] && L[x].site !== o.site).map((x) => [L[x].site, L[x].at]));
     const paths = o.orbits.map((q) => orbitFrom(o.at, q, o.south, o.one ? 24 : 0)), climb = o.one && orbitFrom(o.at, o.orbits[0], o.south, 0, 27);
-    return { mode: 1, hot: GOLD, view: view(o), draw(pen) {
+    const ring = o.ring && Array.from({ length: 121 }, (_, i) => ringAt(i * 3)), end = o.at[1] + 150;
+    return { mode: 1, hot: GOLD, view: ring ? (g) => ringView(g, o) : view(o), draw(pen) {
+      if (ring) { pen.line(ring, { width: 1.8, behind: 0.3 }); pen.mark(ringAt(end), "35,786 km up", null, { colour: PALE }); }
       for (const p of paths) pen.line(p, o.one ? { width: 1.6, strength: 0.75 } : { width: 1.1, strength: 0.55, behind: 0.06 });
       if (climb) pen.line(climb, { width: 3.2, colour: "#ffffff" });
       for (const at of quiet.values()) pen.mark(place(...at), null, null, { colour: QUIET });
@@ -128,8 +139,9 @@ export function mount(root, config) {
   function globe(name, box, frame, draw) {
     if (!box || globes[name] || gone) return;
     try {
-      const g = globes[name] = new StoryGlobe(one(".st-la-globe", box), one(".st-la-over", box), { earth: config.earth, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily, frame });
-      g.spin = false; if (states) g.set(states); draw();
+      const g = globes[name] = new StoryGlobe(one(".st-la-globe", box), one(".st-la-over", box), { earth: config.earth, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily,
+        frame: (W, H) => { const f = frame(W, H), g = globes[name], l = g && g.low; return l && g.cam.zoom < 1 ? { ...f, y: f.y - l.by * Math.min(1, (1 - g.cam.zoom) / (1 - l.at)) } : f; } });
+      g.room = frame; g.spin = false; if (states) g.set(states); draw();
       g.cam = { ...g.cam, ...g.to };   // it opens where it belongs; only a press turns it
       g.pictures.then(() => box.classList.add("is-drawn")).catch(off);
     } catch (e) { off(e); }

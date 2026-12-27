@@ -5,7 +5,10 @@ The rule: launches of the past year within SAME_KM of the pad, taken in this ord
   1. of the same constellation, when the mission's name starts with it (the newest LAST of them);
   2. on the same rocket family, to the same kind of orbit, constellations left out;
   3. any rocket, to the same kind of orbit, constellations left out.
-Only for launches to low Earth orbit. A flight to a space station (LL2's "Resupply") takes the station's own orbit. Crewed,
+Two kinds need no past flights (owner, 27 Dec 2026): a launch towards geostationary orbit shows the ring where its satellite
+ends up; one to an orbit over the poles with no estimate shows a typical one, since the tilt is well known and only the
+height isn't, and is said to be typical.
+The rest is only for launches to low Earth orbit. A flight to a space station (LL2's "Resupply") takes the station's own orbit. Crewed,
 test and Moon flights are never estimated: what flew before says nothing about them. With fewer than FEW, no estimate.
 
 Checked on the launches of 2026 against the year before each (26 Dec 2026): rule 1 within 100 km of the height 98% of the
@@ -20,6 +23,8 @@ from statistics import median
 
 SAME_KM, FEW, LAST = 60, 3, 10
 LOW = {"LEO", "SSO", "PO"}
+RING = {"GTO", "GEO"}
+TYPICAL = {"SSO": [97.8, 600], "PO": [90.0, 600]}   # tilt and height; 97.8 degrees keeps an orbit 600 km up Sun-synchronous
 CREWED = {"Human Exploration", "Tourism"}
 AWAY = {"Lunar Exploration", "Robotic Exploration", "Planetary Science"}   # may park in low orbit first; it isn't where they're going
 NEVER = CREWED | AWAY | {"Test Flight", "Mission Extension"}
@@ -66,7 +71,7 @@ def stations(objects):
 
 
 def estimate(rec, past, homes, at):
-    """{"kind": "station" | "one" | "many", "orbits": [[tilt, height]], "low", "high", "height", "n", "fleet"} for an LL2
+    """{"kind": "station" | "one" | "many" | "ring" | "typical", "orbits": [[tilt, height]], "low", "high", "height", "n", "fleet"} for an LL2
     record, or None."""
     lat, lon, kind = rec.get("ll2_pad_latitude"), rec.get("ll2_pad_longitude"), rec.get("ll2_mission_type")
     if lat is None or lon is None:
@@ -78,8 +83,11 @@ def estimate(rec, past, homes, at):
         tilt, high = homes[home]
         return {"kind": "station", "station": "Tiangong" if home != ISS else "the International Space Station",
                 "orbits": [[round(tilt, 1), round(high)]], "height": round(high)}
+    if rec.get("ll2_orbit_code") in RING:
+        return {"kind": "ring", "orbits": []}
     if rec.get("ll2_orbit_code") not in LOW or kind in NEVER:
         return None
+    typical = TYPICAL.get(rec["ll2_orbit_code"])
     since = (at - timedelta(days=365)).date().isoformat()
     near = [x for x in past if since <= x["day"] <= at.date().isoformat() and km(lat, lon, x["lat"], x["lon"]) < SAME_KM]
     polar = rec["ll2_orbit_code"] in ("SSO", "PO")
@@ -92,7 +100,7 @@ def estimate(rec, past, homes, at):
     if len(found) < FEW:
         found = alike
     if len(found) < FEW:
-        return None
+        return {"kind": "typical", "orbits": [typical]} if typical else None
     tilt, high = median(x["tilt"] for x in found), median(x["height"] for x in found)
     agree = sum(abs(x["tilt"] - tilt) <= 3 and abs(x["height"] - high) <= 100 for x in found) >= 0.8 * len(found)
     pairs = [[round(tilt, 1), round(high)]] if agree else [[round(x["tilt"], 1), round(x["height"])] for x in found[-8:]]
@@ -112,6 +120,9 @@ def why_none(purpose, orbit_code):
     return "No path is drawn, as too few similar rockets have flown from here in the past year."
 
 
-def south(lat, lon):
-    """True when launches from here to a tilted orbit set off southwards over open sea: California, and Japan."""
+def south(lat, lon, tilt=0):
+    """True when launches from here set off southwards over open sea: always from California and Japan; to an orbit over the
+    poles, from everywhere but the far north (45 degrees and up) and the coast by the equator in South America."""
+    if tilt > 90:
+        return not (lat > 45 or (abs(lat) < 10 and lon < -30))
     return lon < -100 or (lat > 30 and lon > 120)

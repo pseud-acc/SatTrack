@@ -224,7 +224,7 @@ def heading(r, at):
 
 
 HIGH = "the high ring where TV and weather satellites sit, **35,786 km** up"
-ORBIT_SAID = {"GTO": HIGH, "GEO": HIGH, "MEO": "medium Earth orbit, where navigation satellites fly",
+ORBIT_SAID = {"MEO": "medium Earth orbit, where navigation satellites fly",
               "SSO": "an orbit over the poles that crosses each place at the same local time",
               "PO": "an orbit over the poles"}   # by LL2's orbit code; any other orbit is said by LL2's own name
 _KEEP = {"earth": "Earth", "sun": "Sun", "moon": "Moon"}
@@ -242,6 +242,10 @@ def orbit_words(r):
     if e and e["kind"] == "one":
         who = f"the last {e['n']} {e['fleet']} flights" if e["fleet"] else "similar flights"
         return f"It’s likely heading about **{round(e['height'], -1)} km** up, where {who} from here went."
+    if e and e["kind"] == "ring":
+        return f"It’s heading for {HIGH}. The gold ring shows it."
+    if e and e["kind"] == "typical":
+        return f"It’s heading for {ORBIT_SAID[r['orbit_code']]}. Its height isn’t known, so the path shown is a typical one."
     if e:
         return f"Similar flights from here went different ways, **{round(e['low'], -1)} to {round(e['high'], -1)} km** up."
     if not r["orbit"]:

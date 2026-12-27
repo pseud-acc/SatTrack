@@ -233,8 +233,8 @@ def _as_of(launches, at, cid):
 
 def _launch_credits(launches):
     """How to read the page in view; where each date comes from behind a \u24d8 (assets/14_home.js opens it)."""
-    said = [html.P(["Launches often slip. Orbits are our estimate, from where satellites launched from the same site in the "
-                    "past year fly now." if launches else "Launches often slip.", " ",
+    said = [html.P(["Launches often slip. Low orbits are our estimate, from where satellites launched from the same site in "
+                    "the past year fly now." if launches else "Launches often slip.", " ",
                     html.Button("\u24d8", type="button", className="st-info", id="launches-src-info",
                                 **{"aria-label": "Sources and credits", "aria-expanded": "false", "aria-controls": "launches-src-pop"}),
                     html.Span(["Launch Library 2 gathers each launch from its provider and agencies, from established space journalists "
@@ -263,9 +263,9 @@ def _on_globe(launches):
             sites.append([r["lat"], r["lon"]])
             s = len(sites) - 1
         e = r["estimate"]
-        out[r["id"]] = {"at": [r["lat"], r["lon"]], "site": s, "name": launch_list.site_words(r), "south": south(r["lat"], r["lon"]),
+        out[r["id"]] = {"at": [r["lat"], r["lon"]], "site": s, "name": launch_list.site_words(r), "south": south(r["lat"], r["lon"], e["orbits"][0][0] if e and e["orbits"] else 0),
                         "note": r["rocket"] + (f", {launch_list.time_words(r)}" if r["precision"] in launch_list.TIMED else ""),
-                        "orbits": e["orbits"] if e else [], "one": bool(e) and e["kind"] != "many"}
+                        "orbits": e["orbits"] if e else [], "one": bool(e) and e["kind"] in ("one", "station"), "ring": bool(e) and e["kind"] == "ring"}
     return out
 
 
