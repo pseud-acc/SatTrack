@@ -172,7 +172,7 @@ export class StoryGlobe {
   // scene: {mode: 0 all · 1 dimmed · 2 picked out by `flag` · 3 year by year, hot: "#rrggbb", view: {lat, lon, zoom} or a
   // function giving it, spin, draw(pen)}
   show(scene) {
-    this.path = null; this.scene = scene; this.since = performance.now(); this.spin = !!scene.spin; this.marks();
+    this.path = null; this.scene = scene; this.sides = new Map(); this.since = performance.now(); this.spin = !!scene.spin; this.marks();
     const v = (typeof scene.view === "function" ? scene.view(this) : scene.view) || {};
     this.to = { lat: v.lat ?? 22, lon: v.lon, zoom: v.zoom || 1 };
     this.wake();
@@ -309,16 +309,17 @@ export class StoryGlobe {
       gl.drawArrays(gl.POINTS, 0, this.data.count); on.forEach((a) => gl.disableVertexAttribArray(a));
     }
     const x = this.ctx; x.setTransform(dp, 0, 0, dp, 0, 0); x.clearRect(0, 0, W, H);
-    if (S.draw && this.data) S.draw(this.pen(x, W, H, fade));
+    if (S.draw && this.data) { const pen = this.pen(x, W, H, fade); S.draw(pen); pen.labels(); }
   }
 
   pen(x, W, H, fade) {
-    const g = this, hot = this.scene.hot || "#ffffff";
+    const g = this, hot = this.scene.hot || "#ffffff", marks = [], drawn = [];
     return {
       globe: g, fade, hot, W, H, x,
       // a line through Earth-fixed points; the part behind the Earth fainter (behind: its share of the strength)
       line(points, { colour = hot, width = 1.5, strength = 1, behind = 0.13 } = {}) {
         const q = points.map((P) => g.project(P)); x.strokeStyle = colour; x.lineWidth = width;
+        for (const p of q) if (p[2]) drawn.push(p);
         for (const front of [true, false]) {
           if (!front && !behind) continue;
           x.globalAlpha = fade * strength * (front ? 1 : behind); x.beginPath();
@@ -330,19 +331,38 @@ export class StoryGlobe {
       ring(i, options) { this.line(Array.from({ length: 121 }, (_, n) => g.at(i, n / 60 * Math.PI)), options); },
       mark(P, label, note, { colour = hot, side = 1 } = {}) {
         const q = g.project(P);
-        if (!q[2]) return;
-        x.globalAlpha = fade; x.fillStyle = colour; x.beginPath(); x.arc(q[0], q[1], 5.5, 0, 7); x.fill(); x.lineWidth = 2; x.strokeStyle = "#05070d"; x.stroke();
-        if (label) {
-          const big = `600 15px ${g.font}`, small = `13px ${g.font}`;
-          x.font = big; let w = x.measureText(label).width; if (note) { x.font = small; w = Math.max(w, x.measureText(note).width); }
-          if (side > 0 ? q[0] + 14 + w > W - 10 : q[0] - 14 - w < 10) side = -side;
-          let left = side > 0 ? q[0] + 14 : q[0] - 14 - w; left = Math.max(10, Math.min(W - 10 - w, left));
-          x.textAlign = "left"; x.fillStyle = "rgba(5,7,13,.78)"; x.beginPath();
-          x.rect(left - 6, q[1] - 15, w + 12, note ? 40 : 24); x.fill();
-          x.font = big; x.fillStyle = "#f4f7fb"; x.fillText(label, left, q[1] + 2);
-          if (note) { x.font = small; x.fillStyle = "#c3cddb"; x.fillText(note, left, q[1] + 19); }
+        if (q[2]) marks.push({ x: q[0], y: q[1], label, note, colour, side });
+      },
+      // The markers, then their labels: each beside, above or below its marker, always clear of every marker and inside
+      // the picture, where it hides least of the lines. A label keeps its place until another is clearly better.
+      labels() {
+        const small = W < 500, F = small ? [14, 12] : [15, 13], h1 = small ? 21 : 24, h2 = small ? 36 : 40, gap = 15, edge = 6, boxes = [];
+        x.globalAlpha = fade; x.lineWidth = 2; x.strokeStyle = "#05070d";
+        for (const m of marks) { x.fillStyle = m.colour; x.beginPath(); x.arc(m.x, m.y, 5.5, 0, 7); x.fill(); x.stroke(); }
+        for (const m of marks) {
+          if (!m.label) continue;
+          const big = `600 ${F[0]}px ${g.font}`, little = `${F[1]}px ${g.font}`;
+          x.font = big; let w = x.measureText(m.label).width; if (m.note) { x.font = little; w = Math.max(w, x.measureText(m.note).width); }
+          w += 14; const h = m.note ? h2 : h1, mid = Math.max(edge, Math.min(W - edge - w, m.x - w / 2));
+          const spots = { right: [m.x + gap, m.y - h / 2], left: [m.x - gap - w, m.y - h / 2], above: [mid, m.y - gap - h], below: [mid, m.y + gap] };
+          let best = null, least = Infinity;
+          for (const [name, [l, t]] of Object.entries(spots)) {
+            const inside = (px, py, by) => px > l - by && px < l + w + by && py > t - by && py < t + h + by;
+            let cost = name === (m.side > 0 ? "right" : "left") ? 0 : name === "right" || name === "left" ? 2 : 3;
+            if (l < edge || l + w > W - edge || t < edge || t + h > H - edge) cost += 1000;
+            for (const o of marks) if (inside(o.x, o.y, 8)) cost += 500;
+            for (const [bl, bt, bw, bh] of boxes) if (l < bl + bw + 4 && bl < l + w + 4 && t < bt + bh + 4 && bt < t + h + 4) cost += 500;
+            for (const p of drawn) if (inside(p[0], p[1], 2)) cost += 1;
+            if (g.sides.get(m.label) === name) cost -= 6;
+            if (cost < least) { least = cost; best = name; }
+          }
+          g.sides.set(m.label, best);
+          const [l, t] = spots[best]; boxes.push([l, t, w, h]);
+          x.textAlign = "left"; x.fillStyle = "rgba(5,7,13,.78)"; x.beginPath(); x.rect(l, t, w, h); x.fill();
+          x.font = big; x.fillStyle = "#f4f7fb"; x.fillText(m.label, l + 7, t + F[0] + 1);
+          if (m.note) { x.font = little; x.fillStyle = "#c3cddb"; x.fillText(m.note, l + 7, t + F[0] + F[1] + 5); }
         }
-        x.globalAlpha = 1;
+        x.globalAlpha = 1; g.placed = { marks: marks.map((m) => [m.x, m.y]), boxes, W, H };   // read by the checks
       },
     };
   }
