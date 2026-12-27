@@ -896,6 +896,12 @@ export class Selection {
       this.fact(f, r.satellite_constellation_name ? "Constellation" : "System",
                 r.satellite_constellation_name || r.primary_satellite_system_name);
     }
+    // An amateur radio satellite says so, with the way to its frequencies (D-128)
+    if (((this.v.config && this.v.config.radio) || []).includes(r.satcat_id)) {
+      const link = el("a", null, "Amateur: see frequencies");
+      link.href = `${pageFor(r.satcat_id)}#sat-sec-radio`;
+      this.fact(f, "Radio", " ").replaceChildren(link);
+    }
     this.renderSections();
     this.renderLive();
     if (this.edges) requestAnimationFrame(this.edges);

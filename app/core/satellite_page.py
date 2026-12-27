@@ -425,6 +425,7 @@ def render_body(store, rec, det):
     credits = " ".join(f"{html.escape(line)}." for line in store.attribution)
     # Space-Track's re-entry forecast for this object, when it has one (D-077): depends on the time, so read per page
     from app.core.explore_forecasts import satellite_section
+    from app.core.radio import current as radio_store, satellite_section as satellite_radio   # D-128
     forecast = satellite_section(get_app_data()["data"].get("forecasts"), sid)
     note = ("" if det or not store.has_details else
             '<p class="x-hint" id="sat-no-detail">More details aren\'t available for this object.</p>')
@@ -442,7 +443,7 @@ def render_body(store, rec, det):
         'Copy page link</button></div>'
         + data_box(sid, cite)
         + f'<section class="x-panel" id="sat-headline"><dl class="x-sat-dl">{headline(rec, det, group)}</dl></section>'
-        + note + forecast + sections(rec, det, group)
+        + note + forecast + satellite_radio(radio_store(), sid) + sections(rec, det, group)
         + '<section class="x-panel x-sat-sec" id="sat-sec-cite"><div class="x-phead"><h2>Cite this page</h2></div>'
         f'<p class="x-sat-cite" id="sat-citation">{html.escape(cite)}</p>'
         '<button type="button" class="x-chip" id="sat-copy-cite" data-copy-from="sat-citation" hidden>Copy citation'
@@ -511,7 +512,8 @@ def register_satellite_routes(app):
     @server.route("/sitemap.xml")
     def sitemap():
         fleets = get_app_data()["data"].get("fleet_pages")   # the Fleets section (D-120); absent in old test data
-        return Response(sitemap_xml(store(), site_paths, fleets.paths() if fleets else ()), mimetype="application/xml",
+        radio = ["/radio"] if get_app_data()["data"].get("radio") is not None else []
+        return Response(sitemap_xml(store(), site_paths + radio, fleets.paths() if fleets else ()), mimetype="application/xml",
                         headers={"Cache-Control": "no-cache"})
 
     @server.route("/robots.txt")

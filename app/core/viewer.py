@@ -290,6 +290,18 @@ def passes_config(manifest, options=None, datasets=()):
             "specRules": filter_spec.browser_rules()}
 
 
+def radio_config():
+    """What the Radio satellites page's script needs (D-128): the pass predictor's calculations, satellite.js and the
+    place datasets, same-origin only. {} when the vendor files don't verify: the page then keeps its list and leaves
+    out passes and what is overhead."""
+    state = viewer_state()
+    if not state["available"]:
+        return {}
+    from app.layouts.layout_passes import loaded_datasets
+    full = passes_config(state["manifest"], None, loaded_datasets())
+    return {**{k: full[k] for k in ("core", "satellite", "zones", "places")}, "signals": "/radio/signals.json"}
+
+
 _STATE = {"checked": False, "manifest": None, "reason": None}
 
 
