@@ -2,7 +2,8 @@
 per constellation and system at /fleets/<slug>, written in full by the server like the page per object (D-062).
 
 For analysts and journalists: every figure says whose count it is and when, every page has a sources line, a citation
-and the yearly series behind its chart as a CSV (/fleets/<slug>.csv).
+the yearly series as a CSV (/fleets/<slug>.csv) and, once fleet_daily is
+published (D-131), the daily one behind its chart (/fleets/<slug>/daily.csv).
 
 The data, all already published (no new dataset):
 - Which fleets exist: the objects dataset's own groupings, satellite_constellation_name and satellite_system_names
@@ -46,6 +47,8 @@ Every string from the data goes through html.escape.
 from __future__ import annotations
 
 import csv as csv_mod
+import datetime as dt
+import functools
 import hashlib
 import html
 import io
@@ -135,6 +138,17 @@ HOW_WORKING = ("GCAT's catalogue, through SatTrack's lifecycle data: a satellite
                "orbit until the year it came down. The latest year is counted to the date the data was published.")
 
 
+HOW_DAILY = ("GCAT's catalogue, through SatTrack's lifecycle data. A satellite counts as launched and in orbit from its launch "
+             "date, as working until the day GCAT gives as its end of operations (GCAT's psatcat TOp), and as in orbit until "
+             "the day it came down. Launch dates are exact. When GCAT gives only the month or year something ended, it counts "
+             "on the first day of that month or year, so working can drop suddenly on 1 January.")
+
+
+def day_text(ordinal) -> str:
+    d = dt.date.fromordinal(ordinal)
+    return f"{d.day} {d.strftime('%b %Y')}"
+
+
 def n(value) -> str:
     return f"{value:,}"
 
@@ -192,6 +206,25 @@ class Packed:
         return self.n > 0
 
 
+class Daily:
+    """A fleet's running totals on each day one of them changed (fleet_daily): days (date ordinals), then launched and
+    came down so far, in orbit and working at the end of that day, in one integer array (as Packed). The figure of any
+    other day is the last one before it."""
+    __slots__ = ("data", "n")
+    KEYS = ("day", "launched", "down", "orbit", "w")
+
+    def __init__(self, rows):
+        self.n = len(rows)
+        self.data = array("i", [row[k] for k in range(len(self.KEYS)) for row in rows])
+
+    def __getitem__(self, key):
+        k = self.KEYS.index(key)
+        return self.data[k * self.n:(k + 1) * self.n]
+
+    def __bool__(self):
+        return self.n > 0
+
+
 class Fleet:
     """One constellation, system or (league table only) operator: today's tracker figures and, when history_yearly
     breaks it down, its yearly series."""
@@ -206,6 +239,7 @@ class Fleet:
         self.grouping = None                               # the groupings record, when published
         self.key = slug.replace("/", "-")                  # the slug as an element id and a file name
         self.launch: dict[str, list[int]] = {}             # an operator's series by operator at launch (fleet_yearly)
+        self.daily = self.launch_daily = None              # running totals by day (fleet_daily), when published
         self.fleets = Counter()                            # an operator's fleets: {(kind, name): working today}
         self.members = array("i")                          # its payloads in the objects dataset (SATCAT numbers)
         self.launch_only = False                           # an operator with satellites by operator at launch only
@@ -280,6 +314,26 @@ def yearly_index(doc):
     return {"cells": cells, "years": list(range(explore_over_time.FIRST_YEAR, last + 1)), "as_of": as_of}
 
 
+def daily_index(doc):
+    """The fleet_daily document (D-131) as {"cells": {(fleet_kind, fleet_name): Daily}, "as_of"}, or None when it is
+    missing, unreadable or empty (the Over time chart is then drawn by year, from fleet_yearly)."""
+    if not isinstance(doc, dict) or doc.get("dataset") != "fleet_daily" or not isinstance(doc.get("records"), list):
+        return None
+    ordinal = functools.lru_cache(maxsize=None)(lambda text: dt.date.fromisoformat(text).toordinal())
+    rows = defaultdict(list)
+    for r in doc["records"]:
+        rows[(r["fleet_kind"], r["fleet_name"])].append(
+            (ordinal(r["date"]), int(r["launched_total"]), int(r["came_down_total"]), int(r["in_orbit"]), int(r["working"])))
+    if not rows:
+        return None
+    last = max(got[-1][0] for got in rows.values())
+    try:   # the day the figures run to: the file's own date, never before its latest change
+        last = max(last, dt.datetime.fromisoformat(str(doc.get("generated_at"))[:19]).date().toordinal())
+    except ValueError:
+        pass
+    return {"cells": {key: Daily(sorted(got)) for key, got in rows.items()}, "as_of": last}
+
+
 def operator_slugs(names):
     """{name: slug} for operator groups (under /fleets/operator/), from the names alone, never their order: the name as
     a slug; a name with GCAT's "?" (an uncertain owner, e.g. "CAS?") takes "-uncertain" so it never takes the certain
@@ -299,9 +353,11 @@ class FleetStore:
     PAGE_CACHE_BYTES)."""
 
     def __init__(self, records, history=None, groupings=None, objects_generated_at=None, tle_as_of=None, yearly=None,
-                 list_rows=None, today=None, fleet_names=None):
+                 list_rows=None, today=None, fleet_names=None, daily=None):
         self.history = history     # explore_over_time.index(...) or None; only its fleet series are kept below
         self.yearly = yearly       # yearly_index(fleet_yearly) or None; the same
+        self.daily = daily         # daily_index(fleet_daily) or None; the same
+        self.daily_to = daily["as_of"] if daily else None   # the last day of the daily charts
         src = yearly or history
         self.as_of = src["as_of"] if src else None
         self.part = explore_over_time.part_year(src) if src else ""
@@ -392,7 +448,7 @@ class FleetStore:
         self._cache: OrderedDict[tuple, bytes] = OrderedDict()     # ("page" | "csv", slug): bytes, least recent first
         self._cache_bytes = 0
         self.renders = 0                                           # pages and CSVs rendered (tests, measurements)
-        self.history = self.yearly = None   # the indexes are not kept: each fleet holds its own series
+        self.history = self.yearly = self.daily = None   # the indexes are not kept: each fleet holds its own series
 
     def _add_operator(self, op, rows, attached=False):
         """An operator's page: its series, and from today's objects (by the operator at launch, the only operator the
@@ -426,6 +482,10 @@ class FleetStore:
                 return
             f.years = range(min(seen), years[-1] + 1)   # compact: well over a thousand operators per worker
             f.series = self._from_yearly(got, f.years)
+            if self.daily:
+                f.daily = self.daily["cells"].get((YEARLY_KIND[f.kind], f.name))
+                if f.kind == "operator":
+                    f.launch_daily = self.daily["cells"].get(("launch_operator", f.name))
             if f.kind == "operator":
                 f.launch = self._from_yearly(launch, f.years)
             return
@@ -702,6 +762,27 @@ class FleetStore:
             return ("\n".join(lines) + "\n").encode("utf-8")
         return self._cached(("csv", f.slug), build)
 
+    def daily_csv(self, f):
+        """The daily chart's figures: a row for each day one of them changed, an operator's both ways side by side."""
+        def build():
+            sides = [f.daily] + ([f.launch_daily] if f.kind == "operator" else [])
+            rows = [{d: tuple(v) for d, *v in zip(s["day"], s["w"], s["orbit"], s["launched"], s["down"])} if s else {}
+                    for s in sides]
+            cols = ("working", "in_orbit", "launched_total", "came_down_total")
+            lines = [f"# SatTrack, {f.name} ({KIND_LABEL[f.kind].lower()}{self.basis(f)}): figures by day, to {day_text(self.daily_to)}",
+                     f"# Source: {GCAT_CREDIT}; {CELESTRAK_CREDIT}. {SITE}{ROUTE}/{f.slug}",
+                     "# One row for each day a figure changed; until the next row nothing changed. Payloads, at the end of the "
+                     "day: working and in_orbit (Earth orbit); launched_total and came_down_total: so far"
+                     + (". Columns starting launch_operator_: the same, counted by the operator at launch" if len(sides) > 1 else ""),
+                     "# Where GCAT gives only a month or a year for an event, it counts on the first day of that month or year",
+                     ",".join(["date", *cols] + ([f"launch_operator_{c}" for c in cols] if len(sides) > 1 else []))]
+            now = [(0, 0, 0, 0)] * len(sides)
+            for d in sorted(set().union(*rows)):
+                now = [got.get(d, was) for got, was in zip(rows, now)]
+                lines.append(",".join([dt.date.fromordinal(d).isoformat()] + [str(v) for side in now for v in side]))
+            return ("\n".join(lines) + "\n").encode("utf-8")
+        return self._cached(("daily", f.slug), build)
+
     def basis(self, f):
         """How an operator is counted, for citations and the CSV ('' for a constellation or system)."""
         if f.kind != "operator":
@@ -833,7 +914,42 @@ class FleetStore:
         return (f'<p class="fl-what" id="{ident}"><b>{KIND_LABEL[kind_]}:</b> {esc(d["text"])} '
                 + info(f"{ident}-src", f'Source: <a id="{ident}-src" href="{esc(d["url"])}">{esc(d["source"])}</a>') + '</p>')
 
+    def has_daily(self, f):
+        return bool(f.launch_daily if f.launch_only else f.daily)
+
+    def daily_chart(self, f):
+        """Over time by day (owner, 27 Dec 2026: "per day growth (cumulative) rather than by year"): launched so far as
+        a line above what is in orbit, working and not. The figures as a table stay by year end; every day is in the CSV."""
+        s = f.launch_daily if f.launch_only else f.daily
+        day, w, orbit, launched, down = (s[k] for k in ("day", "w", "orbit", "launched", "down"))
+        peak = max(range(s.n), key=lambda i: (w[i], -day[i]))
+        steps = [b - a for a, b in zip([0, *launched[:-1]], launched)]
+        most = max(range(s.n), key=lambda i: (steps[i], day[i]))
+        bits = [f"{n(launched[-1])} launched so far" + (f", {n(down[-1])} of them came down" if down[-1] else "")]
+        if w[peak]:
+            bits.append(f"most working at once: {n(w[peak])}, first on {day_text(day[peak])}")
+        if steps[most] > 1 and steps.count(steps[most]) == 1:   # only a day that stands alone
+            bits.append(f"most launched in one day: {n(steps[most])} on {day_text(day[most])}")
+        epoch = dt.date(1970, 1, 1).toordinal()
+        data = {"days": [d - epoch for d in day], "to": self.daily_to - epoch, "w": list(w),
+                "i": [o - v for o, v in zip(orbit, w)], "launched": list(launched), "down": list(down)}
+        since = dt.date.fromordinal(day[0]).strftime("%B %Y")
+        title = (f"Satellites it launched, day by day since {since}" if f.launch_only
+                 else f"Satellites launched, in orbit and working, day by day since {since}")
+        return (f'<section class="x-panel" id="fleet-chart-panel"><div class="x-phead"><h2>{esc(title)}</h2>'
+                '<div class="x-legend"><span><i class="x-sw fl-sw-launched"></i>Launched so far</span><span><i class="x-sw fl-sw-w">'
+                '</i>Working</span><span><i class="x-sw fl-sw-i"></i>In orbit, not working</span></div></div>'
+                f'<div class="fl-chart" id="fleet-chart" data-daily="{esc(json.dumps(data, separators=(",", ":")))}">'
+                '<p class="x-cap fl-nojs">The chart is drawn by the page\'s script; the year-end figures are in the table below.</p></div>'
+                f'<p class="x-cap" id="fleet-chart-finding">{"; ".join(bits)}.</p>'
+                f'<details class="x-how"><summary>How this is counted</summary><p>{esc(HOW_DAILY)}</p></details>'
+                f'{self.yearly_table(f)}<div class="x-sat-actions fl-chart-actions"><a class="x-chip" id="fleet-daily-csv" '
+                f'href="{ROUTE}/{f.slug}/daily.csv" download="sattrack-{f.key}-daily.csv">Download this chart\'s data (CSV)</a></div>'
+                f'{self.cite_line(f)}</section>')
+
     def over_time(self, f):
+        if self.has_daily(f):
+            return self.daily_chart(f)
         s = f.launch if f.launch_only else f.series   # an operator with nothing today: the satellites it launched
         peak = max(range(len(f.years)), key=lambda i: (s["w"][i], f.years[i]))
         most_add = max(range(len(f.years)), key=lambda i: (s["add"][i], -f.years[i]))
@@ -878,14 +994,18 @@ class FleetStore:
                           'the same satellites by the operator that launched them. The CSV has every figure both ways.</p>')
         else:
             launch_cap = ""
-        return ('<details class="x-how fl-astable" id="fleet-table-toggle"><summary id="fleet-show-table">Show as table</summary>'
+        # beside the daily chart the table is the year ends, with its own CSV
+        daily = self.has_daily(f)
+        label = "Show year-end figures as a table" if daily else "Show as table"
+        own_csv = self.chart_actions(f, "Download these yearly figures (CSV)") if daily else ""
+        return (f'<details class="x-how fl-astable" id="fleet-table-toggle"><summary id="fleet-show-table">{label}</summary>'
                 f'<div class="fl-scroll"><table class="fl-table{" fl-six" if launch else ""}" id="fleet-yearly"><thead><tr><th>Year</th>'
                 '<th class="fl-n">Working at year end</th><th class="fl-n">In orbit, not working</th><th class="fl-n">Entered orbit</th>'
-                f'<th class="fl-n">Came down</th>{launch_head}</tr></thead><tbody>{rows}</tbody></table></div>{launch_cap}</details>')
+                f'<th class="fl-n">Came down</th>{launch_head}</tr></thead><tbody>{rows}</tbody></table></div>{launch_cap}{own_csv}</details>')
 
-    def chart_actions(self, f):
+    def chart_actions(self, f, label="Download this chart's data (CSV)"):
         return (f'<div class="x-sat-actions fl-chart-actions"><a class="x-chip" id="fleet-csv" href="{ROUTE}/{f.slug}.csv" '
-                f'download="sattrack-{f.key}-yearly.csv">Download this chart\'s data (CSV)</a></div>')
+                f'download="sattrack-{f.key}-yearly.csv">{esc(label)}</a></div>')
 
     def cite_line(self, f):
         """One quiet line: "Cite this page", the citation behind its ⓘ (with no script, a plain line), and the copy
@@ -1101,6 +1221,15 @@ def fleet_response(store, shell, slug, if_none_match=None):
                 return html_response(store.sats_json(f), if_none_match, mimetype="application/json")
             return html_response(store.sats_csv(f), if_none_match, mimetype="text/csv", extra_headers={
                 "Content-Disposition": f'attachment; filename="sattrack-{f.key}-satellites.csv"'})
+    if slug.endswith("/daily.csv"):   # the daily chart's figures (D-131)
+        base = slug[:-len("/daily.csv")]
+        f = store.get(base) if SLUG.fullmatch(base) else None
+        old = store.aliases.get(base) if f is None else None
+        if old is not None and store.has_daily(old):
+            return redirect(f"{ROUTE}/{old.slug}/daily.csv", code=301)
+        if f is not None and store.has_daily(f):
+            return html_response(store.daily_csv(f), if_none_match, mimetype="text/csv", extra_headers={
+                "Content-Disposition": f'attachment; filename="sattrack-{f.key}-daily.csv"'})
     csv = slug.endswith(".csv")
     base = slug[:-4] if csv else slug
     f = store.get(base) if SLUG.fullmatch(base) else None
@@ -1134,9 +1263,9 @@ def register_fleet_routes(app):
 
 
 def build_store(records, history_doc=None, groupings_dataset=None, objects_generated_at=None, tle_as_of=None,
-                yearly_doc=None, list_rows=None, today=None, fleet_names_dataset=None):
+                yearly_doc=None, list_rows=None, today=None, fleet_names_dataset=None, daily_doc=None):
     """The FleetStore for one data copy (app/core/state.py), or None when it cannot be built. history_doc, the
-    groupings dataset, fleet_yearly (yearly_doc) and fleet_names are optional (D-064): without them the pages fall back
+    groupings dataset, fleet_yearly (yearly_doc), fleet_daily (daily_doc) and fleet_names are optional (D-064): without them the pages fall back
     as described above (no fleet_names: no redirects)."""
     from app.core import groupings as groupings_mod
     try:
@@ -1144,7 +1273,7 @@ def build_store(records, history_doc=None, groupings_dataset=None, objects_gener
         groups = groupings_mod.load(groupings_dataset) if groupings_dataset else None
         names = fleet_redirects.load(fleet_names_dataset) if fleet_names_dataset else None
         return FleetStore(records, history, groups, objects_generated_at, tle_as_of, yearly_index(yearly_doc), list_rows,
-                          today, fleet_names=names)
+                          today, fleet_names=names, daily=daily_index(daily_doc))
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Fleets section not built ({type(error).__name__}: {error})")
         return None

@@ -3107,3 +3107,11 @@ Cesium here (heavy for dots, lines and labels).
 **Decision.** The next 30 days' launches one at a time over the front page's globe, then the later ones month by month beside a
 globe of their own, those without a month last. The globes never turn from scrolling. A launch's path is estimated by rule from the
 past year's launches from its site and says so; when there is none the page says why.
+
+## D-131 Fleets: growth by day, as running totals
+**Status:** Proposed, 2026-12-27 (the owner asked for it; awaiting their look). Changes D-120's yearly chart; the rest of D-120 stands.
+**Component:** `/fleets/<slug>` Over time, dataset `fleet_daily`. Record: [D-131](decisions/D-131-fleet-growth-by-day.md).
+
+**Decision.** One chart by day: launched so far above what is in orbit, working and not. A new optional dataset holds a record for
+each day a fleet's counts changed, by `fleet_yearly`'s rules; until it is published the chart stays by year. The table and its
+CSV stay by year end, and every day is in a new CSV. Dates known only to the month or year count on their first day.

@@ -188,6 +188,11 @@ export's own `build_csv_zip` (CSV, definitions from the dbt docs blocks, README)
 export's own `build_dataset` from the same local warehouse build (`run_id` "manual", `generated_at` that build time),
 so its counts cover the whole catalogue, not only the lifecycle sample's records.
 
+`fleet_daily.json.br`, `fleet_daily.json.gz` (27 Dec 2026, the Fleets pages' daily chart, D-131): the whole dataset (45,779
+records), built by the export's own `build_dataset` from the published Full history CSV of 24 Dec 2026
+(`satellite_lifecycle.csv.zip`; `run_id` "manual"), so it runs about four weeks past `fleet_yearly`'s sample. GCAT (CC BY
+4.0) with CelesTrak's names.
+
 `debris_breakups.json.br`, `debris_breakups.json.gz` (25 Dec 2026, the Space junk page's break-up notes, D-125): the
 whole dataset (87 records, 2 kB Brotli), built by the export's own `build_dataset` (envelope, contract validation)
 and compression from a local build of the warehouse on the 27 Nov 2026 GCAT files (`fct__satellite_lifecycle` and the

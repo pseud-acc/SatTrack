@@ -432,3 +432,15 @@ Source: SatTrack-derived. Each row names the model that computes it; the publish
 | 20 | `band_source_name` | seed `manual_amateur_satellite_band` | The publisher whose document lists the band. E.g. "IARU", the International Amateur Radio Union. | |
 | 21 | `band_source_url` | seed `manual_amateur_satellite_band` | The document that lists the band. E.g. https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf. | |
 | 22 | `band_source_quote` | seed `manual_amateur_satellite_band` | The document's own words for the band. E.g. "144 - 146 MHz PRIMARY World-wide". | |
+
+## Batch 35: Fleet daily dataset (D-131, the Fleets pages' Over time chart, added 2026-12-27)
+
+Source: SatTrack-derived. Aggregates of the lifecycle mart `fct__satellite_lifecycle` in the app export `app__fleet_daily`: running totals of payloads by day for the fleets of `app__fleet_yearly`, by the same counting rules.
+
+| # | Column | Model / macro | Definition (SatTrack-derived) | Primitives & decision |
+|---|---|---|---|---|
+| 1 | `fleet_date` | analysis `app__fleet_daily` | The day a fleet_daily record is for, by GCAT's dates: a day on which one of the fleet's counts changed; until the next record nothing changed. E.g. 2018-02-22, when the first two Starlink payloads were launched. | **Detail:** Payloads only; a date GCAT gives only to the month or year counts on its first day. The dataset's field is `date`. |
+| 2 | `fleet_launched_total` | analysis `app__fleet_daily` | Payloads of the fleet launched up to and including the day, by GCAT launch date (satcat `LDate`). E.g. 2 for Starlink on 22 Feb 2018; 13,076 on 21 Dec 2026. | **Detail:** Payloads only; a date GCAT gives only to the month or year counts on its first day. The dataset's field is `launched_total`. |
+| 3 | `fleet_came_down_total` | analysis `app__fleet_daily` | Payloads of the fleet that came down to Earth up to and including the day (`orbit_end_kind` came_down_to_earth, by GCAT currentcat `DDate`). E.g. 1,911 Starlink payloads by 21 Dec 2026. | **Detail:** Payloads only; a date GCAT gives only to the month or year counts on its first day. The dataset's field is `came_down_total`. |
+| 4 | `fleet_in_orbit` | analysis `app__fleet_daily` | Payloads of the fleet in Earth orbit at the end of the day: launched by then and not yet come down, or in Earth orbit now (`flag_earth_orbit`); lost payloads count on no day. E.g. 11,165 Starlink payloads on 21 Dec 2026. | **Detail:** Payloads only; a date GCAT gives only to the month or year counts on its first day. The dataset's field is `in_orbit`. |
+| 5 | `fleet_working` | analysis `app__fleet_daily` | Of the fleet's payloads in Earth orbit at the end of the day, those GCAT says were still operating (psatcat `TOp` '*', or a later end of operations). E.g. 35 GPS payloads on 21 Apr 2026. | **Detail:** Payloads only; a date GCAT gives only to the month or year counts on its first day. The dataset's field is `working`. |

@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.42.0] - 2026-12-27
+
+Fleets: see how a constellation, system or operator grew day by day.
+
+### Added
+- A download of every day's figures behind the chart (CSV).
+
+### Changed
+- **Over time is now by day, as running totals**: satellites launched so far, above those in orbit, working and not. Point at or
+  tap any day to see its figures and what was launched or came down. The year-end figures are still there as a table.
+
 ## [2.41.2] - 2026-12-27
 
 ### Fixed

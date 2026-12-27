@@ -293,6 +293,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # (app/core/explore_panels.py), each optional
     fleet_doc = _dataset_doc(datasets.get("fleet_yearly"), "fleet_yearly")
     history["fleet_yearly"] = fleet_doc
+    # the Fleets pages' daily chart (D-131); optional: without it the chart is by year
+    fleet_daily_doc = _dataset_doc(datasets.get("fleet_daily"), "fleet_daily")
     history["debris_breakups"] = _dataset_doc(datasets.get("debris_breakups"), "debris_breakups")
     explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history, datasets=set(datasets))
     # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
@@ -303,12 +305,13 @@ def initialise_app_data(raw=None, source=None, origin=None):
     fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
                                     objects_doc.get("generated_at"), tle_metadata,
                                     fleet_doc, objects_df,
-                                    today=today_published, fleet_names_dataset=datasets.get("fleet_names"))
+                                    today=today_published, fleet_names_dataset=datasets.get("fleet_names"),
+                                    daily_doc=fleet_daily_doc)
     if fleet_pages is not None:
         basis = "today's operator" if fleet_pages.current else "operator at launch"
         print(f" - Fleets section: {len(fleet_pages)} fleets, {len(fleet_pages.operators)} operators by {basis}; "
               f"satellites by {'today' if fleet_pages.today else 'launch'}'s operator")
-    del history, fleet_doc
+    del history, fleet_doc, fleet_daily_doc
     # Events > Close passes (design round 19; PROVISIONAL dataset, pipeline/scripts/screen_close_passes.py): drawn only
     # when the close_passes dataset is published with passes in it; the browser reads the passes from /data/close_passes.json
     from app.core import close_passes

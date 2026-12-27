@@ -10,7 +10,7 @@
 (function () {
   "use strict";
   var state = window.sattrackPage = { copied: null, sorted: null, drawn: 0 };
-  var charts = Array.prototype.slice.call(document.querySelectorAll(".fl-chart[data-series]"));
+  var charts = Array.prototype.slice.call(document.querySelectorAll(".fl-chart[data-series], .fl-chart[data-daily]"));
   var widths = new WeakMap();   // the width each chart was last drawn at
 
   // ---- copy ---------------------------------------------------------------------------------------------------
@@ -180,7 +180,98 @@
     if (text != null) e.textContent = text;
     return e;
   }
+  // ---- by day (owner, 27 Dec 2026: "per day growth (cumulative) rather than by year") --------------------------
+  // Launched so far is a line above what is in orbit (working, and not); the gap between them came down or left orbit.
+  // d.days: the days a figure changed (days since 1 Jan 1970); between two of them nothing changed, so lines are steps.
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function dayText(day) { var t = new Date(day * 864e5); return t.getUTCDate() + " " + MONTHS[t.getUTCMonth()] + " " + t.getUTCFullYear(); }
+  function changeAt(days, day) {   // the last change on or before day
+    var lo = 0, hi = days.length - 1;
+    while (lo < hi) { var m = (lo + hi + 1) >> 1; if (days[m] <= day) lo = m; else hi = m - 1; }
+    return lo;
+  }
+  function drawDaily(box) {
+    var d = JSON.parse(box.getAttribute("data-daily"));
+    var W = box.clientWidth;
+    if (!W) return;
+    var narrow = W < 520, n = d.days.length, first = d.days[0], span = Math.max(1, d.to - first + 1);
+    var L = 44, R = narrow ? 44 : 56, T = 10, PH = narrow ? 240 : 320, H = T + PH + 24;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, height: H, role: "img", id: "fleet-chart-svg", tabindex: "0",
+      "aria-label": "Satellites launched so far, working, and in orbit but not working, day by day from " + dayText(first) + " to " + dayText(d.to) +
+        ". Use the arrow keys to step through the days a figure changed." });
+    var x = function (day) { return L + (day - first) / span * (W - L - R); };
+    var top = nice(d.launched[n - 1]), yv = function (v) { return T + PH - v / top[0] * PH; };
+    for (var k = 0; k <= top[1]; k++) {
+      var v = top[0] * k / top[1];
+      svg.appendChild(el("line", { x1: L, x2: W - R, y1: yv(v), y2: yv(v), "class": k ? "fl-grid" : "fl-axis", "stroke-dasharray": k ? "2 3" : "" }));
+      svg.appendChild(el("text", { x: L - 6, y: yv(v) + 4, "text-anchor": "end" }, short(v)));
+    }
+    function steps(at) {   // a stepped line, left to right
+      var p = "";
+      for (var i = 0; i < n; i++) {
+        var a = x(d.days[i]).toFixed(1), b = x(i + 1 < n ? d.days[i + 1] : d.to + 1).toFixed(1), y = yv(at(i)).toFixed(1);
+        p += (i ? "L" : "M") + a + "," + y + "L" + b + "," + y;
+      }
+      return p;
+    }
+    function under(at) { return steps(at) + "L" + x(d.to + 1).toFixed(1) + "," + yv(0) + "L" + x(first).toFixed(1) + "," + yv(0) + "Z"; }
+    var working = function (i) { return d.w[i]; }, orbit = function (i) { return d.w[i] + d.i[i]; };
+    // not working fills down to working only: working is cut out of it, so the two never mix colours
+    svg.appendChild(el("path", { d: under(orbit) + under(working), "fill-rule": "evenodd", "class": "fl-i" }));
+    svg.appendChild(el("path", { d: under(working), "class": "fl-w" }));
+    svg.appendChild(el("path", { d: steps(working), "class": "fl-wline" }));
+    svg.appendChild(el("path", { d: steps(function (i) { return d.launched[i]; }), "class": "fl-launched" }));
+    var yl = yv(d.launched[n - 1]), yw = yv(d.w[n - 1]);
+    svg.appendChild(el("text", { x: W - R + 4, y: yl + 4, "class": "fl-strong" }, short(d.launched[n - 1])));
+    if (yw - yl >= 15) svg.appendChild(el("text", { x: W - R + 4, y: yw + 4, "class": "fl-strong" }, short(d.w[n - 1])));
+    // the time axis: the closest spacing of round months or years whose labels fit
+    var perMonth = (W - L - R) / span * 30.44;
+    var every = [1, 3, 6, 12, 24, 60, 120, 240].filter(function (m) { return perMonth * m >= (m < 12 ? 62 : 40); })[0] || 240;
+    var t0 = new Date(first * 864e5), m0 = Math.ceil((t0.getUTCFullYear() * 12 + t0.getUTCMonth()) / every) * every;
+    for (var m = m0; ; m += every) {
+      var day = Date.UTC(Math.floor(m / 12), m % 12, 1) / 864e5;
+      if (day > d.to) break;
+      if (day < first) continue;
+      svg.appendChild(el("line", { x1: x(day), x2: x(day), y1: T + PH, y2: T + PH + 4, "class": "fl-axis" }));
+      var half = every < 12 ? 28 : 15;
+      if (x(day) - half < 0 || x(day) + half > W) continue;
+      svg.appendChild(el("text", { x: x(day), y: T + PH + 17, "text-anchor": "middle" },
+        (every < 12 ? MONTHS[m % 12] + " " : "") + Math.floor(m / 12)));
+    }
+    svg.appendChild(el("line", { "class": "x-ot-guide", x1: 0, x2: 0, y1: T, y2: T + PH, visibility: "hidden" }));
+    svg._f = { x: x, W: W, d: d, top: T, first: first };
+    box.textContent = "";
+    box.appendChild(svg);
+    hover(svg, function (e) { return Math.floor((localX(svg, e) - L) / (W - L - R) * span); }, dailyTip, span,
+      function (i, step) {   // the arrow keys go to the next or last day a figure changed
+        var at = changeAt(d.days, first + i);
+        if (step < 0 && d.days[at] < first + i) step += 1;
+        return d.days[Math.max(0, Math.min(n - 1, at + step))] - first;
+      });
+    state.drawn += 1;
+  }
+  function dailyTip(svg, i) {
+    var f = svg._f, d = f.d, day = f.first + i, at = changeAt(d.days, day), c = card();
+    var up = d.launched[at] - (at ? d.launched[at - 1] : 0), down = d.down[at] - (at ? d.down[at - 1] : 0);
+    c.textContent = "";
+    var head = document.createElement("b"); head.textContent = dayText(day); c.appendChild(head);
+    c.appendChild(row("Launched so far", fmt(d.launched[at]), "fl-sw-launched"));
+    c.appendChild(row("Working", fmt(d.w[at]), "fl-sw-w"));
+    c.appendChild(row("In orbit, not working", fmt(d.i[at]), "fl-sw-i"));
+    c.appendChild(row("Came down so far", fmt(d.down[at])));
+    if (d.days[at] === day && up) c.appendChild(row("Launched that day", "+" + fmt(up)));
+    if (d.days[at] === day && down) c.appendChild(row("Came down that day", fmt(down)));
+    c.appendChild(row("In orbit", fmt(d.w[at] + d.i[at]), null, true));
+    c.hidden = false;
+    var g = svg.querySelector(".x-ot-guide"), gx = f.x(day + 0.5);
+    g.setAttribute("x1", gx); g.setAttribute("x2", gx); g.setAttribute("visibility", "visible");
+    var r = svg.getBoundingClientRect();
+    place(r.left + gx * r.width / f.W, r.top + f.top);
+    state.tip = { chart: svg.id, day: day, lines: lines(c) };
+  }
+  // ---- by year (while fleet_daily is not published) ----------------------------------------------------------------
   function draw(box) {
+    if (box.hasAttribute("data-daily")) { drawDaily(box); return; }
     var d = JSON.parse(box.getAttribute("data-series"));
     var W = box.clientWidth;
     if (!W) return;   // a hidden pane: drawn when its tab opens
@@ -321,7 +412,7 @@
     return (e.clientX - r.left) * (svg.viewBox.baseVal.width || r.width) / r.width;
   }
   var current = null;   // the mark whose card is showing: {svg, i}
-  function hover(svg, indexAt, showAt, count) {
+  function hover(svg, indexAt, showAt, count, stepFrom) {
     function at(i) {
       i = Math.max(0, Math.min(count - 1, i));
       current = { svg: svg, i: i };
@@ -337,7 +428,8 @@
       if (e.key === "Escape") { hideTip(); return; }
       if (step == null) return;
       e.preventDefault();
-      at((current && current.svg === svg ? current.i : count - 1) + step);
+      var from = current && current.svg === svg ? current.i : count - 1;
+      at(stepFrom ? stepFrom(from, step) : from + step);
     });
   }
   document.addEventListener("click", function () { if (current) hideTip(); });   // a tap elsewhere
