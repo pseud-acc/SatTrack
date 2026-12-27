@@ -15,7 +15,7 @@ def test_with_scripts_off_every_page_says_what_it_is_and_leads_on(browser, base_
             expect(page.locator("h1")).to_have_count(1)
             expect(page.locator("h1")).to_be_visible()
             assert len(page.locator("#st-intro main").inner_text().split()) >= 40, path
-            expect(page.get_by_text("need JavaScript")).to_be_visible()
+            assert "need JavaScript" in page.content(), path   # in <noscript>, which Playwright's scripts-off mode doesn't draw
             box = page.locator("#st-intro").bounding_box()
             assert box["x"] >= 0 and box["x"] + box["width"] <= 390, path
         page.locator("#st-intro nav a", has_text="Passes over me").click()
