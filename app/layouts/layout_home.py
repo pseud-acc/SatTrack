@@ -105,7 +105,7 @@ def hero(data, found):
 CREDITS = ("Orbits: USSPACECOM via Space-Track.org. Satellite details and re-entry history: GCAT (J. McDowell, "
            "planet4589.org), CC BY 4.0. Constellation groups: CelesTrak (Dr T.S. Kelso). "
            "Upcoming launches: Launch Library 2 (The Space Devs). Radio signals: SatNOGS DB, CC BY-SA 4.0. Earth picture: "
-           "Natural Earth; city lights: NASA Earth Observatory. Free and open source (AGPL-3.0). ")
+           "Natural Earth; city lights: NASA Earth Observatory; stars: NASA/Goddard Scientific Visualization Studio, Deep Star Maps 2020. Free and open source (AGPL-3.0). ")
 
 
 def credits():

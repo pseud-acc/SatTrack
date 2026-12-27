@@ -6,13 +6,15 @@
 // path is drawn from the same two vectors as its dot (home_worker.js states()), so a dot is always on its line
 // (tests/e2e/test_home.py measures it).
 const RAD = Math.PI / 180, EYE = 9, K = Math.sqrt(EYE * EYE - 1), TURN = 7.2921159e-5;
+const axesAt = (lat, lon) => { const a = lat * RAD, o = lon * RAD;
+  return { c: place(lat, lon), r: [-Math.sin(o), Math.cos(o), 0], u: [-Math.sin(a) * Math.cos(o), -Math.sin(a) * Math.sin(o), Math.cos(a)] }; };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const place = (lat, lon, r = 1) => { const a = lat * RAD, o = lon * RAD;
   return [r * Math.cos(a) * Math.cos(o), r * Math.cos(a) * Math.sin(o), r * Math.sin(a)]; };
 
-const DOT_VS = `attribute vec3 p,q;attribute float w;attribute vec4 m;uniform vec3 r,u,c,hot;uniform vec2 ctr,sz;
+const DOT_VS = `attribute vec3 p,q;attribute vec2 w;attribute vec4 m;uniform vec3 r,u,c,hot;uniform vec2 ctr,sz;
 uniform float R,g,t,dp,fade,year,mode,small;varying vec4 col;
-void main(){float a=w*t;vec3 e=p*cos(a)+q*sin(a);vec3 P=vec3(e.x*cos(g)+e.y*sin(g),-e.x*sin(g)+e.y*cos(g),e.z);
+void main(){float a=w.x*t;vec3 e=(p*cos(a)+q*sin(a))*(1.+w.y*t);vec3 P=vec3(e.x*cos(g)+e.y*sin(g),-e.x*sin(g)+e.y*cos(g),e.z);
 vec3 s=vec3(dot(P,r),dot(P,u),dot(P,c)),E=vec3(0,0,${EYE}.),D=s-E;float k=clamp(-dot(E,D)/dot(D,D),0.,1.);
 bool hid=!(dot(p,p)>0.)||(k<1.&&length(E+k*D)<.998)||s.z>${EYE}.-.2;
 vec3 grey=vec3(.62,.68,.77),blue=vec3(.41,.77,.97),kc=m.x>.5?blue:grey;float A=m.x>.5?.85:.42,S=(m.x>.5?1.7:1.35)*small;
@@ -24,10 +26,19 @@ gl_Position=hid?vec4(9,9,9,1):vec4(o.x/sz.x*2.-1.,1.-o.y/sz.y*2.,0,1);}`;
 const DOT_FS = `precision mediump float;varying vec4 col;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;
 gl_FragColor=vec4(col.rgb*col.a,col.a)*smoothstep(.5,.3,d);}`;
 const EARTH_VS = `attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
-const EARTH_FS = `precision highp float;uniform vec3 r,u,c,sun;uniform vec2 ctr,sz;uniform float R,dp,lit;uniform sampler2D day,night;
+const EARTH_FS = `precision highp float;uniform vec3 r,u,c,sun;uniform vec2 ctr,sz;uniform float R,dp,lit,F,g,stars,moonIn;uniform sampler2D day,night,face;
+uniform samplerCube sky;uniform vec3 moon;
+// What lies behind the Earth along the direction d (Earth-fixed): the stars, the Moon at three times its size with the
+// Sun's light on it, and the Sun
+vec3 behind(vec3 d){vec3 i=vec3(d.x*cos(g)-d.y*sin(g),d.x*sin(g)+d.y*cos(g),d.z);vec3 k=stars>.5?textureCube(sky,i).rgb:vec3(.02,.027,.05);
+float z=dot(d,moon);if(z>.99){vec3 e=normalize(cross(vec3(0,0,1),moon)),n=cross(moon,e);vec2 o=vec2(-dot(d,e),dot(d,n))/.01361;float q=dot(o,o);
+if(q<1.){vec3 N=-e*o.x+n*o.y-moon*sqrt(1.-q);vec3 t=moonIn>.5?texture2D(face,vec2(.5+asin(o.x/max(sqrt(1.-o.y*o.y),.001))/6.2831853,.5-asin(o.y)/3.14159265)).rgb:vec3(.6);
+k=mix(k,t*(.22+1.1*max(0.,dot(N,sun))),smoothstep(1.,.9,q));}}
+float a=acos(clamp(dot(d,sun),-1.,1.))*57.29578;
+return k+vec3(1.,.96,.86)*(smoothstep(.75,.45,a)+.75*exp(-a*1.1)+.16*exp(-a*.22));}
 void main(){vec2 s=(vec2(gl_FragCoord.x,sz.y*dp-gl_FragCoord.y)/dp-ctr)/R;s.y=-s.y;vec3 D=vec3(s/${K},-1.),E=vec3(0,0,${EYE}.);
 float A=dot(D,D),B=dot(E,D),Q=B*B-A*(${EYE * EYE - 1}.),b=length(E-B/A*D);
-if(Q<0.){gl_FragColor=vec4(.25,.55,.95,1.)*exp(-(b-1.)*26.)*.55;return;}
+if(Q<0.){vec2 v=s*R/F;gl_FragColor=vec4(behind(normalize(r*v.x+u*v.y-c))+vec3(.25,.55,.95)*exp(-(b-1.)*26.)*.55,1.);return;}
 vec3 h=E+D*(-B-sqrt(Q))/A,e=h.x*r+h.y*u+h.z*c;vec2 t=vec2(atan(e.y,e.x)/6.2831853+.5,.5-asin(clamp(e.z,-1.,1.))/3.14159265);
 vec3 q=pow(texture2D(day,t).rgb,vec3(1.1));float l=smoothstep(-.15,.35,dot(e,sun));q*=mix(.3,.78,l);
 q+=texture2D(night,t).rgb*vec3(1.,.82,.55)*(1.-l)*.38*lit;
@@ -55,9 +66,26 @@ function sunAt(ms, gmst) {
   return [x * c + y * s, -x * s + y * c, Math.sin(e) * Math.sin(L)];
 }
 
+// The Moon's direction, Earth-fixed (Astronomical Almanac's low-precision formula, good to 0.3 degrees)
+function moonAt(ms, gmst) {
+  const T = (ms / 864e5 - 10957.5) / 36525, s = (a, b) => Math.sin((a + b * T) * RAD);
+  const L = (218.32 + 481267.881 * T + 6.29 * s(135, 477198.87) - 1.27 * s(259.3, -413335.36) + 0.66 * s(235.7, 890534.22)
+    + 0.21 * s(269.9, 954397.74) - 0.19 * s(357.5, 35999.05) - 0.11 * s(186.5, 966404.03)) * RAD;
+  const B = (5.13 * s(93.3, 483202.02) + 0.28 * s(228.2, 960400.89) - 0.28 * s(318.3, 6003.15) - 0.17 * s(217.6, -407332.21)) * RAD, e = 23.439 * RAD;
+  const x = Math.cos(B) * Math.cos(L), k = Math.cos(B) * Math.sin(L), z = Math.sin(B), y = Math.cos(e) * k - Math.sin(e) * z;
+  const c = Math.cos(gmst), n = Math.sin(gmst);
+  return [x * c + y * n, -x * n + y * c, Math.sin(e) * k + Math.cos(e) * z];
+}
+
+// The opening (owner, 17 and 18 Dec 2026): from a little further out, on a view with the Sun, and the Moon when both fit,
+// against the Milky Way, then at once one slow move round to a sunlit land view, passing a view with the Moon on the way
+// when it did not fit the first one.
+const OPEN = { seconds: 10, passing: 14, zoom: 0.62, wide: 80 }, WIDE = 60;   // wide: degrees of sky across the frame's wider side
+const LAND_VIEWS = [{ lon: 15, lat: 20 }, { lon: 100, lat: 25 }, { lon: -80, lat: 10 }];
+
 export class StoryGlobe {
   // canvas: the globe; over: lines and labels; frame(): {x, y, r} in px, where the Earth sits and its radius
-  constructor(canvas, over, { earth, lights, frame, font }) {
+  constructor(canvas, over, { earth, lights, sky, frame, font }) {
     this.canvas = canvas; this.over = over; this.frame = frame; this.font = font;
     const gl = this.gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "low-power" });
     if (!gl) throw new Error("no WebGL");
@@ -66,7 +94,8 @@ export class StoryGlobe {
     this.scene = { mode: 0 }; this.since = performance.now(); this.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.data = null; this.frames = 0; this.live = true; this.seen = true; this.last = 0;
     this.build();
-    this.pictures = Promise.all([this.picture(earth, "day"), this.picture(lights, "night").catch(() => null)]);
+    this.pictures = Promise.all([this.picture(earth, "day"), this.picture(lights, "night").catch(() => null),
+      this.stars(sky).catch(() => null), this.picture(`${sky}moon.jpg`, "moon").catch(() => null)]);
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => { this.build(); this.upload(); });
     this.watch = new IntersectionObserver((es) => { this.seen = es[es.length - 1].isIntersecting; this.wake(); });
@@ -83,6 +112,7 @@ export class StoryGlobe {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     this.stateBuf = gl.createBuffer(); this.markBuf = gl.createBuffer(); this.tex = {};
     for (const [name, img] of Object.entries(this.images || {})) this.texture(name, img);
+    if (this.faces) this.cube();
   }
 
   async picture(url, name) {
@@ -90,6 +120,23 @@ export class StoryGlobe {
     img.src = url; await img.decode();
     (this.images = this.images || {})[name] = img;
     this.texture(name, img);
+  }
+
+  // The Milky Way and the stars (NASA's Deep Star Maps 2020 as the six faces of a cube, vendor/sky_faces.py)
+  async stars(base) {
+    const folder = Math.min(innerWidth, screen.width || innerWidth) < 768 ? "nasa-1k" : "nasa-2k";
+    this.faces = await Promise.all(["px", "mx", "py", "my", "pz", "mz"].map(async (f) => { const i = new Image(); i.src = `${base}${folder}/${f}.jpg`; await i.decode(); return i; }));
+    this.cube();
+  }
+
+  cube() {
+    const gl = this.gl;
+    this.sky = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.sky);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);   // the faces are stored top row up (vendor/sky_faces.py), as Cesium takes them
+    this.faces.forEach((img, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img));
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, w, gl.CLAMP_TO_EDGE);
   }
 
   texture(name, img) {
@@ -125,27 +172,76 @@ export class StoryGlobe {
   // scene: {mode: 0 all · 1 dimmed · 2 picked out by `flag` · 3 year by year, hot: "#rrggbb", view: {lat, lon, zoom} or a
   // function giving it, spin, draw(pen)}
   show(scene) {
-    this.scene = scene; this.since = performance.now(); this.spin = !!scene.spin; this.marks();
+    this.path = null; this.scene = scene; this.since = performance.now(); this.spin = !!scene.spin; this.marks();
     const v = (typeof scene.view === "function" ? scene.view(this) : scene.view) || {};
     this.to = { lat: v.lat ?? 22, lon: v.lon, zoom: v.zoom || 1 };
     this.wake();
+  }
+
+  // Where a direction in the sky (Earth-fixed) falls on screen seen from over (lat, lon), or null when behind the camera
+  skyAt(v, lat, lon, wide = WIDE) {
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight, f = this.frame(W, H), A = axesAt(lat, lon), d = -dot(v, A.c);
+    const F = Math.max(W, H) / 2 / Math.tan(wide / 2 * RAD);
+    return d > 0.05 ? [f.x + F * dot(v, A.r) / d, f.y - F * dot(v, A.u) / d] : null;
+  }
+
+  // The opening's views, looked for on a grid: the Sun (or Moon) in the clear part of the frame, off the Earth
+  open() {
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight, f = this.frame(W, H), now = Date.now(), s = sunAt(now, this.gmst), m = moonAt(now, this.gmst);
+    const clear = f.clear || [0, 0, W, H], pad = Math.min(46, H * 0.12), R = f.r * OPEN.zoom;
+    const good = (v, lat, lon, wide, r) => { const q = this.skyAt(v, lat, lon, wide); if (!q) return 0;
+      const off = Math.hypot(q[0] - f.x, q[1] - f.y) - r, edge = Math.min(q[0] - clear[0], clear[2] - q[0], q[1] - clear[1], clear[3] - q[1]);
+      return off > pad * 0.7 && edge > pad * 0.6 ? Math.min(off, edge, 90) : 0; };
+    let both = null, sun = null, moon = null; const suns = [];
+    for (let lat = -50; lat <= 50; lat += 2.5) for (let lon = -180; lon < 180; lon += 2.5) {
+      const a = good(s, lat, lon, OPEN.wide, R), b = good(m, lat, lon, OPEN.wide, R), c = good(m, lat, lon, 70, f.r * 0.8), calm = Math.abs(lat) * 0.3;
+      if (a && b && (!both || a + b - calm > both.is)) both = { lat, lon, is: a + b - calm };
+      if (a) suns.push({ lat, lon, is: a - calm });
+      if (c && (!moon || c - calm > moon.is)) moon = { lat, lon, is: c - calm };
+    }
+    const noon = Math.atan2(s[1], s[0]) / RAD, gap = (a, b) => Math.abs((((a - b + 540) % 360) + 360) % 360 - 180);
+    const land = LAND_VIEWS.reduce((x, v) => (gap(v.lon, noon) < gap(x.lon, noon) ? v : x));
+    // of the views with the Sun, one where the move carries it across the frame, not straight out of it
+    const next = moon || land, side = (v) => Math.sign(this.skyAt(s, v.lat, v.lon, OPEN.wide)[0] - f.x) * Math.sign((((next.lon - v.lon + 540) % 360) + 360) % 360 - 180);
+    for (const v of suns) { v.is -= side(v) > 0 ? 60 : 0; if (!sun || v.is > sun.is) sun = v; }
+    const views = [both || sun, both ? null : moon, land].filter(Boolean);
+    this.opening = { sun: !!(both || sun), moon: !!(both || moon) };
+    if (views.length < 2) return;
+    let lon = views[0].lon;
+    this.path = { from: performance.now(), views: views.map((v) => { lon += (((v.lon - lon + 540) % 360) + 360) % 360 - 180; return { lat: v.lat, lon }; }) };
+    Object.assign(this.cam, this.path.views[0], { zoom: OPEN.zoom });
+    this.wake();
+  }
+
+  travel(now) {
+    const P = this.path, n = P.views.length, u = this.still ? 0 : Math.min(1, (now - P.from) / 1000 / (n > 2 ? OPEN.passing : OPEN.seconds)), k = 0.5 - 0.5 * Math.cos(Math.PI * u);
+    // a smooth curve through the views (Catmull-Rom), so it never stops or turns sharply at the one in the middle
+    // and slows to a quarter of its speed there, so the Moon can be seen; it sets off at once and ends gently
+    const at = u * (n - 1), i = Math.min(n - 2, Math.floor(at)), q = at - i, end = i === n - 2 ? 0 : 0.25;
+    const t = (q * q * q - 2 * q * q + q) * (i ? 0.25 : 0.05) + 3 * q * q - 2 * q * q * q + (q * q * q - q * q) * end, V = (j) => P.views[Math.max(0, Math.min(n - 1, j))];
+    for (const c of ["lat", "lon"]) { const [a, b, d, e] = [V(i - 1)[c], V(i)[c], V(i + 1)[c], V(i + 2)[c]];
+      this.cam[c] = 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t); }
+    this.cam.zoom = OPEN.zoom + (1 - OPEN.zoom) * k; this.wide = OPEN.wide + (WIDE - OPEN.wide) * k;
+    if (u >= 1) { this.path = null; this.turnFrom = now; this.to = { lat: this.cam.lat, lon: undefined, zoom: 1 }; }
+  }
+
+  // Where the Sun and the Moon are on screen now, or null (for the browser checks)
+  get lights() {
+    const t = Date.now(), at = (v) => this.skyAt(v, this.cam.lat, this.cam.lon, this.wide);
+    return { sun: at(sunAt(t, this.gmst)), moon: at(moonAt(t, this.gmst)), earth: [...this.ctr, this.R] };
   }
 
   get seconds() { return this.data ? (Date.now() - this.data.when) / 1000 : 0; }
   get gmst() { return (this.data ? this.data.gmst : 0) + this.seconds * TURN; }
   // the satellite in row i, Earth-fixed, `ahead` radians along its path from where it is now
   at(i, ahead = 0) {
-    const s = this.data.states, o = 7 * i, a = s[o + 6] * this.seconds + ahead, c = Math.cos(a), n = Math.sin(a), g = this.gmst;
-    const x = s[o] * c + s[o + 3] * n, y = s[o + 1] * c + s[o + 4] * n, z = s[o + 2] * c + s[o + 5] * n;
+    const s = this.data.states, o = 8 * i, a = s[o + 6] * this.seconds + ahead, far = 1 + s[o + 7] * this.seconds, c = Math.cos(a), n = Math.sin(a), g = this.gmst;
+    const x = (s[o] * c + s[o + 3] * n) * far, y = (s[o + 1] * c + s[o + 4] * n) * far, z = (s[o + 2] * c + s[o + 5] * n) * far;
     return [x * Math.cos(g) + y * Math.sin(g), -x * Math.sin(g) + y * Math.cos(g), z];
   }
   under(i) { const p = this.at(i), r = Math.hypot(...p); return { lat: Math.asin(p[2] / r) / RAD, lon: Math.atan2(p[1], p[0]) / RAD }; }
 
-  axes() {
-    const a = this.cam.lat * RAD, o = this.cam.lon * RAD;
-    return { c: place(this.cam.lat, this.cam.lon), r: [-Math.sin(o), Math.cos(o), 0],
-             u: [-Math.sin(a) * Math.cos(o), -Math.sin(a) * Math.sin(o), Math.cos(a)] };
-  }
+  axes() { return axesAt(this.cam.lat, this.cam.lon); }
 
   // Earth-fixed point -> [x, y, in view]
   project(P) {
@@ -171,12 +267,14 @@ export class StoryGlobe {
     const w = Math.round(W * dp), h = Math.round(H * dp);
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = this.over.width = w; this.canvas.height = this.over.height = h; }
     const ease = this.still ? 1 : 1 - Math.exp(-dt * 3.2), cam = this.cam, to = this.to;
-    if (!this.held) {
+    if (this.path && this.held) this.path = null;
+    if (this.path) this.travel(now);
+    else if (!this.held) {
       if (to.lat !== undefined) cam.lat += (to.lat - cam.lat) * ease;
       if (to.lon !== undefined) cam.lon += (((to.lon - cam.lon + 540) % 360 + 360) % 360 - 180) * ease;
-      if (this.spin && !this.still) cam.lon += dt * 3;
+      if (this.spin && !this.still) cam.lon += dt * 3 * Math.min(1, (now - (this.turnFrom || 0)) / 2500);
     }
-    cam.zoom += (to.zoom - cam.zoom) * ease;
+    if (!this.path) { cam.zoom += (to.zoom - cam.zoom) * ease; this.wide = (this.wide || WIDE) + (WIDE - (this.wide || WIDE)) * ease; }
     const f = this.frame(W, H);
     this.ctr = [f.x, f.y]; this.R = f.r * (cam.zoom > 1 ? 1 + (cam.zoom - 1) * f.grow : cam.zoom); this.ax = this.axes();
     const age = (now - this.since) / 1000, fade = this.still ? 1 : Math.min(1, age / 1.2), S = this.scene;
@@ -191,7 +289,11 @@ export class StoryGlobe {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex.day); gl.uniform1i(p.u("day"), 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex.night || this.tex.day); gl.uniform1i(p.u("night"), 1);
       gl.uniform1f(p.u("lit"), this.tex.night ? 1 : 0); gl.activeTexture(gl.TEXTURE0);
-      gl.uniform3fv(p.u("sun"), sunAt(Date.now(), this.data ? this.gmst : 0));
+      const g = this.data ? this.gmst : 0;
+      gl.uniform3fv(p.u("sun"), sunAt(Date.now(), g)); gl.uniform3fv(p.u("moon"), moonAt(Date.now(), g)); gl.uniform1f(p.u("g"), g);
+      gl.uniform1f(p.u("F"), Math.max(W, H) / 2 / Math.tan(this.wide / 2 * RAD));
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.tex.moon || this.tex.day); gl.uniform1i(p.u("face"), 2); gl.uniform1f(p.u("moonIn"), this.tex.moon ? 1 : 0);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.sky || null); gl.uniform1i(p.u("sky"), 3); gl.uniform1f(p.u("stars"), this.sky ? 1 : 0); gl.activeTexture(gl.TEXTURE0);
       const a = gl.getAttribLocation(p, "a");
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(a);
@@ -202,7 +304,7 @@ export class StoryGlobe {
       gl.uniform1f(p.u("mode"), S.mode || 0); gl.uniform1f(p.u("year"), this.year); gl.uniform1f(p.u("small"), f.small || 1);
       gl.uniform3f(p.u("hot"), ...[1, 3, 5].map((i) => parseInt(hot.slice(i, i + 2), 16) / 255));
       const set = (name, n, stride, off) => { const a = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, n, gl.FLOAT, false, stride, off); return a; };
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBuf); const on = [set("p", 3, 28, 0), set("q", 3, 28, 12), set("w", 1, 28, 24)];
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBuf); const on = [set("p", 3, 32, 0), set("q", 3, 32, 12), set("w", 2, 32, 24)];
       gl.bindBuffer(gl.ARRAY_BUFFER, this.markBuf); on.push(set("m", 4, 16, 0));
       gl.drawArrays(gl.POINTS, 0, this.data.count); on.forEach((a) => gl.disableVertexAttribArray(a));
     }

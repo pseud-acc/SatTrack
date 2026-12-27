@@ -125,20 +125,26 @@ export function mount(root, config, body) {
     const msg = one(".st-gs-msg"); if (msg) msg.hidden = false;
   }
   try {
-    globe = new StoryGlobe(one(".st-gs-globe"), one(".st-gs-over"), { earth: config.earth, lights: config.lights, font: getComputedStyle(root).fontFamily,
-      frame: (W, H) => (wide.matches ? { x: W * 0.71, y: (H - one(".st-gs-row").offsetHeight - 16) * 0.5, r: Math.min(W * 0.2, H * 0.345), grow: 1 }
+    globe = new StoryGlobe(one(".st-gs-globe"), one(".st-gs-over"), { earth: config.earth, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily,
+      frame: (W, H) => (wide.matches ? { x: W * 0.71, y: (H - one(".st-gs-row").offsetHeight - 16) * 0.5, r: Math.min(W * 0.2, H * 0.345), grow: 1, clear: [W * 0.53, 10, W, H - one(".st-gs-row").offsetHeight - 16] }
         : { x: W / 2, y: H * 0.5, r: Math.min(W * 0.36, H * 0.41), grow: 0.36, small: 0.9 }) });
     status.globe = globe;
   } catch (e) { off(e); onScroll(); return; }
   onScroll();
-  globe.pictures.then(() => root.classList.add("is-drawn")).catch(off);
+  // shown all at once (owner, 20 Dec 2026): the Earth, the sky, the Sun and Moon and every dot; then the opening move
+  let first = null; const dots = new Promise((r) => { first = r; });
+  Promise.all([globe.pictures, dots]).then(() => {
+    if (gone) return;
+    if (keys[current] === "now" && !globe.held) globe.open();
+    root.classList.add("is-drawn"); status.drawn = true;
+  }).catch(off);
 
   worker = new Worker(config.worker, { type: "module" });
   worker.onmessage = ({ data: m }) => {
     if (gone) return;
     if (m.type === "error") { off(m.error); return; }
     if (m.type !== "ready" && m.type !== "states") return;
-    globe.set(m); if (m.type === "ready") { draw(); status.ready = true; }
+    globe.set(m); if (m.type === "ready") { draw(); status.ready = true; first(); }
   };
   worker.onerror = (e) => off(e.message || "worker");
   worker.postMessage({ type: "init", satellite: new URL(config.satellite, location.href).href, data: new URL(config.data, location.href).href, later: !!body, when: Date.now() });

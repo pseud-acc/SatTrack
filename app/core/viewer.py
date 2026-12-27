@@ -132,7 +132,7 @@ def home_globe_config(manifest):
 
     return {"module": own("home_stories.js"), "worker": own("home_worker.js"),
             "satellite": f"{VENDOR_URL}{dest['satellite.js']}/", "data": home_globe_data_url(),
-            "earth": "/static/home/earth.jpg", "lights": HOME_LIGHTS}
+            "earth": "/static/home/earth.jpg", "lights": HOME_LIGHTS, "sky": "/static/sky/"}
 
 
 HOME_PATH = "/"

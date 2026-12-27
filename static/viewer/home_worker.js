@@ -11,7 +11,7 @@
 //      {type: "compute", when}
 // out: {type: "up"}                                                 the worker has started
 //      {type: "ready", count, ids, failed, flags, years, when, states, gmst}
-//      {type: "states", when, states: Float32Array, gmst}           seven numbers a satellite (states() below)
+//      {type: "states", when, states: Float32Array, gmst}           eight numbers a satellite (states() below)
 //      {type: "error", error}
 
 let sat = null, satrecs = null, gotBody = null;
@@ -31,12 +31,12 @@ function satrecFor(c, i) {
 }
 
 // Each satellite's place on its orbit at `ms`, as two vectors in Earth radii, inertial (TEME): p, where it is, and q, at
-// right angles to p in the plane of the orbit, the way it is going, as long as p; and w, how fast the angle grows
-// (radians a second). The page places it at p cos(wt) + q sin(wt) for the seconds since, and draws its path from the
+// right angles to p in the plane of the orbit, the way it is going, as long as p; w, how fast the angle grows
+// (radians a second), and k, how fast its distance grows (a share a second: orbits are not quite circles). The page places it at (p cos(wt) + q sin(wt))(1 + kt) for the seconds since, and draws its path from the
 // same two vectors, so a dot is always on its line. Exact at `ms` (SGP4); refreshed every 20 seconds (home_stories.js).
 const RE = 6378.137;
 function states(ms) {
-  const date = new Date(ms), n = satrecs.length, out = new Float32Array(7 * n).fill(NaN);
+  const date = new Date(ms), n = satrecs.length, out = new Float32Array(8 * n).fill(NaN);
   for (let i = 0; i < n; i++) {
     if (!satrecs[i]) continue;
     let pv = null;
@@ -45,7 +45,7 @@ function states(ms) {
     if (!p || !v || !Number.isFinite(p.x + p.y + p.z + v.x + v.y + v.z)) continue;
     const r2 = p.x * p.x + p.y * p.y + p.z * p.z, r = Math.sqrt(r2), k = (p.x * v.x + p.y * v.y + p.z * v.z) / r2;
     const x = v.x - k * p.x, y = v.y - k * p.y, z = v.z - k * p.z, across = Math.hypot(x, y, z), s = r / across / RE;
-    out.set([p.x / RE, p.y / RE, p.z / RE, x * s, y * s, z * s, across / r], 7 * i);
+    out.set([p.x / RE, p.y / RE, p.z / RE, x * s, y * s, z * s, across / r, k], 8 * i);
   }
   return out;
 }

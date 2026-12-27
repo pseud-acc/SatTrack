@@ -113,3 +113,10 @@
 @media (min-width: 1200px) {
   body:has(#home-globe) .st-topbar .navbar-brand::after { content: "Free and open source"; margin-left: 14px; color: var(--st-muted); font-size: 13px; font-weight: 400; }
 }
+
+/* the words stay readable over the Milky Way: the sky dims softly behind them, with no edge */
+@media (min-width: 768px) {
+  .st-gs-sky::after { content: ""; position: absolute; inset: 0; pointer-events: none; background:
+    linear-gradient(90deg, color-mix(in srgb, var(--st-story-sky) 78%, transparent), color-mix(in srgb, var(--st-story-sky) 60%, transparent) 36%, transparent 56%),
+    linear-gradient(0deg, color-mix(in srgb, var(--st-story-sky) 88%, transparent) 90px, transparent 210px); }
+}
