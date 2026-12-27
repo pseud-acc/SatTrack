@@ -50,7 +50,8 @@ CONTROLS = {
     r"fleet-show-table": "test_show_as_table_opens_the_charts_figures",
     r"fleet-all-data": "test_show_as_table_opens_the_charts_figures",
     r"fleet-cite-info": "test_the_copy_buttons_copy_the_figure_citation_and_link",
-    r"fleet-csv": "test_download_csv_saves_the_yearly_series",
+    r"fleet-daily-csv": "test_the_csvs_save_the_days_and_the_year_ends",
+    r"fleet-csv": "test_the_csvs_save_the_days_and_the_year_ends",
     r"fleet-cite-working|fleet-copy-cite|fleet-copy-link": "test_the_copy_buttons_copy_the_figure_citation_and_link",
     r"fleet-crumb-.+": "test_the_tabs_show_one_pane_and_follow_the_address",
     r"fleet-src-all|fleet-src-info": "test_the_tabs_show_one_pane_and_follow_the_address",   # credits behind ⓘ (D1)
