@@ -3107,3 +3107,11 @@ Cesium here (heavy for dots, lines and labels).
 **Decision.** The next 30 days' launches one at a time over the front page's globe, then the later ones month by month beside a
 globe of their own, those without a month last. The globes never turn from scrolling. A launch's path is estimated by rule from the
 past year's launches from its site and says so; when there is none the page says why.
+
+## D-132 Every page says what it is before any script runs
+**Status:** Proposed, 2026-12-27 (the owner chose "page titles and descriptions" on 27 Dec; the words await their look).
+**Component:** every Dash page's first HTML. Record: [D-132](decisions/D-132-words-before-scripts.md).
+
+**Decision.** The server writes each Dash page's title, description, canonical address, preview tags and a short plain text into
+the shell it already sends. The text is what everyone sees while the page loads, then it goes. Unknown addresses answer 404.
+D-062's reasons against drawing a page twice still hold for whole pages; this is a few sentences beside Dash's element, not in it.

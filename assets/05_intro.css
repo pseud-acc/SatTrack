@@ -1,0 +1,16 @@
+/* The page's first words (app/core/page_intro.py, D-132), shown over Dash's empty page until the page is drawn. Out of
+   the flow, so taking them away moves nothing. Set where the page's own heading will be. */
+.st-intro { position: absolute; z-index: 1; top: var(--st-bar-h); left: 0; right: 0; min-height: calc(100vh - var(--st-bar-h)); background: var(--st-bg); }
+.st-intro main { display: grid; gap: var(--st-4); }
+.st-intro main p { margin: 0; max-width: 60ch; color: var(--st-muted); line-height: 1.5; }
+.st-intro nav ul { display: flex; flex-wrap: wrap; gap: 0 var(--st-6); margin: 0; padding: 0; list-style: none; }
+.st-intro nav a { display: inline-block; padding: var(--st-3) 0; color: var(--st-accent-hi); text-decoration: none; }
+.st-intro nav a:hover { text-decoration: underline; }
+.st-intro ~ #react-entry-point ._dash-loading { display: none; }
+/* The footer waits for the page above it, so it never shows at the top first and then jumps down */
+#page-content:empty ~ #app-footer, #page-content:has(> .st-x-host > .st-x-wait) ~ #app-footer, #page-content:has(> .st-passes > .st-passes-wait[role="status"]) ~ #app-footer { visibility: hidden; }
+/* The front page's heading sits where the page itself sets it (assets/08_home_stories.css), so it doesn't jump */
+@media (min-width: 768px) {
+  .st-intro-front .st-home { max-width: none; margin: 0; padding: clamp(20px, 6vh, 64px) 20px var(--st-8) max(20px, calc((100% - 1240px) / 2)); }
+  .st-intro-front h1 { max-width: min(470px, 44vw); font-size: 44px; line-height: 1.1; letter-spacing: -.02em; font-weight: 600; text-wrap: balance; }
+}

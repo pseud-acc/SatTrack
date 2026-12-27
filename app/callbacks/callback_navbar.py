@@ -14,7 +14,10 @@ Todo:
 """
 
 ## Packages
-from dash.dependencies import Input, Output
+import json
+
+from dash import html
+from dash.dependencies import Input, Output, State
 
 
 # The Events pages (D-108, owner 19 Dec 2026: "Move to /events/, redirect old"). They began as Explore views, so they
@@ -109,6 +112,32 @@ def section_for(pathname):
     return None if page in ("faq", "about") else page
 
 
+def page_title():
+    """The page's title for screen readers, which don't notice a page change made without a reload, and where the titles
+    of every page travel to the browser (D-132)."""
+    from app.core.page_intro import titles
+    from app.core.state import get_app_data
+    return html.Div(id="page-title", className="visually-hidden", role="status",
+                    **{"data-titles": json.dumps(titles(get_app_data()["data"]), ensure_ascii=False)})
+
+
+# The server names the tab on a full load. Moving on inside the app, this does; the page opened first keeps the server's
+# title, which for one object holds its name. Nothing is said for the first page: a screen reader has just read it.
+SET_TITLE = """
+function (path, titles) {
+    const at = (path || "/").replace(/\\/+$/, "") || "/";
+    const nc = window.dash_clientside.no_update;
+    if (window.stTitleAt === undefined || window.stTitleAt === at) { window.stTitleAt = at; return nc; }
+    window.stTitleAt = at;
+    const all = JSON.parse(titles || "{}");
+    const title = all[at] || all[at.replace(/\\/[^/]*$/, "")];
+    if (!title) { return nc; }
+    document.title = title;
+    return title;
+}
+"""
+
+
 def register(app):
     """The navbar's callback: the label of the page shown is lit (its page's section, section_for). The bar has no
     menu button any more (D-121: five labels and the Tools menu, tabs on phones)."""
@@ -130,3 +159,6 @@ def register(app):
         section = section_for(pathname)
         return (section == "home", section == "tracker", section == "events", section == "history", section == "data",
                 "nav-link st-nav-tools" + (" active" if section == "tools" else ""))
+
+    app.clientside_callback(SET_TITLE, Output("page-title", "children"), Input("url", "pathname"),
+                            State("page-title", "data-titles"))

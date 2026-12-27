@@ -52,13 +52,19 @@ def test_head_is_redirected_with_301_and_post_with_308(client, old, new):
 
 
 @pytest.mark.parametrize("path", [
-    "/explore", "/explore/", "/explore/countries", "/explore/junk", "/explore/reentriesx", "/explore/close-passes-x",
+    "/explore", "/explore/", "/explore/countries", "/explore/junk",
     "/explore/fragment/summary", "/explore/fragment/reentries/overview", "/explore/fragment/reentries/soon",
     "/explore/fragment/close-passes", "/explore/reentries", "/explore/reentries/", "/events/reentries/soon",
     "/events/close-passes"])
 def test_other_addresses_are_not_redirected(client, path):
     resp = client.get(path)
     assert resp.status_code == 200 and "Location" not in resp.headers
+
+
+@pytest.mark.parametrize("path", ["/explore/reentriesx", "/explore/close-passes-x"])
+def test_an_address_that_only_starts_like_a_moved_one_is_not_found(client, path):
+    resp = client.get(path)
+    assert resp.status_code == 404 and "Location" not in resp.headers   # D-132: was the History summary with a 200
 
 
 def test_plain_http_goes_to_https_first(client):
