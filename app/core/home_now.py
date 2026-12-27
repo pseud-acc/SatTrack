@@ -1,18 +1,8 @@
-"""The home page's "The story in numbers" (owner's pick W1, 20 Dec 2026, under the split hero of D-103): three
-picture cards in story order, History, Now and Next. Each has its tense, one big figure, one sentence that makes the
-comparison, up to three small linked figures and one button.
-
-Every figure and sentence is worked out here from the app's data; a card, a sentence or a small figure the data can't
-give is left out, never typed in, and every link goes to a page the app draws (the no-dead-controls rule):
-
-- History: the history_summary dataset (the pipeline's lifecycle mart, D-086: GCAT's whole catalogue since 1957).
-- Now: the objects dataset (every object in orbit), the catalogue summary's working satellites and, while the Orbit
-  changes page is drawn, the likely manoeuvres of the last 7 days (D-092, D-102).
-- Next: Space-Track's re-entry forecasts (D-077) and the passes still to come in SatTrack's latest close-pass screen
-  (D-097/D-098), each only while its page is drawn.
+"""Figures and words shared by the front page (app/core/home_stories.py) and the Events page (app/core/events_entry.py):
+summaries of the close pass and orbit change files, the counts worked out once at start-up, and how times, distances and
+shares are written. A figure the data can't give is None, so nothing is made up. Times are UTC.
 """
 from datetime import datetime, timedelta
-from math import ceil
 
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
@@ -89,24 +79,13 @@ def _km(km):
     return f"{int(km * 1000):,} m" if km < 1 else f"{km:g} km"
 
 
-def orbit_changes_this_week(data):
-    """The likely manoeuvres whose new orbit was first seen in the 7 days before the recent-manoeuvres file was made,
-    as the Orbit changes page's "Last 7 days" counts them; None unless the file is held, its page is drawn and the
-    week has any."""
-    summary = data.get("orbit_change_summary")
-    if not summary or "orbit-changes" not in data.get("explore_html", {}):
-        return None
-    since = summary["generated_at"] - timedelta(days=7)
-    return sum(1 for t, _ in summary["events"] if since <= t <= summary["generated_at"]) or None
-
-
-# ---- "The story in numbers" (owner's pick W1, 20 Dec 2026): History, Now and Next, each one big figure, one sentence
-# that makes the comparison, up to three small figures and a button. Every figure is worked out from the data; a card,
-# a sentence or a small figure the data can't give is left out, so nothing is made up and no link leads nowhere.
+# ---- the figures the front page's stories use (app/core/home_stories.py) ----------------------------------------------
 def home_figures(records):
     """{key: value} for the Now card, worked out once at start-up from the objects dataset (every object in orbit)."""
-    out = {"tracked": len(records) or None, "debris": None, "starlink_share": None}
-    out["debris"] = sum(1 for r in records if r.get("object_type") == "DEBRIS") or None
+    out = {"tracked": len(records) or None, "starlink_share": None}
+    active = [r.get("operational_status") == "Active" for r in records]
+    out["working"] = sum(active) or None   # the globe's blue dots (app/core/home_globe_data.py)
+    out["dead"] = sum(1 for r, a in zip(records, active) if r.get("object_type") == "PAYLOAD" and not a) or None
     star = sum(1 for r in records if r.get("satellite_constellation_name") == "Starlink")
     if records and star:
         out["starlink_share"] = star / len(records)
@@ -159,179 +138,5 @@ def _when(t, at):
     return f"{t.day} {MON[t.month - 1]}, {hm} UTC"
 
 
-def countdown(t, at):
-    """How long until `t` (not before `at`), as the Next card's countdown row says it: under an hour in minutes
-    ("in 40 min", at least 1 and at most 59), under 48 hours in hours ("in 5 h", 1 to 47), else in days ("in 2 days",
-    at least 2). Each rounds to the nearest unit and is held inside its band, so a boundary never reads "in 60 min" or
-    "in 48 h". None for a time already past: a forecast already due is never counted down."""
-    s = (t - at).total_seconds()
-    if s < 0:
-        return None
-    if s < 3600:
-        return f"in {min(59, max(1, round(s / 60)))} min"
-    if s < 48 * 3600:
-        return f"in {min(47, max(1, round(s / 3600)))} h"
-    return f"in {max(2, round(s / 86400))} days"
-
-
 def _dist(km):
     return f"{round(km * 1000):,} m" if km < 1 else f"{km:.1f} km"
-
-
-def history_card(data):
-    """History: whole-history figures from the pipeline's lifecycle summary (decision D-086). None until the app
-    holds that dataset. The button opens the Explore landing (the lifecycle landing of PR #211)."""
-    h = data.get("lifecycle_figures")
-    if not h or not h.get("catalogued"):
-        return None
-    drawn = data.get("explore_html", {})
-    small = []
-    if h.get("payloads"):
-        small.append({"icon": "rocket", "figure": _n(h["payloads"]), "words": "payloads launched", "href": "/explore/launches"})
-    if h.get("came_down") and "reentries" in drawn:
-        small.append({"icon": "down", "figure": _n(h["came_down"]), "words": "back down to Earth",
-                      "href": "/events/reentries/history"})
-    if h.get("starlink_share"):
-        small.append({"icon": "starlink", "figure": f"{round(100 * h['starlink_share'])}%",
-                      "words": "of all satellites were Starlinks", "href": "/explore/constellations"})   # payloads (type P) since 1957
-    words = one_in(h["came_down"] / h["catalogued"]) if h.get("came_down") else None
-    return {"key": "history", "tense": "History", "when": f"since {h['first_year']}" if h.get("first_year") else None,
-            "art": "launch", "figure": _n(h["catalogued"]), "label": "objects catalogued since Sputnik 1",
-            "say": [f"{words[0].upper()}{words[1:]} of them have already ", ("come back down", True), "."] if words else None,
-            "small": small, "go": "See the whole story", "href": "/explore",
-            "sources": ["GCAT"] + (["CelesTrak"] if h.get("starlink_share") else [])}
-
-
-def now_card(data):
-    """Now: every object in orbit, from the objects dataset, with the working satellites, the debris and this week's
-    orbit changes as small figures and Starlink's share as the sentence."""
-    f = data.get("home_figures") or {}
-    if not f.get("tracked"):
-        return None
-    working = ((data.get("summary") or {}).get("totals") or {}).get("working")
-    small = []
-    if working:
-        small.append({"icon": "sat", "figure": _n(working), "words": "working satellites", "href": "/sat_visualisation"})
-    if f.get("debris"):
-        small.append({"icon": "debris", "figure": _n(f["debris"]), "words": "pieces of debris", "href": "/explore/junk"})
-    moves = orbit_changes_this_week(data)
-    if moves:
-        small.append({"icon": "move", "figure": _n(moves), "words": "orbit changes this week",
-                      "href": "/events/orbit-changes"})
-    words = one_in(f.get("starlink_share"))
-    return {"key": "now", "tense": "Now", "when": "live", "art": "orbit",
-            "figure": _n(f["tracked"]), "label": "objects in orbit right now",
-            "say": [(words, True), " of them " + ("is a Starlink." if words.startswith("1 in") else "are Starlinks.")]
-            if words else None,
-            "small": small, "go": "Open the tracker", "href": "/sat_visualisation",
-            # the objects and their types: Space-Track's catalogue; working status: GCAT; Starlink: CelesTrak's groups
-            "sources": ["Space-Track"] + (["GCAT"] if working else []) + (["CelesTrak"] if words else [])}
-
-
-def next_card(data, at):
-    """Next: the objects forecast to come down soon (as the Re-entries "Soon" list counts them) and the close passes
-    still to come in SatTrack's latest screen; each only while its page is drawn. None when neither has any."""
-    drawn = data.get("explore_html", {})
-    forecasts = data.get("forecasts")
-    soon = forecasts.soon(at) if forecasts and "reentries" in drawn else []
-    cp = (data.get("close_pass_summary") or {}) if "close-passes" in drawn else {}
-    ahead = [miss for t, miss in cp.get("passes", []) if t >= at]
-    km, end = cp.get("threshold_km"), cp.get("window_end")
-    small = []
-    # the first forecast still in the future: soon() is soonest first, and one whose time has passed is not "next".
-    # Its row counts down to it, with its UTC time beside the countdown and the object underneath (a stacked row:
-    # owner's pick B, 22 Dec 2026). The time sits on the countdown's line because a 24-character name and its time
-    # can't share one line of the narrowest card (188 + 69 px of text in a 224 px row)
-    nxt = next((o for o in soon if o["last"]["due"] >= at), None)
-    if nxt:
-        small.append({"icon": "clock", "figure": countdown(nxt["last"]["due"], at), "at": _when(nxt["last"]["due"], at),
-                      "words": "next down:", "name": nxt["name"], "stack": True,
-                      "href": "/events/reentries/soon"})
-    misses = [m for m in ahead if m is not None]
-    if misses:
-        small.append({"icon": "cross", "figure": _dist(min(misses)), "words": "closest pass still to come",
-                      "href": "/events/close-passes"})
-    # what is left of the screened window, so "in the next N hours" holds for every pass counted
-    left = ceil((end - at).total_seconds() / 3600) if end is not None and end > at else None
-    span = f"in the next {left} hour{'s' if left != 1 else ''}" if left else "in SatTrack's latest screen"
-    within = f"within {_km(km)}" if km else "close"
-    if soon:
-        # the pairs still to come as a row ("1,113 pairs within 1 km, next 22 h"); the card's sentence no longer says
-        # it (it would say the same twice) and gives the forecasts due within a day instead
-        if ahead:
-            small.append({"icon": "cross", "figure": _n(len(ahead)),
-                          "words": f"pair{'s' if len(ahead) != 1 else ''} {within}" + (f", next {left} h" if left else ""),
-                          "href": "/events/close-passes"})
-        day_ = sum(1 for o in soon if at <= o["last"]["due"] < at + timedelta(hours=24))
-        say = ([(_n(day_), True), f" of them {'is' if day_ == 1 else 'are'} due in the next 24 hours."] if day_
-               else [("None", True), " of them is due in the next 24 hours."])
-        return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(soon)),
-                "label": ("object" if len(soon) == 1 else "objects") + " forecast to come down soon",
-                "say": say, "small": small, "href": "/events/reentries/soon",
-                # the button opens the Events page (owner's pick "next-card-button=events", 22 Dec 2026; D-112); the
-                # big figure still opens the "Soon" list it counts
-                "go": "See all events", "go_href": "/events", "sources": ["Space-Track"]}
-    if ahead:
-        # the pairs are the big figure here, so they get no row of their own
-        return {"key": "next", "tense": "Next", "when": "soon", "art": "reentry", "figure": _n(len(ahead)),
-                "label": f"pair{'s' if len(ahead) != 1 else ''} pass{'es' if len(ahead) == 1 else ''} {within} of each "
-                         f"other {span}", "say": None, "small": small,
-                "href": "/events/close-passes", "go": "See all events", "go_href": "/events", "sources": ["Space-Track"]}
-    return None
-
-
-SOURCE_ORDER = ("Space-Track", "GCAT", "CelesTrak")
-
-
-def sources(cards):
-    """The publishers the shown cards' figures come from, once each, in a fixed order (the section heading's stamp)."""
-    used = {name for c in cards for name in c.get("sources", [])}
-    return [name for name in SOURCE_ORDER if name in used]
-
-
-def story(data, at):
-    """The cards in story order, History, Now, Next; each only when the data can fill it."""
-    return [c for c in (history_card(data), now_card(data), next_card(data, at)) if c]
-
-
-# ---- the home globe's points: every working satellite in low Earth orbit and the geosynchronous belt (owner, 17 Dec
-# 2026: "show only LEO and GEO/GSO -> MEO makes it look messy"), all drawn alike (static/viewer/home_globe.js): the
-# data's own orbit classes (D-067: by period, GCAT's edges and codes), as the tracker's orbit filter applies them.
-HOME_ORBITS = ["LEO", "GSO", "GEO"]
-
-
-# ---- the home page's three story cards (owner's pick home1 A, 24 Dec 2026): History, Now, Next, each a picture, its
-# figure, one line and one link, counted as the cards above count them ------------------------------------------------
-def pairs_next_day(data, at):
-    """The close passes due in the next 24 hours, or None when the Close passes page or its data is not there."""
-    cp = data.get("close_pass_summary")
-    if not cp or "close-passes" not in data.get("explore_html", {}):
-        return None
-    return sum(1 for t, _ in cp.get("passes", []) if at <= t < at + timedelta(hours=24))
-
-
-def home_story(data, at):
-    """The home page's cards in time order: [{"key", "tense", "when", "art", "figure", "label", "href", "say", "go",
-    "go_href"}], each only when the data can fill it (history_card, now_card, next_card). One line and one link each:
-    History's line says how many have come back down; Now's says Starlink's share and its link opens Fleets (owner's
-    pick home1-nowlink: fleets); Next counts the forecasts and its line the close passes of the next 24 hours (owner's
-    pick home1-next: one figure)."""
-    out = []
-    h = history_card(data)
-    if h:
-        out.append({**h, "go": "Explore the history", "go_href": "/explore"})
-    n_ = now_card(data)
-    if n_:
-        out.append({**n_, "go": "See who owns them", "go_href": "/fleets"})
-    x = next_card(data, at)
-    if x:
-        pairs = pairs_next_day(data, at)
-        km = (data.get("close_pass_summary") or {}).get("threshold_km")
-        within = f"within {_km(km)}" if km else "close"
-        say = x["say"]
-        if x["href"] != "/events/close-passes" and pairs is not None:   # the figure is the forecasts: the line, the passes
-            # none in the next day: no line at all, never "0 pairs" (owner, 24 Dec 2026)
-            say = ([(_n(pairs), True), f" pair{' will' if pairs == 1 else 's will'} pass {within} of each other in the "
-                    "next 24 hours."] if pairs else None)
-        out.append({**x, "say": say, "go": "See all events", "go_href": "/events"})
-    return out

@@ -302,6 +302,8 @@ launch is shown; `caution` is null. Times are UTC, `YYYY-MM-DDTHH:MM:SS`; `ll2_n
 `ll2_net_precision` says (LL2's codes `SEC`, `MIN`, `HR`, `DAY`, `M`, `Q1`-`Q4`, `H1`, `H2`, `FY`). `fetched_at` is
 when the pipeline fetched the list, the same in every record: the app hides the list once it is 48 hours old. Launches
 whose time has passed are kept in the file; the app decides what is still to come from its own clock.
+`ll2_pad_latitude` and `ll2_pad_longitude` (degrees, null when LL2 gives none) were added on 27 Dec 2026 for the globes;
+the schema stays 1 (additive), and files written before then lack them.
 
 ## `reentry_predictions` (published, plan 7.5, D-076)
 

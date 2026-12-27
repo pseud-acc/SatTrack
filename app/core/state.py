@@ -37,7 +37,7 @@ from app.helper.helper__app_data import create_data_filters, group_options
 from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
 from app.core.search_index import search_dataset
-from app.core.home_globe_data import home_globe_dataset, home_globe_spec
+from app.core.home_globe_data import home_globe_dataset
 from app.core.catalogue_summary import build_summary
 from app.core.explore_data import build_explore
 from app.core.explore_render import render as render_explore
@@ -265,12 +265,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     datasets["search"] = _dataset_entry("search", search_dataset(objects_doc))
     print(f" - Search list: {len(objects_doc['records']):,} objects, "
           f"{len(datasets['search']['br']['body']):,} bytes (Brotli)")
-    # The home globe's own small dataset (D-103 note, 20 Dec 2026), from the same parse: only the satellites it shows,
-    # their element sets only; served at /data/home_globe.json?v=<version> and kept by browsers until the version moves
-    home_body, home_version = home_globe_dataset(objects_doc, home_globe_spec())
-    datasets["home_globe"] = _dataset_entry("home_globe", home_body)
-    dataset_versions = {"home_globe": home_version}
-    print(f" - Home globe: {len(datasets['home_globe']['br']['body']):,} bytes (Brotli), version {home_version}")
     # The catalogue at a glance (home page and Explore pages, D-059): counted once, here, from the datasets
     # themselves. object_detail (operators, the records strip) is parsed for the count and dropped again.
     detail_records = _detail_records(datasets.get("object_detail"))
@@ -364,6 +358,12 @@ def initialise_app_data(raw=None, source=None, origin=None):
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Satellite radio not shown ({type(error).__name__}: {error})")
         radio = None
+    # The front page globe's own dataset (D-103 note, 20 Dec 2026; every drawn object since round 7), from the same
+    # parse; served at /data/home_globe.json?v=<version> and kept by browsers until the version moves
+    home_body, home_version = home_globe_dataset(objects_doc, [s.id for s in radio.amateur] if radio is not None else ())
+    datasets["home_globe"] = _dataset_entry("home_globe", home_body)
+    dataset_versions = {"home_globe": home_version}
+    print(f" - Home globe: {len(datasets['home_globe']['br']['body']):,} bytes (Brotli), version {home_version}")
     # The home page's Close passes card (front-page refresh): each pass's closest moment and pair type, read once from
     # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
     from app.core.home_now import close_pass_summary
@@ -401,6 +401,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
     fleet_stations = build_stations(objects_doc["records"])
     from app.core.home_now import home_figures   # the home page's Now card (owner's pick W1, 20 Dec 2026)
     home_figs = home_figures(objects_doc["records"])
+    from app.core import home_stories   # the front page's stories (round 7, 27 Dec 2026)
+    home_closest = home_stories.closest_ahead(_dataset_doc(datasets.get("close_passes"), "close_passes"))
+    home_fleets = home_stories.fleet_figures(objects_doc["records"])
+    home_has_iss = any(r.get("satcat_id") == home_stories.ISS for r in objects_doc["records"])
     from app.core.home_now import lifecycle_figures   # the History card: the history_summary dataset (D-086), optional
     lifecycle_figs = lifecycle_figures(_detail_records(datasets.get("history_summary"), "history_summary"))
     del objects_doc
@@ -428,6 +432,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['close_pass_summary'] = close_summary   # app/core/home_now.py (None: not published)
     app_data['data']['orbit_change_summary'] = orbit_summary   # app/core/home_now.py (None: off or not published)
+    app_data['data'].update(home_closest=home_closest, home_fleets=home_fleets, home_has_iss=home_has_iss)
     app_data['data']['home_figures'] = home_figs   # app/core/home_now.py home_figures
     app_data['data']['lifecycle_figures'] = lifecycle_figs   # None until the history_summary dataset is published
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)

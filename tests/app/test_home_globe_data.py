@@ -1,7 +1,7 @@
 """The home globe's own dataset (app/core/home_globe_data.py; D-103 note, 20 Dec 2026): GET /data/home_globe.json?v=.
 
-- It holds exactly the satellites the home globe shows (working payloads in LEO, GSO or GEO: counted here with plain
-  pandas over the sample's objects dataset, independently of the app's filter code), in record order.
+- It holds every object the tracker can draw (payloads, rocket bodies and debris: picked here with plain pandas over the
+  sample's objects dataset), in record order, with what the front page's stories pick out: 1/0 flags and the launch year.
 - Its shape is its contract (app/contracts/home_globe.schema.json): the objects dataset's envelope, one array per field
   keyed by the objects dataset's own names, values copied unchanged.
 - Parity: every satellite propagates (sgp4 library, OMM) to the same place from these fields as from its full objects
@@ -25,6 +25,7 @@ from _support import APP_DATA_DIR, REPO_ROOT
 
 FIELDS = ["satcat_id", "epoch", "mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter",
           "mean_anomaly", "bstar"]
+STORY_FIELDS = ["flag_working", "flag_amateur_radio", "launch_year", "flag_oneweb", "flag_starlink", "flag_gps"]
 
 
 @pytest.fixture(scope="module")
@@ -35,8 +36,7 @@ def objects_doc():
 @pytest.fixture(scope="module")
 def expected_ids(objects_doc):
     df = pd.DataFrame.from_records(objects_doc["records"])
-    shown = df[(df["object_type"] == "PAYLOAD") & (df["operational_status"] == "Active")
-               & df["orbit_class"].isin(["LEO", "GSO", "GEO"])]
+    shown = df[df["object_type"].isin(["PAYLOAD", "ROCKET BODY", "DEBRIS"])]
     return shown["satcat_id"].tolist()
 
 
@@ -54,24 +54,39 @@ def decoded(r):
     return json.loads(brotli.decompress(r.data) if r.headers.get("Content-Encoding") == "br" else gzip.decompress(r.data))
 
 
-def test_it_holds_only_the_satellites_the_home_globe_shows_in_record_order(client, version, expected_ids, objects_doc):
+def test_it_holds_every_object_the_tracker_draws_in_record_order(client, version, expected_ids, objects_doc):
     doc = decoded(get(client, version))
     assert doc["columns"]["satcat_id"] == expected_ids
     assert doc["count"] == len(expected_ids) > 0
-    assert len(expected_ids) < len(objects_doc["records"]), "the sample has objects the home globe leaves out"
+    assert len(expected_ids) < len(objects_doc["records"]), "the sample has objects of unknown type, which are never drawn (D-011)"
 
 
 def test_it_matches_its_contract_and_copies_the_objects_values(client, version, objects_doc):
     doc = decoded(get(client, version))
     schema = json.loads((REPO_ROOT / "app" / "contracts" / "home_globe.schema.json").read_text(encoding="utf-8"))
     jsonschema.validate(doc, schema)
-    assert doc["fields"] == FIELDS and list(doc["columns"]) == FIELDS
-    assert all(len(doc["columns"][f]) == doc["count"] for f in FIELDS)
+    assert doc["fields"] == list(doc["columns"]) == FIELDS + STORY_FIELDS
+    assert all(len(c) == doc["count"] for c in doc["columns"].values())
     for k in ("generated_at", "run_id", "attribution", "caution"):
         assert doc[k] == objects_doc[k], k
     by_id = {r["satcat_id"]: r for r in objects_doc["records"]}
     for i, sat in enumerate(doc["columns"]["satcat_id"]):
         assert all(doc["columns"][f][i] == by_id[sat][f] for f in FIELDS), sat
+
+
+def test_the_storys_flags_pick_out_the_right_satellites(client, version, objects_doc):
+    doc = decoded(get(client, version))
+    df = pd.DataFrame.from_records(objects_doc["records"]).set_index("satcat_id").loc[doc["columns"]["satcat_id"]]
+    active = df["operational_status"] == "Active"
+    assert doc["columns"]["flag_working"] == active.astype(int).tolist()
+    assert doc["columns"]["launch_year"] == [None if pd.isna(y) else int(y) for y in df["launch_year"]]
+    for name in ("OneWeb", "Starlink"):
+        assert doc["columns"][f"flag_{name.lower()}"] == ((df["satellite_constellation_name"] == name) & active).astype(int).tolist()
+    gps = df["satellite_system_names"].map(lambda v: isinstance(v, list) and "GPS" in v)
+    assert doc["columns"]["flag_gps"] == (gps & active).astype(int).tolist() and sum(doc["columns"]["flag_gps"]) > 0
+    signals = json.loads(gzip.decompress((APP_DATA_DIR / "transmitters.json.gz").read_bytes()))["records"]
+    heard = {s["satcat_id"] for s in signals if s["signal_group"] == "amateur"}
+    assert {i for i, f in zip(doc["columns"]["satcat_id"], doc["columns"]["flag_amateur_radio"]) if f} == heard & set(doc["columns"]["satcat_id"])
 
 
 def _position(fields, when):
@@ -121,15 +136,14 @@ def test_the_current_version_is_cached_for_good_and_any_other_is_revalidated(cli
 
 
 def test_the_version_moves_with_the_content_and_only_then(objects_doc):
-    from app.core.home_globe_data import home_globe_dataset, home_globe_spec
-    spec = home_globe_spec()
-    body, v1 = home_globe_dataset(objects_doc, spec)
-    _, again = home_globe_dataset(copy.deepcopy(objects_doc), spec)
+    from app.core.home_globe_data import home_globe_dataset
+    body, v1 = home_globe_dataset(objects_doc)
+    _, again = home_globe_dataset(copy.deepcopy(objects_doc))
     assert again == v1 and len(v1) == 16
     newer = copy.deepcopy(objects_doc)
     shown = next(r for r in newer["records"] if r["object_type"] == "PAYLOAD" and r["operational_status"] == "Active"
                  and r["orbit_class"] == "LEO")
     shown["mean_anomaly"] = (shown["mean_anomaly"] + 1) % 360   # the next run's element set
-    _, v2 = home_globe_dataset(newer, spec)
+    _, v2 = home_globe_dataset(newer)
     assert v2 != v1
     assert set(body) == {"br", "gzip"} and brotli.decompress(body["br"]) == gzip.decompress(body["gzip"])

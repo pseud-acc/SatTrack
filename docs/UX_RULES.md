@@ -104,6 +104,16 @@ Overflow means the structure is wrong; redesign, don't shrink. Test with the lon
 - *Check:* The worst-case test passes at all eight widths.
 - *Owner:* “an unacceptable design bug” — 22 Dec **(repeat)**
 
+### L8 · Short windows count
+A laptop's browser window can be 560 to 700 px tall. Check every full-height page at 560, 640 and 700 px as well.
+- *Check:* Nothing is cut at 1280×560, 1366×640 and 1024×700.
+- *Owner:* “Bottom panel is obscured” — 27 Dec · front page
+
+### L9 · Part what does different jobs, within one width
+Search and content that changes need a clear gap or one thin line between them. The line and the words keep to the width of the box above.
+- *Check:* Measure the right edges.
+- *Owner:* “the line should never extend past the search box, and the text below should also be restricted to the same width” — 27 Dec · front page
+
 ### L2 · Equal cards, aligned rows, no ragged pill rows
 Cards in a row share heights and set heights per content type; buttons in a group are equal sizes and fit one line, or use a grid or list. Nothing reflows on toggle.
 - *Check:* Figures, rows and buttons start and end at the same height across cards.
@@ -208,6 +218,11 @@ Drop qualifiers the visitor doesn't need ("screened to…", "screen"); prefer "i
 - *Check:* Read the line aloud; remove anything a casual visitor would skip.
 - *Owner:* “"screened to XX" isnt needed - adds bloat” · “the screening part was the excessive bit” — 24 Dec · home **(repeat)**
 
+### W8 · Entry points talk to the visitor, briefly
+On the front page and section openings: one short point that leads to the button, not a display of facts. Bold the figures.
+- *Check:* Under 36 words a story.
+- *Owner:* “more of a conversation rather than pure display of facts”; “Dont overload the stories with text” — 27 Dec · front page
+
 ### W4 · Labels must not mislead by placement
 A tag describes whatever it sits next to. A status that applies to a whole row goes in its own row-level column, never under one value.
 - *Check:* Cover the heading: would a visitor still know what the tag describes?
@@ -279,6 +294,11 @@ The bottom edge carries the time control only (plus the colour key on wide scree
 Wheel zoom, drag, auto-rotate, sun and sky; large, with clean labelled marks. A small, messy globe is worse than none.
 - *Check:* Try zoom both ways and drag on every globe.
 - *Owner:* “a small, clunky globe with messy dots is worse than none” (summary) — 12 Dec
+
+### T5 · Labels keep clear of what they mark
+A label on a globe or map sits beside, above or below its marker with a gap, never over it.
+- *Check:* The label test in tests/e2e/test_home.py passes at phone size.
+- *Owner:* “annotations can overlap or are too close to the event indicator on the globe” — 27 Dec · front page
 
 ### T4 · Main controls one step away in full screen and on phones
 - *Check:* No leave-full-screen, change tab, come-back loops.

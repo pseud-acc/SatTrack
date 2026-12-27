@@ -149,9 +149,10 @@ def test_explore_and_home_lead_to_the_section(page, base_url):
     line.click()
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     page.goto(base_url + "/", wait_until="domcontentloaded")
-    cell = page.locator("#home-story-next-figure")   # the home page's Next card (owner's pick home1 A)
-    expect(cell).to_contain_text("come down soon", timeout=TIMEOUT)
-    cell.click()
+    page.locator("#home-pick-down").click(timeout=TIMEOUT)   # the front page's re-entry story (D-129)
+    go = page.locator("#home-story-down-go")
+    expect(go).to_contain_text("re-entry forecast", timeout=TIMEOUT)
+    go.click()
     expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
     expect(page.locator("#fx-timeline")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []

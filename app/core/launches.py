@@ -75,7 +75,9 @@ class Launches:
                 "mission": rec.get("ll2_mission_name") if rec.get("flag_payload_announced") == 1 else None,
                 "orbit": rec.get("ll2_orbit_name") if rec.get("ll2_orbit_name") not in (None, "Unknown") else None,
                 "site": rec.get("ll2_location_name"), "country": rec.get("ll2_country_name"),
-                "confirmed": rec.get("flag_date_confirmed") == 1})
+                "confirmed": rec.get("flag_date_confirmed") == 1,
+                # the pad's place, for the globes; absent from files written before the export carried it
+                "lat": rec.get("ll2_pad_latitude"), "lon": rec.get("ll2_pad_longitude")})
         self.records.sort(key=lambda r: (r["net"], r["rocket"], r["id"]))
         stamps = [_time(rec.get("fetched_at")) for rec in doc.get("records") or [] if rec.get("fetched_at")]
         self.fetched_at = max(stamps) if stamps else None

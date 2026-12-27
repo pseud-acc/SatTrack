@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.40.0] - 2026-12-27
+
+A new front page: the live globe turns to show you what's happening up there, one short story at a time.
+
+### Added
+- **Eight stories on the globe**, in four sections: Right now, Coming up, Near you and So far. Scroll through them or pick
+  one, and the globe turns to show it: the next launch, the closest pass, what's coming down next, where the space
+  station can be seen from now, the satellites you can hear, and orbit filling up since 1957.
+- **Fleets on the globe**: see the lanes OneWeb flies in, Starlink's shell and each GPS satellite's own path.
+- The first story says how many of the objects up there still work, how many are dead satellites and how much is junk.
+- Upcoming launches data now includes the launch pad's latitude and longitude.
+
+### Changed
+- The front page's globe shows every object the tracker does, not only working satellites, with the Milky Way, the Sun and
+  the Moon as before.
+- On a phone the globe stays in view while the stories scroll beneath it.
+- The three cards under the globe are gone; their figures are in the stories.
+
 ## [2.39.0] - 2026-12-27
 
 Radio satellites: a new page under Tools that shows which amateur radio satellites are working, where to tune, and when

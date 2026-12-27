@@ -74,15 +74,16 @@ def working(objects):
 
 
 @pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq", "/about"] + [f"/explore/{k}" for k in VIEWS])
-def test_every_link_leads_somewhere(callbacks, path):
+def test_every_link_leads_somewhere(client, callbacks, path):
     """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
     or without a selection hash), or a publisher's site."""
     for href in links(page(callbacks, path)):
         if href.startswith("https://"):
             continue
         target = href.split("#")[0].split("?")[0]
-        if target == "/fleets":   # a server-written page (app/core/fleet_pages.py), not the router's: tested over HTTP
-            continue          # in tests/app/test_fleet_pages.py and tests/app/test_home.py
+        if target in ("/fleets", "/radio", "/data/api"):   # server-written pages, not the router's
+            assert client.get(target).status_code == 200, href
+            continue
         assert target == "/" or page_for(target) != "home", href
         if target.startswith("/explore/"):
             from app.core.state import get_app_data

@@ -369,7 +369,8 @@ def add_launch_marts(con, launches: list[dict]) -> None:
 # of 23 Dec 2026, fetched at 17:33 UTC.
 UPCOMING_COLS = ("ll2_launch_id, ll2_launch_name, ll2_net, ll2_net_precision, ll2_window_start, ll2_window_end, "
                  "ll2_status_code, ll2_status_name, ll2_launch_provider_name, ll2_rocket_full_name, ll2_mission_name, "
-                 "ll2_mission_type, ll2_orbit_name, ll2_orbit_code, ll2_pad_name, ll2_location_name, ll2_country_name, "
+                 "ll2_mission_type, ll2_orbit_name, ll2_orbit_code, ll2_pad_name, "
+                 "ll2_pad_latitude, ll2_pad_longitude, ll2_location_name, ll2_country_name, "
                  "ll2_country_code, ll2_last_updated, flag_payload_announced, flag_date_confirmed, _loaded_at")
 
 
@@ -380,7 +381,8 @@ def upcoming_row(**kw):
                ll2_status_code="Go", ll2_status_name="Go for Launch", ll2_launch_provider_name="SpaceX",
                ll2_rocket_full_name="Falcon 9 Block 5", ll2_mission_name="Starlink Group 15-21",
                ll2_mission_type="Communications", ll2_orbit_name="Low Earth Orbit", ll2_orbit_code="LEO",
-               ll2_pad_name="Space Launch Complex 4E", ll2_location_name="Vandenberg SFB, CA, USA",
+               ll2_pad_name="Space Launch Complex 4E", ll2_pad_latitude=34.632, ll2_pad_longitude=-120.611,
+               ll2_location_name="Vandenberg SFB, CA, USA",
                ll2_country_name="United States of America", ll2_country_code="US",
                ll2_last_updated=datetime(2026, 12, 23, 12, 0), flag_payload_announced=1, flag_date_confirmed=1,
                _loaded_at=datetime(2026, 12, 23, 17, 33, 11))
@@ -393,7 +395,7 @@ def add_upcoming_mart(con, rows: list[dict]) -> None:
         ll2_net timestamp, ll2_net_precision varchar, ll2_window_start timestamp, ll2_window_end timestamp,
         ll2_status_code varchar, ll2_status_name varchar, ll2_launch_provider_name varchar, ll2_rocket_full_name varchar,
         ll2_mission_name varchar, ll2_mission_type varchar, ll2_orbit_name varchar, ll2_orbit_code varchar,
-        ll2_pad_name varchar, ll2_location_name varchar, ll2_country_name varchar, ll2_country_code varchar,
+        ll2_pad_name varchar, ll2_pad_latitude double, ll2_pad_longitude double, ll2_location_name varchar, ll2_country_name varchar, ll2_country_code varchar,
         ll2_last_updated timestamp, flag_payload_announced integer, flag_date_confirmed integer, _loaded_at timestamp)""")
     cols = [c.strip() for c in UPCOMING_COLS.split(",")]
     for r in rows:
@@ -1736,6 +1738,7 @@ def test_upcoming_launches_are_published_with_launch_library_2s_credit(run_expor
     r = doc["records"][0]
     assert r["ll2_net"] == "2026-12-23T22:49:25" and r["fetched_at"] == "2026-12-23T17:33:11"
     assert r["ll2_mission_name"] == "Starlink Group 15-21" and r["flag_date_confirmed"] == 1
+    assert (r["ll2_pad_latitude"], r["ll2_pad_longitude"]) == (34.632, -120.611)   # Space Launch Complex 4E, for the globes
 
 
 def test_without_the_upcoming_launches_mart_only_launches_upcoming_is_left_out(run_export):

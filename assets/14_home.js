@@ -1,10 +1,17 @@
 // The home page's loader (front-page refresh, D-103). Dash loads every assets/ script on every page; this one only
 // acts when the router has put the home globe (#home-globe with data-config, app/layouts/layout_home.py) in the page.
-// It imports static/viewer/home_globe.js, once the router has drawn the page, which draws the live globe inside it. A globe that can't load shows its
+// It imports static/viewer/home_stories.js, once the router has drawn the page, which draws the live globe inside it. A globe that can't load shows its
 // own one-line note; the link around it still opens the tracker.
 (function () {
   "use strict";
   var loading = null, mounted = null;
+
+  // A story, section or fleet chosen before the globe's script is in (a slow connection) is kept and shown once it is
+  var pressed = null;
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#home-globe:not(.is-live) :is(.st-gs-pick, .st-gs-tab, .st-gs-choice)");
+    if (b) pressed = b.id;
+  });
 
   // The globe's dataset is fetched as soon as its host is in the page, not when the globe starts: the response to the
   // page asked for it already (Link: rel=preload as=fetch, app/core/viewer.py), and this fetch, with the same mode and
@@ -27,10 +34,16 @@
     var body = early && early.url === config.data ? early.body : null;
     early = null;   // used once: a later visit to the page fetches again (from the browser's cache)
     loading = loading || import(config.module);
-    loading.then(function (mod) { if (document.body.contains(el)) mod.mount(el, config, body); })
+    loading.then(function (mod) {
+      if (!document.body.contains(el)) return;
+      mod.mount(el, config, body);
+      var again = pressed && document.getElementById(pressed);
+      pressed = null;
+      if (again && el.contains(again)) again.click();
+    })
       .catch(function () {
         loading = null;
-        var msg = el.querySelector(".st-fp-globe-msg");
+        var msg = el.querySelector(".st-gs-msg");
         if (msg) msg.hidden = false;
         el.classList.add("is-off");
       });
@@ -46,7 +59,7 @@
   function afterPaint(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
   function scan() {
     var el = document.getElementById("home-globe");
-    if (!el) { mounted = null; return; }
+    if (!el) { mounted = null; pressed = null; return; }
     if (el === mounted || el === waiting || !el.hasAttribute("data-config")) return;
     waiting = el;
     prefetch(el);
