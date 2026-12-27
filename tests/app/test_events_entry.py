@@ -199,9 +199,6 @@ def test_orbit_changes_reads_the_recent_manoeuvres_of_the_last_7_days(callbacks,
     sats = week["satcat_id"].nunique()
     assert events_entry.orbit_changes_card(orbit_on)["small"][0]["figure"] == f"{sats:,}"
     assert also(p)["/events/orbit-history"] == "One satellite’s orbit over time"
-    # the same count as the front page's Now card
-    now = next(f for f in home_now.now_card(orbit_on)["small"] if f["href"] == "/events/orbit-changes")
-    assert now["figure"] == f"{len(week):,}"
 
 
 def test_the_sources_line_credits_space_track_with_the_caution_and_gcat(callbacks):

@@ -6,7 +6,7 @@ without overloading, its informative, its novel." This page records what led the
 that catch faults are in `UX_RULES.md`; this is about finding the idea.
 
 It is a rationale written just after the design was made. The design was liked by the owner on first sight; it has not
-been tested with visitors, and the choice between its two versions (E, pick a story; F, scroll) is still open.
+been tested with visitors. The owner then chose both ways through at once: scroll, or pick from four sections (D-129).
 
 ## The design in one line
 

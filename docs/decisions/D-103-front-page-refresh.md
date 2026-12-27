@@ -1,6 +1,7 @@
 # D-103 The front-page refresh: split hero with the live globe, "Right now" from live data only
 
-**Status:** Proposed (design accepted by the owner on the options page, 17 Dec 2026: B · Balanced, layout L1, round 2
+**Status:** Superseded in part by [D-129](D-129-front-page-stories-on-the-globe.md) (27 Dec 2026: the hero layout, the
+Cesium globe and the choice of satellites) · first: Proposed (design accepted by the owner on the options page, 17 Dec 2026: B · Balanced, layout L1, round 2
 with no further notes; the built page awaits the owner's preview) · **Date:** 2026-12-17 · **PRs:** this PR
 (`feature/front-page-refresh`)
 **Component:** the home page (`app/layouts/layout_home.py`, `app/core/home_now.py`, `static/viewer/home_globe.js`,

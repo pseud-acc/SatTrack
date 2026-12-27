@@ -27,7 +27,7 @@ launches.datetime = frozen_datetime(launches_time())   # the upcoming launches' 
 radio.datetime = frozen_datetime(radio_time())   # the radio pages' own clock (D-128)
 
 if os.environ.get("SATTRACK_E2E_WORST_CASE"):
-    # the worst case's Now card (tests/e2e/conftest.py worst_case_url): six-digit figures the 341-row sample can't give,
+    # the worst case's first story (tests/e2e/conftest.py worst_case_url): six-digit figures the 341-row sample can't give,
     # and 10,000 orbit changes in the week, set on the loaded data
     import app.core.state as state  # noqa: E402
     _load = state._load
@@ -35,7 +35,7 @@ if os.environ.get("SATTRACK_E2E_WORST_CASE"):
     def _worst_case_load():
         loaded = _load()
         data = loaded["data"]
-        data["home_figures"] = {"tracked": 100_000, "debris": 100_000, "starlink_share": 0.05}
+        data["home_figures"] = {"tracked": 300_000, "working": 100_000, "dead": 100_000, "starlink_share": 0.05}
         data["summary"]["totals"]["working"] = 100_000
         if data.get("orbit_change_summary"):
             made = data["orbit_change_summary"]["generated_at"]

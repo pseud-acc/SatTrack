@@ -172,7 +172,7 @@ still runs, with the "map isn't available" message in place of the globe.
 
 | Route | Page |
 |---|---|
-| `/` | Home: what the app does, data sources and their required credits, link to the tracker |
+| `/` | The front page: the live globe turns to each of up to eight stories (D-129), the search, data sources and their required credits |
 | `/sat_visualisation` | Live tracker: filter panel; Globe, Flat map and List tabs |
 | `/passes`, `/passes?sat=<SATCAT number>` | Passes (D-081): when a satellite passes over the visitor's place. One host element; everything else is `static/passes/` in the browser. No callbacks |
 | `/radio`, `/radio/signals.json` | Radio satellites (D-128): which are being heard, where to tune, when they next pass. Written on the server (`core/radio.py`); `static/pages/radio.js` adds passes, Doppler and the filters. No callbacks |

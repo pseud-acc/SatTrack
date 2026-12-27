@@ -1,5 +1,5 @@
-// The home globe's worker (front-page refresh, D-103 note, 20 Dec 2026). It propagates the satellites of the home
-// globe's own dataset (/data/home_globe.json, app/core/home_globe_data.py: only the satellites the home globe shows,
+// The front page globe's worker (D-129; first D-103's). It propagates the objects of the page's own dataset
+// (/data/home_globe.json, app/core/home_globe_data.py: every payload, rocket body and piece of debris,
 // one array per field), with satellite.js's SGP4 as the tracker's worker does (static/viewer/worker.js, D-029), so each
 // satellite is placed exactly where the tracker places it. The tracker's worker parses the whole objects dataset
 // (32.9 MB of JSON); this one parses ~1.7 MB.
@@ -79,7 +79,7 @@ async function init({ satellite, data, later, when }) {
                    [ids.buffer, at.buffer]);
 }
 
-self.postMessage({ type: "up" });   // the page waits for this before starting Cesium (static/viewer/home_globe.js)
+self.postMessage({ type: "up" });   // the module and its imports are in
 
 self.onmessage = async ({ data: msg }) => {
   try {

@@ -2241,8 +2241,8 @@ on SatChecker's 11 outage days. Tests:
 `pipeline/ingestion/tests/test_satchecker_fill.py`.
 
 ## D-103 The front-page refresh: split hero with the live globe, "Right now" from live data only
-**Status:** Proposed (design accepted on the options page, 17 Dec 2026: B · Balanced, layout L1); supersedes the
-home-page part of D-059. Record: [D-103](decisions/D-103-front-page-refresh.md).
+**Status:** Superseded in part by D-129 (27 Dec 2026: the hero layout, Cesium globe and choice of satellites). Design
+accepted on the options page, 17 Dec 2026: B · Balanced, layout L1; supersedes the home-page part of D-059. Record: [D-103](decisions/D-103-front-page-refresh.md).
 
 **Context.** D-059's minimal home page said what SatTrack holds, not what it does. Its triggers have fired (the AGPL
 licence, a site-wide search), and Events now exist.
@@ -3085,3 +3085,17 @@ simple entry point with full depth beneath it, never a smaller scope for ease of
 
 **Rejected.** Amateur-labelled entries only (SO-50 and FO-29 blank); one mixed list (41 entries on the ISS); other signals
 only on amateur satellites (687 of 2,340 signals).
+
+## D-129 The front page: the live globe tells the stories
+**Status:** Accepted, 2026-12-27 (owner). Replaces D-103's hero layout, Cesium globe and choice of satellites, and D-121's
+story cards on the front page. **Component:** the front page, its dataset, the `launches_upcoming` export. Record:
+[D-129](decisions/D-129-front-page-stories-on-the-globe.md).
+
+**Decision.** The globe turns to one of eight stories in four sections (Right now, Coming up, Near you, So far), by
+scrolling or by choosing; each is a heading, a sentence or two and one link, from the data at the time. The page draws every
+tracked object with a small WebGL globe of its own instead of Cesium. The launches export gains the pad's position.
+
+**Why.** The globe was the page's strongest visual and answered nothing, while the cards under it read like a list.
+
+**Rejected.** Reworked cards (still a list); choosing only (a horizontal list); scrolling only (hides the tools); keeping
+Cesium here (heavy for dots, lines and labels).

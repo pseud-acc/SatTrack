@@ -70,12 +70,12 @@ def open_tracker(page, base_url):
 
 def test_history_leads_to_each_view_and_back(page, base_url):
     """The History label (D-121; the Explore menu's place) opens the summary, whose rows open each view's page, History
-    lit (Re-entries in numbers too, under History since D-123); the home page's History card and a
+    lit (Re-entries in numbers too, under History since D-123); the front page's last story and a
     landing row do too; the footer's FAQ opens with its topics closed, the Data label opens Sources, the footer's About
     opens with no label lit; nothing in the bar or the footer is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#home-story .st-hs-card").first).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#home-story-now")).to_be_visible(timeout=TIMEOUT)
     for key, heading in (("summary", "Everything put in orbit since 1957, and what became of it"),
                          ("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("countries", "Ownership by country"),
@@ -92,7 +92,8 @@ def test_history_leads_to_each_view_and_back(page, base_url):
     page.locator("#nav-history").click()
     expect(page.locator(".x-lrow")).to_have_count(8)   # the landing's rows, with Re-entries (D-109); Operators share Missions (D-114)
     page.locator("#nav-home").click()
-    page.locator("#home-story-history-go").click()                 # the History card's link (owner's pick home1 A)
+    page.locator("#home-pick-past").click()                        # the front page's "Since 1957" story (D-129)
+    page.locator("#home-story-past-go").click()
     expect(page).to_have_url(re.compile(r"/explore$"))
     page.locator('.x-lrow[href="/explore/systems"]').click()
     expect(page).to_have_url(re.compile(r"/explore/systems$"))
@@ -186,7 +187,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path, ready in (("/", "#home-story .st-hs-card"), ("/explore", "#explore-lifecycle"), ("/explore/missions", ".x-mgrid"),
+        for path, ready in (("/", "#home-story-now"), ("/explore", "#explore-lifecycle"), ("/explore/missions", ".x-mgrid"),
                             ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-sqrow"),
                             ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
                             ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
@@ -202,29 +203,6 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg.locator('.x-lrow[href="/explore/missions"]').tap()
         expect(pg.locator(".x-ptitle")).to_have_text("Missions and operators", timeout=TIMEOUT)
         assert errors == []
-    finally:
-        context.close()
-
-
-@pytest.mark.parametrize("width", [320, 360, 390, 430])
-def test_home_cards_fit_a_phone(browser, base_url, width):
-    """Owner's pick home1 A: on a phone the three story cards stack, every card inside the page, whole (no text cut or
-    running out of it), its big number on one line."""
-    context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
-    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
-    try:
-        pg = context.new_page()
-        pg.goto(base_url + "/", wait_until="domcontentloaded")
-        expect(pg.locator("#home-story .st-hs-card").first).to_be_visible(timeout=TIMEOUT)
-        cards = pg.evaluate("""() => [...document.querySelectorAll('#home-story .st-hs-card')].map(c => {
-            const r = c.getBoundingClientRect(), big = c.querySelector('.st-fp-sbig');
-            const inside = [...c.querySelectorAll('.st-hs-body > *, .st-hs-foot > *')].every(k => { const q = k.getBoundingClientRect();
-                return q.left >= r.left - 0.5 && q.right <= r.right + 0.5 && k.scrollWidth <= k.clientWidth + 1; });
-            return {id: c.id, left: r.left, right: r.right, inside, bigLines: big.getClientRects().length}; })""")
-        assert len(cards) == 3, cards
-        for c in cards:
-            assert c["left"] >= 0 and c["right"] <= width and c["inside"] and c["bigLines"] == 1, (width, c)
-        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
     finally:
         context.close()
 
@@ -284,7 +262,7 @@ def start_selection(sample_df, t_ref):
 def test_home_leads_to_the_tracker(page, base_url):
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_contain_text("See what’s up there", timeout=TIMEOUT)
-    page.locator("#get-started-button").click()
+    page.locator("#home-story-now-go").click()
     expect(page).to_have_url(re.compile(r"/sat_visualisation$"))
     wait_for_globe(page)
     expect(page.locator("#nav-viz")).to_have_class(re.compile(r"\bactive\b"))

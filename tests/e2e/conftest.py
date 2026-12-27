@@ -62,7 +62,7 @@ def no_close_passes_url(tmp_path_factory, vendor_dir):
     yield from _serve(tmp_path_factory, env)
 
 
-# The worst case the story cards must hold (owner, 22 Dec 2026: text overflowing a tile is "an unacceptable design bug"):
+# The worst case the front page's stories must hold (owner, 22 Dec 2026: text overflowing a tile is "an unacceptable design bug"):
 # the longest object name Space-Track gives (24 characters, no space to break on), a countdown at its longest
 # ("in 59 min"), six-digit figures and a two-digit distance. tests/e2e/test_home.py checks it at every width.
 WORST_NAME = "DB-PRECISIONFLIGHTWORKSP"
@@ -72,7 +72,7 @@ def write_worst_case_data(data_dir):
     """Rewrite a copy of the sample (in `data_dir`) to the worst case: History 150,000 objects of which 100,000
     payloads (all Starlinks) and 100,000 back down ("More than half"); the first forecast still to come named
     WORST_NAME and due 59 min 10 s after the forecast clock; 10,000 close passes still to come, the closest 12.3 km,
-    within 12.5 km in the 23 hours left of a 24-hour window. The Now card's figures come from the objects dataset, which
+    within 12.5 km in the 23 hours left of a 24-hour window. The first story's figures come from the objects dataset, which
     can't reach 100,000 here: tests/e2e/serve.py sets them (SATTRACK_E2E_WORST_CASE)."""
     import gzip
     import json
@@ -118,8 +118,7 @@ def write_worst_case_data(data_dir):
 
 @pytest.fixture(scope="session")
 def worst_case_url(tmp_path_factory, vendor_dir):
-    """The app on the worst case (write_worst_case_data and SATTRACK_E2E_WORST_CASE), with Events > Orbit changes on
-    so the Now card has its three rows."""
+    """The app on the worst case (write_worst_case_data and SATTRACK_E2E_WORST_CASE), with Events > Orbit changes on."""
     import shutil
     from _support import APP_DATA_DIR
     data_dir = tmp_path_factory.mktemp("worst-case")

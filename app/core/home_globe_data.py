@@ -2,8 +2,8 @@
 
 The home page's live globe drew from the tracker's objects dataset: 1.7 MB compressed but 32.9 MB of JSON (32,721
 objects with ~40 fields each), which a phone has to parse in full before a single dot can be placed. The globe needs
-only the satellites it shows (the tracker's opening objects in low Earth orbit and the geosynchronous belt, ~16,400)
-and, for each, its catalogue number and the element set SGP4 propagates. The app derives this dataset from the objects
+only what it draws (every payload, rocket body and piece of debris, D-129) and, for each, its catalogue number, the
+element set SGP4 propagates and which stories pick it out. The app derives this dataset from the objects
 dataset it already holds (same run, no pipeline change), at start-up and on each data reload, and serves it like a
 published dataset (app/core/data_files.py), on a URL that carries the version of its content, so a browser can keep
 it until the next pipeline run changes the version (Cache-Control immutable).
