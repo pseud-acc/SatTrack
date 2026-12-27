@@ -49,6 +49,11 @@ For a new section (data workbench, fleets), look at how the best sites in the fi
 - *Check:* The mock says which patterns it follows and where they come from.
 - *Owner:* “See Space-track for how it surfaces data/options to the user … back down the UX design best practices + similar pages on other sites” — 24 Dec · Data section
 
+### P7 · Make the page's best visual do the work before adding another
+Capture the whole page first, find its strongest visual and ask what it could say. Then name the assumption all earlier options share and draw one option without it. One stage, one message at a time, in a form that suits it. The method and how it was found: `docs/DESIGN_METHOD.md`.
+- *Check:* The proposal says what the existing visual now does, and what was removed.
+- *Owner:* “the type of creativity that should be brought to the table in every tool/feature within the app. It's intuitive, leverages existing visuals without overloading, its informative, its novel” — 27 Dec · front page round 3
+
 
 ## Navigation & finding things
 
