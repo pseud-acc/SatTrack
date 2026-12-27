@@ -261,6 +261,10 @@ def test_labels_on_the_globe_keep_clear_of_their_markers(browser, base_url, widt
         labelled = 0
         for key in [k for k in keys(pg) if k in ("launch", "near", "down", "you")]:
             to_story(pg, key)
+            for _ in range(100):   # the first frame with labels, which a busy computer draws late
+                if pg.evaluate("!!window.sattrackHomeGlobe.globe.placed"):
+                    break
+                pg.wait_for_timeout(100)
             for _ in range(8):   # while the globe is turning there, and after
                 pg.wait_for_timeout(150)
                 got = pg.evaluate(LABELS)
