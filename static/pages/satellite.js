@@ -27,6 +27,14 @@
     return ok;
   }
 
+  // The Radio section is closed until asked for; a link to it opens it
+  function openLinked() {
+    var box = window.location.hash === "#sat-sec-radio" && document.getElementById("sat-sec-radio");
+    if (box) { box.open = true; box.scrollIntoView(); }
+  }
+  openLinked();
+  window.addEventListener("hashchange", openLinked);
+
   document.querySelectorAll("button[data-copy], button[data-copy-from]").forEach(function (button) {
     var label = button.textContent;
     button.hidden = false;

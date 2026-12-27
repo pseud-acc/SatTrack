@@ -200,7 +200,7 @@ class Radio:
         month = [s for s in self.amateur if s.heard_at and s.heard_at < at - timedelta(hours=48)]
         rest = [s for s in self.amateur if not s.heard_at]
         return [g for g in (("recent", "Heard in the last 2 days", recent), ("month", "Heard in the last 30 days", month),
-                            ("rest", "No one has reported hearing these in the last 30 days", rest)) if g[2]]
+                            ("rest", "No reports in the last 30 days", rest)) if g[2]]
 
     def signals_json(self):
         """The page script's file: every satellite with a signal, its element set and its signals. Built once."""
@@ -268,7 +268,7 @@ def row(sat, at):
 def render_page(radio, at, config):
     groups = radio.groups(at)
     kinds = [k for k in KINDS if any(k in s.kinds for s in radio.amateur)]
-    chips = "".join(f'<button type="button" data-kind="{k}" aria-pressed="false">{KIND_SHORT[k]}</button>' for k in kinds)
+    chips = "".join(f'<button type="button" data-kind="{k}" aria-pressed="false">{KIND_SHORT[k]}{", other" if k == "beacon" else ""}</button>' for k in kinds)
     lists = "".join(
         f'<section class="rd-group" data-group="{key}"><h2 class="rd-gh">{title} <span class="rd-mu" data-count>{len(sats)}</span></h2>'
         f'{"".join(row(s, at) for s in sats)}</section>' for key, title, sats in groups)
@@ -277,17 +277,24 @@ def render_page(radio, at, config):
         f'data-config="{html.escape(json.dumps(config, sort_keys=True))}">'
         '<h1 class="x-ptitle">Radio satellites</h1>'
         '<p class="x-plede" id="rd-lede">Which satellites are working, where to tune, and when they next pass over you.</p>'
-        '<div class="rd-bar" id="rd-bar" hidden><div class="rd-seg" role="group" aria-label="What to show">'
-        '<button type="button" id="rd-amateur" data-view="amateur" aria-pressed="true">Amateur</button>'
-        '<button type="button" id="rd-overhead" data-view="overhead" aria-pressed="false">All overhead</button></div>'
+        '<div class="rd-bar" id="rd-bar" hidden><div class="rd-seg" role="group" aria-label="Which satellites">'
+        '<button type="button" id="rd-amateur" data-choose="amateur" aria-pressed="true">Amateur</button>'
+        '<button type="button" id="rd-all" data-choose="all" aria-pressed="false">All signals</button></div>'
+        '<div class="rd-seg" role="group" aria-label="When">'
+        '<button type="button" id="rd-anytime" data-choose="anytime" aria-pressed="true">Any time</button>'
+        '<button type="button" id="rd-now" data-choose="now" aria-pressed="false">Above me now</button></div>'
         '<div class="rd-place" id="rd-place"></div></div>'
         '<div class="rd-setplace" id="rd-setplace" hidden></div>'
         '<div class="rd-cols"><div class="rd-main">'
+        '<input type="search" class="rd-find" id="rd-find" placeholder="Find a satellite, such as ISS or SO-50" '
+        'aria-label="Find a satellite by name or catalogue number" autocomplete="off" spellcheck="false" hidden>'
         f'<div id="rd-list"><div class="rd-kinds" id="rd-kinds" role="group" aria-label="Kind of signal" hidden>'
-        f'<button type="button" data-kind="" aria-pressed="true">All</button>{chips}<a class="rd-allpasses" id="rd-allpasses" hidden>See all their passes</a></div>'
+        f'<button type="button" data-kind="" aria-pressed="true">All</button>{chips}<select id="rd-band" aria-label="Frequency your radio covers"></select></div>'
+        f'<div class="rd-sum"><p id="rd-count"><b>{len(radio.amateur)} satellites</b> with an amateur signal.</p>'
+        '<a class="rd-allpasses" id="rd-allpasses" hidden>See all their passes</a></div>'
         '<div class="rd-head" aria-hidden="true"><span>Satellite</span><span>Listen, MHz</span><span>Last heard, UTC</span>'
         f'<span data-next-head></span></div>{lists}</div>'
-        '<div id="rd-over" hidden></div></div>'
+        '<div id="rd-found" aria-live="polite" hidden></div></div>'
         '<aside class="rd-side" id="rd-side" aria-live="polite" hidden></aside></div>'
         '<p class="x-hint">"Heard" means an amateur radio operator told AMSAT they heard the satellite. Transmitting needs '
         'an amateur radio licence; listening may be restricted where you live.</p>'
@@ -295,8 +302,9 @@ def render_page(radio, at, config):
 
 
 def satellite_section(radio, sid):
-    """The Radio section of a satellite's page: the channels to try first, then the other amateur channels, then every
-    other signal folded away. "" when nothing is recorded for it."""
+    """The Radio section of a satellite's page, closed until asked for (owner, 27 Dec 2026; static/pages/satellite.js opens
+    it for a link to #sat-sec-radio): the channels to try first, then the other amateur channels, then every other signal
+    folded away. "" when nothing is recorded for it."""
     sat = radio.satellites.get(sid) if radio else None
     if sat is None:
         return ""
@@ -339,8 +347,13 @@ def satellite_section(radio, sid):
     if s:
         links.append('<a href="/radio">All radio satellites</a>')
     links.append(f'<a href="https://db.satnogs.org/satellite/{sid}">See its signals on SatNOGS</a>')
-    return ('<section class="x-panel x-sat-sec rd-sat" id="sat-sec-radio"><div class="x-phead"><h2>Radio</h2></div>'
-            + "".join(out) + f'<p class="rd-links">{"".join(links)}</p><p class="x-srcline">{CREDIT}</p></section>')
+    total = len(sat.amateur) + len(sat.other)
+    count = f'{total} signal{"s" if total != 1 else ""}'
+    brief = (f'Listen on {band(s["d"], s["D"])} MHz' + (f'. Last heard {day(sat.heard_at)}' if sat.heard_at else "")) if s else "None of them amateur"
+    return ('<details class="x-panel x-sat-sec rd-sat" id="sat-sec-radio"><summary class="rd-open"><span><h2>Radio</h2>'
+            f'<span class="rd-mu">{brief}</span></span><span class="st-btn rd-toggle"><span class="rd-show">Show {count}</span>'
+            '<span class="rd-hide">Hide signals</span></span></summary><div class="rd-body">'
+            + "".join(out) + f'<p class="rd-links">{"".join(links)}</p><p class="x-srcline">{CREDIT}</p></div></details>')
 
 
 def render_missing():

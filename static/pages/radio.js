@@ -3,19 +3,20 @@
 // - the visitor's place (the one Passes remembers, else a guess from the device's time zone). It is used only here:
 //   it is in no request and no address (D-081);
 // - each satellite's next pass, and the frequency to tune to through it (Doppler);
-// - "All overhead": every satellite with a recorded signal above the horizon now.
+// - two separate choices, each with one meaning: which satellites (Amateur, or All signals) and when (Any time, or Above
+//   me now). The columns, the filters and the panel are the same in all four (owner, 27 Dec 2026).
 // Positions: SGP4 through satellite.js and static/passes/passes_core.js, the code Passes uses.
 (function () {
   "use strict";
   var root = document.getElementById("page-radio");
   if (!root) return;
   var cfg = JSON.parse(root.getAttribute("data-config") || "{}");
-  var C = 299792.458, MIN_ANGLE = 10, HOUR = 3600000, STORE = "sattrack.passes.v1", SHOW = 40;
+  var C = 299792.458, MIN_ANGLE = 10, HOUR = 3600000, STORE = "sattrack.passes.v1", FEW = 8, MORE = 50;
   var KIND = { voice: "Voice", linear: "Linear", pic: "Pictures", data: "Data", beacon: "Beacon" };
   var LONG = { voice: "Voice repeater (FM)", linear: "Linear transponder (SSB, Morse)", pic: "Pictures (SSTV)", data: "Data relay (digipeater)", beacon: "Beacon or telemetry" };
   var BANDS = [["", "Any frequency", 0, 1e12], ["v", "144 to 146 MHz", 144e6, 146e6], ["u", "430 to 440 MHz", 430e6, 440e6], ["w", "137 to 138 MHz", 137e6, 138e6], ["s", "Above 1 GHz", 1e9, 1e12]];
   var core = null, eng = null, lib = null, sats = null, byId = {}, recs = {}, obs = null, run = 0;
-  var S = window.sattrackRadio = { view: "amateur", kind: "", band: "", place: null, guess: false, sel: null, next: {}, over: [], more: false, setting: false, ready: false, error: null };
+  var S = window.sattrackRadio = { all: false, now: false, kind: "", band: "", limit: FEW, listed: [], openMore: false, place: null, guess: false, sel: null, next: {}, over: {}, setting: false, ready: false, error: null };
   var $ = function (id) { return document.getElementById(id); };
   var wide = function () { return window.matchMedia("(min-width: 1000px)").matches; };
 
@@ -156,11 +157,16 @@
 
   // ---- working out the passes: the rows on screen first, a few at a time so the page stays quick ------------------------
   function compute() {
-    var mine = ++run, now = Date.now();
     if (!S.place || !sats) return;
-    sky(now);
+    if (S.now) sky(Date.now());
     draw();
-    var queue = Array.prototype.map.call(document.querySelectorAll("#rd-list .rd-row"), function (r) { return Number(r.getAttribute("data-sat")); });
+    passes();
+  }
+  // Next passes for the rows on screen, a few at a time so the page stays quick; the open satellite first
+  function passes() {
+    var mine = ++run, now = Date.now(), queue = S.listed.slice();
+    if (!S.place) return;
+    S.done = false;
     if (S.sel) queue.unshift(S.sel);
     (function step() {
       if (mine !== run) return;
@@ -173,6 +179,7 @@
     })();
   }
   function fillRow(id) {
+    if (!(id in S.next)) return;
     var cell = document.querySelector('#rd-list .rd-row[data-sat="' + id + '"] [data-next]'), p = S.next[id];
     if (!cell) return;
     var up = p && !p.always && p.rise.t <= Date.now();
@@ -180,23 +187,16 @@
       : [h("b", null, up ? "Up now" : when(p.rise.t)), h("span", { class: "rd-mu" }, up ? "until " + hm(p.set.t) : "up to " + Math.round(p.peak.el) + "°")]);
   }
 
-  // Everything above 10 degrees now, highest first
+  // What is above 10 degrees now: {id: its height}
   function sky(now) {
-    S.at = now;
-    S.over = sats.map(function (s) {
-      var r = rec(s), l = r && eng.look(r, obs, now);
-      return l && l.el >= MIN_ANGLE ? { s: s, el: l.el, az: l.az, range: l.range } : null;
-    }).filter(Boolean).sort(function (a, b) { return b.el - a.el; });
-    S.over.forEach(function (o) {   // when it drops below, to the half minute, up to 90 minutes ahead
-      var r = rec(o.s); o.to = null;
-      for (var t = now + 30000; t <= now + 90 * 60000; t += 30000) if (eng.angle(r, obs, t) < MIN_ANGLE) { o.to = t; break; }
-    });
+    S.at = now; S.over = {};
+    sats.forEach(function (s) { var r = rec(s), l = r && eng.look(r, obs, now); if (l && l.el >= MIN_ANGLE) S.over[s.id] = l.el; });
   }
 
   // ---- drawing ---------------------------------------------------------------------------------------------------------
   function sigRow(g, v) {
     return h("li", { class: "rd-sig" },
-      h("span", { class: "rd-what" }, h("b", null, g.t), h("span", { class: "rd-mu" }, [g.a ? "Amateur" : null, g.m, "edited " + day(g.e)].filter(Boolean).join(", ")),
+      h("span", { class: "rd-what" }, h("b", null, g.t), h("span", { class: "rd-mu" }, [g.a ? "Amateur" : "Not amateur", g.m, "edited " + day(g.e)].filter(Boolean).join(", ")),
         g.f ? h("span", { class: "rd-warn" }, g.f) : null, g.q ? h("span", { class: "rd-warn" }, "Unconfirmed") : null),
       h("span", { class: "rd-hz" }, h("b", null, band(g.d, g.D)), v === null || v === undefined ? null : h("span", { class: "rd-mu" }, "now " + mhz(hear(g, v)))));
   }
@@ -217,19 +217,20 @@
     var v = five.reduce(function (o, k) { o[k] = away(r, pts[k][0]) || 0; return o; }, {});
     return [el, h("table", { class: "rd-tune" }, h("tbody", null,
       line("Time", function (k) { return hm(pts[k][0]); }, true), line("Look", function (k) { return core.dir16(pts[k][2]); }),
-      line("Listen", function (k) { return mhz(hear(g, v[k])); }), g.u !== null ? line("Send", function (k) { return mhz(send(g, v[k])); }) : null)),
+      line("Listen", function (k) { return mhz(hear(g, v[k])); }), g.a && g.u !== null ? line("Send", function (k) { return mhz(send(g, v[k])); }) : null)),
       h("p", { class: "rd-mu rd-small" }, "MHz, allowing for the satellite's motion (Doppler)" + (g.k === "linear" ? ", at the middle of the band." : ".")
         + (g.x ? " Its frequency has drifted from the published one, which is allowed for too." : ""))];
   }
+  var kindWords = function (g) { return g.a ? LONG[g.k] : g.t + (g.m && g.t.indexOf(g.m) < 0 ? " (" + g.m + ")" : ""); };
   function reminder(s, g, p) {
     var esc = function (t) { return String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n"); };
     var fold = function (l) { var out = "", bytes = 0, enc = new TextEncoder(); Array.from(l).forEach(function (ch) { var b = enc.encode(ch).length; if (bytes + b > 74) { out += "\r\n "; bytes = 1; } out += ch; bytes += b; }); return out; };
     var r = rec(s), link = "https://www.sattrackapp.com/satellite/" + s.id + "#sat-sec-radio";
     var at = [["Start", p.rise.t], ["Highest", p.peak.t], ["End", p.set.t]].map(function (m) {
       var v = away(r, m[1]) || 0, l = eng.look(r, obs, m[1]);
-      return m[0] + " " + hm(m[1]) + ", look " + core.dir16(l ? l.az : 0) + ": listen " + mhz(hear(g, v)) + (g.u !== null ? ", send " + mhz(send(g, v)) : "") + " MHz";
+      return m[0] + " " + hm(m[1]) + ", look " + core.dir16(l ? l.az : 0) + ": listen " + mhz(hear(g, v)) + (g.a && g.u !== null ? ", send " + mhz(send(g, v)) : "") + " MHz";
     });
-    var text = LONG[g.k] + (g.c ? ", access tone " + g.c + " Hz" : "") + ". Highest " + Math.round(p.peak.el) + " degrees.\n" + at.join("\n")
+    var text = kindWords(g) + (g.c ? ", access tone " + g.c + " Hz" : "") + ". Highest " + Math.round(p.peak.el) + " degrees.\n" + at.join("\n")
       + "\nTimes can shift by a few minutes as the orbit changes: " + link + "\nFrequencies: SatNOGS DB, CC BY-SA 4.0. " + core.SOURCE_LINE;
     return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SatTrack//Radio//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
       "UID:sattrack-radio-" + s.id + "-" + core.utcStamp(p.rise.t) + "@sattrackapp.com", "DTSTAMP:" + core.utcStamp(Date.now()),
@@ -246,38 +247,39 @@
     return h("div", { class: "rd-acts" }, extra, S.next[s.id] && S.next[s.id].always ? null : h("a", { class: "st-btn", href: "/passes?sat=" + s.id + "&show=all" }, "All passes"),
       h("a", { class: "st-btn", href: "/sat_visualisation#v=1&sat=" + s.id }, "Show on globe"));
   };
-  function amateurPanel(s) {
-    var all = s.s.filter(function (g) { return g.a; }), g = (S.kind && all.find(function (x) { return x.k === S.kind; })) || all[0], p = S.next[s.id], heard = s.h;
-    var rest = s.s.length - 1, out = [h("h2", null, s.n, s.c ? h("span", { class: "rd-mu" }, " " + s.c) : null),
-      h("dl", { class: "rd-main2" }, h("div", null, h("dt", null, "Listen, MHz"), h("dd", null, band(g.d, g.D))), h("div", null, h("dt", null, "Transmit, MHz"), h("dd", null, band(g.u, g.U) || "Receive only"))),
-      h("p", { class: "rd-mu" }, LONG[g.k] + (g.c ? ", access tone " + g.c + " Hz" : "") + (g.i ? ", inverting: tune up to transmit lower" : "") + ". Last edited " + day(g.e) + "."),
+  // Which signals the choices and filters allow; a satellite's own order puts its amateur signals first
+  function allowed() {
+    var b = BANDS.find(function (x) { return x[0] === S.band; });
+    return function (g) { return (S.all || g.a) && (!S.kind || g.k === S.kind) && g.d >= b[2] && g.d < b[3]; };
+  }
+  function panel(s) {
+    var g = s.s.find(allowed()) || s.s[0], p = S.next[s.id], heard = s.h, now = Date.now();
+    var l = S.place && p && (p.always || p.rise.t <= now) ? eng.look(rec(s), obs, now) : null, v = l ? away(rec(s), now) : null;
+    var rest = s.s.filter(function (x) { return x !== g; }), out = [h("h2", null, s.n, s.c ? h("span", { class: "rd-mu" }, " " + s.c) : null),
+      h("dl", { class: "rd-main2" }, h("div", null, h("dt", null, "Listen, MHz"), h("dd", null, band(g.d, g.D))), g.a ? h("div", null, h("dt", null, "Transmit, MHz"), h("dd", null, band(g.u, g.U) || "Receive only")) : null),
+      h("p", { class: "rd-mu" }, kindWords(g) + (g.a && g.c ? ", access tone " + g.c + " Hz" : "") + (g.i ? ", inverting: tune up to transmit lower" : "") + ". Last edited " + day(g.e) + "."),
+      g.a ? null : h("p", { class: "rd-warn" }, "Not an amateur channel. It may be silent, and listening may be restricted where you live."),
       g.f ? h("p", { class: "rd-warn" }, g.f) : null,
       heard ? h("p", null, "Reports in the last 30 days: ", h("b", null, heard[1].toLocaleString("en-GB") + " heard"), (heard[2] ? ", " + heard[2].toLocaleString("en-GB") + " telemetry only" : "") + ", " + heard[3].toLocaleString("en-GB") + " not heard") : null];
-    var remind = null;
+    var remind = null, live = l ? h("p", null, "Look ", h("b", null, core.dir16(l.az) + ", " + Math.round(l.el) + "° up"), ". Tune to ", h("b", null, mhz(hear(g, v)) + " MHz"), " now.") : null;
     if (S.place && p && !p.always) {
-      out.push(h("div", { class: "rd-pass" }, h("h3", null, p.rise.t <= Date.now() ? "Up now, until " + hm(p.set.t) : "Next pass: " + when(p.rise.t) + " to " + hm(p.set.t)),
+      out.push(h("div", { class: "rd-pass" }, h("h3", null, l ? "Up now, until " + when(p.set.t) : "Next pass: " + when(p.rise.t) + " to " + hm(p.set.t)), live,
         h("p", { class: "rd-mu" }, Math.max(1, Math.round((p.set.t - p.rise.t) / 60000)) + " min, " + core.dir16(p.rise.az) + " to " + core.dir16(p.set.az)), passChart(s, g, p)));
-      if (p.rise.t > Date.now()) remind = h("button", { type: "button", class: "st-btn st-btn-primary", id: "rd-remind", onclick: function () { download("sattrack-" + s.id + "-radio.ics", reminder(s, g, p)); } }, "Remind me");
+      if (p.rise.t > now) remind = h("button", { type: "button", class: "st-btn st-btn-primary", id: "rd-remind", onclick: function () { download("sattrack-" + s.id + "-radio.ics", reminder(s, g, p)); } }, "Remind me");
     } else if (S.place && s.id in S.next) {
-      var l = p && eng.look(rec(s), obs, Date.now());
-      out.push(h("p", { class: "rd-pass" }, p ? "Always above your horizon: look " + core.dir16(l.az) + ", " + Math.round(l.el) + "° up." : "It doesn't rise above 10° here in the next 24 hours."));
+      out.push(h("div", { class: "rd-pass" }, p ? [h("h3", null, "Always above your horizon"), live] : h("p", null, "It doesn't rise above 10° here in the next 24 hours.")));
     }
-    out.push(links(s, remind), h("p", null, h("a", { href: "/satellite/" + s.id + "#sat-sec-radio" }, rest > 0 ? "See " + (rest === 1 ? "its other signal" : "its " + rest + " other signals") : "See its page")));
+    out.push(links(s, remind));
+    if (rest.length) {
+      var more = h("details", { class: "rd-more" }, h("summary", null, "Its " + (rest.length === 1 ? "other signal" : rest.length + " other signals")), h("ul", { class: "rd-sigs" }, rest.map(function (x) { return sigRow(x, v); })));
+      more.open = S.openMore; more.addEventListener("toggle", function () { S.openMore = more.open; });
+      out.push(more);
+    }
+    out.push(h("p", null, h("a", { href: "/satellite/" + s.id + "#sat-sec-radio" }, "See its page")));
     return out;
   }
-  var inBand = function () { var b = BANDS.find(function (x) { return x[0] === S.band; }); return function (g) { return g.d >= b[2] && g.d < b[3]; }; };
-  function overPanel(o) {
-    var ok = inBand(), v = away(rec(o.s), Date.now());
-    return [h("h2", null, o.s.n, o.s.c ? h("span", { class: "rd-mu" }, " " + o.s.c) : null),
-      h("p", null, "Look ", h("b", null, core.dir16(o.az) + ", " + Math.round(o.el) + "° up"), o.to ? ". Sets at " + hm(o.to) + "." : ". Up for more than 90 minutes."),
-      h("ul", { class: "rd-sigs" }, o.s.s.filter(ok).sort(function (a, b) { return b.a - a.a || a.d - b.d; }).map(function (g) { return sigRow(g, v); })),
-      h("p", { class: "rd-mu rd-small" }, 'MHz. "Now" allows for the satellite\'s motion (Doppler). Signals not marked Amateur may be silent, and listening to them may be restricted where you live.'),
-      links(o.s, null)];
-  }
   function drawPanel() {
-    var side = $("rd-side"), kids = null, anchor = null;
-    if (S.sel && S.view === "amateur") { kids = byId[S.sel] ? amateurPanel(byId[S.sel]) : null; anchor = document.querySelector('#rd-list .rd-row[data-sat="' + S.sel + '"]'); }
-    else if (S.sel) { var o = S.over.find(function (x) { return x.s.id === S.sel; }); kids = o ? overPanel(o) : null; anchor = document.querySelector('#rd-over .rd-row[data-sat="' + S.sel + '"]'); }
+    var side = $("rd-side"), kids = S.sel && byId[S.sel] ? panel(byId[S.sel]) : null, anchor = S.sel ? document.querySelector('#rd-list .rd-row[data-sat="' + S.sel + '"]') : null;
     side.hidden = !kids || !anchor;
     if (side.hidden) return;
     side.replaceChildren.apply(side, kids.filter(Boolean));
@@ -287,113 +289,129 @@
   function mark() {
     document.querySelectorAll(".rd-row").forEach(function (r) { if (Number(r.getAttribute("data-sat")) === S.sel) r.setAttribute("aria-current", "true"); else r.removeAttribute("aria-current"); });
   }
-  function select(id) { S.sel = id; mark(); drawPanel(); }
+  function select(id) { S.sel = id; S.openMore = false; mark(); drawPanel(); }
 
-  function drawList() {
-    var total = 0;
-    document.querySelectorAll("#rd-list .rd-group").forEach(function (grp) {
-      var n = 0;
-      grp.querySelectorAll(".rd-row").forEach(function (r) {
-        var show = !S.kind || r.getAttribute("data-kinds").split(" ").indexOf(S.kind) >= 0, s = byId[Number(r.getAttribute("data-sat"))];
-        var far = grp.getAttribute("data-group") === "rest" && !S.more && n >= 8;   // the long tail opens on request
-        if (show) {
-          n++;
-          var g = s && s.s.find(function (x) { return x.a && (!S.kind || x.k === S.kind); });
-          if (g) { r.querySelector(".rd-c2").textContent = band(g.d, g.D); r.querySelector(".rd-c1 .rd-mu").textContent = KIND[g.k] + (s.c ? ", " + s.c : ""); }
-        }
-        r.hidden = !show || far;
-      });
-      total += n;
-      grp.hidden = !n; grp.querySelector("[data-count]").textContent = n;
-      var btn = grp.querySelector(".rd-morebtn");
-      if (grp.getAttribute("data-group") === "rest") {
-        if (!btn) { btn = h("button", { type: "button", class: "st-btn rd-morebtn", onclick: function () { S.more = !S.more; drawList(); } }); grp.appendChild(btn); }
-        btn.hidden = n <= 8; btn.textContent = S.more ? "Show fewer" : "Show all " + n;
-      }
-    });
-    document.querySelectorAll("#rd-kinds button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-kind") === S.kind)); });
-    // Passes for several satellites at once: the first ones listed, as many as a Passes link holds
-    var ids = Array.prototype.map.call(document.querySelectorAll("#rd-list .rd-group:not([hidden]) .rd-row:not([hidden])"), function (r) { return r.getAttribute("data-sat"); }).slice(0, 20);
-    var plan = $("rd-allpasses");
-    plan.hidden = !ids.length; plan.href = "/passes?sat=" + ids.join(",") + "&show=all";
-    plan.textContent = ids.length < total ? "See the first " + ids.length + " satellites' passes" : "See all their passes";
-    var cur = document.querySelector('#rd-list .rd-row[data-sat="' + S.sel + '"]');
-    if (wide() && (!cur || cur.hidden)) { var first = document.querySelector("#rd-list .rd-row:not([hidden])"); S.sel = first ? Number(first.getAttribute("data-sat")) : null; }
-    else if (cur && cur.hidden) S.sel = null;
-    mark();
-    return total;
+  // ---- finding one satellite: by the start of any word of its names, spaces and hyphens ignored ("so50", "zarya"), or by
+  // catalogue number; anywhere in the names only when nothing starts that way
+  var plain = function (t) { return String(t || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+  function find(text) {
+    var q = plain(text);
+    S.query = text.trim(); S.hits = null;
+    if (!q) return;
+    var starts = function (name) { var t = String(name || "").toLowerCase(), at = /[a-z0-9]+/g, m; while ((m = at.exec(t))) if (plain(t.slice(m.index)).indexOf(q) === 0) return true; return false; };
+    var hits = sats.filter(function (s) { return starts(s.n) || starts(s.c) || String(s.id).indexOf(q) === 0; });
+    if (!hits.length) hits = sats.filter(function (s) { return plain(s.n).indexOf(q) >= 0 || plain(s.c).indexOf(q) >= 0; });
+    S.hits = {}; hits.forEach(function (s) { S.hits[s.id] = s; });
   }
-  function drawOver() {
-    var box = $("rd-over"), ok = inBand();
-    if ($("rd-side").parentNode === box || box.contains($("rd-side"))) document.querySelector(".rd-cols").appendChild($("rd-side"));   // keep it out of the redraw
-    if (!S.place) { box.replaceChildren(h("p", null, "Set your place to see what is overhead now.")); return; }
-    var list = S.over.filter(function (o) { return o.s.s.some(ok); }), am = list.filter(function (o) { return o.s.s.some(function (g) { return g.a && ok(g); }); }).length;
-    var shown = S.moreOver ? list : list.slice(0, SHOW);
-    if (!shown.some(function (o) { return o.s.id === S.sel; })) S.sel = wide() && shown.length ? shown[0].s.id : null;
-    box.replaceChildren(
-      h("div", { class: "rd-kinds rd-bands", role: "group", "aria-label": "What your radio covers" }, BANDS.map(function (b) { return h("button", { type: "button", "data-band": b[0], "aria-pressed": String(b[0] === S.band), onclick: function () { S.band = b[0]; drawOver(); drawPanel(); var again = box.querySelector('[data-band="' + b[0] + '"]'); if (again) again.focus(); } }, b[1]); })),
-      h("p", { class: "rd-now", id: "rd-now" }, h("b", null, list.length + (list.length === 1 ? " satellite" : " satellites")), " with a recorded signal above you at " + hm(S.at) + (am ? ", " + am + " with an amateur one" : "") + "."),
-      h("div", { class: "rd-head", "aria-hidden": "true" }, h("span", null, "Satellite"), h("span", null, "Listen, MHz"), h("span", null, "Look"), h("span", null, "Until")),
-      h("div", null, shown.map(function (o) {
-        var gs = o.s.s.filter(ok), g = gs[0], a = gs.some(function (x) { return x.a; });
-        return h("a", { class: "rd-row", href: "/satellite/" + o.s.id + "#sat-sec-radio", "data-sat": o.s.id },
-          h("span", { class: "rd-c1" }, h("b", null, o.s.n), h("span", { class: "rd-mu" }, (a ? "Amateur, " : "") + gs.length + (gs.length === 1 ? " signal" : " signals"))),
-          h("span", { class: "rd-c2" }, band(g.d, g.D)), h("span", { class: "rd-c3 rd-plain" }, core.dir16(o.az) + ", " + Math.round(o.el) + "° up"),
-          h("span", { class: "rd-c4" }, h("b", null, o.to ? hm(o.to) : "90 min +"), o.to ? h("span", { class: "rd-mu" }, Math.max(1, Math.round((o.to - S.at) / 60000)) + " min left") : null));
-      })),
-      list.length > shown.length ? h("button", { type: "button", class: "st-btn rd-morebtn", onclick: function () { S.moreOver = true; drawOver(); drawPanel(); } }, "Show all " + list.length) : "");
-    mark();
+  // Matches the choices leave out (not amateur, below the horizon, filtered) still lead to their own page
+  function drawFound(shown) {
+    var box = $("rd-found");
+    box.hidden = !S.hits;
+    if (!S.hits) return;
+    var here = {}; shown.forEach(function (s) { here[s.id] = 1; });
+    var all = Object.keys(S.hits), rest = all.filter(function (id) { return !here[id]; }).map(function (id) { return S.hits[id]; });
+    if (!all.length) { box.replaceChildren(h("p", null, "No satellite with a recorded signal matches \u201c" + S.query + "\u201d. Try part of its name or its catalogue number.")); return; }
+    if (!rest.length) { box.replaceChildren(); return; }
+    box.replaceChildren(h("h2", { class: "rd-gh" }, "Matches outside your filters ", h("span", { class: "rd-mu" }, String(rest.length))),
+      h("div", null, rest.slice(0, 12).map(function (s) {
+        var why = !S.all && !s.s.some(function (g) { return g.a; }) ? "No amateur signal" : S.now && !(s.id in S.over) ? "Not above you now" : "Another kind of signal or frequency";
+        return h("a", { class: "rd-row rd-hit", href: "/satellite/" + s.id + "#sat-sec-radio" }, h("span", { class: "rd-c1" }, h("b", null, s.n), h("span", { class: "rd-mu" }, why)),
+          h("span", { class: "rd-c4 rd-mu" }, s.s.length + (s.s.length === 1 ? " signal" : " signals")));
+      })), rest.length > 12 ? h("p", { class: "rd-mu" }, "Type more of the name to narrow these " + rest.length + ".") : "");
   }
+
+  function heardWords(s) {
+    if (!s.h || !s.h[0]) return "";
+    var iso = s.h[0], ago = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(iso.slice(0, 10))) / 86400000);
+    return (ago <= 0 ? "Today" : ago === 1 ? "Yesterday" : day(iso).slice(0, -5)) + ", " + iso.slice(11, 16);
+  }
+  function rowOf(s, ok) {
+    var g = s.s.find(ok);
+    return h("a", { class: "rd-row", href: "/satellite/" + s.id + "#sat-sec-radio", "data-sat": s.id },
+      h("span", { class: "rd-c1" }, h("b", null, s.n), h("span", { class: "rd-mu" }, (g.a ? KIND[g.k] : "Not amateur") + (s.c ? ", " + s.c : ""))),
+      h("span", { class: "rd-c2" }, band(g.d, g.D)), h("span", { class: "rd-c3" }, heardWords(s)), h("span", { class: "rd-c4", "data-next": "" }));
+  }
+  // One list for every choice: the most recently heard first, then the rest (amateur first; highest first when it is "now")
   function draw() {
-    var over = S.view === "overhead";
-    $("rd-list").hidden = over; $("rd-over").hidden = !over;
-    ["amateur", "overhead"].forEach(function (v) { $("rd-" + v).setAttribute("aria-pressed", String(S.view === v)); });
+    var ok = allowed(), needPlace = S.now && !S.place, twoDays = Date.now() - 48 * HOUR, side = $("rd-side"), list = $("rd-list");
+    [["amateur", !S.all], ["all", S.all], ["anytime", !S.now], ["now", S.now]].forEach(function (b) { $("rd-" + b[0]).setAttribute("aria-pressed", String(b[1])); });
+    document.querySelectorAll("#rd-kinds button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-kind") === S.kind)); });
     document.querySelector("[data-next-head]").textContent = S.place ? "Next pass" : "";
-    if (over) drawOver(); else drawList();
-    drawPanel();
+    var shown = needPlace ? [] : sats.filter(function (s) { return (!S.now || s.id in S.over) && (!S.hits || s.id in S.hits) && s.s.some(ok); });
+    var t = function (s) { return s.h && s.h[0] ? Date.parse(s.h[0] + (/Z|[+-]\d\d:/.test(s.h[0].slice(10)) ? "" : "Z")) : 0; }, am = function (s) { return s.s.some(function (g) { return g.a; }) ? 0 : 1; };
+    var groups = [["recent", "Heard in the last 2 days", shown.filter(function (s) { return t(s) >= twoDays; })], ["month", "Heard in the last 30 days", shown.filter(function (s) { return t(s) && t(s) < twoDays; })],
+      ["rest", "No reports in the last 30 days", shown.filter(function (s) { return !t(s); })]];
+    $("rd-count").replaceChildren.apply($("rd-count"), needPlace ? ["Set your place to see what is above you now."] : [h("b", null, shown.length.toLocaleString("en-GB") + (shown.length === 1 ? " satellite" : " satellites")),
+      (S.now ? " above you at " + hm(S.at) : "") + (S.all ? " with a recorded signal" : " with an amateur signal") + (S.hits ? ", matching \u201c" + S.query + "\u201d" : "") + "."]);
+    document.querySelector(".rd-cols").appendChild(side);   // out of the list while it is redrawn
+    list.querySelectorAll(".rd-group").forEach(function (x) { x.remove(); });
+    S.listed = [];
+    groups.forEach(function (x) {
+      if (!x[2].length) return;
+      x[2].sort(x[0] === "rest" ? function (a, b) { return am(a) - am(b) || (S.now ? S.over[b.id] - S.over[a.id] : a.n.localeCompare(b.n)); } : function (a, b) { return t(b) - t(a); });
+      var part = x[0] === "rest" ? x[2].slice(0, S.limit) : x[2], left = x[2].length - part.length;
+      part.forEach(function (s) { S.listed.push(s.id); });
+      list.appendChild(h("section", { class: "rd-group", "data-group": x[0] }, h("h2", { class: "rd-gh" }, x[1] + " ", h("span", { class: "rd-mu", "data-count": "" }, x[2].length.toLocaleString("en-GB"))),
+        part.map(function (s) { return rowOf(s, ok); }), left ? h("button", { type: "button", class: "st-btn rd-morebtn", onclick: function () { S.limit += MORE; draw(); passes(); } }, "Show " + Math.min(MORE, left) + " more") : null));
+    });
+    list.querySelector(".rd-head").hidden = !shown.length;
+    // Passes for several satellites at once: the first ones listed, as many as a Passes link holds
+    var ids = S.listed.slice(0, 20), plan = $("rd-allpasses");
+    plan.hidden = !ids.length; plan.href = "/passes?sat=" + ids.join(",") + "&show=all";
+    plan.textContent = ids.length < shown.length ? "See the first " + ids.length + " satellites' passes" : "See all their passes";
+    if (S.listed.indexOf(S.sel) < 0) S.sel = wide() && S.listed.length ? S.listed[0] : null;
+    S.listed.forEach(fillRow);
+    mark(); drawFound(shown); drawPanel();
   }
-  function setView(v) {
-    S.view = v; S.sel = null;
-    try { window.history.replaceState(null, "", v === "overhead" ? "#overhead" : window.location.pathname); } catch (e) { /* the address stays */ }
-    if (S.place && v === "overhead") sky(Date.now());
-    draw();
+  function change() {
+    S.limit = FEW;
+    if (S.now && S.place) sky(Date.now());
+    draw(); passes();
+  }
+  function choose(what) {
+    if (what === "amateur" || what === "all") S.all = what === "all"; else S.now = what === "now";
+    var tag = [S.all ? "all" : "", S.now ? "now" : ""].filter(Boolean).join("-");
+    try { window.history.replaceState(null, "", window.location.pathname + (tag ? "#" + tag : "")); } catch (e) { /* the address stays */ }
+    change();
   }
 
   // ---- start -------------------------------------------------------------------------------------------------------------
   root.addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-kind], button[data-view]"), r = e.target.closest(".rd-row");
-    if (b && b.hasAttribute("data-kind")) { S.kind = b.getAttribute("data-kind"); drawList(); drawPanel(); return; }
-    if (b) { setView(b.getAttribute("data-view")); return; }
-    if (!r || !S.ready || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // a new tab still opens its page
+    var b = e.target.closest("button[data-kind], button[data-choose]"), r = e.target.closest(".rd-row");
+    if (b && b.hasAttribute("data-kind")) { S.kind = b.getAttribute("data-kind"); change(); return; }
+    if (b) { choose(b.getAttribute("data-choose")); return; }
+    if (!r || r.classList.contains("rd-hit") || !S.ready || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // a new tab still opens its page
     e.preventDefault();
     var id = Number(r.getAttribute("data-sat"));
     select(!wide() && S.sel === id ? null : id);
   });
+  $("rd-find").addEventListener("input", function () { find(this.value); change(); });
+  $("rd-band").addEventListener("change", function () { S.band = this.value; change(); });
   if (!cfg.signals) return;   // no vendor files: the list stays a list of links
   Promise.all([import(cfg.core), import(cfg.satellite + "dist/io.js"), import(cfg.satellite + "dist/propagation.js"), import(cfg.satellite + "dist/transforms.js"),
     import(cfg.satellite + "dist/sun.js"), import(cfg.satellite + "dist/shadow.js"), getJson(cfg.signals)]).then(function (m) {
     core = m[0]; lib = { json2satrec: m[1].json2satrec };
     eng = core.engine({ sgp4: m[2].sgp4, gstime: m[3].gstime || m[2].gstime, eciToEcf: m[3].eciToEcf, geodeticToEcf: m[3].geodeticToEcf, sunPos: m[4].sunPos, shadowFraction: m[5].shadowFraction });
     sats = m[6].satellites; sats.forEach(function (s) { byId[s.id] = s; });
-    $("rd-bar").hidden = false; $("rd-kinds").hidden = false; S.ready = true;
-    if (window.location.hash === "#overhead") S.view = "overhead";
+    $("rd-bar").hidden = false; $("rd-kinds").hidden = false; $("rd-find").hidden = false; S.ready = true;
+    BANDS.forEach(function (b) { $("rd-band").appendChild(h("option", { value: b[0] }, b[1])); });
+    var tag = window.location.hash.slice(1).split("-");
+    S.all = tag[0] === "all"; S.now = tag[tag.length - 1] === "now";
     draw();
     var saved = readPlace();
     return saved ? usePlace(saved, false) : guessPlace().then(function (p) { if (p) usePlace(p, true); else drawPlace(); });
   }).then(function () {
     window.matchMedia("(min-width: 1000px)").addEventListener("change", draw);
     var n = 0;
-    setInterval(function () {   // the frequency "now" every 5 seconds; what is overhead every 30; passes that ended, again
+    setInterval(function () {   // the open satellite's frequency "now" every 5 seconds; what is above every 30; passes that ended, again
       if (document.hidden || !S.place) return;
       n++;
-      if (S.view === "overhead") {
-        if (n % 6 === 0 && !$("rd-over").contains(document.activeElement)) { sky(Date.now()); drawOver(); }
-        if (!$("rd-side").contains(document.activeElement)) drawPanel();
-      } else if (n % 12 === 0) {
-        var ended = Object.keys(S.next).filter(function (id) { var p = S.next[id]; return p && !p.always && p.set.t < Date.now(); });
-        ended.forEach(function (id) { delete S.next[id]; });
-        if (ended.length) compute();
-      }
+      var p = S.sel && S.next[S.sel], busy = $("rd-list").contains(document.activeElement) || $("rd-side").contains(document.activeElement);
+      if (busy) return;
+      var ended = n % 6 ? [] : Object.keys(S.next).filter(function (id) { var q = S.next[id]; return q && !q.always && q.set.t < Date.now(); });
+      ended.forEach(function (id) { delete S.next[id]; });
+      if (ended.length || (S.now && n % 6 === 0)) compute();
+      else if (p && (p.always || p.rise.t <= Date.now())) drawPanel();
     }, 5000);
   }).catch(function (e) { S.error = String(e); });
 })();
