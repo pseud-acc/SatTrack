@@ -1,6 +1,6 @@
 // The home page's loader (front-page refresh, D-103). Dash loads every assets/ script on every page; this one only
 // acts when the router has put the home globe (#home-globe with data-config, app/layouts/layout_home.py) in the page.
-// It imports static/viewer/home_globe.js, once the router has drawn the page, which draws the live globe inside it. A globe that can't load shows its
+// It imports static/viewer/home_stories.js, once the router has drawn the page, which draws the live globe inside it. A globe that can't load shows its
 // own one-line note; the link around it still opens the tracker.
 (function () {
   "use strict";
@@ -30,7 +30,7 @@
     loading.then(function (mod) { if (document.body.contains(el)) mod.mount(el, config, body); })
       .catch(function () {
         loading = null;
-        var msg = el.querySelector(".st-fp-globe-msg");
+        var msg = el.querySelector(".st-gs-msg");
         if (msg) msg.hidden = false;
         el.classList.add("is-off");
       });

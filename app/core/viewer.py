@@ -123,38 +123,34 @@ def home_globe_data_url():
 
 
 def home_globe_config(manifest):
-    """What the home page's globe needs (front-page refresh; static/viewer/home_globe.js): same-origin URLs only. It is
-    the tracker's Earth with its own small worker (static/viewer/home_worker.js) and dataset: the objects the tracker
-    opens with, in LEO and the geosynchronous belt (app/core/home_globe_data.py, chosen by the server's filter spec,
-    so the home globe and the tracker agree on what is up there), and the city lights already at 2048 x 1024."""
+    """What the front page's globe needs (static/viewer/story_globe.js): same-origin URLs only. It draws with WebGL
+    directly, without Cesium, from its own worker and dataset (app/core/home_globe_data.py)."""
     dest = {p["name"]: p["dest"] for p in manifest["packages"]}
 
     def own(name):
         return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
 
-    return {"module": own("home_globe.js"), "worker": own("home_worker.js"),
-            "cesium": f"{VENDOR_URL}{dest['cesium']}/", "satellite": f"{VENDOR_URL}{dest['satellite.js']}/",
-            "data": home_globe_data_url(), "sky": "/static/sky/", "lights": HOME_LIGHTS}
+    return {"module": own("home_stories.js"), "worker": own("home_worker.js"),
+            "satellite": f"{VENDOR_URL}{dest['satellite.js']}/", "data": home_globe_data_url(),
+            "earth": "/static/home/earth.jpg", "lights": HOME_LIGHTS}
 
 
 HOME_PATH = "/"
 # home_globe.js's static imports, in the order the browser meets them (viewer.js imports globe_look.js). Imported by
 # the relative name, so their URLs carry no ?v= (tests/app/test_home.py checks this list against the files' imports)
-HOME_GLOBE_IMPORTS = ("viewer.js", "globe_look.js")
+HOME_GLOBE_IMPORTS = ("story_globe.js",)
 
 
 def home_preload_urls(manifest):
     """What the home page's globe loads first, for the browser to fetch while Dash draws the page (D-103 note,
     19 Dec 2026): home_globe.js (the URL assets/14_home.js imports), its static imports, and Cesium's index.js. Not
     /data/objects.json: preloading it made return visits slower (measured 19 Dec 2026)."""
-    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
-    return ([f"/static/viewer/home_globe.js?v={_sha256(VIEWER_DIR / 'home_globe.js')[:12]}"]
-            + [f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS]
-            + [f"{VENDOR_URL}{dest['cesium']}/index.js"])
+    return ([f"/static/viewer/home_stories.js?v={_sha256(VIEWER_DIR / 'home_stories.js')[:12]}"]
+            + [f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS])
 
 
 # what home_worker.js imports from satellite.js (static/viewer/home_worker.js: init)
-HOME_WORKER_SATELLITE = ("dist/io.js", "dist/propagation.js", "dist/transforms.js")
+HOME_WORKER_SATELLITE = ("dist/io.js", "dist/propagation.js")
 _IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"]*?from\s+['"](\.\.?/[^'"]+\.js)['"]""", re.M)
 
 
@@ -204,18 +200,13 @@ def home_preload_header(manifest):
     if data:
         links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low")
     links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_worker_preload_urls(manifest)]
-    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_picture_preload_urls(manifest)]
+    links += [f"<{url}>; rel=preload; as=image; fetchpriority=low" for url in home_picture_preload_urls(manifest)]
     return ", ".join(links)
 
 
 def home_picture_preload_urls(manifest):
-    """The pictures the globe's first frame needs, which Cesium asks for only once the page is free between long tasks
-    (measured 20 Dec 2026 on a 4x-slowed phone: after the dots were made, ~1.5 s late): the city lights and the Earth's
-    first imagery (the tile set's description and its two top tiles). Hinted as fetches in the mode of Cesium's own
-    requests (XHR, same origin), so Cesium takes the response or finds it in the HTTP cache."""
-    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
-    earth = f"{VENDOR_URL}{dest['cesium']}/Assets/Textures/NaturalEarthII/"
-    return [HOME_LIGHTS, earth + "tilemapresource.xml", earth + "0/0/0.jpg", earth + "0/1/0.jpg"]
+    """The pictures the globe's first frame needs: the Earth and the city lights."""
+    return ["/static/home/earth.jpg", HOME_LIGHTS]
 
 
 def register_home_preload(server):

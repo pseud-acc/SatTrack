@@ -89,35 +89,6 @@
    column. */
 .st-home.st-fp { max-width: none; padding-inline: 0; gap: var(--st-8); padding-block: 0 var(--st-8); }
 .st-fp > * { width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; }
-.st-fp > .st-fp-hero { width: 100%; }
-/* 540 px tall, so the story starts straight under it (owner's final mock, 22 Dec 2026) */
-.st-fp-hero { position: relative; display: grid; align-items: center; min-height: 540px; isolation: isolate; }
-.st-fp-copy { position: relative; z-index: 2; display: grid; justify-items: start; align-content: center; gap: var(--st-4); min-width: 0;
-  width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; padding-block: 36px;
-  pointer-events: none; }   /* clicks between the text's own controls reach the globe (a link to the tracker) */
-.st-fp-copy > * { pointer-events: auto; max-width: min(100%, 480px); }
-.st-fp #home-title { margin: 0; font-size: clamp(30px, 4vw, 44px); font-weight: 600; line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; max-width: 18ch; }
-/* the lede no wider than the search box (440 px), so the text column keeps clear of the Earth (owner, 18 Dec 2026) */
-.st-fp-lede { margin: 0; max-width: 440px; color: var(--st-muted); font-size: var(--st-fs-lg); line-height: 1.45; }
-.st-fp-lede strong { color: var(--st-fg); }
-.st-fp-promise { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); letter-spacing: 0.04em; }
-.st-fp-promise-link { color: inherit; text-decoration: underline; text-decoration-color: var(--st-line); text-underline-offset: 2px; }
-.st-fp-promise-link:hover { color: var(--st-fg); }
-/* the two buttons fill the search box's width exactly (owner, 19 Dec 2026) */
-.st-fp-actions { display: flex; flex-wrap: wrap; gap: var(--st-3); width: min(100%, 440px); }
-/* comfortable padding at every width (owner, 22 Dec 2026: text never close to the border); stacked under 420 px */
-.st-fp-actions .btn { flex: 1 1 auto; padding: 12px 20px; line-height: 1.25; }
-@media (max-width: 420px) { .st-fp-actions { flex-direction: column; } .st-fp-actions .btn { width: 100%; } }
-.st-fp-ghost { border-color: var(--st-control); color: var(--st-fg); }
-.st-fp-ghost:hover { background: var(--st-hover); border-color: var(--st-accent-hi); color: var(--st-fg); }
-/* "Jump to": a small label over a hairline, then icon and name for each, close together (owner's pick Q3, 18 Dec
-   2026: a labelled row, not loose pills; tighter than the mock) */
-.st-fp-quick { margin-top: var(--st-1); }
-.st-fp-qlab { margin: 0 0 6px; color: var(--st-muted); font-size: 13px; }   /* sentence case, like the rest of the site */
-.st-fp-qrow { display: flex; flex-wrap: wrap; column-gap: var(--st-4); row-gap: 2px; border-top: 1px solid var(--st-line); padding-top: 4px; }
-.st-fp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--st-fg); font-size: var(--st-fs-sm); text-decoration: none; }
-.st-fp-chip:hover { color: var(--st-accent-hi); }
-.st-fp-qic { flex: none; width: 18px; height: 18px; background: var(--st-accent-hi); -webkit-mask: var(--st-fp-pic) center / contain no-repeat; mask: var(--st-fp-pic) center / contain no-repeat; }
 
 /* the hero's search: the top bar's box (assets/13_topsearch.js), full width and always open */
 .st-homesearch.st-topsearch { position: relative; margin: 0; width: min(100%, 440px); order: 0; }
@@ -127,173 +98,30 @@
 .st-homesearch .st-topsearch-list { position: absolute; left: 0; right: 0; width: auto; margin-top: 0; max-height: 50vh; }
 
 
-/* the live globe: a picture of now behind the hero, opening the tracker. --st-fp-earth-x/-y: where the Earth sits once
-   the opening move ends, as a fraction of the half-width/half-height from the centre (read by home_globe.js) */
-.st-fp-visual { position: absolute; inset: 0; z-index: 0; min-width: 0; }
-.st-fp-visual::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: var(--st-fp-scrim-side), var(--st-fp-scrim-foot); }
-.st-fp-globe { position: absolute; inset: 0; display: block; --st-fp-earth-x: 0.42; --st-fp-earth-y: 0;
-  background: var(--st-bg); overflow: hidden; color: var(--st-muted); text-decoration: none; }
-.st-fp-globe:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -4px; }
-.st-fp-canvas, .st-fp-canvas .cesium-widget, .st-fp-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* the picture takes no pointer events: a wheel or a swipe over it scrolls the page, a click or tap follows the link */
-.st-fp-canvas { pointer-events: none; opacity: 0; transition: opacity .3s ease-out; }   /* 0.3 s (D-103 note, 19 Dec 2026) */
-.st-fp-globe.is-ready .st-fp-canvas { opacity: 1; }   /* fades in once its sky and first positions are in */
-@media (prefers-reduced-motion: reduce) { .st-fp-canvas { transition: none; } }
-.st-fp-globe-msg, .st-fp-globe-off { display: grid; place-items: center; padding: var(--st-6); text-align: center; }
-.st-fp-globe-msg { position: absolute; inset: 0; margin: 0; }
-.st-fp-globe-msg[hidden] { display: none; }
-
-/* sections */
-.st-fp-section { display: grid; gap: var(--st-3); border-top: 1px solid var(--st-line); padding-top: var(--st-6); }
-.st-fp-h2 { margin: 0; font-size: var(--st-fs-lg); font-weight: 600; }
-
-
 /* credits */
 .st-fp-credits { border-top: 1px solid var(--st-line); padding-top: var(--st-4); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: var(--st-lh); }
 .st-fp-credits p { margin: 0 0 var(--st-1); }
 
-/* tablets and small laptops: the Earth further right, so it stays clear of the hero's text column */
-@media (min-width: 761px) and (max-width: 1100px) { .st-fp-globe { --st-fp-earth-x: 0.62; } }
-
 /* phones and narrow windows: one column, the globe on top and smaller */
 @media (max-width: 760px) {
   .st-home.st-fp { gap: var(--st-6); }
-  /* phones: the globe across the top, the Earth in its upper part, the text rising over its faded lower part */
-  .st-fp-hero { min-height: 0; align-items: start; }
-  .st-fp-visual { bottom: auto; height: 300px; }
-  .st-fp-visual::after { background: var(--st-fp-scrim-phone); }
-  .st-fp-globe { --st-fp-earth-x: 0; --st-fp-earth-y: 0; }
-  .st-fp-copy { padding-top: 250px; padding-bottom: 0; }
 }
-
-/* the "Jump to" icons (quick_links in app/layouts/layout_home.py) */
-.st-fp-pic-stations { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 24h36'/%3E%3Crect x='19' y='19' width='10' height='10' rx='2'/%3E%3Crect x='7' y='10' width='8' height='10'/%3E%3Crect x='7' y='28' width='8' height='10'/%3E%3Crect x='33' y='10' width='8' height='10'/%3E%3Crect x='33' y='28' width='8' height='10'/%3E%3C/svg%3E"); }
-.st-fp-pic-constellation { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='24' r='8'/%3E%3Cellipse cx='24' cy='24' rx='20' ry='9' transform='rotate(-20 24 24)'/%3E%3Ccircle cx='6' cy='29' r='1.8' fill='%23000'/%3E%3Ccircle cx='14' cy='15' r='1.8' fill='%23000'/%3E%3Ccircle cx='34' cy='33' r='1.8' fill='%23000'/%3E%3Ccircle cx='42' cy='19' r='1.8' fill='%23000'/%3E%3C/svg%3E"); }
-.st-fp-pic-science { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 22l22-10 4 9-22 10z'/%3E%3Cpath d='M31 12l5-2 4 9-5 2'/%3E%3Cpath d='M20 28l-7 14M22 27l7 15'/%3E%3C/svg%3E"); }
-.st-fp-pic-module { --st-fp-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='16' y='16' width='16' height='16' rx='2'/%3E%3Cpath d='M6 20h10v8H6zM32 20h10v8H32zM24 6v10M24 32v10'/%3E%3C/svg%3E"); }
-
-
-/* ---- "The story in numbers" (owner's pick W1, 20 Dec 2026): History, Now and Next picture cards ---- */
-.st-fp-storysec { gap: var(--st-4); border-top: 0; padding-top: 0; }
-.st-fp-shd { display: flex; flex-wrap: wrap; gap: var(--st-1) var(--st-4); align-items: baseline; }
-.st-fp-stamp { color: var(--st-muted); font-size: var(--st-fs-sm); }
-/* side by side (from 1000 px) every kind of content has a set height, the same in every card, so the cards are one
-   height and their parts line up (owner, 22 Dec 2026: "set heights for types of content"): the picture; the big figure
-   and its label (two label lines kept); the sentence (the lines of the longest sentence at the narrowest card); the
-   rows (three slots of one height, each holding a stacked row, kept when the data gives fewer); the button. Stacked
-   (below 1000 px) nothing lines up with another card, so every block takes its content's height and the button follows
-   the rows (owner, 22 Dec 2026: "Empty space still too excessive on phone ... Should be dynamic"); see the media query
-   below. tests/e2e/test_home.py checks the worst case at every width. */
-.st-fp-stories { --st-fp-art-h: 112px; --st-fp-head-h: 90px; --st-fp-say-h: 44px; --st-fp-row-h: 62px; --st-fp-row-gap: 6px;
-  --st-fp-go-h: 46px;
-  --st-fp-body-h: calc(16px + var(--st-fp-head-h) + 8px + var(--st-fp-say-h));
-  --st-fp-rows-h: calc(14px + 3 * var(--st-fp-row-h) + 2 * var(--st-fp-row-gap));
-  --st-fp-foot-h: calc(14px + var(--st-fp-go-h) + 18px);
-  --st-fp-tracks: var(--st-fp-art-h) var(--st-fp-body-h) var(--st-fp-rows-h) var(--st-fp-foot-h);
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: var(--st-fp-tracks); gap: 0 var(--st-4); }
-.st-fp-stories.st-fp-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.st-fp-stories.st-fp-n1 { grid-template-columns: minmax(0, 1fr); }
-/* each card's colour: the story's tense (history slate, now green, next amber) */
-.st-fp-tense-history { --st-fp-t: var(--st-hist); }
-.st-fp-tense-now { --st-fp-t: var(--st-ok); }
-.st-fp-tense-next { --st-fp-t: var(--st-warn); }
-/* the cards share rows (subgrid) of the set heights: picture, figure and sentence, rows, button line up across cards */
-.st-fp-story { position: relative; display: grid; grid-template-rows: subgrid; grid-row: span 4; align-content: start; overflow: hidden;
-  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 14px; }
-.st-fp-story:hover { border-color: var(--st-control); }
-/* the picture: layers drawn with masks in the tokens; it carries no data, only the mood of the tense */
-.st-fp-art { position: relative; height: var(--st-fp-art-h); overflow: hidden; background-color: var(--st-globe);
-  background-position: center; background-repeat: no-repeat; background-size: cover; }
-.st-fp-art::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(110% 80% at 50% 120%, color-mix(in srgb, var(--st-fp-t) 20%, transparent), transparent 70%); }
-.st-fp-art-launch { background-image: url("/static/home/launch.svg"); }
-.st-fp-art-reentry { background-image: url("/static/home/fall.svg"); }
-/* Now: the home page's own globe, cut to a soft-edged disc, inside two orbits drawn over it */
-.st-fp-art-globe, .st-fp-art-rings { position: absolute; }
-.st-fp-art-globe { left: 50%; top: 50%; width: 104px; height: 104px; transform: translate(-50%, -50%); border-radius: 50%;
-  background: url("/static/home/globe.jpg") center / cover no-repeat;
-  -webkit-mask: radial-gradient(circle closest-side, var(--st-fg) 86%, transparent 100%); mask: radial-gradient(circle closest-side, var(--st-fg) 86%, transparent 100%); }
-.st-fp-art-rings { inset: 0; background: url("/static/home/rings.svg") center / cover no-repeat; }
-.st-fp-tense { position: absolute; top: var(--st-3); left: var(--st-3); z-index: 1; display: inline-flex; gap: 6px; align-items: baseline; margin: 0;
-  padding: 3px 10px; border-radius: var(--st-r-pill); background: var(--st-glass); color: var(--st-fp-t); font-weight: 600; font-size: var(--st-fs-sm); }
-.st-fp-when { color: var(--st-muted); font-weight: 400; }
 .st-fp-tic { align-self: center; width: 16px; height: 16px; background: var(--st-fp-t); -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
 .st-fp-tic-history { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12a8.5 8.5 0 1 0 2.5-6'/%3E%3Cpath d='M3 4v4h4M12 8v4l3 2'/%3E%3C/svg%3E"); }
 .st-fp-tic-now { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3C/svg%3E"); }
 .st-fp-tic-next, .st-fp-arrow { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h12M13 7l5 5-5 5'/%3E%3C/svg%3E"); }
-.st-fp-sbody { display: grid; grid-template-rows: var(--st-fp-head-h) var(--st-fp-say-h); row-gap: 8px; padding: 16px 18px 0; }
-.st-fp-shead { display: grid; align-content: start; gap: 2px; color: var(--st-fg); text-decoration: none; }
-.st-fp-shead:hover .st-fp-slabel { color: var(--st-fg); }
-.st-fp-sbig { font-size: clamp(36px, 3.8vw, 46px); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.st-fp-slabel { color: var(--st-muted); font-size: var(--st-fs-md); line-height: 1.35; }
-.st-fp-say { margin: 0; max-width: 40ch; font-size: 16px; font-weight: 500; line-height: 1.35; }
-.st-fp-say strong { color: var(--st-fp-t); font-weight: 600; }
-/* the small figures: one full-width row each, at every width (owner's pick B, 22 Dec 2026): icon, figure, words; the
-   words wrap, an object's name never breaks and is never cut. Text keeps 10 px clear of the row's edges. */
-.st-fp-rows { display: grid; grid-template-rows: repeat(3, var(--st-fp-row-h)); align-content: start; gap: var(--st-fp-row-gap); padding: 14px 18px 0; }
-.st-fp-row { display: grid; grid-template-columns: 20px max-content minmax(0, 1fr); align-items: center; column-gap: 10px; padding: 0 12px;
-  border-radius: 10px; border: 1px solid transparent; background: var(--st-bar); color: var(--st-fg); text-decoration: none; }
-.st-fp-row:hover, .st-fp-row:focus-visible { border-color: var(--st-control); background: var(--st-hover); color: var(--st-fg); }
-.st-fp-row b { font-size: 17px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.st-fp-rwords { color: var(--st-muted); font-size: 13px; line-height: 1.25; }
-/* a stacked row: the figure and its time beside the icon, the words under them across the whole row */
-.st-fp-row-stack { grid-template-columns: 20px max-content minmax(0, 1fr); align-content: center; row-gap: 3px; }
-.st-fp-row-stack .st-fp-rwords { grid-column: 1 / -1; }
-.st-fp-at { color: var(--st-muted); font-size: 13px; line-height: 1.25; }
-.st-fp-name { white-space: nowrap; color: var(--st-fg); }
-.st-fp-sic { width: 20px; height: 20px; background: var(--st-fp-t); -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
-.st-fp-sgo { align-self: end; justify-self: stretch; display: flex; align-items: center; justify-content: center; gap: 8px;
-  height: var(--st-fp-go-h); margin: 14px 18px 18px; padding: 0 20px; border-radius: 10px; font-weight: 600; line-height: 1.25; text-align: center; }
 .st-fp-arrow { flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
-/* side by side only from 1000 px wide; below that the cards stack and size to their content (owner, 22 Dec 2026: "Empty
-   space still too excessive on phone for front page card buttons. Should be dynamic"): the figure and the sentence
-   take their own lines, a card shows only the rows it has, each row as tall as its text (52 px at least, so a one-line
-   row is still an easy tap) with 12 px above and below it, and the button sits 14 px under the last row. The same
-   spacing in every card; the cards may differ in height. */
-@media (max-width: 999px) { .st-fp-stories, .st-fp-stories.st-fp-n2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: var(--st-4); }
-  .st-fp-story { grid-template-rows: none; grid-auto-rows: auto; grid-row: auto; }
-  .st-fp-sbody { grid-template-rows: auto auto; }
-  .st-fp-rows { grid-template-rows: none; grid-auto-rows: minmax(52px, auto); }
-  .st-fp-row { padding: 12px; }
-  .st-fp-sgo { align-self: start; } }
-
-.st-fp-sic-rocket { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c3 2 4.5 5 4.5 9l-2 4h-5l-2-4C7.5 8 9 5 12 3z'/%3E%3Ccircle cx='12' cy='9.5' r='1.6'/%3E%3Cpath d='M9.5 16l-2 4M14.5 16l2 4M12 17v4'/%3E%3C/svg%3E"); }
-.st-fp-sic-down, .st-fp-tic-reentries { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7c5-3 11-2 15 3'/%3E%3Cpath d='M19 10l-1 7'/%3E%3Cpath d='M15.5 14.5L18 17l2.5-2.5'/%3E%3Cpath d='M3 21h18'/%3E%3C/svg%3E"); }
-.st-fp-sic-starlink { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='6' height='6' rx='1'/%3E%3Cpath d='M15 12h6M3 12h6M21 9v6M3 9v6'/%3E%3C/svg%3E"); }
-.st-fp-sic-sat { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9.5' y='9.5' width='5' height='5' rx='1' transform='rotate%2845 12 12%29'/%3E%3Cpath d='M5 5l3 3M16 16l3 3M3 8l5-5M16 21l5-5'/%3E%3C/svg%3E"); }
-.st-fp-sic-debris { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l3-2 2 3-3 2z'/%3E%3Cpath d='M14 5l4 1-1 3-3-1z'/%3E%3Cpath d='M9 15l3-1 1 3-3 2z'/%3E%3Cpath d='M17 13l2 2-2 2-1-2z'/%3E%3C/svg%3E"); }
-.st-fp-sic-move, .st-fp-tic-orbit { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='13' rx='9' ry='4.5'/%3E%3Cpath d='M12 3v6M9.5 5.5L12 3l2.5 2.5'/%3E%3C/svg%3E"); }
-.st-fp-sic-clock { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
-.st-fp-sic-cross, .st-fp-tic-close { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18L21 6M3 7l18 11'/%3E%3Ccircle cx='12' cy='12.3' r='2.2'/%3E%3C/svg%3E"); }
-.st-fp-tense-numbers { --st-fp-t: var(--st-hist); }
-.st-fp-sic-calendar, .st-fp-tic-numbers { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E"); }
-.st-fp-sic-target { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Ccircle cx='12' cy='12' r='7.5' stroke-dasharray='3 3'/%3E%3C/svg%3E"); }
-.st-fp-sic-chart { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 18l5-6 4 3 7-9'/%3E%3Cpath d='M4 4v16h16'/%3E%3C/svg%3E"); }
+.st-fp-tic-reentries { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7c5-3 11-2 15 3'/%3E%3Cpath d='M19 10l-1 7'/%3E%3Cpath d='M15.5 14.5L18 17l2.5-2.5'/%3E%3Cpath d='M3 21h18'/%3E%3C/svg%3E"); }
+.st-fp-tic-orbit { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='13' rx='9' ry='4.5'/%3E%3Cpath d='M12 3v6M9.5 5.5L12 3l2.5 2.5'/%3E%3C/svg%3E"); }
+.st-fp-tic-close { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18L21 6M3 7l18 11'/%3E%3Ccircle cx='12' cy='12.3' r='2.2'/%3E%3C/svg%3E"); }
+.st-fp-tic-numbers { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E"); }
 
 /* ---- The Events page at /events (owner's pick A, 22 Dec 2026; D-112): the story cards above, one per kind of event ---- */
 .st-ev-crumbs { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); }
-/* each card's colour: Re-entries amber, Close passes red, Orbit changes green */
-.st-fp-tense-reentries { --st-fp-t: var(--st-warn); }
-.st-fp-tense-close { --st-fp-t: var(--st-error); }
-.st-fp-tense-orbit { --st-fp-t: var(--st-ok); }
-.st-fp-art-passes { background-image: url("/static/home/passes.svg"); }
-.st-fp-art-moves { background-image: url("/static/home/moves.svg"); }
 /* the front page's rows and set heights (owner's pick B, 22 Dec 2026): every Events card has two rows, so its rows
    block has two slots (no empty slot above the buttons); the sentence keeps three lines (the Orbit changes sentence takes three
    on a phone), and an object's name in the Re-entries sentence never breaks */
 .st-ev-cards { --st-fp-say-h: 66px; --st-fp-rows-h: calc(14px + 2 * var(--st-fp-row-h) + var(--st-fp-row-gap)); }
-@media (min-width: 1000px) { .st-ev-cards .st-fp-rows { grid-template-rows: repeat(2, var(--st-fp-row-h)); } }
-.st-ev-cards .st-fp-say strong { white-space: nowrap; }
-
-/* where side-by-side cards are narrowest (1000 to 1099 px) a long next-down name wraps under its words, so the stacked
-   row needs two word lines: every row there is 80 px, everywhere else side by side 62 px (stacked rows size to content) */
-@media (min-width: 1000px) and (max-width: 1099px) { .st-fp-stories { --st-fp-row-h: 80px; } }
-
-/* ---- Upcoming launches (D-118; owner's picks layout=B, horizon=30+later, payload=show, 23 Dec 2026) ----
-   On /events, a row like the others (D-121: every event gets equal billing); its colour and icon here. Every text cell
-   may wrap: names are LL2's own and can be long ("Soyuz 2.1b/Fregat", "Kosmos (EKS 7/Tundra 7?)"). */
-.st-fp-tense-launch { --st-fp-t: var(--st-accent-hi); }
 .st-fp-tic-launch { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2c3 2.5 4 6 4 10l-1.5 4h-5L8 12c0-4 1-7.5 4-10z'/%3E%3Ccircle cx='12' cy='9' r='1.6'/%3E%3Cpath d='M8.5 14L6 17v3l3.5-2M15.5 14L18 17v3l-3.5-2M12 18v4'/%3E%3C/svg%3E"); }
 .st-ev-lrocket { font-weight: 600; overflow-wrap: anywhere; }
 
@@ -358,21 +186,6 @@
   .st-ev-rfig b { font-size: 24px; }
   .st-ev-rsee { grid-column: 2; grid-row: 3; justify-self: start; }
 }
-
-/* Home pick home1 A (owner, 24 Dec 2026): three story cards, History, Now, Next; each its picture, figure, one line and
-   one link at the foot, no small figures and no big button. Side by side from 1000 px, one height; stacked below. */
-.st-hs.st-fp-section { gap: var(--st-4); }
-.st-hs-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--st-4); }
-.st-hs-cards.st-hs-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.st-hs-cards.st-hs-n1 { grid-template-columns: minmax(0, 1fr); }
-.st-hs-card { position: relative; display: grid; grid-template-rows: 112px 1fr auto; min-width: 0; overflow: hidden;
-  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r); }
-.st-hs-card .st-fp-art { height: 112px; }
-.st-hs-body { display: grid; align-content: start; gap: var(--st-2); padding: var(--st-4) 18px 0; min-width: 0; }
-.st-hs-foot { margin: var(--st-4) 18px 0; padding: 14px 0 var(--st-4); border-top: 1px solid var(--st-line); }
-.st-hs-go { display: inline-flex; align-items: center; gap: 6px; color: var(--st-accent-hi); font-weight: 600; text-decoration: none; }
-.st-hs-go:hover, .st-hs-go:focus-visible { text-decoration: underline; color: var(--st-accent-hi); }
-@media (max-width: 999.98px) { .st-hs-cards, .st-hs-cards.st-hs-n2 { grid-template-columns: minmax(0, 1fr); } }
 /* the credits behind a ⓘ (assets/14_home.js opens it) */
 .st-info { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; margin-left: 2px;
   border: 0; background: transparent; color: var(--st-muted); font-size: 15px; line-height: 1; cursor: pointer; vertical-align: middle; border-radius: var(--st-r); }
@@ -380,33 +193,3 @@
 .st-info-pop { display: block; max-width: min(520px, 100%); margin-top: var(--st-2); padding: var(--st-2) var(--st-3); background: var(--st-bar);
   border: 1px solid var(--st-line); border-radius: var(--st-r); color: var(--st-fg); }
 .st-info-pop[hidden] { display: none; }
-/* Jump to on one line on every phone (owner, 26 Dec 2026; it was a 2 by 2 grid under 380 px): the four links spread
-   across the row, a little closer and smaller on the narrowest */
-@media (max-width: 419.98px) {
-  .st-fp-quick { width: 100%; }
-  .st-fp-qrow { flex-wrap: nowrap; justify-content: space-between; column-gap: var(--st-2); }
-  .st-fp-chip { white-space: nowrap; }
-}
-@media (max-width: 379.98px) { .st-fp-chip { gap: 4px; font-size: 13px; } .st-fp-qic { width: 16px; height: 16px; } }
-.st-fh-line { font-size: var(--st-fs-xs); color: var(--st-muted); }
-.st-fh-line .st-fp-name { color: var(--st-warn); font-weight: 600; white-space: nowrap; }
-.st-fp-tense-down { --st-fp-t: var(--st-warn); }
-@media (max-width: 1099.98px) {
-  .st-fh-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .st-fh-cell:nth-child(3) { border-left: 0; }
-  .st-fh-cell:nth-child(n+3) { border-top: 1px solid var(--st-line); }
-}
-@media (max-width: 599.98px) {
-  .st-fh-row { grid-template-columns: minmax(0, 1fr); }
-  .st-fh-cell { border-left: 0; min-height: 0; padding: var(--st-3) var(--st-4); }
-  .st-fh-cell + .st-fh-cell { border-top: 1px solid var(--st-line); }
-  .st-fh-big { font-size: 26px; }
-}
-/* Owner, 24 Dec 2026: every card has the same 16 px inside its hover background, and the row is pulled out by those
-   16 px so the first card's content lines up with the hero above (the background reaches past the content, never cuts
-   it). The tag's hover highlight: 4 px by 10 px around the icon and label, a 6 px corner, inside the card, its text in
-   line with the content. */
-.st-fh-row { margin-inline: calc(-1 * var(--st-4)); }
-.st-fh-cell { padding: var(--st-4); }
-.st-fh-cell .st-fp-tense { align-self: flex-start; padding: 4px 10px; margin-left: -10px; border-radius: var(--st-r); background: transparent; }
-.st-fh-cell:hover .st-fp-tense, .st-fh-cell:focus-visible .st-fp-tense { background: var(--st-glass); }
