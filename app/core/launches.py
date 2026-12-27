@@ -6,8 +6,9 @@ Rules (owner's picks, 23 Dec 2026: horizon=30+later, layout=B, payload=show):
 - what is still to come is decided here, from this module's clock, so the same file gives the same pages at a given
   time. A launch stays listed until the end of the period its date is known to (LL2's net precision): an hour after a
   time, the end of the day, month, quarter, half or year;
-- the next 30 days are listed by day; a launch known only to the month whose month starts within them is listed after
-  them under "<month>, day not set"; everything else is "Later", grouped by month, then quarter, half and year;
+- the next 30 days' launches with a day are shown one at a time; everything else comes "After that", month by month, with
+  the launches LL2 gives no month in a last group of their own (owner, 27 Dec 2026: "prefer the segments to stay
+  month-by-month"; D-130);
 - a time is shown only as exactly as LL2 knows it ("22:49 UTC" to the minute or second, "about 14:25 UTC" to the hour,
   "Time not set" to the day, "Day not set" to the month), and LL2's status in plain words;
 - a launch whose payload LL2 doesn't name ("Unknown Payload") is listed as "Payload not announced";
@@ -17,7 +18,10 @@ Names are LL2's own, never shortened by a hand list (CLAUDE.md: no hand-maintain
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
+
+from app.core import launch_orbits
 
 STALE_HOURS = 48
 # the "as of" line turns amber once the list is older than this: the pipeline fetches every 6 hours, so 12 hours means
@@ -64,8 +68,10 @@ def period_end(r):
 class Launches:
     """The dataset's records, parsed once at start-up; what is shown is worked out per request from the clock."""
 
-    def __init__(self, doc):
+    def __init__(self, doc, past=(), homes=None):
         self.records = []
+        stamps = [_time(rec.get("fetched_at")) for rec in doc.get("records") or [] if rec.get("fetched_at")]
+        self.fetched_at = max(stamps) if stamps else None
         for rec in doc.get("records") or []:
             self.records.append({
                 "id": rec["ll2_launch_id"], "net": _time(rec["ll2_net"]), "precision": rec.get("ll2_net_precision"),
@@ -77,10 +83,11 @@ class Launches:
                 "site": rec.get("ll2_location_name"), "country": rec.get("ll2_country_name"),
                 "confirmed": rec.get("flag_date_confirmed") == 1,
                 # the pad's place, for the globes; absent from files written before the export carried it
-                "lat": rec.get("ll2_pad_latitude"), "lon": rec.get("ll2_pad_longitude")})
+                "lat": rec.get("ll2_pad_latitude"), "lon": rec.get("ll2_pad_longitude"),
+                "purpose": rec.get("ll2_mission_type") if rec.get("ll2_mission_type") not in (None, "Unknown") else None,
+                "orbit_code": rec.get("ll2_orbit_code"),
+                "estimate": launch_orbits.estimate(rec, past, homes or {}, self.fetched_at) if self.fetched_at else None})
         self.records.sort(key=lambda r: (r["net"], r["rocket"], r["id"]))
-        stamps = [_time(rec.get("fetched_at")) for rec in doc.get("records") or [] if rec.get("fetched_at")]
-        self.fetched_at = max(stamps) if stamps else None
 
     def __len__(self):
         return len(self.records)
@@ -111,9 +118,10 @@ class Launches:
         return soon, months, later
 
 
-def load(doc):
-    """Launches from the dataset document, or None without one (the dataset is optional)."""
-    return Launches(doc) if doc is not None else None
+def load(doc, past=(), homes=None):
+    """Launches from the dataset document, or None without one (the dataset is optional). `past` and `homes`: the past
+    launches and the stations the orbit estimates come from (app/core/launch_orbits.py)."""
+    return Launches(doc, past, homes) if doc is not None else None
 
 
 def shown(launches, at):
@@ -145,17 +153,15 @@ def time_words(r):
 
 
 def row_words(r):
-    """A Later row's date and time: only what its group heading doesn't already say (owner, 23 Dec 2026: no date
-    without its row's day heading, no month-year repeated under a month heading). Under a month heading: "Mon 12 Apr ·
-    03:30 UTC", "Mon 12 Apr · about 14:25 UTC", "Mon 12 Apr · time not set", or "Day not set" when only the month is
-    known. Under a quarter, half or year heading LL2 gives nothing finer than the heading, so "Month not set"."""
+    """A row's date under After that: "Fri 29 Jan" or "Day not set" under a month; "Jan to Mar 2027", "First half 2027"
+    or "Fiscal year 2027" where LL2 gives no month."""
     net, p = r["net"], r["precision"]
     if p == "M":
         return "Day not set"
     if p in PERIOD:
-        return "Month not set"
-    day = f"{net:%a} {net.day} {net:%b}"
-    return f"{day} · {'time not set' if p == 'DAY' else time_words(r)}"
+        last = PERIOD[p][1]
+        return (f"{MON[last - 3][:3]} to {MON[last - 1][:3]} {net.year}" if p[0] == "Q" else f"{PERIOD[p][0]} {net.year}")
+    return f"{net:%a} {net.day} {net:%b}"
 
 
 def count_words(n):
@@ -179,20 +185,136 @@ def mission_words(r):
     return r["mission"] or "Payload not announced"
 
 
-def later_groups(later):
-    """[(heading, launches)] for Later: by month for launches known to a day, time or month, in date order; then by
-    quarter, half and fiscal year, in order of their period's end."""
-    months, periods = {}, {}
-    for r in later:
+NO_MONTH = "Month not set yet"
+
+
+def month_groups(rest):
+    """[(heading, launches)] for After that: one group a month, in order, a launch with a day before one without; then the
+    launches LL2 places only in a quarter, half or year, soonest end first."""
+    months, vague = {}, []
+    for r in rest:
         if r["precision"] in PERIOD:
-            key = (period_end(r), r["precision"], r["net"].year)
-            periods.setdefault(key, []).append(r)
+            vague.append(r)
         else:
             months.setdefault((r["net"].year, r["net"].month), []).append(r)
-    out = [(f"{MON[m - 1]} {y}", rs) for (y, m), rs in sorted(months.items())]
-    ordered = sorted(periods.items(), key=lambda kv: (kv[0][0], kv[0][1]))
-    out += [(f"{PERIOD[p][0]} {y}", rs) for (_, p, y), rs in ordered]
+    out = [(f"{MON[m - 1]} {y}", sorted(rs, key=lambda r: (r["precision"] == "M", r["net"])))
+           for (y, m), rs in sorted(months.items())]
+    if vague:
+        out.append((NO_MONTH, sorted(vague, key=lambda r: (period_end(r), r["precision"]))))
     return out
+
+
+# --- one launch in words (D-130) --------------------------------------------------------------------------------------
+
+def site_words(r):
+    """The launch site's short name for the globe: LL2's name up to its first comma."""
+    return (r["site"] or r["country"] or "Launch site").split(",")[0]
+
+
+def day_said(t, at):
+    """"today", "tomorrow", "on Sat 2 January"."""
+    days = (t.date() - at.date()).days
+    return "today" if days == 0 else "tomorrow" if days == 1 else f"on {t:%a} {t.day} {t:%B}"
+
+
+def heading(r, at):
+    """"Vega-C lifts off tomorrow at 09:44 UTC"; without a time, "... on Fri 29 January, time not set"."""
+    timed = r["precision"] in TIMED
+    return f"{r['rocket']} lifts off {day_said(r['net'], at)}" + (f" at {time_words(r)}" if timed else ", time not set")
+
+
+HIGH = "the high ring where TV and weather satellites sit, **35,786 km** up"
+ORBIT_SAID = {"GTO": HIGH, "GEO": HIGH, "MEO": "medium Earth orbit, where navigation satellites fly",
+              "SSO": "an orbit over the poles that crosses each place at the same local time",
+              "PO": "an orbit over the poles"}   # by LL2's orbit code; any other orbit is said by LL2's own name
+_KEEP = {"earth": "Earth", "sun": "Sun", "moon": "Moon"}
+
+
+def _plain(words):
+    return re.sub(r"[A-Za-z]+", lambda m: _KEEP.get(m[0].lower(), m[0].lower()) if len(m[0]) > 2 else m[0], words)
+
+
+def orbit_words(r):
+    """Where the launch is heading: the estimate when there is one, else the orbit LL2 gives. **Figures** in bold."""
+    e = r["estimate"]
+    if e and e["kind"] == "station":
+        return f"It’s bound for {e['station']}, about **{e['height']} km** up."
+    if e and e["kind"] == "one":
+        who = f"the last {e['n']} {e['fleet']} flights" if e["fleet"] else "similar flights"
+        return f"It’s likely heading about **{round(e['height'], -1)} km** up, where {who} from here went."
+    if e:
+        return f"Similar flights from here went different ways, **{round(e['low'], -1)} to {round(e['high'], -1)} km** up."
+    if not r["orbit"]:
+        return "Its orbit hasn’t been announced."
+    return f"It’s heading for {ORBIT_SAID.get(r['orbit_code']) or _plain(r['orbit'])}."
+
+
+def sure_words(r):
+    """How sure the date is, said only when it isn't confirmed."""
+    return {"TBC": " The date is likely, not certain.", "TBD": " The date isn’t confirmed yet.",
+            "Hold": " The launch is on hold."}.get(r["status"], "")
+
+
+def says(r):
+    """The launch in one or two sentences."""
+    what = f"Carrying **{r['mission']}**" if r["mission"] else "Its payload hasn’t been announced. It leaves"
+    return f"{what} from {r['site'] or 'a site not yet named'}. {orbit_words(r)}{sure_words(r)}"
+
+
+def purpose_words(r):
+    """LL2's kind of mission in a small line, or None: "Purpose: communications" (owner, 27 Dec 2026)."""
+    return f"Purpose: {_plain(r['purpose'].replace('/', ' or '))}" if r["purpose"] else None
+
+
+# --- the calendar file ------------------------------------------------------------------------------------------------
+
+def _ics_text(s):
+    return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+def _fold(line):
+    """RFC 5545: lines of at most 75 bytes, continued on a line that starts with a space."""
+    out, part = [], ""
+    for ch in line:
+        if len((part + ch).encode()) > 74:
+            out.append(part)
+            part = ch
+        else:
+            part += ch
+    return "\r\n ".join(out + [part])
+
+
+def calendar(r, made):
+    """An iCalendar file for one launch with a time, with a reminder half an hour before."""
+    start = r["net"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SatTrack//Upcoming launches//EN", "BEGIN:VEVENT",
+             f"UID:{r['id']}@sattrackapp.com", f"DTSTAMP:{made:%Y%m%dT%H%M%SZ}", f"DTSTART:{start:%Y%m%dT%H%M%SZ}",
+             f"DTEND:{start + timedelta(hours=1):%Y%m%dT%H%M%SZ}",
+             "SUMMARY:" + _ics_text(f"{r['rocket']} launch: {mission_words(r)}"), "LOCATION:" + _ics_text(r["site"] or ""),
+             "DESCRIPTION:" + _ics_text("Launches often slip. Check the time before you watch: https://www.sattrackapp.com/events/launches\n"
+                                        + CREDIT), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Launch in 30 minutes",
+             "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"]
+    return "\r\n".join(_fold(x) for x in lines) + "\r\n"
+
+
+def calendar_url(r):
+    return f"/events/launches/{r['id']}.ics"
+
+
+def register_launch_routes(server):
+    """/events/launches/<LL2 id>.ics: one launch for a calendar. 404 for a launch that isn't listed or has no time."""
+    from flask import Response, abort
+
+    @server.route("/events/launches/<launch_id>.ics")
+    def launch_calendar(launch_id):
+        from app.core.state import get_app_data
+        at = now()
+        launches = shown(get_app_data()["data"].get("launches"), at)
+        r = next((x for x in launches.upcoming(at) if x["id"] == launch_id and x["precision"] in TIMED), None) if launches else None
+        if r is None:
+            abort(404)
+        return Response(calendar(r, at), mimetype="text/calendar", headers={
+            "Content-Disposition": f'attachment; filename="launch-{r["net"]:%Y-%m-%d}.ics"', "Cache-Control": "no-cache"})
 
 
 def as_of_line(launches, at):

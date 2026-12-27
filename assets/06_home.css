@@ -125,34 +125,6 @@
 .st-fp-tic-launch { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2c3 2.5 4 6 4 10l-1.5 4h-5L8 12c0-4 1-7.5 4-10z'/%3E%3Ccircle cx='12' cy='9' r='1.6'/%3E%3Cpath d='M8.5 14L6 17v3l3.5-2M15.5 14L18 17v3l-3.5-2M12 18v4'/%3E%3C/svg%3E"); }
 .st-ev-lrocket { font-weight: 600; overflow-wrap: anywhere; }
 
-/* Events > Upcoming launches (/events/launches): day headings, then one row per launch: its time (as exact as LL2
-   knows it), what and where, and LL2's status in plain words. On a phone the time sits above the rest. */
-.st-ev-lsection { display: grid; gap: var(--st-3); min-width: 0; }
-.st-ev-lgroup { display: grid; gap: var(--st-1); min-width: 0; }
-.st-ev-lday { display: flex; gap: var(--st-2); align-items: baseline; margin: var(--st-2) 0 0; color: var(--st-fg);
-  font-size: var(--st-fs-md); font-weight: 600; }
-/* the count after a Later heading, in words ("8 launches"): a quiet label beside the heading, not a figure */
-.st-ev-lcount { color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 400; }
-.st-ev-lrow { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; gap: var(--st-1) var(--st-3);
-  align-items: start; padding: var(--st-2) var(--st-3); min-width: 0; background: var(--st-panel);
-  border: 1px solid var(--st-line); border-radius: 10px; }
-.st-ev-ltime { color: var(--st-accent-hi); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-/* under Later each row carries its date too ("Mon 8 Feb · about 14:25 UTC"), so its time column is wider; from 560 px
-   the time keeps to one line (a phone stacks it above the rest, where it may wrap) */
-.st-ev-lrow-dated { grid-template-columns: 15em minmax(0, 1fr) auto; }
-@media (min-width: 560px) { .st-ev-ltime { white-space: nowrap; } }
-.st-ev-lwhat-block { display: grid; gap: 2px; min-width: 0; }
-.st-ev-lprov, .st-ev-lwhere { color: var(--st-muted); font-size: var(--st-fs-sm); overflow-wrap: anywhere; }
-.st-ev-lmission { overflow-wrap: anywhere; }
-.st-ev-lstatus { padding: 1px 8px; border: 1px solid var(--st-line); border-radius: var(--st-r-pill); color: var(--st-muted);
-  font-size: var(--st-fs-xs); white-space: nowrap; }
-.st-ev-lstatus-go { border-color: var(--st-ok); color: var(--st-ok); }
-@media (max-width: 559px) {
-  .st-ev-lrow { grid-template-columns: minmax(0, 1fr) auto; }
-  .st-ev-ltime { grid-column: 1; }
-  .st-ev-lstatus { grid-column: 2; grid-row: 1; }
-  .st-ev-lwhat-block { grid-column: 1 / -1; }
-}
 /* the "Schedule as of" line: quiet; amber once the list is more than 12 hours old (two missed fetches) */
 .st-ev-lasof { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); overflow-wrap: anywhere; }
 .st-ev-lasof-late { color: var(--st-warn); }
