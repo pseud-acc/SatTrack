@@ -268,7 +268,7 @@ def row(sat, at):
 def render_page(radio, at, config):
     groups = radio.groups(at)
     kinds = [k for k in KINDS if any(k in s.kinds for s in radio.amateur)]
-    chips = "".join(f'<button type="button" data-kind="{k}" aria-pressed="false">{KIND_SHORT[k]}{", other" if k == "beacon" else ""}</button>' for k in kinds)
+    options = "".join(f'<option value="{k}">{KIND_SHORT[k]}{", other" if k == "beacon" else ""}</option>' for k in kinds)
     lists = "".join(
         f'<section class="rd-group" data-group="{key}"><h2 class="rd-gh">{title} <span class="rd-mu" data-count>{len(sats)}</span></h2>'
         f'{"".join(row(s, at) for s in sats)}</section>' for key, title, sats in groups)
@@ -277,19 +277,18 @@ def render_page(radio, at, config):
         f'data-config="{html.escape(json.dumps(config, sort_keys=True))}">'
         '<h1 class="x-ptitle">Radio satellites</h1>'
         '<p class="x-plede" id="rd-lede">Which satellites are working, where to tune, and when they next pass over you.</p>'
-        '<div class="rd-bar" id="rd-bar" hidden><div class="rd-seg" role="group" aria-label="Which satellites">'
-        '<button type="button" id="rd-amateur" data-choose="amateur" aria-pressed="true">Amateur</button>'
-        '<button type="button" id="rd-all" data-choose="all" aria-pressed="false">All signals</button></div>'
-        '<div class="rd-seg" role="group" aria-label="When">'
-        '<button type="button" id="rd-anytime" data-choose="anytime" aria-pressed="true">Any time</button>'
-        '<button type="button" id="rd-now" data-choose="now" aria-pressed="false">Above me now</button></div>'
+        '<div class="x-tabrow rd-tabs" id="rd-bar" hidden><div class="x-xtabs" role="group" aria-label="Which satellites">'
+        '<button type="button" class="x-xtab x-on" id="rd-amateur" data-choose="amateur" aria-pressed="true">Amateur</button>'
+        '<button type="button" class="x-xtab" id="rd-all" data-choose="all" aria-pressed="false">All signals</button></div>'
         '<div class="rd-place" id="rd-place"></div></div>'
         '<div class="rd-setplace" id="rd-setplace" hidden></div>'
-        '<div class="rd-cols"><div class="rd-main">'
-        '<input type="search" class="rd-find" id="rd-find" placeholder="Find a satellite, such as ISS or SO-50" '
-        'aria-label="Find a satellite by name or catalogue number" autocomplete="off" spellcheck="false" hidden>'
-        f'<div id="rd-list"><div class="rd-kinds" id="rd-kinds" role="group" aria-label="Kind of signal" hidden>'
-        f'<button type="button" data-kind="" aria-pressed="true">All</button>{chips}<select id="rd-band" aria-label="Frequency your radio covers"></select></div>'
+        '<div class="rd-tools" id="rd-tools" role="group" aria-label="Find and filter" hidden>'
+        '<input type="search" id="rd-find" placeholder="Find a satellite, such as ISS or SO-50" '
+        'aria-label="Find a satellite by name or catalogue number" autocomplete="off" spellcheck="false">'
+        f'<select id="rd-kind" aria-label="Kind of signal"><option value="">Any kind</option>{options}</select>'
+        '<select id="rd-band" aria-label="Frequency your radio covers"></select>'
+        '<label class="rd-now"><input type="checkbox" id="rd-now"> Above me now</label></div>'
+        '<div class="rd-cols"><div class="rd-main"><div id="rd-list">'
         f'<div class="rd-sum"><p id="rd-count"><b>{len(radio.amateur)} satellites</b> with an amateur signal.</p>'
         '<a class="rd-allpasses" id="rd-allpasses" hidden>See all their passes</a></div>'
         '<div class="rd-head" aria-hidden="true"><span>Satellite</span><span>Listen, MHz</span><span>Last heard, UTC</span>'

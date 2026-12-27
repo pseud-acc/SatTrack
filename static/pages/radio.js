@@ -3,7 +3,7 @@
 // - the visitor's place (the one Passes remembers, else a guess from the device's time zone). It is used only here:
 //   it is in no request and no address (D-081);
 // - each satellite's next pass, and the frequency to tune to through it (Doppler);
-// - two separate choices, each with one meaning: which satellites (Amateur, or All signals) and when (Any time, or Above
+// - two separate choices, each with one meaning: which satellites (Amateur, or All signals) and when (any time, or above
 //   me now). The columns, the filters and the panel are the same in all four (owner, 27 Dec 2026).
 // Positions: SGP4 through satellite.js and static/passes/passes_core.js, the code Passes uses.
 (function () {
@@ -124,7 +124,7 @@
   }
   function drawPlace() {
     var el = $("rd-place");
-    el.replaceChildren(h("span", null, S.place ? [S.guess ? "Near " : "For ", h("b", null, placeName().replace(/^near /, "")), S.guess ? ", guessed from your time zone" : ""] : "Passes need a place"),
+    el.replaceChildren(h("span", null, S.place ? [S.guess ? "Near " : "For ", h("b", null, placeName().replace(/^near /, "")), S.guess ? h("span", { class: "rd-guess" }, " (from your time zone)") : ""] : "Passes need a place"),
       h("button", { type: "button", id: "rd-change", "aria-expanded": String(S.setting), "aria-controls": "rd-setplace", onclick: function () { S.setting = !S.setting; drawPlace(); if (S.setting) $("rd-town").focus(); } }, S.place ? "Change" : "Set your place"));
     var box = $("rd-setplace");
     box.hidden = !S.setting;
@@ -334,8 +334,8 @@
   // One list for every choice: the most recently heard first, then the rest (amateur first; highest first when it is "now")
   function draw() {
     var ok = allowed(), needPlace = S.now && !S.place, twoDays = Date.now() - 48 * HOUR, side = $("rd-side"), list = $("rd-list");
-    [["amateur", !S.all], ["all", S.all], ["anytime", !S.now], ["now", S.now]].forEach(function (b) { $("rd-" + b[0]).setAttribute("aria-pressed", String(b[1])); });
-    document.querySelectorAll("#rd-kinds button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-kind") === S.kind)); });
+    [["amateur", !S.all], ["all", S.all]].forEach(function (b) { $("rd-" + b[0]).setAttribute("aria-pressed", String(b[1])); $("rd-" + b[0]).classList.toggle("x-on", b[1]); });
+    $("rd-now").checked = S.now;
     document.querySelector("[data-next-head]").textContent = S.place ? "Next pass" : "";
     var shown = needPlace ? [] : sats.filter(function (s) { return (!S.now || s.id in S.over) && (!S.hits || s.id in S.hits) && s.s.some(ok); });
     var t = function (s) { return s.h && s.h[0] ? Date.parse(s.h[0] + (/Z|[+-]\d\d:/.test(s.h[0].slice(10)) ? "" : "Z")) : 0; }, am = function (s) { return s.s.some(function (g) { return g.a; }) ? 0 : 1; };
@@ -368,8 +368,8 @@
     if (S.now && S.place) sky(Date.now());
     draw(); passes();
   }
-  function choose(what) {
-    if (what === "amateur" || what === "all") S.all = what === "all"; else S.now = what === "now";
+  function choose(all, now) {
+    S.all = all; S.now = now;
     var tag = [S.all ? "all" : "", S.now ? "now" : ""].filter(Boolean).join("-");
     try { window.history.replaceState(null, "", window.location.pathname + (tag ? "#" + tag : "")); } catch (e) { /* the address stays */ }
     change();
@@ -377,9 +377,8 @@
 
   // ---- start -------------------------------------------------------------------------------------------------------------
   root.addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-kind], button[data-choose]"), r = e.target.closest(".rd-row");
-    if (b && b.hasAttribute("data-kind")) { S.kind = b.getAttribute("data-kind"); change(); return; }
-    if (b) { choose(b.getAttribute("data-choose")); return; }
+    var b = e.target.closest("button[data-choose]"), r = e.target.closest(".rd-row");
+    if (b) { choose(b.getAttribute("data-choose") === "all", S.now); return; }
     if (!r || r.classList.contains("rd-hit") || !S.ready || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // a new tab still opens its page
     e.preventDefault();
     var id = Number(r.getAttribute("data-sat"));
@@ -387,13 +386,15 @@
   });
   $("rd-find").addEventListener("input", function () { find(this.value); change(); });
   $("rd-band").addEventListener("change", function () { S.band = this.value; change(); });
+  $("rd-kind").addEventListener("change", function () { S.kind = this.value; change(); });
+  $("rd-now").addEventListener("change", function () { choose(S.all, this.checked); });
   if (!cfg.signals) return;   // no vendor files: the list stays a list of links
   Promise.all([import(cfg.core), import(cfg.satellite + "dist/io.js"), import(cfg.satellite + "dist/propagation.js"), import(cfg.satellite + "dist/transforms.js"),
     import(cfg.satellite + "dist/sun.js"), import(cfg.satellite + "dist/shadow.js"), getJson(cfg.signals)]).then(function (m) {
     core = m[0]; lib = { json2satrec: m[1].json2satrec };
     eng = core.engine({ sgp4: m[2].sgp4, gstime: m[3].gstime || m[2].gstime, eciToEcf: m[3].eciToEcf, geodeticToEcf: m[3].geodeticToEcf, sunPos: m[4].sunPos, shadowFraction: m[5].shadowFraction });
     sats = m[6].satellites; sats.forEach(function (s) { byId[s.id] = s; });
-    $("rd-bar").hidden = false; $("rd-kinds").hidden = false; $("rd-find").hidden = false; S.ready = true;
+    $("rd-bar").hidden = false; $("rd-tools").hidden = false; S.ready = true;
     BANDS.forEach(function (b) { $("rd-band").appendChild(h("option", { value: b[0] }, b[1])); });
     var tag = window.location.hash.slice(1).split("-");
     S.all = tag[0] === "all"; S.now = tag[tag.length - 1] === "now";
