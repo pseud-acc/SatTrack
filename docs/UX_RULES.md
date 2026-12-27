@@ -172,11 +172,16 @@ Reuse the site's caret, chip, toggle and card styles; state shown by the blue hi
 A page that is only a table or list feels too plain; lead with a globe, cards or pictures, then the detail.
 - *Check:* The first screen isn't just rows of text.
 - *Owner:* “Current one is far too list like and has poor UX design” — 24 Dec · Data landing · also 12 Dec re-entries **(repeat)**
+- *Owner:* “reads too much like a list” — 27 Dec · front page section (columns of text links under headings are still a list)
 
 ### S8 · Uncluttered: fewer things, clear sections
 Group options into a few named sections with an obvious direction; remove anything that doesn't serve a task.
 - *Check:* A first-time visitor can say what each part of the page is for.
 - *Owner:* “Overall feel of workbench is cluttered and messy … options feel scattered, no clear direction or sections” — 24 Dec · Data section **(repeat)**
+- Controls above a list: at most two rows, in at most two styles (tabs, then one joined search-and-filter bar), and one
+  control changes one thing.
+- *Owner:* “buttons look very busy up top - quite a few floating pills and buttons” · “the tooling itself isn't intuitive in
+  terms of the buttons carrying that function” — 27 Dec · Radio satellites
 
 
 ## Words & labels
