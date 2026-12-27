@@ -55,6 +55,23 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.41.0] - 2026-12-27
+
+Upcoming launches, redrawn: each launch on a live globe, with where it's likely heading.
+
+### Added
+- **The next 30 days one launch at a time**: a live countdown, the launch site on the globe and, for most launches, the
+  orbit it's likely to reach. When no path is drawn, the page says why.
+- **Add to calendar**: a calendar entry for any launch in the next 30 days with a set time, with a reminder half an hour before lift-off.
+- What each launch is for, such as communications or Earth science.
+
+### Changed
+- Later launches are month by month beside a globe of their launch sites. Choose a month to see what goes up and from where.
+  Launches without a month yet are together at the end.
+
+### Fixed
+- Events: the icons beside each kind of event show again. They had gone blank with the new front page.
+
 ## [2.40.0] - 2026-12-27
 
 A new front page: the live globe turns to show you what's happening up there, one short story at a time.

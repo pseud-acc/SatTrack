@@ -35,6 +35,18 @@ def test_licences_ship_with_the_vendored_files():
         assert phrase in (REPO_ROOT / "vendor" / "shell" / name).read_text(encoding="utf-8")
 
 
+def test_every_variable_the_stylesheets_use_is_set_somewhere():
+    """A var(--st-...) nothing sets draws nothing, without an error: the Events icons went blank that way when the front
+    page's old rules were removed (fixed in 2.40.1). One with a fallback, var(--x, y), may be unset."""
+    sheets = sorted([*ASSETS.glob("*.css"), *(REPO_ROOT / "static").glob("[!v]*/**/*.css"), REPO_ROOT / "static" / "viewer" / "viewer.css"])
+    code = [p for d in ("app", "assets", "static/pages", "static/passes", "static/viewer") for ext in ("css", "js", "py")
+            for p in (REPO_ROOT / d).rglob(f"*.{ext}")]
+    is_set = {name for p in code for name in re.findall(r"(--st-[a-z0-9-]+)[\"']?\s*[:,]", p.read_text(encoding="utf-8"))}
+    unset = {(p.name, name) for p in sheets for name in re.findall(r"var\(\s*(--st-[a-z0-9-]+)\s*\)", p.read_text(encoding="utf-8"))
+             if name not in is_set}
+    assert not unset, sorted(unset)
+
+
 def test_no_old_bootstrap_and_no_third_party_styles():
     assert not (ASSETS / "bootstrap.css").exists() and not (ASSETS / "bootstrap.min.css").exists()
     for path in sorted(ASSETS.rglob("*.css")):
@@ -52,11 +64,11 @@ def test_assets_load_in_order():
     names = sorted(p.name for p in ASSETS.glob("*.css"))
     assert names == ["01_bootstrap-5.3.8.min.css", "02_ibm-plex-sans.css", "03_tokens.css", "04_shell.css",
                      "05_panel.css", "06_home.css", "08_data.css", "08_explore.css", "08_explore_close_passes.css", "08_explore_countries_orbits.css", "08_explore_faq.css", "08_explore_forecasts.css", "08_explore_landing.css",
-                     "08_explore_more.css", "08_explore_orbit_changes.css", "08_explore_over_time.css", "08_explore_panels.css", "08_explore_reentries.css", "08_fleets.css", "08_home_stories.css", "08_radio.css", "08_satellite.css",
+                     "08_explore_more.css", "08_explore_orbit_changes.css", "08_explore_over_time.css", "08_explore_panels.css", "08_explore_reentries.css", "08_fleets.css", "08_home_stories.css", "08_launches.css", "08_radio.css", "08_satellite.css",
                      "14_list.css"]
 
 
-@pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/08_fleets.css", "assets/08_data.css", "assets/06_home.css", "assets/08_satellite.css", "assets/08_explore_reentries.css",
+@pytest.mark.parametrize("rel", ["assets/05_panel.css", "assets/08_launches.css", "assets/08_fleets.css", "assets/08_data.css", "assets/06_home.css", "assets/08_satellite.css", "assets/08_explore_reentries.css",
                                  "assets/08_explore_forecasts.css", "assets/08_explore_landing.css", "assets/08_explore_close_passes.css", "assets/08_explore_countries_orbits.css",
                                  "assets/08_explore_over_time.css", "assets/08_explore_panels.css", "assets/14_list.css",
                                  "static/viewer/viewer.css", "static/passes/passes.css"])

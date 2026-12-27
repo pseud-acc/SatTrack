@@ -278,6 +278,9 @@ def initialise_app_data(raw=None, source=None, origin=None):
         objects_df[col] = pd.Series([r.get(col) for r in objects_doc["records"]], dtype="category")
     objects_df["satellite_constellation_name"] = objects_df["satellite_constellation_name"].astype("category")
     summary = build_summary(objects_doc["records"], detail_records)
+    # where past launches' satellites fly now, for the upcoming launches' orbit estimates (D-130)
+    from app.core import launch_orbits
+    past_launches, station_orbits = launch_orbits.past_launches(objects_doc["records"], detail_records), launch_orbits.stations(objects_doc["records"])
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
     # the catalogue is too thin to draw (a cut-down data set): the pages then fall back to their plain tables.
     # The Re-entries view (D-075) reads the three re-entry datasets, each optional (D-064)
@@ -341,7 +344,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # launches. Optional; what is still to come, and whether the list is too old to show, is worked out per request
     from app.core import launches as launch_list
     try:
-        launches = launch_list.load(_dataset_doc(datasets.get("launches_upcoming"), "launches_upcoming"))
+        launches = launch_list.load(_dataset_doc(datasets.get("launches_upcoming"), "launches_upcoming"), past_launches, station_orbits)
         if launches is not None:
             print(f" - Upcoming launches: {len(launches):,} launches, fetched {launches.fetched_at}")
     except (KeyError, TypeError, ValueError) as error:

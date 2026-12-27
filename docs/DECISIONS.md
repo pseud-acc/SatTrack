@@ -3099,3 +3099,11 @@ tracked object with a small WebGL globe of its own instead of Cesium. The launch
 
 **Rejected.** Reworked cards (still a list); choosing only (a horizontal list); scrolling only (hides the tools); keeping
 Cesium here (heavy for dots, lines and labels).
+
+## D-130 Upcoming launches: one at a time on a globe, then month by month
+**Status:** Accepted, 2026-12-27 (owner). Replaces D-118's page layout; its source, credit and 48-hour rule stand.
+**Component:** `/events/launches`. Record: [D-130](decisions/D-130-launches-on-the-globe.md).
+
+**Decision.** The next 30 days' launches one at a time over the front page's globe, then the later ones month by month beside a
+globe of their own, those without a month last. The globes never turn from scrolling. A launch's path is estimated by rule from the
+past year's launches from its site and says so; when there is none the page says why.

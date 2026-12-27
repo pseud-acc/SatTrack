@@ -34,6 +34,7 @@ ROWS = """() => [...document.querySelectorAll('#events-cards .st-ev-row')].map(a
                 cut: e.scrollWidth > e.clientWidth + 1}; });
     const fig = a.querySelector('.st-ev-rfig b, .st-ev-rfig strong, .st-ev-rfig span');
     return {id: a.id, left: o.left, width: o.width, height: o.height, parts,
+            icon: (s => ({fill: s.backgroundColor, shape: s.maskImage || s.webkitMaskImage}))(getComputedStyle(a.querySelector('.st-ev-ri .st-fp-tic'))),
             figureLines: fig ? fig.getClientRects().length : 1}; })"""
 
 
@@ -63,6 +64,8 @@ def test_the_rows_in_order_one_column_nothing_cut(request, browser, server, expe
         for r in rows:
             assert r["height"] >= 44, (width, r["id"], r["height"])
             assert r["figureLines"] == 1, (width, r["id"])
+            # the icon is a shape cut from its fill: without both it is an empty square (2.40.1)
+            assert r["icon"]["fill"] not in ("transparent", "rgba(0, 0, 0, 0)") and "url(" in r["icon"]["shape"], (width, r["id"], r["icon"])
             for p in r["parts"]:
                 assert min(p["l"], p["r"], p["t"], p["b"]) >= -0.5 and not p["cut"], (width, r["id"], p)
         assert pg.errors == []

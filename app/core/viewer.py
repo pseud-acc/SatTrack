@@ -135,6 +135,12 @@ def home_globe_config(manifest):
             "earth": "/static/home/earth.jpg", "lights": HOME_LIGHTS, "sky": "/static/sky/"}
 
 
+def launches_globe_config(manifest):
+    """The Upcoming launches page's globes (static/viewer/launches_globe.js): the front page's, with its own script."""
+    name = "launches_globe.js"
+    return {**home_globe_config(manifest), "module": f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"}
+
+
 HOME_PATH = "/"
 # home_stories.js's static imports. Imported by the relative name, so their URLs carry no ?v= (tests/app/test_home.py
 # checks this list against the file's imports)

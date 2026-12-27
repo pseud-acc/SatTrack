@@ -11,6 +11,8 @@ point"): Upcoming launches first (D-118's Launch Library 2 list; the old Coming 
 Coming down soon, Close passes and Orbit changes. The launches row is always there: without the dataset, or with one
 older than app/core/launches.py STALE_HOURS, it says so plainly and still opens /events/launches, which says the same.
 """
+import json
+
 from dash import dcc, html
 
 from app.core.sources import CAUTION, DATA_SOURCES
@@ -20,8 +22,6 @@ from app.core.state import get_app_data
 TITLE = "Events"
 SUBTITLE_LAUNCHES = "What is going up, what is coming down, what is passing close, and which satellites changed orbit."
 LAUNCHES_TITLE = "Upcoming launches"
-LAUNCHES_LEDE = ("Every launch announced for the next 30 days, soonest first, then what is planned after that. A date "
-                 "says how sure it is.")
 
 
 def credits(cards, launches=None):
@@ -151,19 +151,78 @@ def create_events_entry_layout():
                     className="st-home st-page st-events", id="page-events")
 
 
-def _launch_row(r, i, dated=False):
-    """One launch on the list: its time (as exactly as LL2 knows it; with its date too under Later, dated=True, where
-    the headings name only a month or a period; the next 30 days' day headings already carry the date), rocket and provider, mission, site and orbit, and
-    LL2's status in plain words."""
-    where = " · ".join(x for x in (r["site"] or "Site not given", r["orbit"]) if x)
+SHOWN_FIRST = 5   # rows of an opened month before "Show all"
+
+
+def _globe(cid, label):
+    """One globe's two canvases (the globe; its lines and labels)."""
+    return html.Div([html.Canvas(className="st-la-globe", role="img", **{"aria-label": label}),
+                     html.Canvas(className="st-la-over", **{"aria-hidden": "true"}),
+                     html.P("Your browser can't draw the 3D globe. Everything else on this page works without it.",
+                            className="st-la-msg", hidden=True)], className="st-la-sky", id=cid)
+
+
+def _said(words):
+    """A sentence with its **figures** in bold."""
+    return [html.Strong(part) if i % 2 else part for i, part in enumerate(words.split("**")) if part]
+
+
+def _purpose(r):
+    words = launch_list.purpose_words(r)
+    return html.P(words, className="st-la-purpose") if words else None
+
+
+def _stage_launch(r, i, at):
+    """One launch of the next 30 days in full. All are in the page; the script shows one at a time."""
+    timed = r["precision"] in launch_list.TIMED
+    return html.Article([
+        html.H2(launch_list.heading(r, at)),
+        html.P(className="st-la-count", **{"data-net": f"{r['net']:%Y-%m-%dT%H:%M:%S}Z"}) if timed else None,
+        html.P(_said(launch_list.says(r))), _purpose(r),
+        html.A("Add to calendar", href=launch_list.calendar_url(r), className="st-la-go", id=f"launch-cal-{i}") if timed else None,
+    ], className="st-la-one" + (" is-on" if i == 0 else ""), id=f"launch-one-{i}", **{"data-launch": r["id"]})
+
+
+def _strip(soon, at):
+    """The next 30 days as a line with a marker per launch, and Previous and Next."""
+    span = launch_list.AHEAD_DAYS * 86400
+    left = lambda r: min(100, max(0, (r["net"] - at).total_seconds() / span * 100))  # noqa: E731
     return html.Div([
-        html.Div(launch_list.row_words(r) if dated else launch_list.time_words(r), className="st-ev-ltime"),
-        html.Div([html.Div([html.Span(r["rocket"], className="st-ev-lrocket"),
-                            html.Span(f" · {r['provider']}", className="st-ev-lprov") if r["provider"] else None]),
-                  html.Div(launch_list.mission_words(r), className="st-ev-lmission"),
-                  html.Div(where, className="st-ev-lwhere")], className="st-ev-lwhat-block"),
-        html.Span(launch_list.status_words(r), className=f"st-ev-lstatus st-ev-lstatus-{r['status'].lower()}"),
-    ], className="st-ev-lrow st-ev-lrow-dated" if dated else "st-ev-lrow", id=f"launch-row-{i}")
+        html.Div([html.Span(f"The next {launch_list.AHEAD_DAYS} days", className="st-la-span"),
+                  html.Div([html.Button("Previous", type="button", id="launch-prev", className="st-la-step", disabled=True),
+                            html.Button("Next launch", type="button", id="launch-next", className="st-la-step", disabled=len(soon) < 2)],
+                           className="st-la-steps")], className="st-la-striphead"),
+        html.Div([html.Button(html.Span([html.Strong(f"{r['net'].day} {r['net']:%b}"), html.Span(r["rocket"])], className="st-la-label"), type="button",
+                              className="st-la-mark", id=f"launch-mark-{i}", style={"left": f"{left(r):.2f}%"},
+                              **{"data-launch": r["id"], "aria-pressed": "true" if i == 0 else "false"})
+                  for i, r in enumerate(soon)], className="st-la-axis", role="group", **{"aria-label": "Launches by date"}),
+    ], className="st-la-strip")
+
+
+def _month_row(r, n, i):
+    """One launch under its month: date, what and where; pressing it opens its details and shows it on the globe."""
+    more = f"launch-more-{n}"
+    timed = r["precision"] in launch_list.TIMED
+    return html.Div([
+        html.Button([html.Span(launch_list.row_words(r), className="st-la-when"),
+                     html.Span([html.Strong(r["rocket"]), f" with {r['mission']}" if r["mission"] else ", payload not announced",
+                                html.Span(r["site"] or "Site not given", className="st-la-where")], className="st-la-what")],
+                    type="button", className="st-la-row", id=f"launch-row-{n}",
+                    **{"data-launch": r["id"], "aria-expanded": "false", "aria-controls": more}),
+        html.Div([html.P(_said((f"Lift-off is at **{launch_list.time_words(r)}**. " if timed else "")
+                               + launch_list.orbit_words(r) + launch_list.sure_words(r))), _purpose(r)],
+                 className="st-la-more", id=more, hidden=True),
+    ], className="st-la-item" + (" is-extra" if i >= SHOWN_FIRST else ""))
+
+
+def _month(heading, rows, n, i):
+    return html.Details([
+        html.Summary([html.Span([html.Strong(heading), html.Span(launch_list.count_words(len(rows)), className="st-la-n")]),
+                      html.Span(className="st-la-chev", **{"aria-hidden": "true"})], id=f"launch-month-{i}"),
+        html.Div([_month_row(r, n + j, j) for j, r in enumerate(rows)]
+                 + ([html.Button(f"Show all {len(rows)}", type="button", className="st-la-all", id=f"launch-all-{i}")]
+                    if len(rows) > SHOWN_FIRST else []), className="st-la-rows"),
+    ], className="st-la-month")
 
 
 def _as_of(launches, at, cid):
@@ -173,73 +232,86 @@ def _as_of(launches, at, cid):
 
 
 def _launch_credits(launches):
-    lines = [html.P([launch_list.CREDIT + (f", as of {launch_list.as_of_words(launches)}" if launches else "")
-                     + ". Launch Library 2 gathers each launch from its provider and agencies, from established space "
-                       "journalists and from community reports, and says how sure each date is: “Confirmed” is its "
-                       "status Go (“Current T-0 confirmed by official or reliable sources.”), “Expected” is TBC "
-                       "(“Awaiting official confirmation - current date is known with some certainty.”), “Not confirmed” "
-                       "is TBD (“Current date is a placeholder or rough estimation based on unreliable or interpreted "
-                       "sources.”). Times are UTC. ",
-                     html.A("Launch Library 2", href=launch_list.LL2_URL, target="_blank", rel="noopener noreferrer",
-                            className="st-home-link")], id="launches-credit"),
-             html.P(["Once a launch has happened, its objects appear in the tracker from Space-Track and GCAT. ",
-                     dcc.Link("Sources", href="/sources", className="st-home-link")])]
-    return html.Footer(lines, className="st-fp-credits", id="launches-sources")
+    """How to read the page in view; where each date comes from behind a \u24d8 (assets/14_home.js opens it)."""
+    said = [html.P(["Launches often slip. Low orbits are our estimate, from where satellites launched from the same site in "
+                    "the past year fly now." if launches else "Launches often slip.", " ",
+                    html.Button("\u24d8", type="button", className="st-info", id="launches-src-info",
+                                **{"aria-label": "Sources and credits", "aria-expanded": "false", "aria-controls": "launches-src-pop"}),
+                    html.Span(["Launch Library 2 gathers each launch from its provider and agencies, from established space journalists "
+                               "and from community reports, and says how sure each date is. Times are UTC. Once a launch has happened, "
+                               "its objects appear in the tracker from Space-Track and GCAT. Orbits: USSPACECOM via Space-Track.org; "
+                               "launch sites and rockets: GCAT (J. McDowell, planet4589.org), CC BY 4.0. Earth picture: Natural Earth; "
+                               "city lights: NASA Earth Observatory; stars: NASA/Goddard Scientific Visualization Studio. ",
+                               html.A("Launch Library 2", href=launch_list.LL2_URL, target="_blank", rel="noopener noreferrer",
+                                      className="st-home-link"), " ",
+                               dcc.Link("Sources", href="/sources", className="st-home-link")],
+                              className="st-info-pop", id="launches-src-pop", hidden=True)], id="launches-note"),
+            html.P(launch_list.CREDIT + (f", as of {launch_list.as_of_words(launches)}" if launches else "") + ". " + CAUTION,
+                   id="launches-credit")]
+    return html.Footer(said, className="st-fp-credits", id="launches-sources")
+
+
+def _on_globe(launches):
+    """What the globes need of each launch: its site (sites under 60 km apart share one mark), its label and its orbits."""
+    from app.core.launch_orbits import SAME_KM, km, south
+    sites, out = [], {}
+    for r in launches:
+        if r["lat"] is None or r["lon"] is None:
+            continue
+        s = next((i for i, x in enumerate(sites) if km(r["lat"], r["lon"], x[0], x[1]) < SAME_KM), None)
+        if s is None:
+            sites.append([r["lat"], r["lon"]])
+            s = len(sites) - 1
+        e = r["estimate"]
+        out[r["id"]] = {"at": [r["lat"], r["lon"]], "site": s, "name": launch_list.site_words(r), "south": south(r["lat"], r["lon"], e["orbits"][0][0] if e and e["orbits"] else 0),
+                        "note": r["rocket"] + (f", {launch_list.time_words(r)}" if r["precision"] in launch_list.TIMED else ""),
+                        "orbits": e["orbits"] if e else [], "one": bool(e) and e["kind"] in ("one", "station"), "ring": bool(e) and e["kind"] == "ring"}
+    return out
 
 
 def create_launches_layout():
-    """Events > Upcoming launches (/events/launches; D-118, owner's picks horizon=30+later, payload=show): the next 30
-    days by day (a launch known only to its month after them), then Later grouped by month, quarter, half and year.
-    Without the dataset, or with one too old to trust, the page says so plainly."""
-    data = get_app_data()["data"]
-    at = launch_list.now()
-    held = data.get("launches")
+    """Events > Upcoming launches (/events/launches; D-130, owner's picks 27 Dec 2026): the next 30 days' launches one at a
+    time on a globe, with a strip to step through them; then After that, month by month beside a globe of its own. The globes
+    turn only when something is pressed, never from scrolling. Without the dataset, or with one too old to trust, the page
+    says so plainly."""
+    from app.core.viewer import launches_globe_config, viewer_state
+    held, at = get_app_data()["data"].get("launches"), launch_list.now()
     launches = launch_list.shown(held, at)
-    head = html.Section([
-        html.P([dcc.Link("Events", href="/events", className="st-home-link"), " / ", LAUNCHES_TITLE],
-               className="st-ev-crumbs", id="launches-crumbs"),
-        html.H1(LAUNCHES_TITLE, className="st-page-title x-ptitle", id="launches-title"),
-        html.P(LAUNCHES_LEDE, className="st-home-lede", id="launches-lede"),
-    ], className="st-page-head")
+    crumbs = html.P([dcc.Link("Events", href="/events", className="st-home-link"), " /"],
+                    className="st-ev-crumbs", id="launches-crumbs")
     if launches is None:
         why = ("The launch schedule is out of date: it was last fetched on "
                f"{launch_list.as_of_words(held)}, so it isn't shown." if held is not None and held.fetched_at
                else "The launch schedule isn't available right now.")
-        return html.Div([head, html.P(why, className="st-home-lede", id="launches-none"), _launch_credits(None)],
+        return html.Div([html.Section([crumbs, html.H1(LAUNCHES_TITLE, className="st-page-title x-ptitle", id="launches-title")],
+                                      className="st-page-head"),
+                         html.P(why, className="st-home-lede", id="launches-none"), _launch_credits(None)],
                         className="st-home st-page st-events", id="page-events-launches")
     soon, months, later = launches.split(at)
-    days, n = [], 0
-    for r in soon:
-        label = launch_list.day_words(r["net"], at)
-        if not days or days[-1][0] != label:
-            days.append((label, []))
-        days[-1][1].append(r)
-    blocks = []
-    for label, rs in days:
-        blocks.append(html.Div([html.H3(label, className="st-ev-lday")] + [_launch_row(r, n + i) for i, r in enumerate(rs)],
-                               className="st-ev-lgroup"))
+    groups = launch_list.month_groups(months + later)
+    state = viewer_state()
+    config = {**launches_globe_config(state["manifest"]), "launches": _on_globe(soon + months + later)} if state["available"] else {}
+    stage = html.Section([
+        _globe("launches-globe-next", "Globe turned to the launch site, with the orbit the launch is likely to reach."),
+        html.Div([crumbs, html.H1(LAUNCHES_TITLE, className="x-ptitle", id="launches-title"),
+                  html.Div([_stage_launch(r, i, at) for i, r in enumerate(soon)], className="st-la-ones", id="launches-one")
+                  if soon else html.P(f"No launch has a day set in the next {launch_list.AHEAD_DAYS} days.", className="st-la-empty")],
+                 className="st-la-copy"),
+        _strip(soon, at) if soon else None,
+    ], className="st-la-stage", id="launches-next")
+    rows, n = [], 0
+    for i, (heading, rs) in enumerate(groups):
+        rows.append(_month(heading, rs, n, i))
         n += len(rs)
-    for m in sorted({(r["net"].year, r["net"].month) for r in months}):
-        rs = [r for r in months if (r["net"].year, r["net"].month) == m]
-        blocks.append(html.Div([html.H3(f"{launch_list.MON[m[1] - 1]}, day not set", className="st-ev-lday")]
-                               + [_launch_row(r, n + i) for i, r in enumerate(rs)], className="st-ev-lgroup"))
-        n += len(rs)
-    if not blocks:
-        blocks = [html.P(f"No launch is announced for the next {launch_list.AHEAD_DAYS} days.", className="st-tile-note")]
-    after = []
-    for heading, rs in launch_list.later_groups(later):
-        after.append(html.Div([html.H3([heading, html.Span(launch_list.count_words(len(rs)), className="st-ev-lcount")],
-                                       className="st-ev-lday")]
-                              + [_launch_row(r, n + i, dated=True) for i, r in enumerate(rs)],
-                              className="st-ev-lgroup"))
-        n += len(rs)
-    sections = [html.Section([html.H2(f"Next {launch_list.AHEAD_DAYS} days", className="st-home-h2"), *blocks],
-                             className="st-ev-lsection", id="launches-next")]
-    if after:
-        sections.append(html.Section([html.H2("Later", className="st-home-h2"),
-                                      html.P("Launches further ahead, grouped by how exactly their date is known.",
-                                             className="st-tile-note"), *after],
-                                     className="st-ev-lsection", id="launches-later"))
-    return html.Div([head, _as_of(launches, at, "launches-asof"), *sections, _launch_credits(launches)],
-                    className="st-home st-page st-events",
-                    id="page-events-launches")
+    after = html.Section([
+        html.Div([html.H2("After that"),
+                  html.P([html.Strong(f"{n:,} more {'launch' if n == 1 else 'launches'}"), " planned. Choose a month to see what goes up, and from where."],
+                         className="st-la-lede"),
+                  html.Div(rows, className="st-la-months"), _as_of(launches, at, "launches-asof"), _launch_credits(launches)],
+                 className="st-la-list"),
+        _globe("launches-globe-later", "Globe of the launch sites of the launches listed beside it."),
+    ], className="st-la-after", id="launches-later") if groups else html.Section(
+        html.Div([_as_of(launches, at, "launches-asof"), _launch_credits(launches)], className="st-la-list"), className="st-la-after")
+    return html.Div(html.Div([stage, after], className="st-la", id="launches-page",
+                             **({"data-config": json.dumps(config, sort_keys=True)} if config else {})),
+                    className="st-home st-fp st-events", id="page-events-launches")
