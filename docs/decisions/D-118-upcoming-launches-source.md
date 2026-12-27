@@ -1,6 +1,6 @@
 # D-118 Upcoming launches come from Launch Library 2, a third recorded exception, credited; past launches stay GCAT and Space-Track
 
-**Status:** Accepted (owner, 23 Dec 2026) · **Date:** 2026-12-23 · **PRs:** this PR (docs/upcoming-launches-source); build in
+**Status:** Accepted (owner, 23 Dec 2026); the page layout superseded by [D-130](D-130-launches-on-the-globe.md) · **Date:** 2026-12-23 · **PRs:** this PR (docs/upcoming-launches-source); build in
 feature/upcoming-launches
 **Component:** a new pipeline ingestion step and dataset (`launches_upcoming`), the Events page (`app/core/events_entry.py`,
 `app/layouts/layout_events.py`), a new Events page `/events/launches`, CLAUDE.md "Security and data" ·

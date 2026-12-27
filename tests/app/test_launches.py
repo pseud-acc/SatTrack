@@ -4,8 +4,8 @@ callback, on the sample (Launch Library 2's upcoming list of 23 Dec 2026, 17:33 
 launches' clock frozen 20 minutes after it, tests/app/conftest.py).
 
 Expected values are worked out here from the sample file with plain json and datetime, never with app/core/launches.py:
-which launches are still to come and in the next 30 days, the day groups, how exactly each time is shown (LL2's
-net_precision), unknown payloads, the Later groups, the credit with its fetch time, the out-of-date and missing-data
+which launches are still to come and in the next 30 days, how exactly each time is shown (LL2's net_precision), unknown
+payloads, the months under After that, the credit with its fetch time, the out-of-date and missing-data
 pages, the route, the menu item, the lit menu, the sitemap and the Sources entry. The words module's rules on made-up
 records: the unit tests at the end. Layout, sizes and overflow: tests/e2e/test_launches.py.
 """
@@ -58,33 +58,25 @@ def expected():
             "fetched": t(doc["records"][0]["fetched_at"])}
 
 
-NAMES = {"Q1": "First quarter", "Q2": "Second quarter", "Q3": "Third quarter", "Q4": "Fourth quarter",
-         "H1": "First half", "H2": "Second half", "FY": "Fiscal year"}
-
-
 def row_when(r):
-    """A Later row's date and time, worked out here: only what its heading doesn't say (owner, 23 Dec 2026)."""
+    """A row's date under After that, worked out here."""
     net, p = t(r["ll2_net"]), r["ll2_net_precision"]
-    day = f"{net:%a} {net.day} {net:%b}"
-    if p == "M":
-        return "Day not set"
-    if p in NAMES:
-        return "Month not set"
-    return day + " · " + {"SEC": f"{net:%H:%M} UTC", "MIN": f"{net:%H:%M} UTC", "HR": f"about {net:%H:%M} UTC",
-                          "DAY": "time not set"}[p]
+    part = {"M": "Day not set", "Q1": f"Jan to Mar {net.year}", "Q2": f"Apr to Jun {net.year}", "Q3": f"Jul to Sep {net.year}",
+            "Q4": f"Oct to Dec {net.year}", "H1": f"First half {net.year}", "H2": f"Second half {net.year}", "FY": f"Fiscal year {net.year}"}
+    return part.get(p) or f"{net:%a} {net.day} {net:%b}"
 
 
 def plural(n):
     return f"{n} launch" if n == 1 else f"{n} launches"
 
 
+def classed(tree, name):
+    return [n for n in walk(tree) if name in (n.get("props", {}).get("className") or "").split()]
+
+
 def rows(tree):
-    return [n for n in walk(tree) if "st-ev-lrow" in (n.get("props", {}).get("className") or "").split()]
-
-
-def row_parts(row):
-    when, what, status = row["props"]["children"]
-    return {"time": prose(when), "what": [prose(c) for c in what["props"]["children"]], "status": prose(status)}
+    """Every launch on the page: those shown one at a time, then those under their month."""
+    return classed(tree, "st-la-one") + classed(tree, "st-la-row")
 
 
 # ---- the sample ---------------------------------------------------------------------------------------------------
@@ -166,89 +158,118 @@ def test_the_as_of_line_turns_amber_after_12_hours(callbacks, monkeypatch, expec
 
 # ---- Events > Upcoming launches -----------------------------------------------------------------------------------
 
-def test_the_page_has_its_breadcrumb_title_and_lede(callbacks):
+def test_the_page_has_its_breadcrumb_and_title(callbacks):
     p = page(callbacks, "/events/launches")
     assert p["props"]["id"] == "page-events-launches"
     crumbs = by_id(p, "launches-crumbs")
-    assert prose(crumbs) == "Events / Upcoming launches" and links(crumbs) == ["/events"]
+    assert prose(crumbs) == "Events /" and links(crumbs) == ["/events"]
     assert text(by_id(p, "launches-title")) == "Upcoming launches"
     assert page(callbacks, "/events/launches/")["props"]["id"] == "page-events-launches"
 
 
-def test_the_next_30_days_are_listed_by_day_soonest_first(callbacks, expected):
+def test_the_next_30_days_come_one_at_a_time_soonest_first(callbacks, expected):
     section = by_id(page(callbacks, "/events/launches"), "launches-next")
-    at = expected["at"]
-    heads = [prose(n) for n in walk(section) if n.get("type") == "H3"]
-    want = []
-    for r in expected["soon"]:
-        net = t(r["ll2_net"])
-        days = (net.date() - at.date()).days
-        label = f"{net:%a} {net.day} {net:%b}"
-        label = f"Today, {label}" if days == 0 else f"Tomorrow, {label}" if days == 1 else label
-        if not want or want[-1] != label:
-            want.append(label)
-    for m in sorted({(t(r["ll2_net"]).year, t(r["ll2_net"]).month) for r in expected["months"]}):
-        want.append(f"{MONTHS[m[1] - 1]}, day not set")
-    assert heads == want
-    got = [row_parts(r) for r in rows(section)]
-    assert len(got) == len(expected["soon"]) + len(expected["months"])
-    for g, r in zip(got, expected["soon"] + expected["months"]):
-        net = t(r["ll2_net"])
-        # the day heading carries the date, so the row shows the time only (owner, 23 Dec 2026: no duplication)
-        assert g["time"] == {"SEC": f"{net:%H:%M} UTC", "MIN": f"{net:%H:%M} UTC", "HR": f"about {net:%H:%M} UTC",
-                             "DAY": "Time not set", "M": "Day not set"}[r["ll2_net_precision"]]
-        assert g["status"] == {"Go": "Confirmed", "TBC": "Expected", "TBD": "Not confirmed",
-                               "Hold": "On hold"}.get(r["ll2_status_code"], r["ll2_status_name"])
-        assert g["what"][0].startswith(r["ll2_rocket_full_name"])
-        assert g["what"][1] == (r["ll2_mission_name"] if r["flag_payload_announced"] else "Payload not announced")
-        assert g["what"][2].startswith(r["ll2_location_name"])
+    ones, marks = classed(section, "st-la-one"), classed(section, "st-la-mark")
+    ids = [r["ll2_launch_id"] for r in expected["soon"]]
+    assert [n["props"]["data-launch"] for n in ones] == ids == [n["props"]["data-launch"] for n in marks]
+    assert [("is-on" in n["props"]["className"]) for n in ones] == [True] + [False] * (len(ones) - 1)
+    for i, (n, r) in enumerate(zip(ones, expected["soon"])):
+        net, p, words = t(r["ll2_net"]), r["ll2_net_precision"], prose(n)
+        days = (net.date() - expected["at"].date()).days
+        day = "today" if days == 0 else "tomorrow" if days == 1 else f"on {net:%a} {net.day} {net:%B}"
+        clock = {"HR": f" at about {net:%H:%M} UTC", "DAY": ", time not set"}.get(p, f" at {net:%H:%M} UTC")
+        assert words.startswith(f"{r['ll2_rocket_full_name']} lifts off {day}{clock}")
+        assert (r["ll2_mission_name"] if r["flag_payload_announced"] else "Its payload hasn’t been announced.") in words
+        assert f"from {r['ll2_location_name']}." in words
+        assert ("date is likely" in words) == (r["ll2_status_code"] == "TBC") and ("date isn’t confirmed" in words) == (r["ll2_status_code"] == "TBD")
+        assert ("Purpose: " in words) == (r["ll2_mission_type"] != "Unknown")
+        timed = p != "DAY"   # a countdown and a calendar entry only where there is a time
+        assert len(classed(n, "st-la-count")) == int(timed) and len(classed(n, "st-la-go")) == int(timed)
+        assert prose(marks[i]) == f"{net.day} {net:%b} {r['ll2_rocket_full_name']}"
 
 
 def test_a_launch_that_has_passed_its_hour_is_gone(callbacks, expected):
     """The sample's Electron of 05:16 UTC on 23 Dec flew (LL2: Success), so the pipeline dropped it; a launch timed
-    before the clock less an hour isn't listed either."""
-    at = expected["at"]
-    names = {r["ll2_launch_id"] for r in sample()["records"] if ends(r) <= at}
-    shown_ids = {r["ll2_launch_id"] for r in expected["all"]}
-    assert not names & shown_ids
-    assert len(rows(page(callbacks, "/events/launches"))) == len(expected["all"])
+    before the clock less an hour isn't listed either. Every other launch is on the page once."""
+    names = {r["ll2_launch_id"] for r in sample()["records"] if ends(r) <= expected["at"]}
+    on_page = [n["props"]["data-launch"] for n in rows(page(callbacks, "/events/launches"))]
+    assert not names & set(on_page)
+    assert sorted(on_page) == sorted(r["ll2_launch_id"] for r in expected["all"])
 
 
-def test_later_is_grouped_by_month_then_quarter_half_and_year(callbacks, expected):
+def test_after_that_is_month_by_month_with_the_undated_last(callbacks, expected):
+    """Owner, 27 Dec 2026: month by month, no months grouped together. A launch LL2 gives no month is in none."""
     section = by_id(page(callbacks, "/events/launches"), "launches-later")
-    heads = [prose(n) for n in walk(section) if n.get("type") == "H3"]
-    months, periods = {}, {}
-    names = {"Q1": "First quarter", "Q2": "Second quarter", "Q3": "Third quarter", "Q4": "Fourth quarter",
-             "H1": "First half", "H2": "Second half", "FY": "Fiscal year"}
-    for r in expected["later"]:
-        net, p = t(r["ll2_net"]), r["ll2_net_precision"]
-        if p in names:
-            periods.setdefault((ends(r), p, net.year), 0)
-            periods[(ends(r), p, net.year)] += 1
+    months, vague = {}, []
+    for r in expected["months"] + expected["later"]:
+        net = t(r["ll2_net"])
+        if r["ll2_net_precision"] in DAY_PRECISIONS + ("M",):
+            months.setdefault((net.year, net.month), []).append(r)
         else:
-            months[(net.year, net.month)] = months.get((net.year, net.month), 0) + 1
-    want = [f"{MONTHS[m - 1]} {y} {plural(n)}" for (y, m), n in sorted(months.items())]
-    want += [f"{names[p]} {y} {plural(n)}" for (_, p, y), n in sorted(periods.items())]
-    assert heads == want
-    assert len(rows(section)) == len(expected["later"])
-    # every row carries its own date (owner, 23 Dec 2026: "launch has time but not date"), never a bare time
-    # (rows come in group order, so compare as a multiset)
-    assert sorted(row_parts(x)["time"] for x in rows(section)) == sorted(row_when(r) for r in expected["later"])
-    # no row repeats its heading's words: no month name in full, no year, no quarter or half
-    for group in (n for n in walk(section) if (n.get("props", {}).get("className") or "") == "st-ev-lgroup"):
-        heading = prose(next(n for n in walk(group) if n.get("type") == "H3"))
-        for x in rows(group):
-            when = row_parts(x)["time"]
-            assert not any(w in when for w in heading.split()[:2] if len(w) > 3 and not w.isdigit()), (heading, when)
-            assert not any(str(y) in when for y in range(2026, 2040)), (heading, when)
+            vague.append(r)
+    want = [(f"{MONTHS[m - 1]} {y}", rs) for (y, m), rs in sorted(months.items())] + [("Month not set yet", vague)]
+    got = classed(section, "st-la-month")
+    assert [prose(next(n for n in walk(g) if n.get("type") == "Summary")) for g in got] == [f"{h} {plural(len(rs))}" for h, rs in want]
+    for g, (_, rs) in zip(got, want):
+        rows_, by = classed(g, "st-la-row"), {r["ll2_launch_id"]: r for r in rs}
+        assert len(rows_) == len(rs)
+        for n in rows_:
+            r = by[n["props"]["data-launch"]]
+            assert prose(n).startswith(f"{row_when(r)} {r['ll2_rocket_full_name']}") and r["ll2_location_name"] in prose(n)
+        ends_ = [ends(by[n["props"]["data-launch"]]) for n in rows_]
+        assert g is not got[-1] or ends_ == sorted(ends_)   # the undated: soonest end first
+        assert len(classed(g, "st-la-all")) == int(len(rs) > 5) and len(classed(g, "is-extra")) == max(0, len(rs) - 5)
 
 
-def test_the_page_credits_launch_library_2_and_explains_the_status_words(callbacks):
-    credit = prose(by_id(page(callbacks, "/events/launches"), "launches-credit"))
-    assert credit.startswith("Upcoming launches: Launch Library 2 (The Space Devs), as of 23 Dec 2026, 17:33 UTC.")
-    for words in ("“Confirmed” is its status Go", "“Expected” is TBC", "“Not confirmed” is TBD", "Times are UTC"):
-        assert words in credit
-    assert "https://thespacedevs.com/llapi" in links(by_id(page(callbacks, "/events/launches"), "launches-sources"))
+def test_every_launch_says_where_it_is_heading_or_why_no_path_is_drawn(callbacks):
+    from app.core.state import get_app_data
+    held = get_app_data()["data"]["launches"]
+    for r in held.records:
+        words = launch_list.orbit_words(r)
+        assert ("no path is drawn" in words.lower()) == (r["estimate"] is None), words
+        assert words.endswith(".") and "None" not in words
+
+
+def test_the_page_credits_its_sources(callbacks):
+    p = page(callbacks, "/events/launches")
+    assert prose(by_id(p, "launches-credit")).startswith("Upcoming launches: Launch Library 2 (The Space Devs), as of 23 Dec 2026, 17:33 UTC.")
+    assert "must not be used for conjunction" in prose(by_id(p, "launches-credit"))
+    about = prose(by_id(p, "launches-src-pop"))
+    for words in ("Times are UTC", "USSPACECOM via Space-Track.org", "GCAT (J. McDowell, planet4589.org), CC BY 4.0"):
+        assert words in about
+    assert "our estimate" in prose(by_id(p, "launches-note"))
+    assert "https://thespacedevs.com/llapi" in links(by_id(p, "launches-sources"))
+
+
+def test_a_launch_downloads_as_a_calendar_file(client, expected):
+    r = next(r for r in expected["soon"] if r["ll2_net_precision"] != "DAY")
+    got = client.get(f"/events/launches/{r['ll2_launch_id']}.ics")
+    assert got.status_code == 200 and got.mimetype == "text/calendar" and "attachment" in got.headers["Content-Disposition"]
+    body = got.get_data(as_text=True)
+    assert all(len(line.encode()) <= 75 for line in body.split("\r\n")) and "\n" not in body.replace("\r\n", "")
+    lines = body.replace("\r\n ", "").split("\r\n")
+    assert f"DTSTART:{t(r['ll2_net']):%Y%m%dT%H%M%SZ}" in lines and "TRIGGER:-PT30M" in lines and f"UID:{r['ll2_launch_id']}@sattrackapp.com" in lines
+    assert lines[0] == "BEGIN:VCALENDAR" and lines[-2:] == ["END:VCALENDAR", ""]
+
+
+def test_no_calendar_file_without_a_time_or_for_an_unknown_launch(client, expected):
+    undated = next(r for r in expected["all"] if r["ll2_net_precision"] == "M")
+    assert client.get(f"/events/launches/{undated['ll2_launch_id']}.ics").status_code == 404
+    assert client.get("/events/launches/nothing.ics").status_code == 404
+
+
+def test_calendar_text_is_escaped():
+    r = launch_list.Launches({"records": [rec("2027-03-02T14:25:00", mission="A, B; C\\D", id="x")]}).records[0]
+    assert "SUMMARY:Rocket launch: A\\, B\\; C\\\\D\r\n" in launch_list.calendar(r, AT)
+
+
+def test_a_month_with_nothing_soon_says_so(callbacks, monkeypatch):
+    from app.core.state import get_app_data
+    only = launch_list.Launches({"records": [{**rec("2027-06-30T00:00:00", "M"), "fetched_at": "2026-12-23T17:33:11"}]})
+    monkeypatch.setitem(get_app_data()["data"], "launches", only)
+    p = page(callbacks, "/events/launches")
+    assert "No launch has a day set in the next 30 days." in prose(by_id(p, "launches-next"))
+    assert len(rows(p)) == 1 and "1 more launch planned." in prose(by_id(p, "launches-later"))
 
 
 def test_without_the_dataset_the_page_says_so(callbacks, monkeypatch):
@@ -335,18 +356,21 @@ def test_words_follow_the_precision():
                      "Second half", "Fiscal year"]
 
 
-def test_a_row_never_shows_a_bare_time_and_counts_are_words():
-    want = {"MIN": "Mon 8 Feb · 03:30 UTC", "HR": "Mon 8 Feb · about 03:30 UTC", "DAY": "Mon 8 Feb · time not set",
-            "M": "Day not set", "Q1": "Month not set", "H2": "Month not set", "FY": "Month not set"}
+def test_a_row_gives_its_date_as_exactly_as_it_is_known():
+    want = {"MIN": "Mon 8 Feb", "HR": "Mon 8 Feb", "DAY": "Mon 8 Feb", "M": "Day not set", "Q1": "Jan to Mar 2027",
+            "H2": "Second half 2027", "FY": "Fiscal year 2027"}
     ls = launch_list.Launches({"records": [rec("2027-02-08T03:30:00", p, id=p) for p in want]})
     assert {r["id"]: launch_list.row_words(r) for r in ls.records} == want
     assert launch_list.count_words(1) == "1 launch" and launch_list.count_words(8) == "8 launches"
 
 
-def test_an_unknown_status_shows_ll2s_own_name_and_an_unknown_orbit_none():
-    r = launch_list.Launches({"records": [rec("2027-03-02T00:00:00", status="XYZ", status_name="Delayed",
-                                              orbit="Unknown")]}).records[0]
-    assert launch_list.status_words(r) == "Delayed" and r["orbit"] is None
+def test_the_words_for_how_sure_and_what_for():
+    def one(**kw):
+        return launch_list.Launches({"records": [{**rec("2027-03-02T00:00:00", **{k: v for k, v in kw.items() if k != "kind"}), "ll2_mission_type": kw.get("kind")}]}).records[0]
+    assert launch_list.sure_words(one(status="Hold")) == " The launch is on hold." and launch_list.sure_words(one()) == ""
+    assert launch_list.purpose_words(one(kind="Government/Top Secret")) == "Purpose: government or top secret"
+    assert launch_list.purpose_words(one(kind="Earth Science")) == "Purpose: Earth science"
+    assert launch_list.purpose_words(one(kind="Unknown")) is None and one(orbit="Unknown")["orbit"] is None
 
 
 def test_a_month_starting_after_30_days_goes_to_later():
@@ -355,7 +379,8 @@ def test_a_month_starting_after_30_days_goes_to_later():
     soon, months, later = launch_list.Launches(doc).split(AT)
     assert [r["id"] for r in soon] == ["m31"] and [r["id"] for r in months] == ["mar"]
     assert [r["id"] for r in later] == ["apr", "a2"]
-    assert launch_list.later_groups(later) == [("April 2027", later)]
+    assert [(h, [r["id"] for r in rs]) for h, rs in launch_list.month_groups(months + later)] == [
+        ("March 2027", ["mar"]), ("April 2027", ["a2", "apr"])]   # a launch with a day before one without
 
 
 def test_fresh_only_within_48_hours():

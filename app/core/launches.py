@@ -32,8 +32,6 @@ CREDIT = "Upcoming launches: Launch Library 2 (The Space Devs)"
 LL2_URL = "https://thespacedevs.com/llapi"
 MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
        "December"]
-# LL2's status codes in plain words; their meaning, from LL2's own descriptions, is said under the list
-STATUS_WORDS = {"Go": "Confirmed", "TBC": "Expected", "TBD": "Not confirmed", "Hold": "On hold"}   # owner, 23 Dec 2026
 TIMED = ("SEC", "MIN", "HR")
 PERIOD = {"Q1": ("First quarter", 3), "Q2": ("Second quarter", 6), "Q3": ("Third quarter", 9),
           "Q4": ("Fourth quarter", 12), "H1": ("First half", 6), "H2": ("Second half", 12), "FY": ("Fiscal year", 12)}
@@ -175,10 +173,6 @@ def when_words(r, at):
         return f"{MON[r['net'].month - 1]}, day not set"
     day = day_words(r["net"], at).split(",")[0]   # "Today", "Tomorrow" or "Sat 26 Dec"
     return f"{day}, {'time not set' if r['precision'] == 'DAY' else time_words(r)}"
-
-
-def status_words(r):
-    return STATUS_WORDS.get(r["status"]) or r["status_name"] or r["status"]
 
 
 def mission_words(r):
