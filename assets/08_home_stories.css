@@ -9,7 +9,8 @@
 .st-gs-over { pointer-events: none; }
 .st-gs-globe { cursor: grab; }
 .st-gs-globe:active { cursor: grabbing; }
-.st-gs.is-live .st-gs-sky canvas { opacity: 0; transition: opacity .6s; }
+/* hidden from the first paint until everything is drawn: hiding it later faded a bare Earth out first */
+.st-gs-sky canvas { opacity: 0; transition: opacity .6s; }
 .st-gs.is-drawn .st-gs-sky canvas { opacity: 1; }
 .st-gs-msg, .st-gs-none { position: absolute; right: 8%; top: 40%; max-width: 30ch; color: var(--st-muted); }
 .st-gs h1 { margin: 0 0 22px; font-size: 44px; line-height: 1.1; letter-spacing: -.02em; font-weight: 600; text-wrap: balance; }

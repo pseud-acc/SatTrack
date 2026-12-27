@@ -111,6 +111,28 @@ def test_the_globe_draws_every_object_from_one_download_where_sgp4_puts_it(page,
     assert page.errors == []
 
 
+def test_the_globe_stays_hidden_until_every_object_is_drawn(page, base_url):
+    """A bare Earth showed for half a second before the full globe (owner, 27 Dec 2026)."""
+    page.add_init_script("""window.seen = []; (function look() { const c = document.querySelector('.st-gs-globe'), s = window.sattrackHomeGlobe;
+        if (c && !(s && s.drawn)) seen.push([Number(getComputedStyle(c).opacity), !!(s && s.globe && s.globe.tex.day && !s.globe.data)]);
+        requestAnimationFrame(look); })();""")
+    held = []
+    page.route("**/data/home_globe.json*", lambda route: held.append(route))   # the Earth is in before the objects are
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    for _ in range(150):
+        if held and page.evaluate("window.seen.filter(s => s[1]).length > 5"):
+            break
+        page.wait_for_timeout(200)
+    for route in held:
+        route.continue_()
+    wait_globe(page)
+    seen = page.evaluate("window.seen")
+    assert any(bare for _, bare in seen), "the Earth's picture was in before the objects"
+    assert max(opacity for opacity, _ in seen) == 0
+    expect(page.locator(".st-gs-globe")).to_have_css("opacity", "1")
+    assert page.errors == []
+
+
 def test_the_opening_shows_the_sun_and_moves_on_to_the_turning_view(page, base_url):
     """The Milky Way, the Sun, the Moon and the slow opening are the owner's (17 Dec 2026; kept 27 Dec 2026)."""
     open_home(page, base_url)
