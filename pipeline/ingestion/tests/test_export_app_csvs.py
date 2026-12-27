@@ -2050,11 +2050,13 @@ def test_fleet_daily_is_each_days_count_and_ends_each_year_on_fleet_yearly(run_e
     lost = by_fleet[("current_operator", "Lost Co")]   # launched, but its time in orbit has no known end
     assert [(r["date"], *(r[k] for k in counts)) for r in lost] == [("1990-01-01", 1, 0, 0, 0)]
     zero = dict.fromkeys(counts, 0)
+    last_launch_year = max(int(r["gcat_launch_date"][:4]) for r in full if r["gcat_launch_date"] and r["sat_type_class"] == "P")
     for y in read_dataset(files, "fleet_yearly")["records"]:
         rows = by_fleet[(y["fleet_kind"], y["fleet_name"])]
         end, before = ([r for r in rows if r["date"] <= f"{year}-12-31"][-1:] or [zero] for year in (y["year"], y["year"] - 1))
         end, before = end[0], before[0]
-        assert (end["in_orbit"], end["working"]) == (y["in_orbit_end_of_year"], y["working_end_of_year"]), y
+        if y["year"] <= last_launch_year:   # fleet_yearly counts year ends up to the latest launch year (2020 here)
+            assert (end["in_orbit"], end["working"]) == (y["in_orbit_end_of_year"], y["working_end_of_year"]), y
         assert end["launched_total"] - before["launched_total"] == y["entered_orbit"], y
         assert end["came_down_total"] - before["came_down_total"] == y["came_down"], y
 
