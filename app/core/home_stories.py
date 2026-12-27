@@ -4,6 +4,9 @@ turns to each of up to eight stories, in four sections: Right now, Coming up, Ne
 A story is a heading, a sentence or two, one link and what the globe draws for it. Everything is worked out here from
 the app's data at the time of the request; a story the data can't fill is left out, and a section with no story with
 it, so nothing is made up and no link leads nowhere (docs/UX_RULES.md E1). Times are UTC.
+
+The words talk to the visitor and lead them on to the link (owner, 27 Dec 2026: "more of a conversation rather than pure
+display of facts - this is the entry point to guide users into the app"), in as few words as will do ("keep them concise"). **Figures** between stars are set in bold.
 """
 from __future__ import annotations
 
@@ -93,24 +96,31 @@ def closest_ahead(doc):
 
 # ---- the stories ----------------------------------------------------------------------------------------------------
 def now_story(data, at):
-    tracked = (data.get("home_figures") or {}).get("tracked")
+    figures = data.get("home_figures") or {}
+    tracked, working, dead = (figures.get(k) for k in ("tracked", "working", "dead"))
     if not tracked:
         return None
+    text = "The blue dots are working satellites. The grey ones are dead satellites, spent rockets and debris."
+    if working and dead and tracked > working + dead:
+        text = (f"The blue dots are **{_n(working)}** working satellites. The rest are **{_n(dead)}** dead ones and "
+                f"**{_n(tracked - working - dead)}** pieces of junk or unidentified objects.")
     return {"key": "now", "section": "now", "title": "In orbit now", "fact": _many(tracked, "object"),
-            "heading": f"{_many(tracked, 'object')} are up there right now",
-            "text": "Blue dots are working satellites. Grey dots are dead satellites, spent rockets and debris.",
+            "heading": f"There are {_many(tracked, 'object')} above us right now",
+            "text": text,
             "go": "Open the live tracker", "href": TRACKER, "globe": {}}
 
 
 def fleet_words(f):
-    many = f"{_n(f['count'])} working satellites"
-    height = f"about {_n(round(f['height_km'], -2))} km up"
+    many = f"**{_n(f['count'])}** working {f['name']} satellites"
+    height = f"about **{_n(round(f['height_km'], -2))} km** up"
     if f["lanes"]:
         lead = "All" if f["in_lanes"] == f["count"] else "Nearly all" if f["in_lanes"] >= 0.9 * f["count"] else "Most"
-        return f"{f['name']}: {many}. {lead} fly in these {f['lanes']} lanes, {height}."
-    if f["paths"]:
-        return f"{f['name']}: {many}, {height}, each shown on its own path."
-    return f"{f['name']}: {many} in a dense shell, {height}."
+        said = f"{lead} of the {many} keep to these **{f['lanes']}** lanes, {height}."
+    elif f["paths"]:
+        said = f"Each of the {many} follows its own path, {height}."
+    else:
+        said = f"The {many} wrap the Earth in a dense shell, {height}."
+    return f"{said} Now try another."
 
 
 def fleet_story(data, at):
@@ -121,7 +131,7 @@ def fleet_story(data, at):
     share = one_in((data.get("home_figures") or {}).get("starlink_share"))
     fact = f"{share} is Starlink" if share and share.startswith("1 in") else _many(len(fleets), "pattern")
     return {"key": "fleets", "section": "now", "title": "Fleets", "fact": fact,
-            "heading": "Every fleet draws its own pattern", "text": None,
+            "heading": "Some satellites travel in teams", "text": None,
             "choices": [{"name": f["name"], "text": fleet_words(f)} for f in fleets],
             "go": "Compare the fleets", "href": "/fleets",
             "globe": {"fleets": [{"name": f["name"], "paths": f["paths"], "lanes": bool(f["lanes"]),
@@ -144,12 +154,13 @@ def launch_story(data, at):
     fact = L.time_words(r).removeprefix("about ") + (" today" if today else f", {r['net'].day} {r['net']:%b}") if timed else \
         ("Today" if today else f"{r['net'].day} {r['net']:%b}")
     carrying = f" carrying {r['mission']}" if r["mission"] else ""
-    status = "" if r["confirmed"] or r["status"] == "Go" else " The date is not confirmed."
+    sure = r["confirmed"] or r["status"] == "Go"
+    status = (" Launches often slip, so check back." if sure else " The date isn’t confirmed yet, so check back.")
     globe = {"site": {"lat": r["lat"], "lon": r["lon"]}} if r.get("lat") is not None and r.get("lon") is not None else {}
     place = (r["site"] or r["country"] or "").split(",")[0]
     return {"key": "launch", "section": "next", "title": "Next launch", "fact": fact,
             "heading": f"The next rocket leaves from {the(r['country'])}" if r["country"] else "The next rocket to launch",
-            "text": f"{r['rocket']} is due to lift off {'at ' if timed else ''}{when}{carrying}.{status}",
+            "text": f"{r['rocket']} is due to lift off {'at ' if timed else ''}**{when}**{carrying}.{status}",
             "go": f"See all {_many(len(soon), 'launch', 'launches')} in the next {L.AHEAD_DAYS} days" if len(soon) > 1 else "See upcoming launches",
             "href": "/events/launches", "globe": {**globe, "label": place, "note": f"{r['rocket']}, {L.time_words(r)}"}}
 
@@ -188,11 +199,13 @@ def near_story(data, at):
     if a.startswith("a piece") and not b.startswith("a piece"):
         a, b = b, a
     wide = r.get("distance_max_p95_km")
-    real = f" The real gap could be as much as {_gap(wide) if wide < 1 else f'{round(wide)} km'}." if wide and wide > r["miss_km"] else ""
+    real = (f" The real gap could be up to **{_gap(wide) if wide < 1 else f'{round(wide)} km'}**."
+            if wide and wide > r["miss_km"] else "")
+    when = f"{t:%H:%M} UTC {'today' if today else 'tomorrow' if t.date() == at.date() + timedelta(days=1) else f'on {t.day} {t:%B}'}"
     return {"key": "near", "section": "next", "title": "Closest pass",
             "fact": f"{t:%H:%M} UTC {'today' if today else 'tomorrow' if t.date() == at.date() + timedelta(days=1) else f'{t.day} {t:%b}'}",
             "heading": "Two objects are about to pass very close",
-            "text": f"{a[0].upper()}{a[1:]} and {b} are predicted to pass {_gap(r['miss_km'])} apart.{real}",
+            "text": f"{a[0].upper()}{a[1:]} and {b} are predicted to pass **{_gap(r['miss_km'])}** apart at **{when}**.{real}",
             "go": "See today’s close passes" if today else "See the close passes", "href": "/events/close-passes",
             "globe": {"pass": [{"at": o["position_ecef_km"], "way": o["velocity_ecef_km_s"]} for o in (r["a"], r["b"])],
                       "label": f"Predicted {_gap(r['miss_km'])} apart", "note": f"{_n(r['a']['height_km'])} km up"}}
@@ -210,11 +223,11 @@ def down_story(data, at):
     today = due.date() == at.date()
     give = f"{round(window / 60)} hours" if window >= 90 else f"{round(window)} minutes"
     turns = round(2 * window / ((o["elements"] or {}).get("orbital_period") or 90.0))
-    why = f" It circles the Earth about {turns} times in that window, so nobody can say where yet." if turns >= 2 else ""
+    why = f" That’s about {turns} trips round the Earth, so nobody can say where yet." if turns >= 2 else ""
     return {"key": "down", "section": "next", "title": "Coming down", "fact": _many(len(soon), "forecast"),
             "heading": f"{o['name']} is due to fall back to Earth",
-            "text": f"Re-entry is forecast for about {due:%H:%M} UTC {'today' if today else f'on {due.day} {due:%B}'}"
-                    + (f", give or take {give}." if window else ".") + why,
+            "text": f"Expected at about **{due:%H:%M} UTC {'today' if today else f'on {due.day} {due:%B}'}**"
+                    + (f", give or take **{give}**." if window else ".") + why,
             "go": f"See all {_many(len(soon), 're-entry forecast')}" if len(soon) > 1 else "See the re-entry forecast",
             "href": "/events/reentries/soon", "globe": {"satcat_id": o["id"], "label": o["name"]}}
 
@@ -223,9 +236,8 @@ def you_story(data, at):
     if not data.get("home_has_iss"):
         return None
     return {"key": "you", "section": "you", "title": "Over you", "fact": "The space station",
-            "heading": "See the space station from where you are",
-            "text": "Everyone inside this circle has the station above their horizon right now. Find out when it next crosses "
-                    "your sky, and where to look.",
+            "heading": "Is the space station over you right now?",
+            "text": "If you’re inside this circle, yes. If not, see when it next comes over.",
             "go": "Find passes over you", "href": "/passes", "globe": {"satcat_id": ISS, "label": "Space station"}}
 
 
@@ -235,16 +247,18 @@ def radio_story(data, at):
     if not n:
         return None
     return {"key": "radio", "section": "you", "title": "On the radio", "fact": _many(n, "satellite"),
-            "heading": "You can tune in to these satellites",
-            "text": "They carry amateur radio. See which ones people have heard lately, and what to tune to.",
+            "heading": "Some satellites you can hear for yourself",
+            "text": f"**{_n(n)}** of them carry amateur radio. See which have been heard lately, and what to tune to.",
             "go": "See radio satellites", "href": "/radio", "globe": {}}
 
 
 def past_story(data, at):
-    first = (data.get("lifecycle_figures") or {}).get("first_year") or 1957
+    figures = data.get("lifecycle_figures") or {}
+    first, down = figures.get("first_year") or 1957, figures.get("came_down")
+    gone = f" Another **{_n(down)}** have already come down." if down else " Only what’s still up is shown."
     return {"key": "past", "section": "past", "title": f"Since {first}", "fact": f"{at.year - first} years",
             "heading": "Watch orbit fill up",
-            "text": "Each dot appears in the year it was launched. Only objects still in orbit are shown.",
+            "text": f"Each dot appears in the year it was launched.{gone}",
             "go": "Explore the history", "href": "/explore", "globe": {"first_year": first, "year": at.year}}
 
 

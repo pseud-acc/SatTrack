@@ -106,6 +106,9 @@ def orbit_changes_this_week(data):
 def home_figures(records):
     """{key: value} for the Now card, worked out once at start-up from the objects dataset (every object in orbit)."""
     out = {"tracked": len(records) or None, "debris": None, "starlink_share": None}
+    active = [r.get("operational_status") == "Active" for r in records]
+    out["working"] = sum(active) or None   # the globe's blue dots (app/core/home_globe_data.py)
+    out["dead"] = sum(1 for r, a in zip(records, active) if r.get("object_type") == "PAYLOAD" and not a) or None
     out["debris"] = sum(1 for r in records if r.get("object_type") == "DEBRIS") or None
     star = sum(1 for r in records if r.get("satellite_constellation_name") == "Starlink")
     if records and star:

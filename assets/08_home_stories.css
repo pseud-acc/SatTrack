@@ -19,6 +19,7 @@
 .st-gs-chip { display: inline-flex; align-items: center; min-height: 36px; color: var(--st-story-text); text-decoration: none; }
 .st-gs-chip:hover { color: var(--st-fg); text-decoration: underline; text-underline-offset: 3px; }
 .st-gs-story p { margin: 0 0 16px; color: var(--st-story-text); max-width: 46ch; }
+.st-gs-story p strong { color: var(--st-fg); font-weight: 600; }
 .st-gs-story .st-gs-name { display: none; }
 .st-gs-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 5px; background: var(--st-accent); color: var(--st-story-on); font-weight: 600; text-decoration: none; }
 .st-gs-go:hover { color: var(--st-story-on); filter: brightness(1.12); }
@@ -47,7 +48,8 @@
   .st-gs-tabs { display: none; }
   .st-gs-copy, .st-gs-stories { position: relative; z-index: 2; width: min(470px, 44%); margin-left: max(20px, calc((100% - 1240px) / 2)); }
   .st-gs-copy { padding-top: clamp(20px, 6vh, 64px); z-index: 3; }
-  .st-gs-stories { display: grid; margin-top: clamp(14px, 5vh, 52px); pointer-events: none; }
+  /* a line parts the search from the story; line and words are never wider than the search box (owner, 27 Dec 2026) */
+  .st-gs-stories { display: grid; margin-top: clamp(12px, 2.4vh, 22px); padding-top: clamp(16px, 3vh, 26px); border-top: 1px solid color-mix(in srgb, var(--st-muted) 45%, transparent); pointer-events: none; }
   .st-gs-story { grid-area: 1 / 1; visibility: hidden; }
   .st-gs-story.is-on { visibility: visible; pointer-events: auto; }
   .st-gs-row { position: relative; z-index: 2; width: min(1240px, calc(100% - 40px)); margin: auto auto 0; padding-bottom: 18px; }
@@ -57,10 +59,11 @@
   .st-gs h1 { font-size: 36px; }
 }
 @media (min-width: 768px) and (max-height: 740px) {   /* a short window: the same page, tighter */
-  .st-gs-copy, .st-gs-stories { width: min(620px, 48%); }
+  .st-gs-copy { width: min(620px, 48%); }
+  .st-gs-stories { width: min(470px, 48%); }
   .st-gs-copy { padding-top: 18px; }
   .st-gs h1 { font-size: clamp(24px, 2.05vw, 32px); margin-bottom: 14px; }
-  .st-gs-stories { margin-top: 10px; }
+  .st-gs-stories { margin-top: 8px; padding-top: 14px; }
   .st-gs h2 { font-size: 22px; margin-bottom: 4px; }
   .st-gs-story p { max-width: 60ch; margin-bottom: 12px; }
   .st-gs-row { padding-bottom: 10px; }

@@ -49,14 +49,19 @@ def globe_parts():
                    className="st-gs-msg", hidden=True)], home_globe_config(state["manifest"])
 
 
+def said(words):
+    """A story's sentence with its **figures** in bold."""
+    return [html.Strong(part) if i % 2 else part for i, part in enumerate(words.split("**")) if part]
+
+
 def story(s, first):
     """One story's words. A story with choices (the fleets) has a sentence for each and a row to choose from."""
     choices = s.get("choices") or []
     return html.Article([
         html.P(s["title"], className="st-gs-name"),
         html.H2(s["heading"]),
-        *([html.P(c["text"], className="st-gs-said", hidden=i > 0, **{"data-name": c["name"]}) for i, c in enumerate(choices)]
-          or [html.P(s["text"])]),
+        *([html.P(said(c["text"]), className="st-gs-said", hidden=i > 0, **{"data-name": c["name"]}) for i, c in enumerate(choices)]
+          or [html.P(said(s["text"]))]),
         html.Div([html.Button(c["name"], type="button", className="st-gs-choice", id=f"home-fleet-{c['name'].lower()}",
                               **{"data-name": c["name"], "aria-pressed": "true" if i == 0 else "false"})
                   for i, c in enumerate(choices)], className="st-gs-choices", role="group", **{"aria-label": "Fleet"})
