@@ -86,7 +86,7 @@
 /* the Radio section of a satellite's page: one clear row, closed until asked for */
 .rd-open { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; cursor: pointer; list-style: none; min-height: 48px; }
 .rd-open::-webkit-details-marker { display: none; }
-.x-frame .rd-open h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.x-frame .rd-open h2 { margin: 0; font-size: var(--st-fs-lg); font-weight: 600; line-height: 1.4; }
 .rd-open .rd-toggle { flex: none; }
 .rd-sat:not([open]) .rd-hide, .rd-sat[open] .rd-show { display: none; }
 .rd-sat .rd-toggle > span::after { content: " ▾"; color: var(--st-muted); }
