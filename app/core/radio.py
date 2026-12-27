@@ -285,7 +285,7 @@ def render_page(radio, at, config):
         '<div class="rd-tools" id="rd-tools" role="group" aria-label="Find and filter" hidden>'
         '<input type="search" id="rd-find" placeholder="Find a satellite, such as ISS or SO-50" '
         'aria-label="Find a satellite by name or catalogue number" autocomplete="off" spellcheck="false">'
-        f'<select id="rd-kind" aria-label="Kind of signal"><option value="">Any kind</option><option value="two">Two-way contact</option>{options}</select>'
+        f'<select id="rd-kind" aria-label="Kind of signal"><option value="">Any kind</option><option value="two">Two-way</option>{options}</select>'
         '<select id="rd-band" aria-label="Frequency your radio covers"></select>'
         '<label class="rd-now"><input type="checkbox" id="rd-now"> Above me now</label></div>'
         '<div class="rd-cols"><div class="rd-main"><div id="rd-list">'
