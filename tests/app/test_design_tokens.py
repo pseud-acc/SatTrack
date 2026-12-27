@@ -35,6 +35,18 @@ def test_licences_ship_with_the_vendored_files():
         assert phrase in (REPO_ROOT / "vendor" / "shell" / name).read_text(encoding="utf-8")
 
 
+def test_every_variable_the_stylesheets_use_is_set_somewhere():
+    """A var(--st-...) nothing sets draws nothing, without an error: the Events icons went blank that way when the front
+    page's old rules were removed (fixed in 2.40.1). One with a fallback, var(--x, y), may be unset."""
+    sheets = sorted([*ASSETS.glob("*.css"), *(REPO_ROOT / "static").glob("[!v]*/**/*.css"), REPO_ROOT / "static" / "viewer" / "viewer.css"])
+    code = [p for d in ("app", "assets", "static/pages", "static/passes", "static/viewer") for ext in ("css", "js", "py")
+            for p in (REPO_ROOT / d).rglob(f"*.{ext}")]
+    is_set = {name for p in code for name in re.findall(r"(--st-[a-z0-9-]+)[\"']?\s*[:,]", p.read_text(encoding="utf-8"))}
+    unset = {(p.name, name) for p in sheets for name in re.findall(r"var\(\s*(--st-[a-z0-9-]+)\s*\)", p.read_text(encoding="utf-8"))
+             if name not in is_set}
+    assert not unset, sorted(unset)
+
+
 def test_no_old_bootstrap_and_no_third_party_styles():
     assert not (ASSETS / "bootstrap.css").exists() and not (ASSETS / "bootstrap.min.css").exists()
     for path in sorted(ASSETS.rglob("*.css")):

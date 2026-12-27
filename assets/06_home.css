@@ -118,10 +118,12 @@
 
 /* ---- The Events page at /events (owner's pick A, 22 Dec 2026; D-112): the story cards above, one per kind of event ---- */
 .st-ev-crumbs { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); }
-/* the front page's rows and set heights (owner's pick B, 22 Dec 2026): every Events card has two rows, so its rows
-   block has two slots (no empty slot above the buttons); the sentence keeps three lines (the Orbit changes sentence takes three
-   on a phone), and an object's name in the Re-entries sentence never breaks */
-.st-ev-cards { --st-fp-say-h: 66px; --st-fp-rows-h: calc(14px + 2 * var(--st-fp-row-h) + var(--st-fp-row-gap)); }
+/* each kind of event's colour: its icon and the name in its line */
+.st-fp-tense-launch { --st-fp-t: var(--st-accent-hi); }
+.st-fp-tense-reentries { --st-fp-t: var(--st-warn); }
+.st-fp-tense-history { --st-fp-t: var(--st-hist); }
+.st-fp-tense-close { --st-fp-t: var(--st-error); }
+.st-fp-tense-orbit { --st-fp-t: var(--st-ok); }
 .st-fp-tic-launch { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2c3 2.5 4 6 4 10l-1.5 4h-5L8 12c0-4 1-7.5 4-10z'/%3E%3Ccircle cx='12' cy='9' r='1.6'/%3E%3Cpath d='M8.5 14L6 17v3l3.5-2M15.5 14L18 17v3l-3.5-2M12 18v4'/%3E%3C/svg%3E"); }
 .st-ev-lrocket { font-weight: 600; overflow-wrap: anywhere; }
 

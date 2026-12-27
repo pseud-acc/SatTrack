@@ -55,6 +55,11 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.40.1] - 2026-12-27
+
+### Fixed
+- Events: the icons beside each kind of event show again. They had gone blank with the new front page.
+
 ## [2.40.0] - 2026-12-27
 
 A new front page: the live globe turns to show you what's happening up there, one short story at a time.
