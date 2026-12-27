@@ -66,6 +66,17 @@ Fleets: see how a constellation, system or operator grew day by day.
 - **Over time is now by day, as running totals**: satellites launched so far, above those in orbit, working and not. Point at or
   tap any day to see its figures and what was launched or came down. The year-end figures are still there as a table.
 
+## [2.41.2] - 2026-12-27
+
+### Fixed
+- The front page's globe no longer shows a bare Earth for a moment before the full globe appears.
+
+## [2.41.1] - 2026-12-27
+
+### Fixed
+- Sources lists everything SatTrack uses today. Added: re-entry forecasts, launch and re-entry history, the source of
+  2026's orbit history, country names, and AMSAT's licence. Each source now has its own card.
+
 ## [2.41.0] - 2026-12-27
 
 Upcoming launches, redrawn: each launch on a live globe, with where it's likely heading.

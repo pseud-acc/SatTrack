@@ -312,12 +312,12 @@ def test_the_sitemap_lists_the_page(client):
     assert "<loc>https://www.sattrackapp.com/events/launches</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
 
 
-def test_sources_keeps_its_promise_and_names_launch_library_2_on_its_own_line(callbacks):
-    """Owner's wording option (b), 23 Dec 2026: the promise is unchanged, the compiled schedule on a line of its own."""
+def test_sources_names_launch_library_2_on_a_card_and_says_it_is_compiled(callbacks):
+    """D-118; a card of its own like every source (owner, 27 Dec 2026)."""
     p = page(callbacks, "/sources")
-    assert "SatTrack takes its data only from the original publishers" in prose(p)
+    assert "SatTrack takes its data from the original publishers wherever it can" in prose(p)
     line = by_id(p, "sources-launches")
-    assert prose(line).startswith("Upcoming launches: Launch Library 2 (The Space Devs), a compiled schedule.")
+    assert prose(line).startswith("Upcoming launches Launch Library 2 (The Space Devs) A compiled schedule.")
     assert links(line) == ["https://thespacedevs.com"]
 
 
