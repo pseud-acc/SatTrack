@@ -23,6 +23,8 @@ with cte_fct__launch_upcoming as (
         , ll2_orbit_name
         , ll2_orbit_code
         , ll2_pad_name
+        , ll2_pad_latitude
+        , ll2_pad_longitude
         , ll2_location_name
         , ll2_country_name
         , ll2_country_code
@@ -50,6 +52,8 @@ with cte_fct__launch_upcoming as (
         , cast(ll2_orbit_name as varchar) as ll2_orbit_name
         , cast(ll2_orbit_code as varchar) as ll2_orbit_code
         , cast(ll2_pad_name as varchar) as ll2_pad_name
+        , cast(ll2_pad_latitude as double) as ll2_pad_latitude
+        , cast(ll2_pad_longitude as double) as ll2_pad_longitude
         , cast(ll2_location_name as varchar) as ll2_location_name
         , cast(ll2_country_name as varchar) as ll2_country_name
         , cast(ll2_country_code as varchar) as ll2_country_code

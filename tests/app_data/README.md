@@ -57,7 +57,9 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   tier), put through the pipeline's own ingest (`launch_library.py`), the dbt models' SQL (rendered as in
   `pipeline/ingestion/tests/test_launch_library.py`), the export query and the export's envelope check: 99 records (the
   Electron of 05:16 UTC that day had flown and was dropped). The app tests freeze the launches' clock 20 minutes after
-  the fetch (`_support.launches_time`). Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
+  the fetch (`_support.launches_time`). On 27 Dec 2026 `ll2_pad_latitude` and `ll2_pad_longitude` were added after
+  `ll2_pad_name`, from the same day's saved LL2 answer for the 5 launches it holds and null for the rest; the schema
+  stays 1. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
 
 - `transmitters.json.br/.gz`, `amateur_reports.json.br/.gz`, `amateur_names.json.br/.gz`: satellite radio (D-126, D-128),
   cut on 27 Dec 2026 from the radio datasets of 26 Dec 2026 (SatNOGS DB and AMSAT, fetched once each and put through the

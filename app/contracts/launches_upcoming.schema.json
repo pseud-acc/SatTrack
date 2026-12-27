@@ -203,6 +203,24 @@
           ],
           "description": "The launch pad LL2 names."
         },
+        "ll2_pad_latitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -90,
+          "maximum": 90,
+          "description": "The pad's latitude, degrees, as LL2 gives it (added 27 Dec 2026)."
+        },
+        "ll2_pad_longitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -180,
+          "maximum": 180,
+          "description": "The pad's longitude, degrees, as LL2 gives it (added 27 Dec 2026)."
+        },
         "ll2_location_name": {
           "type": [
             "string",

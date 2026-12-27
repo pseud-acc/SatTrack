@@ -226,4 +226,8 @@ def test_the_export_query_meets_the_contract(built):
     assert keys == sorted(set(keys))
     starlink = next(r for r in records if r["ll2_mission_name"] == "Starlink Group 15-21")
     assert starlink["ll2_net"] == "2026-12-23T22:49:25" and starlink["ll2_net_precision"] == "SEC"
+    where = {r["id"]: r["pad"] for r in launches()}
+    for r in records:
+        pad = where[r["ll2_launch_id"]]
+        assert (r["ll2_pad_latitude"], r["ll2_pad_longitude"]) == pytest.approx((float(pad["latitude"]), float(pad["longitude"])))
     assert len({r["fetched_at"] for r in records}) == 1

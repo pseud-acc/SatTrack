@@ -1,14 +1,11 @@
-"""The home page: the front-page refresh (owner's pick B · Balanced, split hero L1, 17 Dec 2026; D-103) and "The
-story in numbers" (owner's pick W1, 20 Dec 2026), through the router callback, on the sample data.
+"""The front page's stories (owner's picks, rounds 3 to 8, 27 Dec 2026; D-129), through the router callback on the sample
+data and called directly with made-up data.
 
-Home pick B of the minimalist redesign (D-121, 24 Dec 2026): the hero with the search and one button, then one row of
-four linked figures (Now, Next: coming down, Next: close passes, History) in place of the story cards.
-
-Scope: the hero's figures are the sample's own, worked out here with plain pandas; the search box and one button (the
-old Jump to links are the search's first suggestions: tests/app/test_top_bar.py) and the globe's host; the row's
-figures, worked out here from the sample's files (history_summary, objects, the forecasts through test_explore_forecasts.py's pandas fixtures, the close
-passes) and each "left out when the data can't give it" case; the credits and the conjunction caution. The globe's
-drawing and the cards' layout are checked in a browser (tests/e2e/test_home.py).
+Scope: the page's parts (headline, search box, quick links, the promise, the credits and the conjunction caution); which
+stories show, in which section and order, and that each is left out when the data can't fill it; each story's figures,
+worked out here from the sample's files with plain pandas; its words (short, figures in bold: owner, 27 Dec 2026); that
+every link lands on its own page; what the globe is handed and what the browser is told to fetch first. The drawing, the
+layout and the labels on the globe are checked in a browser (tests/e2e/test_home.py).
 """
 import json
 import re
@@ -16,15 +13,13 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from _support import forecast_time
-from app.core import home_now
+from _support import APP_DATA_DIR, REPO_ROOT, forecast_time, launches_time
+from app.core import home_now, home_stories
 from tests.app.test_explore_forecasts import latest, soon   # noqa: F401  (fixtures: pandas over the forecasts)
 from tests.app.test_pages import by_id, links, page, prose, text, walk
 
-
-@pytest.fixture(scope="module")
-def working(objects):
-    return objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
+AT = datetime(2026, 12, 27, 14, 0)
+MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 
 @pytest.fixture(scope="module")
@@ -33,29 +28,47 @@ def objects():
     return objects_sample()
 
 
+@pytest.fixture(scope="module")
+def working(objects):
+    return objects[objects["operational_status"] == "Active"]
+
+
 def ids(tree):
     return {n.get("props", {}).get("id") for n in walk(tree)} - {None}
 
 
-def test_hero_is_the_tagline_the_samples_own_numbers_and_the_two_ways_in(callbacks, objects, working):
+def app_data():
+    from app.core.state import get_app_data
+    return get_app_data()["data"]
+
+
+def cls(node):
+    return (node.get("props", {}).get("className") or "").split()
+
+
+def shown(home):
+    return [n["props"]["data-story"] for n in walk(home) if "st-gs-story" in cls(n)]
+
+
+def words(story):
+    """What a visitor reads under the heading: the text without the stars that mark the bold figures."""
+    return story["text"].replace("**", "")
+
+
+def sample_doc(name):
+    import gzip
+    return json.loads(gzip.decompress((APP_DATA_DIR / f"{name}.json.gz").read_bytes()))
+
+
+# ---- the page ---------------------------------------------------------------------------------------------------------
+def test_the_page_is_the_headline_the_globes_stories_and_the_credits(callbacks):
     home = page(callbacks, "/")
     assert text(by_id(home, "home-title")) == "See what’s up there, and what it’s doing."
-    assert prose(by_id(home, "home-lede")) == (
-        f"{len(objects):,} objects in Earth orbit, {len(working):,} of them working satellites, followed live on one "
-        "globe.")
-    # the promises, quietly, under the buttons; "Open source" opens the licence (About), as the open-source rule needs
+    assert [n["props"]["id"] for n in home["props"]["children"]] == ["home-globe", "home-sources"]
+    assert not [n for n in walk(home) if n.get("type") in ("Graph", "DataTable")]
     promise = by_id(home, "home-promise")
-    assert prose(promise) == "Free · Open source · Every figure sourced" and links(promise) == ["/about"]
-    assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
-    # two buttons, the tracker first ("See today's events" back as on the live site: owner, 24 Dec 2026)
-    buttons = [n for n in walk(by_id(home, "home-hero")) if "btn" in (n.get("props", {}).get("className") or "").split()]
-    assert [b["props"]["id"] for b in buttons] == ["get-started-button", "home-events"]
-    assert "btn-primary" in buttons[0]["props"]["className"] and "btn-outline-light" in buttons[1]["props"]["className"]
-    assert by_id(home, "home-events")["props"]["href"] == "/events"
-
-
-def test_without_close_passes_the_row_has_no_close_pass_figure(callbacks, without_close_passes):
-    assert "home-fig-close" not in ids(page(callbacks, "/"))
+    assert prose(promise) == "Free, open source, and every figure sourced. Download any of the data or use the free API."
+    assert links(promise) == ["/about", "/data/api"]
 
 
 def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):
@@ -68,9 +81,9 @@ def test_the_search_box_is_the_top_bars_box_with_its_own_ids(callbacks):
 
 
 def test_quick_links_are_only_objects_and_groups_the_sample_holds(callbacks, objects):
-    """The Jump to row, back as on the live site (owner, 24 Dec 2026: "Retain the 'Jump to' options")."""
+    """Four well-known things to try, under the search box."""
     chips = by_id(page(callbacks, "/"), "home-quick")
-    assert text(by_id(chips, "home-quick-label")) == "Jump to"
+    assert text(by_id(chips, "home-quick-label")) == "Try"
     hrefs = [h for h in links(chips)]
     present = set(objects["satcat_id"])
     expect = [f"/sat_visualisation#v=1&sat={i}" for i in (25544, 20580, 48274) if i in present]
@@ -78,33 +91,6 @@ def test_quick_links_are_only_objects_and_groups_the_sample_holds(callbacks, obj
     if "Starlink" in set(working["satellite_constellation_name"].dropna()):
         expect.append("/sat_visualisation?constellation=Starlink")
     assert hrefs == expect and expect
-
-
-def test_the_globe_host_carries_its_own_dataset_and_same_origin_files(callbacks):
-    """The home globe draws from its own dataset (the tracker's opening objects in LEO and the geosynchronous belt,
-    D-103 note, 20 Dec 2026: tests/app/test_home_globe_data.py checks what it holds), on its versioned URL; it has an
-    accessible label and no visible caption; every file it loads is the app's own, and the tracker's objects dataset
-    is not one of them."""
-    from app.core.state import get_app_data
-    home = page(callbacks, "/")
-    host = by_id(home, "home-globe")
-    assert host["props"]["href"] == "/sat_visualisation"
-    assert "Live globe" in host["props"]["aria-label"]
-    assert "home-globe-note" not in ids(home)
-    visual = next(n for n in walk(home) if "st-fp-visual" in (n.get("props", {}).get("className") or ""))
-    texts = [n for n in walk(visual) if n.get("type") == "P" and not n["props"].get("hidden")]
-    assert texts == [], "no visible caption on the globe"
-    config = json.loads(host["props"]["data-config"])
-    version = get_app_data()["data"]["dataset_versions"]["home_globe"]
-    assert re.fullmatch(r"[0-9a-f]{16}", version)
-    assert config["data"] == f"/data/home_globe.json?v={version}"
-    assert "objects.json" not in json.dumps(config)
-    assert not {"spec", "filterSpec", "specRules"} & set(config), "the server chose the satellites already"
-    for key in ("module", "worker", "cesium", "satellite", "sky", "lights"):
-        assert config[key].startswith("/static/"), key
-    assert config["module"].startswith("/static/viewer/home_globe.js?v=")
-    assert config["worker"].startswith("/static/viewer/home_worker.js?v=")
-    assert config["lights"] == "/static/lights/black-marble-2016-home.png"
 
 
 def test_credits_carry_every_publisher_and_the_conjunction_caution(callbacks):
@@ -118,10 +104,10 @@ def test_credits_carry_every_publisher_and_the_conjunction_caution(callbacks):
     assert pop["props"]["hidden"] is True
     words = prose(pop)
     for credit in ("USSPACECOM via Space-Track.org", "GCAT (J. McDowell, planet4589.org), CC BY 4.0",
-                   "Constellation groups: CelesTrak (Dr T.S. Kelso)", "AGPL-3.0"):
+                   "Constellation groups: CelesTrak (Dr T.S. Kelso)", "Upcoming launches: Launch Library 2 (The Space Devs)",
+                   "SatNOGS DB, CC BY-SA 4.0", "Natural Earth", "Deep Star Maps 2020", "AGPL-3.0"):
         assert credit in words, credit
     assert links(pop) == ["/sources"]
-    assert "Updated" not in prose(home) or "Updated" not in prose(by_id(home, "home-story"))
 
 
 def test_the_top_bars_search_is_hidden_on_the_home_page_only():
@@ -132,198 +118,315 @@ def test_the_top_bars_search_is_hidden_on_the_home_page_only():
     assert "body:has(#home-search) #top-search { display: none !important; }" in css
 
 
-def test_no_bar_chart_and_no_plotly_figure_on_the_home_page(callbacks):
+# ---- the stories on the page --------------------------------------------------------------------------------------------
+def test_the_stories_run_in_their_four_sections_and_each_has_its_button_in_the_row(callbacks):
     home = page(callbacks, "/")
-    assert not [n for n in walk(home) if n.get("type") in ("Graph", "DataTable")]
+    keys = shown(home)
+    order = ["now", "fleets", "launch", "near", "down", "you", "radio", "past"]
+    assert keys == [k for k in order if k in keys] and {"now", "fleets", "past", "down"} <= set(keys), keys
+    row = [n["props"]["data-story"] for n in walk(home) if "st-gs-pick" in cls(n)]
+    assert row == keys, "one button a story, in the same order"
+    heads = [text(n) for n in walk(home) if n.get("type") == "H3"]
+    tabs = [text(n) for n in walk(home) if "st-gs-tab" in cls(n)]
+    assert heads == tabs == [name for key, name in (("now", "Right now"), ("next", "Coming up"), ("you", "Near you"), ("past", "So far"))
+                             if any(n["props"].get("data-section") == key for n in walk(home) if "st-gs-story" in cls(n))]
+    pressed = [n["props"]["data-story"] for n in walk(home) if "st-gs-pick" in cls(n) and n["props"]["aria-pressed"] == "true"]
+    assert pressed == ["now"]
 
 
-# ---- "The story in numbers": History, Now and Next (owner's pick W1, 20 Dec 2026) ----------------------------------
-# Every expected figure is worked out here from the sample's files with plain pandas and json (tests/app_data), never
-# with the app's helpers; then each "left out when the data can't give it" case.
-
-MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-
-
-def sample_doc(name):
-    import gzip
-    from _support import APP_DATA_DIR
-    return json.loads(gzip.decompress((APP_DATA_DIR / f"{name}.json.gz").read_bytes()))
+def test_the_first_story_counts_what_is_up_there_and_the_parts_add_up(callbacks, objects, working):
+    """Owner, 27 Dec 2026: "a breakdown of working satellites vs. inactive vs. junk", in a sentence, the numbers bold."""
+    story = by_id(page(callbacks, "/"), "home-story-now")
+    dead = objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] != "Active")]
+    rest = len(objects) - len(working) - len(dead)
+    assert text(next(n for n in walk(story) if n.get("type") == "H2")) == f"There are {len(objects):,} objects above us right now"
+    assert [text(n) for n in walk(story) if n.get("type") == "Strong"] == [f"{n:,}" for n in (len(working), len(dead), rest)]
+    assert f"{len(working):,} working satellites. The rest are {len(dead):,} dead ones and {rest:,} pieces of junk" in prose(story)
+    assert by_id(story, "home-story-now-go")["props"]["href"] == "/sat_visualisation"
 
 
-@pytest.fixture(scope="module")
-def lifecycle():
-    """The History card's figures from history_summary, with pandas: every object, the payloads (type P), the objects
-    whose orbit ended by coming down, Starlink's share of the payloads and the first launch year."""
+def test_every_story_is_short_and_no_mark_up_shows(callbacks):
+    """Owner, 27 Dec 2026: "Dont overload the stories with text"."""
+    home = page(callbacks, "/")
+    for story in (n for n in walk(home) if "st-gs-story" in cls(n)):
+        for p in (n for n in walk(story) if n.get("type") == "P" and "st-gs-name" not in cls(n)):
+            assert 5 <= len(prose(p).split()) <= 36, prose(p)
+    assert "**" not in json.dumps(home)
+
+
+LANDS = {"/explore": "Everything put in orbit since 1957", "/events/reentries/soon": "forecasts",
+         "/events/close-passes": "Close passes", "/events/launches": "Upcoming launches"}
+SERVED = ("/fleets", "/radio")   # server-written pages, not the router's
+PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)
+
+
+def landing_heading(client, callbacks, href):
+    """The first page heading (class x-ptitle) at `href`, as the browser shows it: the router's page, or the fragment it
+    fetches into the page (data-st-fragment, assets/09_explore.js)."""
+    tree = page(callbacks, href)
+    host = next((n for n in walk(tree) if "data-st-fragment" in n.get("props", {})), None)
+    if host is None:
+        heads = [n for n in walk(tree) if "x-ptitle" in (n.get("props", {}).get("className") or "").split()]
+        assert heads, f"{href}: no page heading (the home page?)"
+        return prose(heads[0]["props"]["children"])
+    resp = client.get(host["props"]["data-st-fragment"])
+    assert resp.status_code == 200, href
+    m = PTITLE.search(resp.get_data(as_text=True))
+    assert m, f"{href}: no page heading in {host['props']['data-st-fragment']}"
+    return re.sub(r"<[^>]+>", "", m.group(1))
+
+
+def test_every_story_link_lands_on_its_own_page(client, callbacks):
+    home = page(callbacks, "/")
+    hrefs = {n["props"]["href"] for n in walk(home) if "st-gs-go" in cls(n)}
+    for href in sorted(hrefs - {"/sat_visualisation", "/passes"}):   # those two draw their own pages (tests/e2e)
+        if href in SERVED:
+            assert "x-ptitle" in client.get(href).get_data(as_text=True), href
+        else:
+            assert LANDS[href] in landing_heading(client, callbacks, href), href
+
+
+def test_a_story_the_data_cannot_fill_is_left_out_and_so_is_an_empty_section(callbacks, monkeypatch):
+    data = app_data()
+    for key in ("home_figures", "home_fleets", "forecasts", "home_closest", "launches", "radio"):
+        monkeypatch.setitem(data, key, None)
+    monkeypatch.setitem(data, "home_has_iss", False)
+    home = page(callbacks, "/")
+    assert shown(home) == ["past"]
+    assert [text(n) for n in walk(home) if n.get("type") == "H3"] == ["So far"]
+
+
+def test_a_story_that_breaks_never_takes_the_page_down(monkeypatch, capsys):
+    monkeypatch.setattr(home_stories, "STORIES", (home_stories.past_story, lambda d, at: d["missing"]))
+    assert [s["key"] for s in home_stories.stories({}, AT)] == ["past"]
+    assert "left out" in capsys.readouterr().out
+
+
+# ---- fleets -------------------------------------------------------------------------------------------------------------
+def sat(i, node, motion=13.15, fleet="OneWeb", **kw):
+    return {"satcat_id": i, "ra_of_asc_node": node, "mean_motion": motion, "operational_status": "Active",
+            "satellite_constellation_name": fleet, **kw}
+
+
+def test_lanes_part_where_neighbours_are_far_apart_and_join_round_the_circle():
+    rows = [sat(i, node) for i, node in enumerate([359, 0.5, 2, 30, 31, 32, 60, 61.5, 63, 120, 121])]
+    rows += [sat(90 + k, 31.5, motion=15.2) for k in range(3)]                 # still climbing: in no lane
+    got = home_stories.lanes(rows, 5.0)
+    assert sorted(map(sorted, got)) == [[0, 1, 2], [3, 4, 5], [6, 7, 8]]       # the pair at 120 is too few for a lane
+    assert home_stories.lanes([], 5.0) == []
+
+
+def test_the_fleets_words_follow_the_pattern_the_data_shows():
+    planes = [sat(100 * k + j, 30 * k + j * 0.2) for k in range(12) for j in range(4)]
+    gps = [sat(9000 + k, 60 * k, motion=2.0056, fleet=None, satellite_system_names=["GPS"]) for k in range(6)]
+    star = [sat(20000 + k, k * 5 % 360, motion=15.2, fleet="Starlink") for k in range(80)]
+    one, two, three = home_stories.fleet_figures(planes + gps + star)
+    assert (one["name"], one["count"], one["lanes"], len(one["paths"])) == ("OneWeb", 48, 12, 12)
+    height = (398600.4418 / (13.15 * 2 * 3.141592653589793 / 86400) ** 2) ** (1 / 3) - 6378.137
+    assert home_stories.fleet_words(one) == (f"All of the **48** working OneWeb satellites keep to these **12** lanes, about "
+                                             f"**{round(height, -2):,.0f} km** up. Now try another.")
+    assert two["name"] == "Starlink" and two["paths"] == [] and "dense shell" in home_stories.fleet_words(two)
+    assert three["name"] == "GPS" and len(three["paths"]) == 6 and "20,200 km" in home_stories.fleet_words(three)
+    scattered = home_stories.fleet_figures([sat(i, i * 40 % 360) for i in range(9)])[0]   # no lanes any more: none claimed
+    assert scattered["lanes"] == 0 and "lanes" not in home_stories.fleet_words(scattered)
+
+
+# ---- coming up ----------------------------------------------------------------------------------------------------------
+def launches(**kw):
+    from app.core.launches import Launches
+    rec = {"ll2_launch_id": "a", "ll2_net": "2026-12-28T09:44:00", "ll2_net_precision": "MIN", "ll2_status_code": "Go",
+           "ll2_rocket_full_name": "Vega-C", "ll2_mission_name": "IRIDE 1", "flag_payload_announced": 1, "flag_date_confirmed": 1,
+           "ll2_location_name": "Guiana Space Centre, French Guiana", "ll2_country_name": "French Guiana",
+           "ll2_pad_latitude": 5.236, "ll2_pad_longitude": -52.775, "fetched_at": "2026-12-27T12:00:00", **kw}
+    return {"launches": Launches({"records": [rec]})}
+
+
+def test_the_next_launch_says_what_when_and_where_and_marks_the_pad():
+    s = home_stories.launch_story(launches(), AT)
+    assert s["heading"] == "The next rocket leaves from French Guiana"
+    assert words(s) == ("Vega-C is due to lift off at 09:44 UTC on 28 December carrying IRIDE 1. Launches often slip, so "
+                        "check back.")
+    assert s["globe"]["site"] == {"lat": 5.236, "lon": -52.775} and s["globe"]["label"] == "Guiana Space Centre"
+    assert s["go"] == "See upcoming launches" and s["href"] == "/events/launches"
+
+
+@pytest.mark.parametrize("change,said", [
+    ({"ll2_net_precision": "DAY"}, "is due to lift off on 28 December, time not set"),
+    ({"ll2_net": "2026-12-27T20:00:00"}, "is due to lift off at 20:00 UTC today"),
+    ({"ll2_status_code": "TBC", "flag_date_confirmed": 0}, "The date isn’t confirmed yet, so check back."),
+    ({"flag_payload_announced": 0}, "on 28 December. Launches")])
+def test_the_next_launch_says_only_what_is_known(change, said):
+    assert said in words(home_stories.launch_story(launches(**change), AT))
+
+
+def test_without_a_pad_position_the_launch_is_told_with_no_mark_on_the_globe():
+    """Files written before the export carried the pad's place (27 Dec 2026) have neither field."""
+    for change in ({"ll2_pad_latitude": None}, {"ll2_pad_longitude": None}):
+        assert "site" not in home_stories.launch_story(launches(**change), AT)["globe"]
+    assert home_stories.launch_story({"launches": None}, AT) is None
+    assert home_stories.launch_story(launches(ll2_net="2026-12-27T13:00:00"), AT) is None   # nothing still to come
+
+
+def test_the_samples_next_launch_is_the_soonest_and_carries_its_pad():
+    from app.core.launches import Launches
+    doc, at = sample_doc("launches_upcoming"), launches_time()
+    first = min((r for r in doc["records"] if r["ll2_net"] >= at.isoformat()), key=lambda r: r["ll2_net"])
+    s = home_stories.launch_story({"launches": Launches(doc)}, at)
+    assert first["ll2_rocket_full_name"] in s["text"]
+    assert s["globe"]["site"] == {"lat": first["ll2_pad_latitude"], "lon": first["ll2_pad_longitude"]} == {"lat": 34.632, "lon": -120.611}
+
+
+def near(hours, miss, a="PAYLOAD", b="DEBRIS", wide=8.2):
+    def one(kind, name):
+        return {"satcat_id": 1, "object_name": name, "object_type": kind, "operational_status": "Active" if kind == "PAYLOAD" else "Inactive",
+                "height_km": 793.2, "position_ecef_km": [7000, 0, 0], "velocity_ecef_km_s": [0, 7.5, 0]}
+    return {"closest_utc": (AT + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ"), "miss_km": miss, "distance_max_p95_km": wide,
+            "a": one(a, "IRIDIUM 157" if a == "PAYLOAD" else "COSMOS 2251 DEB"), "b": one(b, "COSMOS 2251 DEB" if b == "DEBRIS" else "CZ-4B R/B")}
+
+
+def told(records, at=AT):
+    return home_stories.near_story({"explore_html": {"close-passes": "x"}, "home_closest": home_stories.closest_ahead({"records": records})}, at)
+
+
+def test_the_closest_pass_is_the_closest_still_to_come():
+    records = [near(-1, 0.01), near(3, 0.4), near(1, 0.5), near(2, 0.034), near(5, 0.9), {"closest_utc": "bad"}, near(6, None)]
+    kept = home_stories.closest_ahead({"records": records})
+    for h in range(-2, 6):   # at every hour, as a plain search over every pass finds it
+        at = AT + timedelta(hours=h, minutes=1)
+        ahead = [r for r in records if r.get("miss_km") is not None and AT + timedelta(hours=-1) <= home_now.utc(r["closest_utc"]) and home_now.utc(r["closest_utc"]) >= at]
+        got = next((r for t, r in kept if t >= at), None)
+        assert got == min(ahead, key=lambda r: r["miss_km"], default=None), h
+    s = told(records)
+    assert words(s) == ("The working satellite IRIDIUM 157 and a piece of debris from COSMOS 2251 are predicted to pass 34 metres "
+                        "apart at 16:00 UTC today. The real gap could be up to 8 km.")
+    assert s["globe"]["label"] == "Predicted 34 metres apart" and len(s["globe"]["pass"]) == 2
+
+
+def test_the_closest_pass_puts_the_debris_second_and_claims_no_spread_it_lacks():
+    s = told([near(26, 0.2, a="DEBRIS", b="ROCKET BODY", wide=None)])
+    assert words(s) == ("The spent rocket stage CZ-4B R/B and a piece of debris from COSMOS 2251 are predicted to pass 200 metres "
+                        "apart at 16:00 UTC tomorrow.")
+    assert s["go"] == "See the close passes"
+    assert told([near(-1, 0.2)]) is None and home_stories.near_story({"home_closest": [], "explore_html": {}}, AT) is None
+    assert home_stories.closest_ahead(None) == [] and home_stories.closest_ahead({"records": "x"}) == []
+
+
+def test_the_re_entry_story_is_the_first_forecast_still_ahead(callbacks, soon):
+    at = forecast_time()
+    s = home_stories.down_story(app_data(), at)
+    ahead = soon[soon["due"] >= at] if hasattr(soon, "columns") and "due" in soon.columns else None
+    if ahead is not None and len(ahead):
+        assert s["globe"]["satcat_id"] == int(ahead.sort_values("due").iloc[0]["satcat_id"])
+    assert s["fact"] == f"{len(soon)} forecast{'s' if len(soon) != 1 else ''}" and s["heading"].endswith("is due to fall back to Earth")
+
+
+def forecast(sid, name, due, window=60):
+    return {"satcat_id": sid, "tip_message_id": sid, "message_epoch": (AT - timedelta(days=1)).isoformat(),
+            "predicted_decay_epoch": due.isoformat(), "decay_window_minutes": window, "object_name": name,
+            "object_type": "PAYLOAD", "flag_latest_message": 1}
+
+
+@pytest.mark.parametrize("window,said", [
+    (1320, "give or take 22 hours. That’s about 29 trips round the Earth, so nobody can say where yet."),   # 2 x 1320 / 90
+    (40, "give or take 40 minutes."), (0, "on 28 December.")])
+def test_the_re_entry_story_says_how_sure_the_forecast_is(window, said):
+    from app.core.explore_forecasts import Forecasts
+    data = {"forecasts": Forecasts({"records": [forecast(1, "PAST", AT - timedelta(minutes=10), 120),
+                                                forecast(2, "STARLINK-31271", AT + timedelta(hours=20), window)]}),
+            "explore_html": {"reentries": "x"}}
+    s = home_stories.down_story(data, AT)
+    assert s["heading"].startswith("STARLINK-31271") and words(s).startswith("Expected at about 10:00 UTC on 28 December")
+    assert words(s).endswith(said), words(s)
+    assert home_stories.down_story({**data, "explore_html": {}}, AT) is None
+
+
+# ---- near you, so far ---------------------------------------------------------------------------------------------------
+def test_near_you_and_so_far():
+    you = home_stories.you_story({"home_has_iss": True}, AT)
+    assert you["heading"].endswith("?") and you["href"] == "/passes" and you["globe"]["satcat_id"] == 25544
+    radio = home_stories.radio_story({"radio": type("R", (), {"amateur": range(337)})()}, AT)
+    assert "**337** of them" in radio["text"] and radio["href"] == "/radio"
+    past = home_stories.past_story({"lifecycle_figures": {"first_year": 1957, "came_down": 35952}}, AT)
+    assert "Another **35,952** have already come down." in past["text"] and past["fact"] == "69 years"
+    assert "come down" not in home_stories.past_story({}, AT)["text"]
+
+
+def test_so_far_counts_what_came_down_as_the_lifecycle_summary_does(callbacks):
     import pandas as pd
     df = pd.DataFrame(sample_doc("history_summary")["records"])
-    pay = df[df["sat_type_class"] == "P"]
-    star = sum(c["object_count"] for cs in pay["constellation_object_counts"] for c in cs
-               if c["celestrak_constellation_name"] == "Starlink")
-    return {"catalogued": int(df["object_count"].sum()), "payloads": int(pay["object_count"].sum()),
-            "came_down": int(df.loc[df["orbit_end_kind"] == "came_down_to_earth", "object_count"].sum()),
-            "starlink": star / int(pay["object_count"].sum()), "first_year": int(df["first_launch_date"].min()[:4])}
+    down = int(df.loc[df["orbit_end_kind"] == "came_down_to_earth", "object_count"].sum())
+    assert f"Another {down:,} have already come down." in prose(by_id(page(callbacks, "/"), "home-story-past"))
 
 
-@pytest.fixture(scope="module")
-def close_passes():
-    """The sample's close passes still to come at the frozen clock, and the end of its screened window."""
-    doc = sample_doc("close_passes")
-    at = forecast_time()
-    when = lambda s: datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S")
-    ahead = [r for r in doc["records"] if when(r["closest_utc"]) >= at]
-    end = when(doc["window_start"]) + timedelta(hours=doc["window_hours"])
-    return {"ahead": ahead, "threshold_km": doc["threshold_km"], "end": end}
-
-
-def card(callbacks, key):
-    return by_id(page(callbacks, "/"), f"home-story-{key}")
-
-
-def card_parts(c):
-    """(tense, figure, label, line or None, the figure's link, the foot link's words, the foot link) of one card."""
-    head = next(n for n in walk(c) if "st-fp-shead" in (n.get("props", {}).get("className") or ""))
-    tense = next(n for n in walk(c) if (n.get("props", {}).get("className") or "") == "st-fp-tense")
-    say = next((n for n in walk(c) if (n.get("props", {}).get("className") or "") == "st-fp-say"), None)
-    go = by_id(c, f"{c['props']['id']}-go")
-    big, label = head["props"]["children"]
-    return (prose(tense).split()[0], text(big), text(label), " ".join(prose(say).split()) if say else None,
-            head["props"]["href"], prose(go).replace(" →", ""), go["props"]["href"])
-
-
-def test_three_story_cards_in_time_order_and_nothing_else_below_but_the_credits(callbacks):
-    """Owner's pick home1 A (24 Dec 2026): History, Now, Next, each a picture, one figure, one line and one link at the
-    foot; no small figures and no big buttons in the cards."""
+# ---- the globe's files --------------------------------------------------------------------------------------------------
+def test_the_globe_is_handed_its_own_dataset_the_sky_and_every_storys_scene(callbacks):
     home = page(callbacks, "/")
-    section = by_id(home, "home-story")
-    cards = [n["props"]["id"] for n in walk(section) if n.get("type") == "Article"]
-    assert cards == ["home-story-history", "home-story-now", "home-story-next"]
-    assert [n["props"]["id"] for n in home["props"]["children"]] == ["home-hero", "home-story", "home-sources"]
-    assert text(next(n for n in walk(section) if n.get("type") == "H2")) == "The story in numbers"
-    for cid in cards:
-        c = by_id(section, cid)
-        anchors = [n["props"]["id"] for n in walk(c) if n.get("type") in ("A", "Link")]
-        assert anchors == [f"{cid}-figure", f"{cid}-go"], anchors          # the figure, and one link at the foot
-        classes = " ".join(n.get("props", {}).get("className") or "" for n in walk(c))
-        assert "btn" not in classes.split() and "st-fp-row" not in classes.split()
-        assert any(f"st-fp-art-{a}" in classes for a in ("launch", "orbit", "reentry", "passes"))   # its picture
-    assert "home-figures" not in ids(home) and "home-fig-now" not in ids(home)
+    config = json.loads(by_id(home, "home-globe")["props"]["data-config"])
+    version = app_data()["dataset_versions"]["home_globe"]
+    assert re.fullmatch(r"[0-9a-f]{16}", version) and config["data"] == f"/data/home_globe.json?v={version}"
+    assert "objects.json" not in json.dumps(config) and "cesium" not in config
+    for key in ("module", "worker", "satellite", "earth", "lights", "sky"):
+        assert config[key].startswith("/static/"), key
+    assert list(config["stories"]) == sorted(shown(home))
+    canvas = next(n for n in walk(home) if "st-gs-globe" in cls(n))
+    assert canvas["props"]["role"] == "img" and "Live globe" in canvas["props"]["aria-label"]
 
 
-def test_history_reads_the_lifecycle_summary(callbacks, lifecycle):
-    share = lifecycle["came_down"] / lifecycle["catalogued"]
-    assert 0.45 <= share <= 0.55, "the sample's share is about half: the line says so"
-    assert card_parts(card(callbacks, "history")) == (
-        "History", f"{lifecycle['catalogued']:,}", "objects catalogued since Sputnik 1",
-        "Half of them have already come back down.", "/explore", "Explore the history", "/explore")
+def _static_imports(name, seen=None):
+    """The ./x.js modules a viewer file imports statically, and theirs, in the order met (read from the files)."""
+    from _support import REPO_ROOT
+    seen = [] if seen is None else seen
+    text = (REPO_ROOT / "static" / "viewer" / name).read_text(encoding="utf-8")
+    for found in re.findall(r'^import\s[^;]*?from\s+"\./([\w.]+\.js)";', text, flags=re.M | re.S):
+        if found not in seen:
+            seen.append(found)
+            _static_imports(found, seen)
+    return seen
 
 
-def test_now_reads_the_objects_dataset_and_leads_to_fleets(callbacks, objects):
-    tense, figure, label, say, href, go, go_href = card_parts(card(callbacks, "now"))
-    assert (tense, figure, label, href) == ("Now", f"{len(objects):,}", "objects in orbit right now", "/sat_visualisation")
-    assert (go, go_href) == ("See who owns them", "/fleets")       # owner's pick home1-nowlink: fleets
-    assert say is None or re.fullmatch(r"(1 in \d+ of them is a Starlink|(More than half|Half) of them are Starlinks)\.",
-                                       say[0].upper() + say[1:]), say
+def _preloads(headers, rel="modulepreload"):
+    links = ", ".join(headers.get_all("Link"))
+    return re.findall(r"<([^>]+)>;\s*rel=" + rel + r"\b([^,]*)", links)
 
 
-def expected_when(t, at):
-    days = (t.date() - at.date()).days
-    if days == 0:
-        return t.strftime("%H:%M UTC")
-    if 0 < days < 7:
-        return t.strftime("%a %H:%M UTC")
-    return f"{t.day} {MON[t.month - 1]}, {t.strftime('%H:%M')} UTC"
+def test_the_home_page_hints_the_globes_files_and_no_other_page_does(client, callbacks):
+    """The response asks the browser to fetch the globe's modules, dataset, worker and pictures while Dash draws the page,
+    each on the exact URL the page asks for, so nothing is downloaded twice; never the tracker's objects dataset."""
+    from app.core.viewer import HOME_GLOBE_IMPORTS
+    config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
+    headers = client.get("/").headers
+    assert list(HOME_GLOBE_IMPORTS) == _static_imports("home_stories.js"), "the hint list follows the file's imports"
+    assert [u for u, _ in _preloads(headers)] == [config["module"]] + [f"/static/viewer/{m}" for m in HOME_GLOBE_IMPORTS]
+    others = [(u, re.sub(r"\s", "", p)) for u, p in _preloads(headers, "preload")]
+    satellite = config["satellite"]
+    fetches = [config["data"], config["worker"]] + [f"{satellite}dist/{m}.js" for m in ("io", "propagation")]
+    assert others == ([(u, ";as=fetch;crossorigin=anonymous;fetchpriority=low") for u in fetches]
+                      + [(u, ";as=image;fetchpriority=low") for u in (config["earth"], config["lights"])])
+    for url in [config["module"], config["data"], config["worker"], config["earth"], config["lights"], satellite + "dist/io.js",
+                *(f"{config['sky']}{s}/{f}.jpg" for s in ("nasa-1k", "nasa-2k") for f in ("px", "mx", "py", "my", "pz", "mz")),
+                config["sky"] + "moon.jpg"]:
+        assert client.get(url).status_code == 200, url
+    for path in ("/sat_visualisation", "/explore", "/passes", "/faq", "/_dash-layout", "/data/objects.json"):
+        assert "Link" not in client.get(path).headers, path
 
 
-def expected_countdown(t, at):
-    """The countdown's rules, written out: under an hour in minutes (1 to 59), under 48 hours in hours (1 to 47), else
-    in days (at least 2), each rounded to the nearest unit."""
-    minutes = (t - at).total_seconds() / 60
-    if minutes < 60:
-        return f"in {min(59, max(1, int(minutes + 0.5)))} min"
-    if minutes < 48 * 60:
-        return f"in {min(47, int(minutes / 60 + 0.5))} h"
-    return f"in {max(2, int(minutes / 1440 + 0.5))} days"
+def test_the_worker_hints_follow_the_vendored_modules_imports(tmp_path):
+    """module_graph reads the imports from the files: every module reached, once, in the order met."""
+    from app.core.viewer import module_graph
+    files = {"dist/a.js": "import { x } from './b.js';\nexport { y } from './sub/c.js';\n",
+             "dist/b.js": "export const x = 1;\n", "dist/sub/c.js": "import { x } from '../b.js';\nimport { z } from '../e.js';\nexport const y = x;\n",
+             "dist/e.js": "export const z = 2;\n",
+             "dist/d.js": "import { y } from './sub/c.js';\n"}
+    for rel, body in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(body, encoding="utf-8")
+    assert module_graph(tmp_path, ("dist/a.js", "dist/d.js")) == ["dist/a.js", "dist/b.js", "dist/sub/c.js", "dist/e.js",
+                                                              "dist/d.js"]
 
 
-def test_next_counts_the_forecasts_and_its_line_the_close_passes_of_the_next_day(callbacks, soon):
-    """Owner's pick home1-next: one figure, the forecasts; the line names the close passes due in the next 24 hours."""
-    at = forecast_time()
-    doc = sample_doc("close_passes")
-    when = lambda v: datetime.strptime(v[:19], "%Y-%m-%dT%H:%M:%S")
-    pairs = sum(1 for r in doc["records"] if at <= when(r["closest_utc"]) < at + timedelta(hours=24))
-    line = (f"{pairs:,} pair{' will' if pairs == 1 else 's will'} pass within 1 km of each other in the next 24 hours."
-            if pairs else None)   # none: no line, never "0 pairs" (owner, 24 Dec 2026)
-    assert card_parts(card(callbacks, "next")) == (
-        "Next", f"{len(soon)}", "objects forecast to come down soon", line,
-        "/events/reentries/soon", "See all events", "/events")
-
-
-def test_without_history_summary_the_history_card_is_left_out(callbacks, monkeypatch):
-    from app.core.state import get_app_data
-    monkeypatch.setitem(get_app_data()["data"], "lifecycle_figures", None)
-    home = page(callbacks, "/")
-    assert [n["props"]["id"] for n in walk(by_id(home, "home-story")) if n.get("type") == "Article"] == [
-        "home-story-now", "home-story-next"]
-    cards = next(n for n in walk(home) if "st-hs-cards" in (n.get("props", {}).get("className") or ""))
-    assert cards["props"]["className"] == "st-hs-cards st-hs-n2"
-
-
-def test_the_stamp_names_only_the_publishers_of_the_cards_shown():
-    history = {"sources": ["GCAT"]}
-    now_bare = home_now.now_card({"home_figures": {"tracked": 3}, "summary": {}})
-    assert now_bare["sources"] == ["Space-Track"]                     # no working count, no Starlink sentence
-    assert home_now.sources([now_bare]) == ["Space-Track"]
-    assert home_now.sources([history]) == ["GCAT"]
-    assert home_now.sources([{"sources": ["CelesTrak", "GCAT"]}, now_bare]) == ["Space-Track", "GCAT", "CelesTrak"]
-    assert home_now.sources([]) == []
-
-
-def test_the_story_leaves_out_what_the_data_cant_give():
-    s = home_now.home_story({"home_figures": {"tracked": 5}, "explore_html": {},
-                             "lifecycle_figures": {"catalogued": 9, "came_down": None, "first_year": None}}, AT)
-    assert [(c["key"], c["say"], c["go"], c["go_href"]) for c in s] == [
-        ("history", None, "Explore the history", "/explore"), ("now", None, "See who owns them", "/fleets")]
-    assert home_now.home_story({"explore_html": {}}, AT) == []
-
-
-def test_the_close_passes_line_counts_only_the_next_24_hours_and_reads_in_the_singular():
-    cp = {"threshold_km": 1.0, "window_end": AT + timedelta(hours=30), "window_hours": 36.0,
-          "passes": [(AT - timedelta(hours=1), 0.2), (AT + timedelta(hours=2), 0.4), (AT + timedelta(hours=25), 0.8)]}
-    data = {"explore_html": {"close-passes": "x"}, "close_pass_summary": cp}
-    assert home_now.pairs_next_day(data, AT) == 1
-    assert home_now.pairs_next_day({"explore_html": {}, "close_pass_summary": cp}, AT) is None
-    assert home_now.pairs_next_day({"explore_html": {"close-passes": "x"}}, AT) is None
-
-
-def test_the_next_line_reads_one_pair_in_the_singular_and_none_as_no_line(monkeypatch):
-    soon = [{"name": "X", "last": {"due": AT + timedelta(hours=3)}}]
-    forecasts = type("F", (), {"soon": lambda self, at: soon})()
-    for passes, say in (([(AT + timedelta(hours=2), 0.4)], ["1", " pair will pass within 1 km of each other in the next 24 hours."]),
-                        ([(AT + timedelta(hours=2), 0.4)] * 2, ["2", " pairs will pass within 1 km of each other in the next 24 hours."]),
-                        ([(AT + timedelta(hours=30), 0.4)], None)):
-        cp = {"threshold_km": 1.0, "window_end": AT + timedelta(hours=36), "window_hours": 36.0, "passes": passes}
-        data = {"explore_html": {"close-passes": "x", "reentries": "x"}, "close_pass_summary": cp, "forecasts": forecasts}
-        got = home_now.home_story(data, AT)[-1]["say"]
-        assert (got if got is None else [p[0] if isinstance(p, tuple) else p for p in got]) == say, passes
-
-
+# ---- the shared figures (app/core/home_now.py) --------------------------------------------------------------------------
 def test_lifecycle_figures_from_a_missing_or_empty_dataset():
     assert home_now.lifecycle_figures(None) is None and home_now.lifecycle_figures([]) is None
-
-
-def test_lifecycle_figures_leave_out_what_the_rows_cant_give():
-    rows = [{"sat_type_class": "R", "orbit_end_kind": "in_orbit", "object_count": 7, "first_launch_date": None}]
-    f = home_now.lifecycle_figures(rows)
-    assert f == {"catalogued": 7, "payloads": None, "came_down": None, "starlink_share": None, "first_year": None}
-    c = home_now.history_card({"lifecycle_figures": f, "explore_html": {"reentries": "x"}})
-    assert c["when"] is None and c["say"] is None and c["small"] == []   # no year, sentence or small figure made up
-    assert c["figure"] == "7"
-
-
-def test_history_leaves_out_the_reentry_link_without_the_reentries_page(lifecycle):
-    f = {"catalogued": 10, "payloads": 4, "came_down": 5, "starlink_share": None, "first_year": 1957}
-    hrefs = [s["href"] for s in home_now.history_card({"lifecycle_figures": f, "explore_html": {}})["small"]]
-    assert hrefs == ["/explore/launches"]
 
 
 @pytest.mark.parametrize("share,words", [(None, None), (0, None), (0.6, "more than half"), (0.5, "half"),
@@ -331,104 +434,6 @@ def test_history_leaves_out_the_reentry_link_without_the_reentries_page(lifecycl
                                          (0.04, None)])
 def test_one_in(share, words):
     assert home_now.one_in(share) == words
-
-
-def forecast(sid, name, due, issued, window=60):
-    return {"satcat_id": sid, "tip_message_id": sid, "message_epoch": issued.isoformat(),
-            "predicted_decay_epoch": due.isoformat(), "decay_window_minutes": window, "object_name": name,
-            "object_type": "DEBRIS", "flag_latest_message": 1}
-
-
-def next_data(forecasts=None, passes=None, drawn=("reentries", "close-passes")):
-    from app.core.explore_forecasts import Forecasts
-    return {"forecasts": Forecasts({"records": forecasts}) if forecasts is not None else None,
-            "close_pass_summary": home_now.close_pass_summary(passes) if passes is not None else None,
-            "explore_html": {k: "x" for k in drawn}}
-
-
-AT = datetime(2026, 12, 5, 12, 0)
-
-
-def test_next_down_is_the_first_forecast_still_in_the_future():
-    rows = [forecast(1, "PAST", AT - timedelta(minutes=10), AT - timedelta(days=1), window=120),   # window still open
-            forecast(2, "LATER", AT + timedelta(days=2, hours=3), AT - timedelta(days=1)),
-            forecast(3, "SOONER", AT + timedelta(hours=5), AT - timedelta(days=1))]
-    c = home_now.next_card(next_data(rows), AT)
-    assert c["figure"] == "3"
-    # PAST is due (its time has passed), LATER more than a day away: one is due within the next 24 hours
-    assert c["say"] == [("1", True), " of them is due in the next 24 hours."]
-    assert c["small"] == [{"icon": "clock", "figure": "in 5 h", "at": "17:00 UTC", "words": "next down:",
-                           "name": "SOONER", "stack": True, "href": "/events/reentries/soon"}]   # no close passes: no pair rows
-
-
-@pytest.mark.parametrize("delta,words", [
-    (timedelta(0), "in 1 min"), (timedelta(seconds=20), "in 1 min"), (timedelta(minutes=40), "in 40 min"),
-    (timedelta(minutes=59, seconds=10), "in 59 min"), (timedelta(minutes=59, seconds=40), "in 59 min"),
-    (timedelta(hours=1), "in 1 h"), (timedelta(hours=5, minutes=29), "in 5 h"), (timedelta(hours=5, minutes=31), "in 6 h"),
-    (timedelta(hours=47, minutes=50), "in 47 h"), (timedelta(hours=48), "in 2 days"), (timedelta(days=3, hours=13), "in 4 days"),
-    (timedelta(seconds=-1), None)])
-def test_countdown_rounds_inside_its_band_and_never_counts_down_to_the_past(delta, words):
-    assert home_now.countdown(AT + delta, AT) == words
-    if words:
-        assert words == expected_countdown(AT + delta, AT)
-
-
-def test_no_forecast_ahead_leaves_next_down_out():
-    rows = [forecast(1, "DUE", AT - timedelta(hours=3), AT - timedelta(days=1))]   # passed and still tracked: due
-    c = home_now.next_card(next_data(rows), AT)
-    assert c["figure"] == "1" and c["label"] == "object forecast to come down soon" and c["small"] == []
-    assert c["say"] == [("None", True), " of them is due in the next 24 hours."]
-
-
-def passes_doc(minutes_and_miss, start=AT - timedelta(hours=6), hours=24, km=1.0):
-    return {"window_start": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "window_hours": hours, "threshold_km": km,
-            "records": [{"closest_utc": (AT + timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ"), "miss_km": miss}
-                        for m, miss in minutes_and_miss]}
-
-
-def test_without_forecasts_next_leads_with_the_close_passes_still_to_come():
-    doc = passes_doc([(-30, 0.1), (10, 0.42), (60, None), (90, 2.5)])
-    c = home_now.next_card(next_data([], doc), AT)
-    # 18 hours of the 24-hour window are left: "in the next 18 hours" holds for each pass counted
-    assert c["figure"] == "3" and c["label"] == "pairs pass within 1 km of each other in the next 18 hours"
-    assert c["href"] == "/events/close-passes" and c["go"] == "See all events" and c["go_href"] == "/events"
-    # the pairs are the big figure, so they get no row of their own
-    assert c["small"] == [{"icon": "cross", "figure": "420 m", "words": "closest pass still to come",
-                           "href": "/events/close-passes"}]
-
-
-def test_with_forecasts_the_pairs_still_to_come_are_a_row():
-    rows = [forecast(3, "SOONER", AT + timedelta(hours=30), AT - timedelta(days=1))]
-    c = home_now.next_card(next_data(rows, passes_doc([(-30, 0.1), (10, 0.42), (90, 2.5)])), AT)
-    assert [s["icon"] for s in c["small"]] == ["clock", "cross", "cross"]
-    assert c["small"][0]["figure"] == "in 30 h" and c["small"][0]["at"] == "Sun 18:00 UTC"
-    assert c["small"][2] == {"icon": "cross", "figure": "2", "words": "pairs within 1 km, next 18 h",
-                             "href": "/events/close-passes"}
-    assert c["say"] == [("None", True), " of them is due in the next 24 hours."]
-    # one pair, and a window that can't be read: no hours given
-    doc = passes_doc([(10, 0.42)])
-    doc["window_start"] = "bad"
-    assert home_now.next_card(next_data(rows, doc), AT)["small"][2]["words"] == "pair within 1 km"
-
-
-def test_one_pass_reads_in_the_singular_and_an_unreadable_window_is_not_given_in_hours():
-    doc = passes_doc([(10, 1.2)])
-    doc["window_start"] = "bad"
-    c = home_now.next_card(next_data([], doc), AT)
-    assert c["label"] == "pair passes within 1 km of each other in SatTrack's latest screen"
-    assert c["small"][0]["figure"] == "1.2 km"
-
-
-def test_next_is_left_out_when_neither_has_anything_ahead():
-    assert home_now.next_card(next_data([], passes_doc([(-5, 0.3)])), AT) is None
-    assert home_now.next_card(next_data(None, None), AT) is None
-
-
-def test_next_leaves_out_what_has_no_page():
-    rows = [forecast(3, "SOONER", AT + timedelta(hours=5), AT - timedelta(days=1))]
-    assert home_now.next_card(next_data(rows, passes_doc([(10, 0.4)]), drawn=()), AT) is None
-    c = home_now.next_card(next_data(rows, passes_doc([(10, 0.4)]), drawn=("reentries",)), AT)
-    assert "pass" not in str(c["say"]) and [s["icon"] for s in c["small"]] == ["clock"]
 
 
 def test_close_pass_summary_ignores_unreadable_documents_and_rows():
@@ -450,51 +455,6 @@ def test_day(value, day):
     assert home_now.day(value) == day
 
 
-def test_now_is_left_out_without_objects_and_its_sentence_without_starlink():
-    assert home_now.now_card({"home_figures": home_now.home_figures([])}) is None
-    f = home_now.home_figures([{"object_type": "PAYLOAD"}, {"object_type": "DEBRIS"}])
-    c = home_now.now_card({"home_figures": f, "summary": {"totals": {}}})
-    assert c["figure"] == "2" and c["say"] is None
-    assert c["small"] == [{"icon": "debris", "figure": "1", "words": "pieces of debris", "href": "/explore/junk"}]
-
-
-# ---- Now's orbit changes: the recent-manoeuvres file AND the Orbit changes page (SATTRACK_ORBIT_CHANGES, PR #196);
-# counted here from the committed sample file (tests/app_data/history)
-
-def recent_doc():
-    import gzip
-    from _support import APP_DATA_DIR
-    return json.loads(gzip.decompress((APP_DATA_DIR / "history" / "recent_manoeuvres.json.gz").read_bytes()))
-
-
-def test_now_counts_the_orbit_changes_of_the_last_7_days(callbacks, monkeypatch):
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    doc = recent_doc()
-    monkeypatch.setitem(data, "orbit_change_summary", home_now.orbit_change_summary(doc))
-    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "orbit-changes": "<div></div>"})
-    made = datetime.strptime(doc["generated_at"], "%Y-%m-%dT%H:%M:%SZ")
-    week = [r for r in doc["records"]
-            if made - timedelta(days=7) <= datetime.strptime(r["window_end"], "%Y-%m-%dT%H:%M:%SZ") <= made]
-    assert week, "the sample needs a manoeuvre in its last 7 days"
-    # the old Now card's count (still the Events page's figure); the home row leaves it to Events
-    assert home_now.now_card(data)["small"][-1] == {"icon": "move", "figure": f"{len(week):,}",
-                                                    "words": "orbit changes this week", "href": "/events/orbit-changes"}
-    assert not [h for h in links(page(callbacks, "/")) if "orbit-changes" in h]
-
-
-def test_no_orbit_changes_without_the_page_or_the_file(callbacks, monkeypatch):
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    monkeypatch.setitem(data, "orbit_change_summary", home_now.orbit_change_summary(recent_doc()))
-    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "orbit-changes"})
-    home = page(callbacks, "/")
-    assert not [h for h in links(home) if "orbit-changes" in h]
-    monkeypatch.setitem(data, "orbit_change_summary", None)
-    monkeypatch.setitem(data, "explore_html", {**data["explore_html"], "orbit-changes": "<div></div>"})
-    assert not [h for h in links(page(callbacks, "/")) if "orbit-changes" in h]
-
-
 def test_orbit_change_summary_ignores_unreadable_documents_and_rows():
     assert home_now.orbit_change_summary(None) is None
     assert home_now.orbit_change_summary({"records": [], "generated_at": "bad"}) is None
@@ -504,192 +464,9 @@ def test_orbit_change_summary_ignores_unreadable_documents_and_rows():
     assert s["events"] == [(datetime(2026, 11, 29), 2)] and s["run"] == "30 Nov 2026"
 
 
-@pytest.fixture
-def without_close_passes(monkeypatch):
-    """The sample has the close_passes dataset and its page (#185); these tests take both away."""
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    monkeypatch.setitem(data, "close_pass_summary", None)
-    monkeypatch.setitem(data, "explore_html", {k: v for k, v in data["explore_html"].items() if k != "close-passes"})
-
-
-def test_no_close_pass_figure_link_or_words_without_the_feature(callbacks, without_close_passes):
-    home = page(callbacks, "/")
-    assert not [h for h in links(home) if "close-passes" in h]
-    assert "close" not in prose(by_id(home, "home-lede")).lower()
-    assert "pass" not in prose(by_id(home, "home-story")).lower()
-
-
-def test_no_story_section_without_any_card(callbacks, monkeypatch):
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    for key in ("lifecycle_figures", "home_figures", "forecasts", "close_pass_summary"):
-        monkeypatch.setitem(data, key, None)
-    assert "home-story" not in ids(page(callbacks, "/"))
-
-
-# ---- the globe's points (owner's feedback, 17 Dec 2026) ----------------------------------------------------------
-
-def test_the_globe_config_carries_the_sky_and_no_point_list(callbacks):
-    """Every working satellite the spec selects is drawn alike (owner, 18 Dec 2026): no list of larger points."""
-    config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
-    assert "notable" not in config and "sample" not in config
-    assert config["sky"] == "/static/sky/" and config["lights"].startswith("/static/lights/")
-
-
-def test_the_hero_figures_are_bold(callbacks):
-    """Owner, 18 Dec 2026: the figures stand out, each with its noun."""
-    lede = by_id(page(callbacks, "/"), "home-lede")
-    bold = [text(n) for n in walk(lede) if isinstance(n, dict) and n.get("type") == "Strong"]
-    assert len(bold) == 3 and bold[0].endswith(" objects") and bold[2] == "working satellites", bold
-    assert all(re.search(r"\d", b) for b in bold[:2]), bold
-
-
-# ---- loading speed (D-103 note, 19 Dec 2026) ---------------------------------------------------------------------
-
-def _static_imports(name, seen=None):
-    """The ./x.js modules a viewer file imports statically, and theirs, in the order met (read from the files)."""
-    from _support import REPO_ROOT
-    seen = [] if seen is None else seen
-    text = (REPO_ROOT / "static" / "viewer" / name).read_text(encoding="utf-8")
-    for found in re.findall(r'^import\s[^;]*?from\s+"\./([\w.]+\.js)";', text, flags=re.M | re.S):
-        if found not in seen:
-            seen.append(found)
-            _static_imports(found, seen)
-    return seen
-
-
-def _preloads(headers, rel="modulepreload"):
-    links = ", ".join(headers.get_all("Link"))
-    return re.findall(r"<([^>]+)>;\s*rel=" + rel + r"\b([^,]*)", links)
-
-
-def _hinted(headers):
-    return [url for url, _ in _preloads(headers)]
-
-
-def test_the_home_page_hints_the_globes_modules_and_no_other_page_does(client, callbacks):
-    """The home page's response asks the browser to fetch the globe's modules while Dash draws the page: the exact
-    home_globe.js URL the loader imports, every module it imports statically, and Cesium's index.js. Not the objects
-    dataset (it made return visits slower). Dash serves the same page for every route, so the hints go by path."""
-    from app.core.viewer import HOME_GLOBE_IMPORTS
-    config = json.loads(by_id(page(callbacks, "/"), "home-globe")["props"]["data-config"])
-    response = client.get("/")
-    assert response.status_code == 200
-    urls = _hinted(response.headers)
-    assert list(HOME_GLOBE_IMPORTS) == _static_imports("home_globe.js"), "the hint list follows home_globe.js's imports"
-    assert urls == ([config["module"]] + [f"/static/viewer/{m}" for m in _static_imports("home_globe.js")]
-                    + [config["cesium"] + "index.js"])
-    # the home globe's own dataset, on the exact URL the page fetches, in fetch()'s mode (one download), then its
-    # worker and the satellite.js modules the worker imports (the fake vendor holds io.js only, so the graph is the
-    # three entry modules), then the first frame's pictures: the city lights and the Earth's first imagery (D-103
-    # note, 20 Dec 2026); never the tracker's objects dataset
-    others = _preloads(response.headers, "preload")
-    # low priority, so they don't hold up the page's own code and the headline (measured 20 Dec 2026)
-    assert {re.sub(r"\s", "", p) for _, p in others} == {";as=fetch;crossorigin=anonymous;fetchpriority=low"}
-    sat, earth = config["satellite"], config["cesium"] + "Assets/Textures/NaturalEarthII/"
-    assert [u for u, _ in others] == [config["data"], config["worker"], sat + "dist/io.js", sat + "dist/propagation.js",
-                                      sat + "dist/transforms.js", config["lights"], earth + "tilemapresource.xml",
-                                      earth + "0/0/0.jpg", earth + "0/1/0.jpg"]
-    assert not any("objects.json" in u for u in urls + [u for u, _ in others])
-    for url in urls + [config["data"], config["worker"], sat + "dist/io.js", config["lights"], earth + "0/0/0.jpg"]:
-        assert client.get(url).status_code == 200, url   # served (of the vendor files, those the fake vendor has)
-    for path in ("/sat_visualisation", "/explore", "/passes", "/faq", "/_dash-layout", "/data/objects.json"):
-        assert "Link" not in client.get(path).headers, path
-
-
-def test_the_globe_fades_in_over_three_tenths_of_a_second_and_starts_without_an_idle_wait():
-    """The globe's fade is 0.3 s (was 0.6 s), still none with reduced motion; the loader starts it once the frame with
-    its host has painted (two animation frames), with no wait for the load event, an idle moment or a timer."""
-    from _support import REPO_ROOT
-    css = (REPO_ROOT / "assets" / "06_home.css").read_text(encoding="utf-8")
-    rule = re.search(r"^\.st-fp-canvas \{([^}]*)\}", css, flags=re.M).group(1)
-    assert re.search(r"transition:\s*opacity\s+\.3s\b", rule), rule
-    assert re.search(r"prefers-reduced-motion: reduce\)\s*\{\s*\.st-fp-canvas\s*\{\s*transition:\s*none", css)
-    loader = (REPO_ROOT / "assets" / "14_home.js").read_text(encoding="utf-8")
-    code = "\n".join(line for line in loader.splitlines() if not line.lstrip().startswith("//"))
-    assert "requestIdleCallback" not in code and '"load"' not in code and "setTimeout" not in code
-    assert re.search(r"requestAnimationFrame\(function \(\) \{ requestAnimationFrame\(fn\); \}\)", code)
-
-
-def test_the_globe_is_revealed_once_with_everything_in_and_makes_nothing_in_the_browser():
-    """One reveal (owner, 20 Dec 2026: "all at once is still desirable"): home_globe.js shows the globe once, after the
-    dots (the worker's first positions), the sky and the city lights; it no longer resamples the lights picture in the
-    browser (it ships at 2048 x 1024), and nothing on the home page asks for the tracker's objects dataset."""
-    from _support import REPO_ROOT
-    viewer = REPO_ROOT / "static" / "viewer"
-    code = "\n".join(l for l in (viewer / "home_globe.js").read_text(encoding="utf-8").splitlines()
-                     if not l.lstrip().startswith("//"))
-    assert code.count('classList.add("is-ready")') == 1
-    reveal = code.index('classList.add("is-ready")')
-    for step in ("await ready", "await sky", "lightsReady", "tilesLoaded"):
-        assert code.index(step) < reveal, step
-    for gone in ("resampledLights", "OffscreenCanvas", "convertToBlob", "toBlob(", "readAsDataURL"):
-        assert gone not in code, gone
-    for name in ("home_globe.js", "home_worker.js"):
-        assert "objects.json" not in (viewer / name).read_text(encoding="utf-8"), name
-    assert "objects.json" not in (REPO_ROOT / "assets" / "14_home.js").read_text(encoding="utf-8")
-    from struct import unpack
-    png = (REPO_ROOT / "static" / "lights" / "black-marble-2016-home.png").read_bytes()
-    assert png[:8] == b"\x89PNG\r\n\x1a\n" and unpack(">II", png[16:24]) == (2048, 1024)
-
-
-def test_the_worker_hints_follow_the_vendored_modules_imports(tmp_path):
-    """module_graph reads the imports from the files: every module reached, once, in the order met."""
-    from app.core.viewer import module_graph
-    files = {"dist/a.js": "import { x } from './b.js';\nexport { y } from './sub/c.js';\n",
-             "dist/b.js": "export const x = 1;\n", "dist/sub/c.js": "import { x } from '../b.js';\nimport { z } from '../e.js';\nexport const y = x;\n",
-             "dist/e.js": "export const z = 2;\n",
-             "dist/d.js": "import { y } from './sub/c.js';\n"}
-    for rel, body in files.items():
-        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / rel).write_text(body, encoding="utf-8")
-    assert module_graph(tmp_path, ("dist/a.js", "dist/d.js")) == ["dist/a.js", "dist/b.js", "dist/sub/c.js", "dist/e.js",
-                                                              "dist/d.js"]
-
-
-# ---- where the story cards' links land (moved from tests/e2e, 23 Dec 2026) -----------------------------------------
-
-# Every link in the cards (figure, small figure, button) and the page's heading where it lands on the sample. The router
-# draws the home page for an unknown address and the Explore summary for an unknown /explore/ or /events/ one, so the
-# heading proves the link reaches its own page. The browser checks that each control is visible and can be clicked
-# (tests/e2e/test_home.py test_every_home_control_leads_somewhere); the tracker's link opens the tracker there too.
-LANDS = {"/explore": "Everything put in orbit since 1957", "/explore/launches": "Launch sites and vehicles",
-         "/explore/constellations": "Satellite constellations", "/explore/junk": "Space junk",
-         "/events/reentries/history": "Re-entered objects", "/events/reentries/soon": "forecasts",
-         "/events/close-passes": "Close passes", "/events": "Events"}
-PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)
-
-
-def landing_heading(client, callbacks, href):
-    """The first page heading (class x-ptitle) at `href`, as the browser shows it: the router's page, or the fragment it
-    fetches into the page (data-st-fragment, assets/09_explore.js)."""
-    tree = page(callbacks, href)
-    host = next((n for n in walk(tree) if "data-st-fragment" in n.get("props", {})), None)
-    if host is None:
-        heads = [n for n in walk(tree) if "x-ptitle" in (n.get("props", {}).get("className") or "").split()]
-        assert heads, f"{href}: no page heading (the home page?)"
-        return prose(heads[0]["props"]["children"])
-    resp = client.get(host["props"]["data-st-fragment"])
-    assert resp.status_code == 200, href
-    m = PTITLE.search(resp.get_data(as_text=True))
-    assert m, f"{href}: no page heading in {host['props']['data-st-fragment']}"
-    return re.sub(r"<[^>]+>", "", m.group(1))
-
-
-def test_every_story_link_lands_on_its_own_page(client, callbacks):
-    story = by_id(page(callbacks, "/"), "home-story")
-    hrefs = links(story)
-    assert hrefs and "/sat_visualisation" in hrefs and "/fleets" in hrefs, hrefs
-    for href in sorted(set(hrefs) - {"/sat_visualisation", "/fleets"}):
-        assert href in LANDS, f"{href}: add where it lands to LANDS"
-        assert LANDS[href] in landing_heading(client, callbacks, href), href
-    fleets = client.get("/fleets")   # a server-written page, not the router's
-    assert fleets.status_code == 200 and "<h1 class=\"x-ptitle\">Fleets</h1>" in fleets.get_data(as_text=True)
-
-
-def test_each_card_has_its_small_icon_in_the_tag(callbacks):
-    for key in ("history", "now", "next"):
-        tag = next(n for n in walk(card(callbacks, key)) if (n.get("props", {}).get("className") or "") == "st-fp-tense")
-        first = tag["props"]["children"][0]
-        assert first["props"]["className"] == f"st-fp-tic st-fp-tic-{key}" and first["props"]["aria-hidden"] == "true"
+def test_home_figures_count_working_dead_and_starlink_and_leave_out_what_is_not_there():
+    rows = [{"object_type": "PAYLOAD", "operational_status": "Active", "satellite_constellation_name": "Starlink"},
+            {"object_type": "PAYLOAD", "operational_status": "Inactive"}, {"object_type": "DEBRIS", "operational_status": "Inactive"},
+            {"object_type": "UNKNOWN"}]
+    assert home_now.home_figures(rows) == {"tracked": 4, "working": 1, "dead": 1, "starlink_share": 0.25}
+    assert home_now.home_figures([]) == {"tracked": None, "working": None, "dead": None, "starlink_share": None}

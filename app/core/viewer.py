@@ -136,15 +136,15 @@ def home_globe_config(manifest):
 
 
 HOME_PATH = "/"
-# home_globe.js's static imports, in the order the browser meets them (viewer.js imports globe_look.js). Imported by
-# the relative name, so their URLs carry no ?v= (tests/app/test_home.py checks this list against the files' imports)
+# home_stories.js's static imports. Imported by the relative name, so their URLs carry no ?v= (tests/app/test_home.py
+# checks this list against the file's imports)
 HOME_GLOBE_IMPORTS = ("story_globe.js",)
 
 
 def home_preload_urls(manifest):
     """What the home page's globe loads first, for the browser to fetch while Dash draws the page (D-103 note,
-    19 Dec 2026): home_globe.js (the URL assets/14_home.js imports), its static imports, and Cesium's index.js. Not
-    /data/objects.json: preloading it made return visits slower (measured 19 Dec 2026)."""
+    19 Dec 2026): home_stories.js (the URL assets/14_home.js imports) and its static imports. Not /data/objects.json, which
+    this page never needs."""
     return ([f"/static/viewer/home_stories.js?v={_sha256(VIEWER_DIR / 'home_stories.js')[:12]}"]
             + [f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS])
 

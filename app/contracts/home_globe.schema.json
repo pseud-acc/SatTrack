@@ -2,34 +2,235 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.sattrackapp.com/contracts/home_globe.schema.json",
   "title": "SatTrack home globe dataset",
-  "description": "The satellites the home page's live globe shows (the tracker's opening objects in low Earth orbit and the geosynchronous belt, D-049 and D-103) with the element set SGP4 propagates. Derived by the app from the objects dataset of the same run (app/core/home_globe_data.py) and served at /data/home_globe.json?v=<version>; it is never published by the pipeline. One array per field under columns, keyed by the objects dataset's own field names (same definitions, see objects.schema.json); row i of every column is one satellite, in the objects dataset's record order, values copied unchanged.",
+  "description": "Every object the home page's live globe draws (all the tracker can draw: payloads, rocket bodies and debris; D-129) with the element set SGP4 propagates and what the page's stories pick out. Derived by the app from the objects dataset of the same run, with the amateur radio flag from the transmitters dataset (app/core/home_globe_data.py), and served at /data/home_globe.json?v=<version>; it is never published by the pipeline. One array per field under columns; fields the objects dataset has keep its names, definitions and values; row i of every column is one object, in the objects dataset's record order.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["dataset", "derived_from", "generated_at", "run_id", "attribution", "caution", "key", "count", "fields", "columns"],
+  "required": [
+    "dataset",
+    "derived_from",
+    "generated_at",
+    "run_id",
+    "attribution",
+    "caution",
+    "key",
+    "count",
+    "fields",
+    "columns"
+  ],
   "properties": {
-    "dataset": {"const": "home_globe"},
-    "derived_from": {"const": "objects"},
-    "generated_at": {"type": ["string", "null"], "description": "The objects dataset's generated_at."},
-    "run_id": {"type": ["string", "null"], "description": "The objects dataset's run_id."},
-    "attribution": {"type": "array", "minItems": 1, "items": {"type": "string"}},
-    "caution": {"type": "string", "minLength": 1},
-    "key": {"const": "satcat_id"},
-    "count": {"type": "integer", "minimum": 0, "description": "Number of satellites; the length of every column."},
-    "fields": {"const": ["satcat_id", "epoch", "mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar"]},
+    "dataset": {
+      "const": "home_globe"
+    },
+    "derived_from": {
+      "const": "objects"
+    },
+    "generated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The objects dataset's generated_at."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The objects dataset's run_id."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "caution": {
+      "type": "string",
+      "minLength": 1
+    },
+    "key": {
+      "const": "satcat_id"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of objects; the length of every column."
+    },
+    "fields": {
+      "const": [
+        "satcat_id",
+        "epoch",
+        "mean_motion",
+        "eccentricity",
+        "inclination",
+        "ra_of_asc_node",
+        "arg_of_pericenter",
+        "mean_anomaly",
+        "bstar",
+        "flag_working",
+        "flag_amateur_radio",
+        "launch_year",
+        "flag_oneweb",
+        "flag_starlink",
+        "flag_gps"
+      ]
+    },
     "columns": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["satcat_id", "epoch", "mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar"],
+      "required": [
+        "satcat_id",
+        "epoch",
+        "mean_motion",
+        "eccentricity",
+        "inclination",
+        "ra_of_asc_node",
+        "arg_of_pericenter",
+        "mean_anomaly",
+        "bstar",
+        "flag_working",
+        "flag_amateur_radio",
+        "launch_year",
+        "flag_oneweb",
+        "flag_starlink",
+        "flag_gps"
+      ],
       "properties": {
-        "satcat_id": {"type": "array", "items": {"type": "integer", "minimum": 1}, "description": "Catalogue number (NORAD_CAT_ID); the key."},
-        "epoch": {"type": "array", "items": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}$"}, "description": "Element set epoch, UTC."},
-        "mean_motion": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "description": "Revolutions per day."},
-        "eccentricity": {"type": "array", "items": {"type": "number", "minimum": 0, "exclusiveMaximum": 1}},
-        "inclination": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 180}, "description": "Degrees."},
-        "ra_of_asc_node": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 360}, "description": "Degrees."},
-        "arg_of_pericenter": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 360}, "description": "Degrees."},
-        "mean_anomaly": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 360}, "description": "Degrees."},
-        "bstar": {"type": "array", "items": {"type": "number"}}
+        "satcat_id": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Catalogue number (NORAD_CAT_ID); the key."
+        },
+        "epoch": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}$"
+          },
+          "description": "Element set epoch, UTC."
+        },
+        "mean_motion": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "description": "Revolutions per day."
+        },
+        "eccentricity": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 1
+          }
+        },
+        "inclination": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 180
+          },
+          "description": "Degrees."
+        },
+        "ra_of_asc_node": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360
+          },
+          "description": "Degrees."
+        },
+        "arg_of_pericenter": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360
+          },
+          "description": "Degrees."
+        },
+        "mean_anomaly": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360
+          },
+          "description": "Degrees."
+        },
+        "bstar": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "flag_working": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 when operational_status is Active."
+        },
+        "flag_amateur_radio": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 when the satellite has an amateur radio signal (D-128)."
+        },
+        "launch_year": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "Launch year; null when unknown."
+        },
+        "flag_oneweb": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 for a working OneWeb satellite (CelesTrak's group)."
+        },
+        "flag_starlink": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 for a working Starlink satellite (CelesTrak's group)."
+        },
+        "flag_gps": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 for a working GPS satellite (CelesTrak's group)."
+        }
       }
     }
   }

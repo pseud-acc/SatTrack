@@ -18,7 +18,7 @@
 .st-gs-try { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 4px; font-size: 14px; color: var(--st-muted); }
 .st-gs-chip { display: inline-flex; align-items: center; min-height: 36px; color: var(--st-story-text); text-decoration: none; }
 .st-gs-chip:hover { color: var(--st-fg); text-decoration: underline; text-underline-offset: 3px; }
-.st-gs-story p { margin: 0 0 16px; color: var(--st-story-text); max-width: 46ch; }
+.st-gs-story p { margin: 0 0 16px; color: var(--st-story-text); max-width: 46ch; text-wrap: pretty; }
 .st-gs-story p strong { color: var(--st-fg); font-weight: 600; }
 .st-gs-story .st-gs-name { display: none; }
 .st-gs-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 5px; background: var(--st-accent); color: var(--st-story-on); font-weight: 600; text-decoration: none; }
