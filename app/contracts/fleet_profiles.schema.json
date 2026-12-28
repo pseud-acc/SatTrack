@@ -1,0 +1,1436 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/fleet_profiles.schema.json",
+  "title": "SatTrack fleet_profiles dataset",
+  "description": "What a fleet page draws beyond the yearly and daily counts: orbits, coverage, launches, risks and the night sky, one record per constellation and satellite system with a working satellite, plus the operators app/config/fleet_facts.json describes. Written by pipeline/scripts/export_fleet_profiles.py from the other published datasets of the same run, which validates every record against this schema before writing. Optional: without it the pages keep their figures, chart and list. Additive changes keep the schema number; renaming a field or changing its meaning raises it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "fleet_profiles"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the objects dataset it was worked out from was written (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run of the objects dataset."
+    },
+    "key": {
+      "const": [
+        "fleet_kind",
+        "fleet_name"
+      ],
+      "description": "The fields that identify a record, taken together."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "Citations of every source, to show wherever the data is."
+    },
+    "caution": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Space-Track's conjunction caution."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122)."
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The citation to copy (D-122)."
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fleet_kind",
+          "fleet_name",
+          "service",
+          "elevation_deg",
+          "as_of",
+          "month_ago_date",
+          "has_gcat_records",
+          "working",
+          "working_with_public_orbit",
+          "not_working_in_orbit",
+          "working_change_this_year",
+          "launched_total",
+          "first_launch_date",
+          "percent_of_all_working",
+          "pace_per_year",
+          "forecast_checks",
+          "years",
+          "daily",
+          "launched_by_month_since_first_full_launch",
+          "mass_tonnes",
+          "median_mass_kg",
+          "oldest_working",
+          "buses",
+          "median_height_km",
+          "median_period_minutes",
+          "layers",
+          "plane_groups",
+          "satellites_by_state",
+          "satellites",
+          "coverage_cities",
+          "mean_in_view_by_latitude",
+          "coverage_cities_month_ago",
+          "position_spread",
+          "height_history",
+          "coverage_history",
+          "finished_network",
+          "launches",
+          "launches_upcoming",
+          "came_down",
+          "came_down_count",
+          "median_life_years",
+          "falling_soon",
+          "moved",
+          "lowest",
+          "below_350_km",
+          "trains",
+          "night_sky",
+          "magnitude_overhead",
+          "close_passes",
+          "close_pass_screen"
+        ],
+        "properties": {
+          "fleet_kind": {
+            "enum": [
+              "constellation",
+              "operator",
+              "system"
+            ],
+            "description": "What the name is: a CelesTrak constellation, a CelesTrak satellite system, or GCAT's operator group today."
+          },
+          "fleet_name": {
+            "type": "string",
+            "description": "The name as fleet_yearly and the Fleets pages use it, e.g. Starlink, GPS, ICEYE."
+          },
+          "service": {
+            "enum": [
+              "internet",
+              "messages",
+              "earth",
+              "navigation",
+              "augmentation",
+              "weather",
+              "rescue",
+              "relay",
+              "other"
+            ],
+            "description": "What the fleet is for, from app/config/fleet_facts.json; other when that file doesn't describe it."
+          },
+          "elevation_deg": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How high above the horizon a satellite must be to count as in view: 25 for internet and messages, 10 otherwise."
+          },
+          "as_of": {
+            "type": "string",
+            "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
+            "description": "The day everything here is worked out for (UTC)."
+          },
+          "month_ago_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
+            "description": "The day of the earlier objects dataset that heights and coverage a month ago come from; null when none was given."
+          },
+          "has_gcat_records": {
+            "type": "boolean",
+            "description": "Whether GCAT's launch, failure and model records were given; when false no failure is listed, buses is empty and some rockets and sites are null."
+          },
+          "working": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Satellites working today by GCAT's count (fleet_daily), or the tracker's where fleet_daily has no such fleet."
+          },
+          "working_with_public_orbit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Working satellites with an orbit in the objects dataset; the ones drawn."
+          },
+          "not_working_in_orbit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Satellites in orbit that no longer work."
+          },
+          "working_change_this_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Working today minus working at the end of the year before."
+          },
+          "launched_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Satellites launched so far."
+          },
+          "first_launch_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
+            "description": "Day of the first launch."
+          },
+          "percent_of_all_working": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Share of every working satellite in the objects dataset."
+          },
+          "pace_per_year": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "past_year",
+                  "past_three_months"
+                ],
+                "properties": {
+                  "past_year": {
+                    "type": "integer"
+                  },
+                  "past_three_months": {
+                    "type": "integer"
+                  }
+                },
+                "description": "Net change in working satellites over the past year, and over the past 91 days times four."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Net change in working satellites over the past year, and over the past 91 days times four."
+          },
+          "forecast_checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from_date",
+                "working_then",
+                "working_now",
+                "year_pace_estimate",
+                "quarter_pace_estimate"
+              ],
+              "properties": {
+                "from_date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                },
+                "working_then": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "working_now": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "year_pace_estimate": {
+                  "type": "integer"
+                },
+                "quarter_pace_estimate": {
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "The two paces applied at a past date with only what was known then, against today's count."
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "year",
+                "launched",
+                "came_down",
+                "working_end_of_year",
+                "percent_of_all_working",
+                "launched_tonnes"
+              ],
+              "properties": {
+                "year": {
+                  "type": "integer"
+                },
+                "launched": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "came_down": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "working_end_of_year": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "percent_of_all_working": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "launched_tonnes": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "description": "One row per calendar year since the first launch; the last is the year so far."
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "date",
+                "launched_total",
+                "working",
+                "in_orbit"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                },
+                "launched_total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "working": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "in_orbit": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "description": "fleet_daily's counts, thinned to about 160 days for drawing."
+          },
+          "launched_by_month_since_first_full_launch": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Internet fleets only: satellites launched by the end of each month since the first launch of five or more."
+          },
+          "mass_tonnes": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "working",
+              "not_working"
+            ],
+            "properties": {
+              "working": {
+                "type": "number",
+                "minimum": 0
+              },
+              "not_working": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "description": "Mass in orbit, GCAT's launch masses."
+          },
+          "median_mass_kg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Middle launch mass of the satellites in orbit whose mass GCAT gives."
+          },
+          "oldest_working": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "object_name",
+              "launch_year"
+            ],
+            "properties": {
+              "object_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "launch_year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "description": "The working satellite launched longest ago."
+          },
+          "buses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "bus",
+                "satellites"
+              ],
+              "properties": {
+                "bus": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "satellites": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "description": "Working satellites by model (GCAT's Bus), the eight commonest."
+          },
+          "median_height_km": {
+            "type": "integer",
+            "description": "Middle height of the working satellites above the equator, from their mean motion."
+          },
+          "median_period_minutes": {
+            "type": "number",
+            "description": "Middle time for one trip round the Earth."
+          },
+          "layers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "inclination_deg",
+                "height_km",
+                "satellites",
+                "state"
+              ],
+              "properties": {
+                "inclination_deg": {
+                  "type": "number"
+                },
+                "height_km": {
+                  "type": "integer"
+                },
+                "satellites": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "state": {
+                  "enum": [
+                    "in_layer",
+                    "waiting",
+                    "lowered"
+                  ],
+                  "description": "waiting: recent launches below another layer of the same tilt; lowered: older ones below it."
+                }
+              }
+            },
+            "description": "Heights where many working satellites gather at one tilt, largest first."
+          },
+          "plane_groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "inclination_deg",
+                "height_km",
+                "satellites",
+                "planes"
+              ],
+              "properties": {
+                "inclination_deg": {
+                  "type": "number"
+                },
+                "height_km": {
+                  "type": "integer"
+                },
+                "satellites": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "planes": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "node_deg",
+                          "satellites"
+                        ],
+                        "properties": {
+                          "node_deg": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 360
+                          },
+                          "satellites": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Orbital planes per tilt; planes is null where they can't be counted reliably."
+          },
+          "satellites_by_state": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "in_layer",
+              "climbing",
+              "elsewhere"
+            ],
+            "properties": {
+              "in_layer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "climbing": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "elsewhere": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "Working satellites in a layer, climbing to one, or anywhere else."
+          },
+          "satellites": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "satcat_id",
+              "height_km",
+              "inclination_deg",
+              "node_deg",
+              "state"
+            ],
+            "properties": {
+              "satcat_id": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "height_km": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "inclination_deg": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "node_deg": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "state": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "in_layer",
+                    "climbing",
+                    "elsewhere"
+                  ]
+                }
+              }
+            },
+            "description": "Every working satellite, one array per field: row i of each is one satellite."
+          },
+          "coverage_cities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "city",
+                "in_view_percent_of_day",
+                "longest_gap_minutes",
+                "mean_in_view"
+              ],
+              "properties": {
+                "city": {
+                  "type": "string"
+                },
+                "in_view_percent_of_day": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "longest_gap_minutes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1440
+                },
+                "mean_in_view": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "minItems": 12,
+            "maxItems": 12,
+            "description": "Twelve cities over 24 hours: share of the day with a satellite in view, longest wait, mean number in view."
+          },
+          "mean_in_view_by_latitude": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            },
+            "minItems": 19,
+            "maxItems": 19,
+            "description": "Mean number in view every 10 degrees of latitude from 90 S."
+          },
+          "coverage_cities_month_ago": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "city",
+                    "in_view_percent_of_day",
+                    "longest_gap_minutes",
+                    "mean_in_view"
+                  ],
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "in_view_percent_of_day": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "longest_gap_minutes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1440
+                    },
+                    "mean_in_view": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "minItems": 12,
+                "maxItems": 12,
+                "description": "The same cities with the orbits of about a month before."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same cities with the orbits of about a month before."
+          },
+          "position_spread": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "minItems": 24,
+                  "maxItems": 24
+                },
+                "minItems": 17,
+                "maxItems": 17,
+                "description": "Navigation fleets: middle position dilution of precision, rows from 80 N, columns from 180 W every 15 degrees; null where four are not usually in view."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Navigation fleets: middle position dilution of precision, rows from 80 N, columns from 180 W every 15 degrees; null where four are not usually in view."
+          },
+          "height_history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "date",
+                "lowest_tenth_km",
+                "middle_km",
+                "highest_tenth_km",
+                "satellites"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                },
+                "lowest_tenth_km": {
+                  "type": "integer"
+                },
+                "middle_km": {
+                  "type": "integer"
+                },
+                "highest_tenth_km": {
+                  "type": "integer"
+                },
+                "satellites": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "description": "Heights of the satellites working on past dates, from Space-Track element sets (2026: SatChecker's copies)."
+          },
+          "coverage_history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "date",
+                "satellites",
+                "in_view_percent_of_day",
+                "mean_in_view"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                },
+                "satellites": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "in_view_percent_of_day": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "minItems": 31,
+                  "maxItems": 31
+                },
+                "mean_in_view": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "minItems": 31,
+                  "maxItems": 31
+                }
+              }
+            },
+            "description": "Coverage every 6 degrees of latitude from 90 S on past dates."
+          },
+          "finished_network": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "satellites",
+                  "in_view_percent_of_day",
+                  "mean_in_view"
+                ],
+                "properties": {
+                  "satellites": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "in_view_percent_of_day": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "minItems": 31,
+                    "maxItems": 31
+                  },
+                  "mean_in_view": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "minItems": 31,
+                    "maxItems": 31
+                  }
+                },
+                "description": "The same coverage with the fleet's finished design laid out evenly."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same coverage with the fleet's finished design laid out evenly."
+          },
+          "launches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "launch_date",
+                "rocket",
+                "site",
+                "carried",
+                "in_orbit",
+                "working",
+                "outcome",
+                "failure_cause",
+                "satcat_ids_in_orbit"
+              ],
+              "properties": {
+                "launch_date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                },
+                "rocket": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "site": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "carried": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "in_orbit": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "working": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "outcome": {
+                  "enum": [
+                    "reached_orbit",
+                    "failed",
+                    "wrong_orbit"
+                  ]
+                },
+                "failure_cause": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "satcat_ids_in_orbit": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "Its satellites the objects dataset holds today."
+                }
+              }
+            },
+            "description": "Every launch that carried one or more, newest first. A failure is listed only when GCAT's launch records were given."
+          },
+          "launches_upcoming": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ll2_net",
+                "ll2_net_precision",
+                "ll2_launch_name"
+              ],
+              "properties": {
+                "ll2_net": {
+                  "type": "string"
+                },
+                "ll2_net_precision": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ll2_launch_name": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Up to six upcoming launches whose name matches the fleet (Launch Library 2)."
+          },
+          "came_down": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "descent_date",
+                "gcat_name",
+                "launch_date"
+              ],
+              "properties": {
+                "descent_date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                },
+                "gcat_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "launch_date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                }
+              }
+            },
+            "description": "The latest 400 that came down, newest first."
+          },
+          "came_down_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "All that have come down."
+          },
+          "median_life_years": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Middle time from launch to coming down, of those that have."
+          },
+          "falling_soon": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "object_name",
+                "satcat_id",
+                "predicted_decay_epoch",
+                "decay_window_minutes"
+              ],
+              "properties": {
+                "object_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "satcat_id": {
+                  "type": "integer"
+                },
+                "predicted_decay_epoch": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+                },
+                "decay_window_minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "Re-entries Space-Track forecasts (TIP messages)."
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "object_name",
+                "satcat_id",
+                "height_km",
+                "working",
+                "launch_year",
+                "height_km_1_january",
+                "height_km_month_ago",
+                "change_km"
+              ],
+              "properties": {
+                "object_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "satcat_id": {
+                  "type": "integer"
+                },
+                "height_km": {
+                  "type": "integer"
+                },
+                "working": {
+                  "type": "boolean"
+                },
+                "launch_year": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "height_km_1_january": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "height_km_month_ago": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "change_km": {
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "Satellites 20 km or more higher or lower than on 1 January, or than a month ago when they have no January orbit."
+          },
+          "lowest": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "object_name",
+                "satcat_id",
+                "height_km",
+                "working",
+                "launch_year",
+                "change_km_month"
+              ],
+              "properties": {
+                "object_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "satcat_id": {
+                  "type": "integer"
+                },
+                "height_km": {
+                  "type": "integer"
+                },
+                "working": {
+                  "type": "boolean"
+                },
+                "launch_year": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "change_km_month": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "The forty lowest and what they gained or lost in about a month."
+          },
+          "below_350_km": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many fly below 350 km."
+          },
+          "trains": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "launch_date",
+                "in_line",
+                "working",
+                "height_km",
+                "length_km",
+                "offsets_km",
+                "passes"
+              ],
+              "properties": {
+                "launch_date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                },
+                "in_line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "working": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "height_km": {
+                  "type": "integer"
+                },
+                "length_km": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "offsets_km": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "passes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "start_local",
+                        "minutes",
+                        "highest_deg",
+                        "from_azimuth_deg",
+                        "to_azimuth_deg",
+                        "magnitude"
+                      ],
+                      "properties": {
+                        "start_local": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+                        },
+                        "minutes": {
+                          "type": "number"
+                        },
+                        "highest_deg": {
+                          "type": "integer"
+                        },
+                        "from_azimuth_deg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "to_azimuth_deg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "magnitude": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "description": "Per city, the line's middle satellite in sunlight and a dark sky, in local time."
+                }
+              }
+            },
+            "description": "Launches of the past 75 days still flying in one line."
+          },
+          "night_sky": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tonight",
+                    "late_june"
+                  ],
+                  "properties": {
+                    "tonight": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "local_hour",
+                          "sunlit",
+                          "bright"
+                        ],
+                        "properties": {
+                          "local_hour": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMaximum": 24
+                          },
+                          "sunlit": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "bright": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      "minItems": 48,
+                      "maxItems": 48
+                    },
+                    "late_june": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "local_hour",
+                          "sunlit",
+                          "bright"
+                        ],
+                        "properties": {
+                          "local_hour": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMaximum": 24
+                          },
+                          "sunlit": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "bright": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      "minItems": 48,
+                      "maxItems": 48
+                    }
+                  }
+                },
+                "description": "Per city and half hour of local time: satellites in sunlight 30 degrees up, and those of magnitude 6 or brighter; null while the sky isn't dark."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per city and half hour of local time: satellites in sunlight 30 degrees up, and those of magnitude 6 or brighter; null while the sky isn't dark."
+          },
+          "magnitude_overhead": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "brightest",
+                  "typical"
+                ],
+                "properties": {
+                  "brightest": {
+                    "type": "number"
+                  },
+                  "typical": {
+                    "type": "number"
+                  }
+                },
+                "description": "Estimated brightness straight overhead, lower is brighter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estimated brightness straight overhead, lower is brighter."
+          },
+          "close_passes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "closest_utc",
+                    "miss_km",
+                    "typical_error_km",
+                    "relative_speed_km_s",
+                    "own_satcat_id",
+                    "own_name",
+                    "other_satcat_id",
+                    "other_name",
+                    "other_kind",
+                    "height_km",
+                    "latitude_deg"
+                  ],
+                  "properties": {
+                    "closest_utc": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+                    },
+                    "miss_km": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "typical_error_km": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "relative_speed_km_s": {
+                      "type": "number"
+                    },
+                    "own_satcat_id": {
+                      "type": "integer"
+                    },
+                    "own_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "other_satcat_id": {
+                      "type": "integer"
+                    },
+                    "other_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "other_kind": {
+                      "enum": [
+                        "working_satellite",
+                        "dead_satellite",
+                        "rocket_stage",
+                        "debris",
+                        "unidentified"
+                      ]
+                    },
+                    "height_km": {
+                      "type": "integer"
+                    },
+                    "latitude_deg": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "description": "close_passes' passes of this fleet with anything outside it, closest first once the typical error is added."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "close_passes' passes of this fleet with anything outside it, closest first once the typical error is added."
+          },
+          "close_pass_screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "window_start",
+                  "window_hours",
+                  "passes"
+                ],
+                "properties": {
+                  "window_start": {
+                    "type": "string"
+                  },
+                  "window_hours": {
+                    "type": "number"
+                  },
+                  "passes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "description": "The screen those passes came from."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The screen those passes came from."
+          }
+        }
+      }
+    }
+  }
+}
