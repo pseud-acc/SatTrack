@@ -46,7 +46,32 @@ def test_the_page_says_it_is_screening_and_cites_its_sources(client):
     assert "NASA's Conjunction Assessment Handbook gives 600 m to 3 km" in text
     d = doc()
     assert d["error_table"] not in text
-    assert f"{len(d['records']):,} passes" in text
+    assert f"{len(d['records']):,} close passes in one hour" in text   # the sample's window is an hour
+
+
+def test_the_notes_above_the_picture_give_figures_worked_out_from_the_dataset(client):
+    """Why it matters, how we find them, how sure we are (owner's pick, 28 Dec 2026): each figure against the dataset."""
+    text = client.get("/explore/fragment/close-passes").get_data(as_text=True)
+    d = doc()
+    assert text.index('id="cp-fr"') < text.index('id="cp-ev"')          # they frame the picture, so they come first
+    for title in ("Why it matters", "How we find them", "How sure we are"):
+        assert f"<summary>{title}</summary>" in text
+    assert f"<b>{d['objects_screened']:,}</b> objects in low orbit" in text
+    working = lambda o: o["object_type"] == "PAYLOAD" and o["operational_status"] == "Active"
+    known = lambda o: o["object_type"] in ("PAYLOAD", "ROCKET BODY", "DEBRIS")
+    nobody = sum(1 for r in d["records"] if not working(r["a"]) and not working(r["b"]) and known(r["a"]) and known(r["b"]))
+    assert f"In <b>{nobody:,}</b> of them" in text
+    wreck = [r for r in d["records"] if any(o["object_name"] in ("FENGYUN 1C DEB", "COSMOS 2251 DEB", "IRIDIUM 33 DEB") for o in (r["a"], r["b"]))]
+    assert (f"Show those {len(wreck):,} passes" in text) == bool(wreck)
+
+
+def test_the_pieces_still_in_orbit_are_counted_from_the_catalogue():
+    from app.core.close_passes import page, wreck_counts
+    up = wreck_counts([{"object_name": "FENGYUN 1C DEB"}] * 3 + [{"object_name": "IRIDIUM 33 DEB"}, {"object_name": "ISS (ZARYA)"}])
+    assert up == {"FENGYUN 1C DEB": 3, "COSMOS 2251 DEB": 0, "IRIDIUM 33 DEB": 1}
+    text = page(doc(), wrecks=up)
+    assert "<b>1</b> pieces are still up there" in text and "left <b>3</b> more" in text
+    assert "still up there" not in page(doc())                          # no count given when it is not known
 
 
 def test_the_dataset_is_served(client):

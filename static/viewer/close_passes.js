@@ -1,44 +1,26 @@
-// Events > Close passes, design round 22 (the owner's own layout, 16 Dec 2026; picks r22-details=D1, colours C1):
-//
-// - Loaded on demand by assets/09_explore.js, only when the page has div.x-cp-ev (app/core/close_passes.py). The passes
-//   come from /data/close_passes.json (pipeline/scripts/screen_close_passes.py, PROVISIONAL: not in the scheduled run
-//   until the owner's close-approach decisions are made); the land outline for the replay's fallback from script#cp-land.
-// - The globe fills the picture and nothing is selected at first. It is the tracker's Earth (self-hosted Cesium, the
-//   same imagery and dimming as Events > Re-entered objects). Each pass is two short lines crossing where it happens,
-//   each along one object's direction over the ground at the closest moment, coloured by the object's type as on the
-//   tracker (--st-payload, --st-rocket, --st-debris; owner, 16 Dec 2026: option A); the gap is white. Past passes are faded.
-// - A Filter button top left (the tracker's rail) opens a drawer beside it (a sheet from the bottom on phones) with the
-//   groups: when, pair, closest distance and uncertainty. The filters in use show as chips in the band under the
-//   picture; they set the globe, the table and every count. A small key sits bottom right.
-// - Tapping a crossing or a row slides one card in from the right, a third of the picture wide (a sheet on phones),
-//   once; the globe eases so the pair sits in the middle of the rest. The card: the distance and when, both objects
-//   side by side ("More about both" opens both together), the uncertainty, then the replay.
-// - The replay is drawn to scale in kilometres from the two objects' Earth-fixed positions and velocities at the
-//   closest moment, moved forward and back under gravity and the Earth's turning (RK4), so the gap at the closest
-//   moment is exactly the screen's figure. Play or pause, slow motion or full speed, reset; time and distance in the
-//   top corner like a camcorder.
-// - Uncertainty (owner, 17 Dec 2026: the 68% level, shown as "±X km", never a probability and never "between"
-//   wording, which "always goes down to zero"): X is how much farther apart than predicted the two could be at the 68%
-//   level, distance_max_p68_km minus the predicted distance (D-099: each object's measured prediction error for its
-//   kind, height and element-set age, combined on the encounter plane). The filter uses X; it opens at ±5 km (owner,
-//   17 Dec 2026) and visitors can narrow or widen it. Each object's own measured error (error_p50_km, error_p95_km)
-//   shows in "More about both".
-// - Table (owner, 17 Dec 2026): Objects, Closest distance, Uncertainty, Time of closest approach (UTC); the last three
-//   sort (numbers and time, not text), within each pair section. The re-entries table's header style (x-rx-table).
-// - Past passes (the owner's picks of 24 Dec 2026 on the close-pass history mocks: cph3-range=A, cph1-badge=A): one row
-//   of buttons above the picture, Next 24 hours · Last day · Last 7 days · Last 30 days · Choose dates. "Choose dates"
-//   opens a month calendar under the row (never over the globe): tap the first day, then the last; each day shows its
-//   number of passes, a day still being re-screened is outlined dashed, a day with no data can't be chosen. Next 24
-//   hours is the page as before. A past range reads the small index (/data/close_pass_history_index.json) for its
-//   totals at once, then every day file of the range (/data/close_passes/history/<day>.json), newest first,
-//   so the summary, the filter's counts, the list and the globe always cover the same passes. "Last day" is the newest
-//   day with re-screens. Each pass shows its
-//   best figure (the re-screen when there is one; amber when it is now farther than 1 km) and its status, Predicted or
-//   Re-screened, for the whole row, in a Status column (on every list, Next 24 hours included); the predicted figure and why a pass was not re-screened are in its card. For
-//   ranges longer than 3 days the globe draws the passes listed in the table as crossings and every other matching pass
-//   as a small dot coloured by object type (the app sends a month's dots packed, about 160 KB), so the globe always
-//   shows as many passes as the summary counts, and the band under it says so. The summary's split by status (Re-screened,
-//   Predicted) follows each row's tag, so its parts add up to the count.
+// Events > Close passes: the picture, the pairs, the filters, the replay and the list (the owner's pick of 28 Dec 2026,
+// close-passes round 3 version A). app/core/close_passes.py writes the heading, the three notes above and the text below.
+// - The picture has two views, a two-button switch above it. "By height" (first): every pass at its real height, pole to
+//   pole, over the curved Earth. "On the globe": the same passes on the tracker's globe, across the page's full width;
+//   the globe (Cesium) loads when first asked for. Nothing sits on the picture but the labels it draws.
+// - Each pass is two short crossing lines, one along each object's direction of travel, coloured by type (--st-payload,
+//   --st-rocket, --st-debris; owner, 16-17 Dec 2026). Past ones are faded.
+// - "What is passing what?": the three pairs with one number each; pressing one picks it out in the picture and the list
+//   and opens its kinds of pair (working x rocket and so on).
+// - Filters: the window (Next 24 hours, Last day, 7 days, 30 days, dates), the find box, and "More filters" (when,
+//   closest distance, uncertainty, fleet). Those in use show as chips under the picture. Every filter works on the
+//   picture, the pairs' counts and the list alike.
+// - The list: three sections, one per pair, each with its kinds of pair. Pressing a row, or a pass in the picture, opens
+//   the replay and both objects' details under what was pressed.
+// - The replay is true to scale, from both objects' Earth-fixed positions and velocities with gravity (RK4): play and
+//   pause, slow motion or full speed, reset, with the time and distance shown.
+// - The +- is the typical (68%) error in the closest distance (D-099; for re-screens D-119). Each object's own measured
+//   error (error_p50_km, error_p95_km) shows in "More about both".
+// - Past passes (owner, 24 Dec 2026: cph3-range=A, cph1-badge=A): up to a week, every day file of the range is read
+//   (/data/close_passes/history/<day>.json); over a week the app counts the range and sends the rows listed
+//   (app/core/close_pass_query.py). Over 3 days the picture draws the listed passes as crossings and every other match as
+//   a dot, so it always shows as many passes as the counts say. Each pass has its status, Predicted or Re-screened; a
+//   distance in amber is now farther than 1 km.
 // Every data string is written with textContent.
 
 // The Earth's look (imagery dimming, day and night, sky, Sun, city lights, software drawing) is the tracker's, shared
@@ -47,7 +29,7 @@ import { EARTH_LOOK, NIGHT_SHADE, nightLevel, SKY_URL, LIGHTS_URL, narrowScreen,
 const RE = 6371, RAD = Math.PI / 180, TAU = Math.PI * 2;
 const MU = 398600.4418, OMEGA = 7.292115e-5;
 const SPAN = 120;                                  // seconds either side of the closest moment held for the replay
-const ROWS0 = 8, ROWS_MORE = 10;                   // rows shown per table section, and how many more per press
+const ROWS0 = matchMedia("(max-width: 700px)").matches ? 5 : 8, ROWS_MORE = 10;                   // rows shown per table section, and how many more per press
 
 const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const S0 = window.sattrackClosePasses = { ready: false, error: null, passes: 0, shown: 0, selected: null };
@@ -195,6 +177,20 @@ function objOf(r) {
     e50: num(r.error_p50_km), e95: num(r.error_p95_km) };
 }
 
+// the five kinds of object: 0 a working satellite, 1 one not working, 2 a rocket body, 3 debris, 4 not known (the app's
+// close_passes.object_kind); a kind of pair is its two numbers, the lower first ("03": a working satellite and debris)
+const kindNo = (o) => o.type === "P" ? (o.active ? 0 : 1) : o.type === "R" ? 2 : o.type === "D" ? 3 : 4;
+const KIND = ["Working satellite", "Dead satellite", "Rocket body", "Debris", "Type not known"], KIND1 = ["Working", "Dead", "Rocket", "Debris", "Not known"];
+const subTxt = (k) => `${KIND1[k[0]]} × ${KIND1[k[1]].toLowerCase()}`, subLong = (k) => `${KIND[k[0]]} × ${KIND[k[1]].toLowerCase()}`;
+const SUBS_OF = { "sat-sat": ["00", "01", "11"], "sat-deb": ["02", "03", "12", "13", "04", "14"], "deb-deb": ["22", "23", "33", "24", "34", "44"] };
+const WRECKS = ["FENGYUN 1C DEB", "COSMOS 2251 DEB", "IRIDIUM 33 DEB"];   // the pieces of the 2007 and 2009 crashes
+// what a kind of pair means for the two objects, under the picture when it is picked
+const SAY = { "00": "Two working satellites. One or both may be able to move, so their owners need to agree who does.",
+  "01": "Only the working satellite might move. The dead one flies on as it is.", "02": "A working satellite against an empty rocket stage, often tonnes of metal. Only the satellite might move.",
+  "03": "Only the satellite might move, and only if someone warns it in time.", "11": "Two dead satellites. Neither can move.", "12": "Two of the largest kinds of junk. Neither can move.",
+  "13": "Neither can move, and a hit would make more debris.", "22": "Two empty rocket stages, the heaviest junk there is. Neither can move.", "23": "Neither can move, and a hit would make more debris.",
+  "33": "Pieces meeting pieces. Nobody can steer either one.", "sat-sat": "Usually at least one can be steered. That leaves the owners to sort it out between them.",
+  "sat-deb": "If the satellite works, it may be able to move. Whatever it is passing can’t.", "deb-deb": "Nobody can steer either one. All anyone can do is watch." };
 const kindOf = (o) => o.type === "P" ? "sat" : "deb";             // satellite, or debris / rocket body / not known
 const colourOf = (o) => o.type === "P" ? "pay" : o.type === "R" ? "rck" : o.type === "D" ? "deb" : "unk";   // the object's type colour (COL)
 const GROUPS = [["sat-sat", "Satellite × satellite", "Two satellites"],
@@ -209,6 +205,8 @@ const svgI = (vb, cls, inner) => { const s = document.createElementNS("http://ww
 const ICON = {
   sat: () => svgI("0 0 20 20", "x-cp-ki", '<rect x="7.5" y="7.5" width="5" height="5" rx="1"/><rect x="1" y="8.5" width="5" height="3"/><rect x="14" y="8.5" width="5" height="3"/>'),
   deb: () => svgI("0 0 20 20", "x-cp-ki", '<path d="M4 6 L9 4 L11 9 L6 11 Z"/><path d="M12 12 L16 11 L15 16 Z"/><path d="M5 14 L7 13 L8 16 Z"/>'),
+  height: () => svgI("0 0 24 24", "x-cp-li", '<path d="M3 20c5-3 13-3 18 0M8 5v7M5 8.5h6M16 9v6M13 12h6"/>'),
+  globe: () => svgI("0 0 24 24", "x-cp-li", '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>'),
   filter: () => svgI("0 0 24 24", "x-cp-li", '<path d="M4 6h16M7 12h10M10 18h4"/>'),
   close: () => svgI("0 0 24 24", "x-cp-li", '<path d="M6 6l12 12M18 6L6 18"/>'),
   play: () => svgI("0 0 24 24", "x-cp-li x-cp-fill", '<path d="M8 5.5v13l10.5-6.5z"/>'),
@@ -217,6 +215,11 @@ const ICON = {
   chev: () => svgI("0 0 24 24", "x-cp-li x-cp-chev", '<path d="M6 9l6 6 6-6"/>'),
 };
 const pairIcon = (g, big) => { const [x, y] = g.split("-"); return h("span", { class: "x-cp-pi" + (big ? " x-cp-big" : ""), "aria-hidden": "true" }, h("span", { class: "x-cp-k-" + x }, ICON[x]()), h("span", { class: "x-cp-x", text: "×" }), h("span", { class: "x-cp-k-" + y }, ICON[y]())); };
+
+// two paths crossing, with the two kinds of object on them: the drawing beside each of the three pairs
+const DUO = { sat: '<path d="M7.5 7.5h5v5h-5zM1 8.5h5v3H1zM14 8.5h5v3h-5z"/>', deb: '<path d="M4 6l5-2 2 5-5 2zM12 12l4-1-1 5zM5 14l2-1 1 3z"/>' };
+const duo = (g) => { const [a, b] = g.split("-"), at = (k, x) => `<g class="x-cp-k-${k}" transform="translate(${x - 17} 0) scale(1.7)" fill="currentColor">${DUO[k]}</g>`;
+  return svgI("0 0 116 64", "x-cp-duo", `<path class="x-cp-k-${a}" d="M43 25L112 56" stroke="currentColor" stroke-width="1.5" opacity=".55"/><path class="x-cp-k-${b}" d="M73 25L4 56" stroke="currentColor" stroke-width="1.5" opacity=".55"/>${at(a, 24)}${at(b, 92)}`); };
 
 /* ================================================================ past passes: the history files in plain words */
 const DAYMS = 86400000;
@@ -283,8 +286,11 @@ export async function mount(root) {
       lat: (a.lat + b.lat) / 2, lon: a.lon, az: [a.az, b.az], ka: kindOf(a), kb: kindOf(b), ...extra };
     p.g = `${p.ka}-${p.kb}`;
     p.ca = colourOf(a); p.cb = colourOf(b);
+    { const x = kindNo(a), y = kindNo(b); p.sub = x <= y ? `${x}${y}` : `${y}${x}`; }
+    p.h = ((a.h || 0) + (b.h || 0)) / 2; p.fleets = [a.constellation, b.constellation]; p.wreck = WRECKS.includes(a.name) || WRECKS.includes(b.name);
     if (Math.abs(a.lon - b.lon) < 180) p.lon = (a.lon + b.lon) / 2;
     const hi = num(geo.distance_max_p68_km);                          // the 68% level's farthest (D-099), km
+    p.lo = num(geo.distance_min_p68_km); p.hi = hi;
     p.E = hi !== null && num(geo.distance_min_p68_km) !== null ? Math.max(0, hi - p.miss) : null;   // "±X": the uncertainty
     if (p.dm === undefined) p.dm = p.miss;                            // the distance the list shows, sorts and filters by
     p.q = [a.name, b.name, a.nice, b.nice, a.id, b.id, a.operator, b.operator, a.owner, b.owner, a.constellation, b.constellation].filter(Boolean).join(" ").toUpperCase();
@@ -306,44 +312,55 @@ export async function mount(root) {
   let MODE = { past: false };   // a past range: { past: true, days, rows (index records), loaded, pageGlobe }
   S0.passes = PASSES.length;
 
-  // the uncertainty filter: the most the 68% range may span (owner, 17 Dec 2026: opens at 5 km; visitors narrow or widen
-  // it). One choice at a time; "Any" also keeps passes whose range is not measured.
+  // The filters. "What is passing what?" picks one of the three pairs or one kind of pair (st.pair); the find box, the
+  // fleet, the pieces of the known wrecks, and the three groups behind "More filters" narrow it further. Every one of
+  // them works on the picture, the pairs' counts and the list alike, so all the numbers cover the same passes. The page
+  // opens on every pass of the window (owner's pick, 28 Dec 2026: the headline's count is what the picture shows); the
+  // list's first order puts the passes known well enough at the top instead of hiding the rest.
   const UNC = [["u1", "Up to ±1 km", (p) => p.E !== null && p.E <= 1], ["u5", "Up to ±5 km", (p) => p.E !== null && p.E <= 5],
     ["u25", "Up to ±25 km", (p) => p.E !== null && p.E <= 25], ["uany", "Any, or not measured", () => true]];
-  // opens at ±5 km, but never on an empty globe: when no pass is within ±5 km (e.g. a data file from before the
-  // uncertainty was measured, where every pass is "not measured"), it opens on "Any" instead (fix, 18 Dec 2026). Past
-  // ranges open on "Any": a record of what happened shows every pass.
-  let UNC_DEFAULT = "uany";
   const DIST = [["d1", `Under ${cutTxt(THR / 5)}`, (p) => p.dm < THR / 5], ["d2", `${cutTxt(THR / 5)} to ${cutTxt(THR / 2)}`, (p) => p.dm >= THR / 5 && p.dm < THR / 2],
     ["d3", `${cutTxt(THR / 2)} to ${cutTxt(THR)}`, (p) => p.dm >= THR / 2 && p.dm < THR], ["d4", `Now farther than ${cutTxt(THR)}`, (p) => p.dm >= THR]];
-  const WHEN = [["up", "Upcoming", (p) => !p.past], ["past", "Past (faded)", (p) => p.past]];
-  const FG = { when: WHEN, grp: GROUPS.map(([g, t]) => [g, t, (p) => p.g === g]), dist: DIST, unc: UNC };
-  const FG_TITLE = { when: "When", grp: "Pair", dist: "Closest distance", unc: "Uncertainty" };
+  const WHEN = [["up", "Still to come", (p) => !p.past], ["past", "Already past (faded)", (p) => p.past]];
+  const FG = { when: WHEN, dist: DIST, unc: UNC };
+  const FG_TITLE = { when: "When", dist: "Closest distance", unc: "Uncertainty" };
   let GROUP_COUNT = {};
   const allOf = (k) => new Set(FG[k].map((x) => x[0]));
   let DEF = {};
-  const st = { f: {}, sel: null, more: false, n: {}, q: "" };
+  const st = { f: {}, pair: "", fleet: "", wreck: false, sel: null, where: null, more: false, n: {}, q: "", qRaw: "", view: "h" };
+  const countGroups = () => { GROUP_COUNT = Object.fromEntries(GROUPS.map(([g]) => [g, PASSES.filter((p) => p.g === g).length])); S0.groups = GROUP_COUNT; S0.passes = PASSES.length; };
   // the defaults follow the passes in hand: called for the forward screen at load and whenever a range is chosen
   function defaults() {
-    UNC_DEFAULT = !MODE.past && PASSES.some(UNC[1][2]) ? "u5" : "uany";
-    GROUP_COUNT = Object.fromEntries(GROUPS.map(([g]) => [g, PASSES.filter((p) => p.g === g).length]));
-    DEF = { when: PASSES.some((p) => !p.past) ? new Set(["up"]) : allOf("when"), grp: allOf("grp"), dist: allOf("dist"), unc: new Set([UNC_DEFAULT]) };
+    countGroups();
+    DEF = { when: allOf("when"), dist: allOf("dist"), unc: new Set(["uany"]) };
+    resetFilters();
+  }
+  function resetFilters() {
     st.f = Object.fromEntries(Object.keys(FG).map((k) => [k, new Set(DEF[k])]));
-    st.n = {}; st.q = "";
-    S0.groups = GROUP_COUNT; S0.uncDefault = UNC_DEFAULT; S0.passes = PASSES.length;
+    st.pair = st.fleet = ""; st.wreck = false; st.n = {}; st.q = st.qRaw = "";
   }
   defaults();
   const inGroup = (p, k) => FG[k].some(([key, , fn]) => st.f[k].has(key) && fn(p));
-  const found = (p) => !st.q || p.q.includes(st.q);
-  const match = (p, skip) => found(p) && Object.keys(FG).every((k) => k === skip || inGroup(p, k));
+  const inPair = (p) => !st.pair || p.g === st.pair || p.sub === st.pair;
+  const match = (p, skip) => (!st.q || p.q.includes(st.q)) && (!st.fleet || p.fleets.includes(st.fleet)) && (!st.wreck || p.wreck)
+    && (skip === "pair" || inPair(p)) && Object.keys(FG).every((k) => k === skip || inGroup(p, k));
   const rows = (skip) => MODE.server ? PASSES : PASSES.filter((p) => match(p, skip));
   // the counts: a long range's come from the app (every pass of the range counted there, MODE.res); otherwise from the
-  // passes in hand. Either way they cover the same passes as the list and the globe.
+  // passes in hand. Either way they cover the same passes as the list and the picture.
   const resIn = () => MODE.server && MODE.res;
   const totalN = () => resIn() ? MODE.res.total : PASSES.length;
-  const matchN = () => resIn() ? MODE.res.matched : rows().length;
-  const optN = (k, key, fn) => resIn() ? ((MODE.res.options[k] || {})[key] || 0) : rows(k).filter(fn).length;
+  const matchN = () => resIn() ? MODE.res.matched : MODE.server ? 0 : rows().length;
+  const optN = (k, key, fn) => resIn() ? ((MODE.res.options[k] || {})[key] || 0) : MODE.server ? 0 : rows(k).filter(fn).length;
+  // each pair's and each kind of pair's passes, the pair picked left out so the other counts stay to choose from
+  function pairCounts() {
+    if (resIn()) return { grp: MODE.res.options.grp, sub: MODE.res.options.sub };
+    const grp = {}, sub = {};
+    if (!MODE.server) for (const p of rows("pair")) { grp[p.g] = (grp[p.g] || 0) + 1; sub[p.sub] = (sub[p.sub] || 0) + 1; }
+    return { grp, sub };
+  }
   const changed = (k) => st.f[k].size !== DEF[k].size || [...DEF[k]].some((x) => !st.f[k].has(x));
+  const anyFilter = () => !!(st.pair || st.fleet || st.wreck || st.q || Object.keys(FG).some(changed));
+  const pairTxt = (k) => k.length > 2 ? GROUPS.find((g) => g[0] === k)[1] : subLong(k);
 
   const uncTxt = (p) => p.E === null ? "not measured" : `±${kmTxt(p.E)}`;
   // a re-screen runs element sets dated after the pass back to it: its ± is from the bench's backward measurement (D-119)
@@ -357,31 +374,38 @@ export async function mount(root) {
   /* ---------------------------------------------------------------- the picture: globe, rail, drawer, key, card */
   const live = h("div", { class: "x-cp-sr", "aria-live": "polite" });
   const stage = h("div", { class: "x-cp-stage" });
-  const gl = h("div", { class: "x-cp-gl", role: "img", tabindex: "0", "aria-label": "Globe: two short crossing lines where each close pass happens, one along each object's direction of travel, coloured by type: blue for a satellite, orange for a rocket body, violet for debris. Tap one to open its card. Drag to turn the globe, scroll or pinch to zoom. The table below lists the same passes." });
-  const gwait = h("div", { class: "x-cp-gwait", text: "Loading the globe…" });
+  const gl = h("div", { class: "x-cp-gl", role: "img", tabindex: "0", hidden: true, "aria-label": "Globe: two short crossing lines where each close pass happens, one along each object's direction of travel, coloured by type: blue for a satellite, orange for a rocket body, violet for debris. Tap one to pick it. Drag to turn the globe, scroll or pinch to zoom. The list below has the same passes." });
+  const gwait = h("div", { class: "x-cp-gwait", hidden: true, text: "Loading the globe…" });
+  const hcv = h("canvas", { class: "x-cp-hp", role: "img", "aria-label": "Every close pass by its height above the ground, from the South Pole on the left to the North Pole on the right, over the curved Earth. The list below has the same passes." });
+  const tip = h("div", { class: "x-cp-tip", hidden: true });
+  const viewB = (v, icon, t) => h("button", { type: "button", "data-view": v, "aria-pressed": String(v === "h"), onclick: () => setView(v) }, icon, t);
+  const viewSw = h("div", { class: "x-cp-view", role: "group", "aria-label": "Picture" }, viewB("h", ICON.height(), "By height"), viewB("g", ICON.globe(), "On the globe"));
 
+  // "More filters": a panel that opens under its button, above the picture and never over it
   const badge = h("span", { class: "x-cp-badge", hidden: true });
-  const railBtn = h("button", { type: "button", class: "x-cp-railbtn", "aria-expanded": "false", "aria-controls": "cp-drawer" }, ICON.filter(), h("span", { text: "Filter" }), badge);
-  const rail = h("div", { class: "x-cp-rail" }, railBtn);
-  const drawer = h("div", { class: "x-cp-drawer", id: "cp-drawer", hidden: true, role: "dialog", "aria-label": "Filter the close passes" });
+  const railBtn = h("button", { type: "button", class: "x-cp-pre x-cp-morebtn", "aria-expanded": "false", "aria-controls": "cp-drawer" }, ICON.filter(), "More filters", badge);
+  const drawer = h("div", { class: "x-cp-fpanel", id: "cp-drawer", hidden: true, role: "group", "aria-label": "More filters" });
   railBtn.addEventListener("click", () => setDrawer(drawer.hidden));
-  function setDrawer(open) { drawer.hidden = !open; railBtn.setAttribute("aria-expanded", String(open)); if (open) { paintDrawer(); const f = drawer.querySelector("input"); if (f) f.focus(); } }
+  function setDrawer(open) { drawer.hidden = !open; railBtn.setAttribute("aria-expanded", String(open)); if (open) { paintDrawer(); const f = drawer.querySelector("input"); if (f) f.focus({ preventScroll: true }); } }
+  function fleetCounts() {
+    if (resIn()) return MODE.res.fleets || [];
+    const c = {}; for (const p of PASSES) for (const f of new Set(p.fleets)) if (f) c[f] = (c[f] || 0) + 1;
+    return Object.entries(c).sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1));
+  }
   function paintDrawer() {
-    const fieldset = (k) => {
-      const base = MODE.server ? [] : rows(k);
-      return h("fieldset", { class: "x-cp-fg", "data-g": k }, h("legend", { text: FG_TITLE[k] }),
-        ...FG[k].filter(([key]) => key !== "d4" || MODE.past).map(([key, label, fn]) => {
-          const radio = k === "unc";       // one choice at a time: the most the range may span
-          const inp = h("input", radio ? { type: "radio", name: "cp-unc", "data-k": key } : { type: "checkbox", "data-k": key }); inp.checked = st.f[k].has(key);
-          inp.addEventListener("change", () => { if (radio) st.f[k] = new Set([key]); else if (inp.checked) st.f[k].add(key); else st.f[k].delete(key); update(); });
-          return h("label", { class: "x-cp-frow" }, inp, k === "grp" ? h("span", { class: "x-cp-fico" }, pairIcon(key)) : null, h("span", { class: "x-cp-fname", text: label }), h("span", { class: "x-cp-fct", text: n0(MODE.server ? optN(k, key, fn) : base.filter(fn).length) }));
-        }));
-    };
+    const fieldset = (k) => h("fieldset", { class: "x-cp-fg", "data-g": k }, h("legend", { text: FG_TITLE[k] }),
+      ...FG[k].filter(([key]) => key !== "d4" || MODE.past).map(([key, label, fn]) => {
+        const radio = k === "unc";       // one choice at a time: the most the ± may be
+        const inp = h("input", radio ? { type: "radio", name: "cp-unc", "data-k": key } : { type: "checkbox", "data-k": key }); inp.checked = st.f[k].has(key);
+        inp.addEventListener("change", () => { if (radio) st.f[k] = new Set([key]); else if (inp.checked) st.f[k].add(key); else st.f[k].delete(key); st.n = {}; update(); });
+        return h("label", { class: "x-cp-frow" }, inp, h("span", { class: "x-cp-fname", text: label }), h("span", { class: "x-cp-fct", text: n0(optN(k, key, fn)) }));
+      }));
+    const list = fleetCounts(), fl = h("select", { class: "x-cp-sel", "data-k": "fleet", onchange: () => { st.fleet = fl.value; st.n = {}; update(); } }, h("option", { value: "", text: "Any fleet" }),
+      ...(st.fleet && !list.some((x) => x[0] === st.fleet) ? [[st.fleet, 0], ...list] : list).map(([f, c]) => h("option", { value: f, text: `${f} (${n0(c)})` })));
+    fl.value = st.fleet;
     drawer.replaceChildren(
-      h("div", { class: "x-cp-dhead" }, h("b", { text: "Filter" }), h("span", { class: "x-cp-dcount", text: `${n0(matchN())} of ${n0(totalN())}` }),
-        h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the filter", onclick: () => { setDrawer(false); railBtn.focus(); } }, ICON.close())),
       ...Object.keys(FG).filter((k) => k !== "when" || PASSES.some((p) => p.past) && PASSES.some((p) => !p.past)).map(fieldset),
-      h("p", { class: "x-cp-dnote", text: MODE.past ? "Uncertainty: the typical (68%) error in the closest distance. Past passes open on “Any”, so every pass shows." : UNC_DEFAULT === "u5" ? "Uncertainty: the typical (68%) error in the closest distance. It opens at ±5 km; passes not measured show only with “Any”." : "Uncertainty: the typical (68%) error in the closest distance. No pass in this run is measured within ±5 km, so it opens on “Any”." }));
+      h("div", { class: "x-cp-fg" }, h("label", { class: "x-cp-flab" }, "Fleet", fl), h("p", { class: "x-cp-dnote", text: "Passes with at least one satellite of the fleet. Two satellites of the same fleet passing each other aren’t counted." })));
   }
   const key = h("div", { class: "x-cp-key", role: "group", "aria-label": "Key" });
   const paintKey = () => key.replaceChildren(
@@ -404,7 +428,18 @@ export async function mount(root) {
   const moreB = h("button", { type: "button", class: "x-cp-more", "aria-expanded": "false" }, h("span", { text: "More about both" }), ICON.chev());
   moreB.addEventListener("click", () => { st.more = !st.more; paintCard(); });
   const hist = h("div", { class: "x-cp-hist", hidden: true });   // a past pass: its prediction and re-screen, in words
-  card.append(top, hist, objs, moreB, sure, more, h("div", { class: "x-cp-rpwrap" }, RP.el, ctl));
+  const rangeEl = h("div", { class: "x-cp-rl" });               // the predicted distance and its ± on one line
+  const seeB = h("button", { type: "button", class: "x-cp-tl x-cp-see", onclick: () => stage.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }) }, "See where it happens");
+  card.append(h("div", { class: "x-cp-rpwrap" }, RP.el, ctl), h("div", { class: "x-cp-side" }, top, objs, moreB, rangeEl, sure, more, hist, seeB));
+  // The distance with its ± as a stretch of a scale from 0: where the two objects may really have been
+  function paintRange(p) {
+    if (p.E === null || p.lo === null || p.k === "gone") { rangeEl.replaceChildren(); return; }
+    const end = [0.5, 1, 2, 5, 10, 25, 50, 100, 200, 500].find((v) => v >= p.hi * 1.1) || p.hi * 1.2, X = (v) => 6 + v / end * 388;
+    const g = S("svg", { viewBox: "0 0 400 46", "aria-hidden": "true" });
+    g.append(S("line", { x1: 6, x2: 394, y1: 14, y2: 14, class: "x-cp-rax" }), S("rect", { x: X(p.lo), y: 9, width: Math.max(3, X(p.hi) - X(p.lo)), height: 10, rx: 3, class: "x-cp-rband" }), S("circle", { cx: X(p.miss), cy: 14, r: 5, class: "x-cp-rdot" }));
+    for (const f of [0, 0.5, 1]) g.append(S("line", { x1: X(f * end), x2: X(f * end), y1: 22, y2: 27, class: "x-cp-rax" }), S("text", { x: X(f * end), y: 41, "text-anchor": f ? (f === 1 ? "end" : "middle") : "start", text: f ? cutTxt(f * end) : "0" }));
+    rangeEl.replaceChildren(g);
+  }
   // The card's account of a past pass (D-111 sections 3 and 4): the prediction, then what the re-screen found, or why
   // there is none yet or none at all, then the caveat. Plain words only.
   function histLines(p) {
@@ -428,10 +463,10 @@ export async function mount(root) {
     hist.hidden = !p.hist; hist.replaceChildren(...(p.hist ? histLines(p).map((t) => h("p", { text: t })) : []));
     top.replaceChildren(h("div", {}, big,
       h("p", { class: "x-cp-when", text: `${fdt(p.tca)} · ${relTxt(p.t)}` })),
-      h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close the card", onclick: () => select(null) }, ICON.close()));
+      h("button", { type: "button", class: "x-cp-icon", "aria-label": "Close", onclick: () => { const i = p.i, row = st.where === "row"; select(null); const b = row && table.querySelector(`.x-cp-row[data-i="${i}"] .x-cp-rowbtn`); if (b) b.focus({ preventScroll: true }); } }, ICON.close()));
     const one = (o, k) => h("div", { class: "x-cp-obj" },
       h("p", { class: "x-cp-oname" }, h("i", { class: "x-cp-dot", style: `background:${COL[k]}` }), h("a", { href: `/satellite/${o.id}`, text: o.nice })),
-      h("p", { class: "x-cp-obasic", text: `${typeTxt(o)} · ${n0(o.h)} km up` }),
+      h("p", { class: "x-cp-obasic", text: `${o.type === "P" && !o.active ? "Satellite, not working" : typeTxt(o)} · ${n0(o.h)} km up${o.launch ? ` · launched ${o.launch}` : ""}` }),
       h("p", { class: "x-cp-oorbit", text: `${orbitTxt(o.orbit)}${o.speed ? ` · ${o.speed.toFixed(2)} km/s` : ""}` }),
       // Events > Orbit changes > Orbit history, when that page exists (run_app.py sets data-oh); satellites only
       root.dataset.oh === "1" && o.type === "P" ? h("a", { class: "x-cp-ohist", href: `/events/orbit-history/${o.id}`, text: "Orbit history →" }) : null,
@@ -442,40 +477,76 @@ export async function mount(root) {
         h("dt", { text: "Catalogue number" }), h("dd", { text: String(o.id) }))] : []));
     objs.replaceChildren(one(p.a, p.ca), one(p.b, p.cb));
     moreB.setAttribute("aria-expanded", String(st.more)); moreB.firstChild.textContent = st.more ? "Less about both" : "More about both";
-    sure.textContent = uncLine(p);
+    sure.textContent = uncLine(p); paintRange(p); seeB.hidden = st.where !== "row";
     more.hidden = !st.more;
     more.textContent = `How far out each prediction typically is, from SatTrack's own measurement of 2025's public element sets for this kind of object, height and element-set age: ${errLine(p.a)} ${errLine(p.b)} The ± combines the two where they change the distance; it is a typical error (68% level), not a limit and not a chance of a collision.`;
   }
-  stage.append(gl, gwait, rail, drawer, key, card);
+  stage.append(hcv, gl, gwait, tip);
 
   /* ---------------------------------------------------------------- the band under the picture */
   const band = h("div", { class: "x-cp-band", "aria-live": "polite" });
+  // What the picture shows, in a sentence, from the passes it holds: only what is true of them is said
+  function insight() {
+    const L = [], d = MODE.pageGlobe ? MODE.dots : null;
+    if (d) for (let j = 0; j < d.n; j++) L.push([d.h[j], d.lat[j], (d.ck[j] >> 2 === 0) + ((d.ck[j] & 3) === 0)]);
+    else if (!MODE.pageGlobe) for (const p of rows()) L.push([p.h, p.lat, (p.ka === "sat") + (p.kb === "sat")]);
+    if (L.length < 40) return "";
+    const part = (lo, hi, n) => { const x = L.filter((q) => q[0] >= lo && q[0] < hi); return x.length >= 20 && x.filter((q) => q[2] === n).length > x.length / 2; };
+    const low = part(0, 600, 2), mid = part(700, 900, 0), polar = L.filter((q) => Math.abs(q[1]) >= 65).length / L.length;
+    return [low && "Low down, it’s mostly satellites meeting each other.", mid && "Around 800 km it’s mostly debris meeting debris.",
+      polar > 0.25 && `${Math.round(polar * 100)}% of passes are near the poles, where many orbits cross.`].filter(Boolean).join(" ");
+  }
+  function medianHeight() {
+    const d = MODE.pageGlobe ? MODE.dots : null, x = (d ? Array.from(d.h) : MODE.pageGlobe ? [] : rows().map((p) => p.h)).sort((a, b) => a - b);
+    return x.length > 3 ? x[x.length >> 1] : null;
+  }
+  function clearFilter() { resetFilters(); qIn.value = ""; update(); }
   function paintBand() {
     const chips = [];
-    for (const k of Object.keys(FG)) {
-      if (!changed(k) && (k !== "unc" || st.f.unc.has("uany"))) continue;   // "Any" filters nothing: no chip (no dead ✕)
-      const on = FG[k].filter((x) => st.f[k].has(x[0])).map((x) => x[1].replace("Satellite", "Sat").replace(" (faded)", ""));
-      const label = `${FG_TITLE[k]}: ${on.join(", ") || "none"}`;
-      const off = k === "unc" && !changed(k) ? new Set(["uany"]) : new Set(DEF[k]);   // the default range filter's ✕ shows every range
-      chips.push(h("span", { class: "x-cp-chip", "data-g": k }, label, h("button", { type: "button", class: "x-cp-chipx", "aria-label": `Remove filter: ${label}`, onclick: () => { st.f[k] = off; update(); } }, ICON.close())));
-    }
-    const n = matchN();
-    // the globe's own line (a range longer than 3 days): every matching pass is on it, the listed ones as crossings
+    const chip = (g, label, off) => chips.push(h("span", { class: "x-cp-chip", "data-g": g }, label, h("button", { type: "button", class: "x-cp-chipx", "aria-label": `Remove filter: ${label}`, onclick: () => { off(); st.n = {}; update(); } }, ICON.close())));
+    if (st.pair) chip("pair", pairTxt(st.pair), () => { st.pair = ""; });
+    if (st.wreck) chip("wreck", "Pieces of the 2007 and 2009 crashes", () => { st.wreck = false; });
+    if (st.fleet) chip("fleet", `Fleet: ${st.fleet}`, () => { st.fleet = ""; });
+    if (st.q) chip("q", `Find: ${st.qRaw}`, () => { st.q = st.qRaw = ""; qIn.value = ""; });
+    for (const k of Object.keys(FG)) if (changed(k)) chip(k, `${FG_TITLE[k]}: ${FG[k].filter((x) => st.f[k].has(x[0])).map((x) => x[1].replace(" (faded)", "")).join(", ") || "none"}`, () => { st.f[k] = new Set(DEF[k]); });
     const d = MODE.pageGlobe ? MODE.dots : null, listed = st.onPage ? st.onPage.size : 0;
-    // (up to 3 days every pass is a crossing, so the count beside it says it all: the usual hint instead)
-    const gline = st.sel || !MODE.pageGlobe ? null : !d ? "Counting the passes for the globe…"
-      : d.n > listed ? `On the globe: all ${n0(d.n)}, the ${n0(listed)} listed below as crossings (tap one) and the rest as dots.`
-      : d.n ? "The globe shows the passes listed below. Tap one, or a row." : null;
+    // over 3 days: every matching pass is a dot, and the ones listed below are the crossings you can press
+    const gline = st.sel || !MODE.pageGlobe ? null : !d ? "Counting the passes for the picture…"
+      : d.n > listed ? `In the picture: all ${n0(d.n)}, the ${n0(listed)} listed below as crossings (tap one) and the rest as dots.` : null;
     S0.globeLine = gline;
+    const med = st.pair || st.wreck || st.fleet ? medianHeight() : null;
+    const say = st.pair ? [SAY[st.pair] || "At least one object here hasn’t been identified, so we can’t measure how far out the prediction is."] : st.wreck ? ["The 2007 and 2009 debris still circles where it was made, most of it near 800 km."] : [];
+    if (med) say.push(`Half are below ${n0(med)} km.`);
+    const p = st.sel, hint = p ? "" : say.length ? say.join(" ") : anyFilter() ? "" : insight();
     band.replaceChildren(...[
-      h("span", { class: "x-cp-bn" }, h("b", { class: "x-cp-total", text: n0(n) }), ` of ${n0(totalN())} close passes`,
-        MODE.past && !MODE.server && MODE.loaded.size < MODE.days.length ? ` (${MODE.loaded.size} of ${MODE.days.length} days loaded)` : ""),
-      chips.length ? h("span", { class: "x-cp-bchips" }, h("span", { class: "x-cp-blab", text: "Filtered by" }), ...chips,
-        h("button", { type: "button", class: "x-cp-clear", onclick: () => { for (const k of Object.keys(FG)) st.f[k] = new Set(DEF[k]); update(); } }, "Clear all")) : null,
-      gline ? h("span", { class: "x-cp-bhint x-cp-bglobe", text: gline })
-        : chips.length ? null : h("span", { class: "x-cp-bhint", text: st.sel ? "Close the card to see every pass again." : "Tap a crossing on the globe, or a row below." })].filter(Boolean));
-    const nOn = Object.keys(FG).filter((k) => changed(k)).length;   // the badge counts filters changed from the defaults
+      p ? h("div", { class: "x-cp-picked" }, h("p", {}, h("b", { text: `${p.A} and ${p.B}` }), h("span", { text: `${subLong(p.sub)}, ${distTxt(p)}${p.E === null ? ", error not measured" : ` ±${kmTxt(p.E)}`}, ${n0(p.h)} km up` })),
+          h("button", { type: "button", class: "x-cp-tl x-cp-toreplay", onclick: () => card.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }) }, "Go to the replay"),
+          h("button", { type: "button", class: "x-cp-tl x-cp-others", onclick: () => select(null) }, "Show the others"))
+        : h("p", { class: "x-cp-bn" }, anyFilter() ? null : "All ", h("b", { class: "x-cp-total", text: n0(matchN()) }), anyFilter() ? ` of ${n0(totalN())} close passes` : " close passes",
+          MODE.past && !MODE.server && MODE.loaded.size < MODE.days.length ? ` (${MODE.loaded.size} of ${MODE.days.length} days loaded)` : "", hint ? ". " : ".", hint ? h("span", { class: "x-cp-bhint", text: hint }) : null),
+      gline ? h("p", { class: "x-cp-bglobe", text: gline }) : null,
+      chips.length ? h("div", { class: "x-cp-bchips" }, h("span", { class: "x-cp-blab", text: "Filtered by" }), ...chips,
+        h("button", { type: "button", class: "x-cp-clear", onclick: clearFilter }, "Clear all")) : null, key].filter(Boolean));
+    const nOn = Object.keys(FG).filter((k) => changed(k)).length + (st.fleet ? 1 : 0);   // the badge counts what "More filters" holds
     badge.hidden = !nOn; badge.textContent = String(nOn);
+  }
+
+  /* ---------------------------------------------------------------- what is passing what: the three pairs */
+  const pairs = h("section", { class: "x-cp-pairs", "aria-labelledby": "cp-pairs-h" }), pairList = h("div", { class: "x-cp-plist" });
+  pairs.append(h("h2", { id: "cp-pairs-h", text: "What is passing what?" }), h("p", { text: "Press one to pick it out in the picture and the list." }), pairList, h("p", { class: "x-cp-fine", text: "Debris here includes spent rockets." }));
+  const pick = (k) => { const g = k.length > 2 ? k : GROUPS.find((x) => SUBS_OF[x[0]].includes(k))[0];
+    st.pair = st.pair === k ? (k.length > 2 ? "" : g) : k; st.n = {}; if (st.sel) select(null); update(); };
+  const inSec = (g) => !st.pair || st.pair === g || SUBS_OF[g].includes(st.pair);
+  function paintPairs() {
+    const c = pairCounts(), focus = document.activeElement && pairList.contains(document.activeElement) ? document.activeElement.dataset.p : null;
+    pairList.replaceChildren(...GROUPS.map(([g, title]) => {
+      const n = c.grp[g] || 0, w = SUBS_OF[g].filter((k) => k[0] === "0").reduce((t, k) => t + (c.sub[k] || 0), 0), open = !!st.pair && inSec(g);
+      return h("div", { class: "x-cp-pair", "data-g": g },
+        h("button", { type: "button", "data-p": g, "aria-pressed": String(st.pair === g), "aria-expanded": String(open), onclick: () => pick(g) }, duo(g),
+          h("span", { class: "x-cp-pt" }, h("b", { text: title }), h("span", { text: g === "deb-deb" ? "Nobody can steer" : !n ? "None with these filters" : w === n ? "All have a working satellite" : `${n0(w)} ${w === 1 ? "has" : "have"} a working satellite` })), h("span", { class: "x-cp-pn", text: n0(n) })),
+        open ? h("div", { class: "x-cp-psubs" }, ...SUBS_OF[g].filter((k) => !k.includes("4") || c.sub[k]).map((k) => h("button", { type: "button", "data-p": k, "aria-pressed": String(st.pair === k), onclick: () => pick(k) }, h("span", { text: subTxt(k) }), h("b", { text: n0(c.sub[k] || 0) })))) : null);
+    }));
+    if (focus) { const b = pairList.querySelector(`[data-p="${focus}"]`); if (b) b.focus({ preventScroll: true }); }
   }
 
   /* ---------------------------------------------------------------- the table: three clearly split sections */
@@ -483,8 +554,12 @@ export async function mount(root) {
   // Uncertainty and Time sort by number or time (press again to reverse); one order for every section.
   const COLS = [["obj", "Objects", null], ["miss", "Closest distance", (p) => p.dm], ["unc", "Uncertainty", (p) => p.E],
     ["t", "Time of closest approach (UTC)", (p) => p.t]];
-  st.sort = { k: "miss", dir: 1 };
-  const ordered = (list) => { const f = COLS.find((c) => c[0] === st.sort.k)[2], d = st.sort.dir;
+  // the page's first order (owner's pick, 28 Dec 2026): closest even with the ± added, so a pass known well comes before
+  // a closer one that may be far off; passes with no ± last
+  const SURE = (p) => p.E === null ? null : p.dm + p.E;
+  const NEXT_SORT = { k: "sure", dir: 1 };
+  st.sort = { ...NEXT_SORT };
+  const ordered = (list) => { const f = st.sort.k === "sure" ? SURE : COLS.find((c) => c[0] === st.sort.k)[2], d = st.sort.dir;
     return list.slice().sort((x, y) => { const a = f(x), b = f(y); if (a === null && b === null) return x.dm - y.dm; if (a === null) return 1; if (b === null) return -1; return ((a - b) * d) || (x.dm - y.dm) || (x.t - y.t); }); };
   const table = h("div", { class: "x-cp-table" });
   function head() {
@@ -493,8 +568,8 @@ export async function mount(root) {
       if (!f) return h("th", { scope: "col", text: label });
       const on = st.sort.k === k;
       return h("th", { scope: "col", class: num ? "x-rx-num" : null, "aria-sort": on ? (st.sort.dir > 0 ? "ascending" : "descending") : "none" },
-        h("button", { type: "button", class: "x-cp-sort", "data-k": k, onclick: () => { st.sort = on ? { k, dir: -st.sort.dir } : { k, dir: 1 }; resort(); } }, label));
-    }), h("th", { scope: "col", class: "x-cp-c-st", text: "Status" })));
+        h("button", { type: "button", class: "x-cp-sort", "data-k": k, onclick: () => { st.sort = on ? { k, dir: -st.sort.dir } : { k, dir: 1 }; paintSort(); resort(); } }, label));
+    }), h("th", { scope: "col", class: "x-cp-c-st", text: "Status" }), h("th", { scope: "col", class: "x-cp-c-go" }, h("span", { class: "x-cp-sr", text: "Replay" }))));
   }
   // Whether a pass's figures are its prediction or its re-screen applies to the whole row, so it has a Status column
   // of its own, on every list (owner, 24 Dec 2026: a tag under the time read as if only the time were predicted; then
@@ -506,61 +581,70 @@ export async function mount(root) {
     st.onPage = new Set();
     // each section's rows in order (a long range: as the app sent them)
     const lists = Object.fromEntries(GROUPS.map(([g]) => [g, MODE.server ? (MODE.grp[g] || []) : ordered(R.filter((p) => p.g === g))]));
+    const c = pairCounts();
     for (const [g, title, sub] of GROUPS) {
       // a long range: the app sends each section's first rows in order, with the section's count
-      const gr = lists[g], on = st.f.grp.has(g), lim = st.n[g] || ROWS0;
+      const gr = lists[g], on = inSec(g), lim = st.n[g] || ROWS0;
       const cnt = resIn() ? MODE.res.groups[g].count : gr.length;
-      const ct = !on ? "hidden" : n0(cnt);
       const sec = h("section", { class: "x-cp-tsec" + (on ? "" : " x-cp-off"), "data-g": g, "aria-label": title },
-        h("header", { class: "x-cp-tsh" }, pairIcon(g, true), h("div", {}, h("h3", { text: title }), h("p", { text: sub })), h("span", { class: "x-cp-tct", text: ct })));
-      if (!on) { sec.append(h("p", { class: "x-cp-none", text: "Hidden by the filter." })); out.push(sec); continue; }
-      if (!cnt) { sec.append(h("p", { class: "x-cp-none", text: st.q ? `None involving “${st.qRaw}”.` : MODE.server ? (Object.keys(FG).some(changed) ? "None with these filters." : MODE.res ? "None in these days." : "Counting…") : GROUP_COUNT[g] ? "None with these filters." : MODE.past && MODE.loaded.size < MODE.days.length ? "None in the days loaded so far." : MODE.past ? "None in these days." : "None in this window." })); out.push(sec); continue; }
+        h("header", { class: "x-cp-tsh" }, pairIcon(g, true), h("div", {}, h("h3", { text: title }), h("p", { text: sub })),
+          on ? h("span", { class: "x-cp-tct", text: n0(cnt) }) : h("button", { type: "button", class: "x-cp-tl", "data-show": g, onclick: () => pick(g) }, `Show these ${n0(c.grp[g] || 0)}`)));
+      if (!on) { out.push(sec); continue; }
+      const subs = SUBS_OF[g].filter((k) => c.sub[k]);
+      if (subs.length > 1) sec.append(h("div", { class: "x-cp-subs", role: "group", "aria-label": `Kinds of pair: ${title}` }, ...subs.map((k) => h("button", { type: "button", "data-p": k, "aria-pressed": String(st.pair === k), onclick: () => pick(k) }, subTxt(k), h("b", { text: n0(c.sub[k]) })))));
+      if (!cnt) { sec.append(h("p", { class: "x-cp-none", text: st.q ? `None involving “${st.qRaw}”.` : MODE.server ? (anyFilter() ? "None with these filters." : MODE.res ? "None in these days." : "Counting…") : GROUP_COUNT[g] ? "None with these filters." : MODE.past && MODE.loaded.size < MODE.days.length ? "None in the days loaded so far." : MODE.past ? "None in these days." : "None in this window." })); out.push(sec); continue; }
       const body = h("tbody");
       for (const p of gr.slice(0, lim)) {
-        const open = () => { select(p); stage.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); };
+        const isOpen = p === st.sel && st.where === "row";
+        const open = () => { if (p === st.sel && st.where === "row") select(null); else { select(p, "row"); card.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); } };
         body.append(h("tr", { class: "x-cp-row" + (p.past ? " x-cp-past" : ""), "data-i": p.i, "aria-current": String(p === st.sel), onclick: open },
-          h("td", { class: "x-cp-c-pair", "data-l": "Objects" }, h("button", { type: "button", class: "x-cp-rowbtn", "aria-label": `Open ${p.A} and ${p.B}`, onclick: (e) => { e.stopPropagation(); open(); } },
-            h("i", { class: "x-cp-dot", style: `background:${COL[p.ca]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.cb]}` }), h("b", { text: p.B }))),
+          h("td", { class: "x-cp-c-pair", "data-l": "Objects" }, h("button", { type: "button", class: "x-cp-rowbtn", "aria-expanded": String(isOpen), "aria-label": `${p.A} and ${p.B}: replay and details`, onclick: (e) => { e.stopPropagation(); open(); } },
+            h("i", { class: "x-cp-dot", style: `background:${COL[p.ca]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.cb]}` }), h("b", { text: p.B })), h("span", { class: "x-cp-c-kind", text: subTxt(p.sub) })),
           h("td", { class: "x-rx-num x-cp-c-miss" + (p.far ? " x-cp-far" : ""), "data-l": "Closest distance", text: p.hist ? distTxt(p) : kmTxt(p.miss) }),
           h("td", { class: "x-rx-num x-cp-c-unc", "data-l": "Uncertainty", text: p.k === "gone" ? "–" : uncTxt(p) }),
           h("td", { class: "x-cp-c-when", "data-l": "Time (UTC)" }, fdt(p.tca), p.past ? h("em", { text: "past" }) : null),
-          h("td", { class: "x-cp-c-st", "data-l": "Status" }, h("span", { class: "x-cp-tag", text: statusOf(p) }))));
+          h("td", { class: "x-cp-c-st", "data-l": "Status" }, h("span", { class: "x-cp-tag", text: statusOf(p) })),
+          h("td", { class: "x-cp-c-go", "aria-hidden": "true", text: isOpen ? "Close" : "Replay" })));
+        if (isOpen) body.append(h("tr", { class: "x-cp-det" }, h("td", { colspan: String(COLS.length + 2) }, card)));
         if (MODE.pageGlobe) st.onPage.add(p.i);
       }
       sec.append(h("div", { class: "tscroll" }, h("table", { class: "x-rx-table x-cp-tbl" }, h("caption", { class: "x-cp-sr", text: `${title}: close passes` }), head(), body)));
       if (cnt > lim) sec.append(h("button", { type: "button", class: "x-cp-btn x-cp-tmore", disabled: !!MODE.busy, onclick: () => { st.n[g] = lim + ROWS_MORE; resort(); } }, `Show ${Math.min(ROWS_MORE, cnt - lim)} more of ${n0(cnt - lim)}`));
       out.push(sec);
     }
+    const act = document.activeElement, sf = act && table.contains(act) && act.closest(".x-cp-subs, .x-cp-row") ? (act.dataset.p ? `.x-cp-subs [data-p="${act.dataset.p}"]` : `.x-cp-row[data-i="${act.closest(".x-cp-row").dataset.i}"] .x-cp-rowbtn`) : null;
     const f = document.activeElement && document.activeElement.classList.contains("x-cp-sort") ? document.activeElement.dataset.k : null;
     const fs = f ? [...table.querySelectorAll(".x-cp-sort")].indexOf(document.activeElement) : -1;
     table.replaceChildren(...out);
     if (MODE.past) paintMore();
     else more2.replaceChildren();
     if (MODE.pageGlobe) { G.setShown(st.onPage); G.setDots(MODE.dots); }
+    if (st.sel && !table.contains(card)) picSlot.append(card);   // opened from the picture, or its row is no longer listed
+    if (sf) { const b = table.querySelector(sf); if (b) b.focus({ preventScroll: true }); }
     if (fs >= 0) { const n = table.querySelectorAll(".x-cp-sort")[fs]; if (n) n.focus(); }   // keep focus on the header pressed
   }
 
   /* ---------------------------------------------------------------- selection and the update */
-  function select(p) {
-    const was = st.sel; st.sel = p; S0.selected = p ? p.i : null;
-    G.select(p);
-    if (!p) { card.hidden = true; stage.classList.remove("x-cp-open"); RP.stop(); paintTable(); paintBand(); live.textContent = "Card closed"; return; }
-    if (!was) { card.hidden = false; if (!reduced()) { card.classList.remove("x-cp-in"); void card.offsetWidth; card.classList.add("x-cp-in"); } }   // slides in once, not on every change of pass
-    stage.classList.add("x-cp-open");
-    if (stage.clientWidth <= 600 && !drawer.hidden) setDrawer(false);   // phones: the filter sheet gives way to the card
-    paintCard(); requestAnimationFrame(() => RP.show(p)); paintTable(); paintBand();
-    live.textContent = `${p.A} and ${p.B}: ${kmTxt(p.miss)} apart, ${fdt(p.tca)}`;
+  // `where`: "row" when a row of the list was pressed (the replay opens under it), "pic" from the picture (under it)
+  const picSlot = h("div", { class: "x-cp-picslot" });
+  function select(p, where = "pic") {
+    st.sel = p; st.where = p ? where : null; S0.selected = p ? p.i : null;
+    G.select(p); tip.hidden = true;
+    if (!p) { card.hidden = true; RP.stop(); picSlot.append(card); paintTable(); paintBand(); HP.paint(); live.textContent = "Closed"; return; }
+    card.hidden = false;
+    paintCard(); paintTable(); paintBand(); HP.paint(); requestAnimationFrame(() => RP.show(p));
+    live.textContent = `${p.A} and ${p.B}: ${distTxt(p)} apart, ${fdt(p.tca)}`;
   }
   function update() { if (MODE.server) requery(); else render(); }
-  function resort() { if (MODE.server) requery(); else paintTable(); }
+  function resort() { if (MODE.server) requery(); else { paintTable(); paintBand(); HP.paint(); } }
   function render() {
     const R = rows();
     if (!MODE.pageGlobe) G.setShown(new Set(R.map((p) => p.i)));
     else if (!MODE.server) MODE.dots = dotsOf(R);   // a week or less: the dots from the passes in hand
     if (st.sel && !R.includes(st.sel)) select(null);
-    if (!drawer.hidden) { const ins = [...drawer.querySelectorAll("input")], fi = ins.indexOf(document.activeElement); paintDrawer(); if (fi >= 0) { const n = drawer.querySelectorAll("input")[fi]; if (n) n.focus(); } }   // keep focus on the same row
+    if (!drawer.hidden) { const q = "input, select", ins = [...drawer.querySelectorAll(q)], fi = ins.indexOf(document.activeElement); paintDrawer(); if (fi >= 0) { const n = drawer.querySelectorAll(q)[fi]; if (n) n.focus({ preventScroll: true }); } }   // keep focus on the same row
     S0.shown = R.length;
-    paintTable(); paintBand(); paintLabel();   // the table first: the band counts the rows it lists
+    paintTable(); paintPairs(); paintBand(); paintLabel(); paintHead(); HP.paint();   // the table first: the band counts the rows it lists
   }
 
   /* ---------------------------------------------------------------- past passes: the range row and calendar */
@@ -571,28 +655,40 @@ export async function mount(root) {
   document.querySelectorAll("#cp-about .x-cp-info").forEach((b) => { const pop = document.getElementById(b.getAttribute("aria-controls")); if (!pop) return;
     b.hidden = false; pop.hidden = true;
     b.addEventListener("click", () => { const on = pop.hidden; pop.hidden = !on; pop.classList.toggle("x-cp-pop-on", on); b.setAttribute("aria-expanded", String(on)); }); });
-  const NEXT = PASSES, NEXT_SORT = { k: "miss", dir: 1 };
+  const NEXT = PASSES;
   const INDEX = await indexP;
   const IDX = (INDEX && Array.isArray(INDEX.records) ? INDEX.records : []).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(r.day)).sort((x, y) => (x.day < y.day ? -1 : 1));
   const IDXD = Object.fromEntries(IDX.map((r) => [r.day, r]));
   const FIRST = IDX.length ? IDX[0].day : null, LAST = IDX.length ? IDX[IDX.length - 1].day : null;
   const LAST_RS = (IDX.filter((r) => r.rescreened > 0).pop() || IDX[IDX.length - 1] || {}).day || null;   // "Last day": the newest day with re-screens
-  const ledeEl = document.querySelector(".x-cp-lede"), LEDE0 = ledeEl ? ledeEl.textContent : "";
+  // the page's own headline and sentence (written by the app for the next 24 hours); a past range has its own
+  const pageEl = root.closest(".x-cp-page") || document, ledeEl = pageEl.querySelector(".x-cp-lede"), LEDE0 = ledeEl ? [...ledeEl.childNodes].map((n) => n.cloneNode(true)) : [];
+  const h1El = pageEl.querySelector(".x-ptitle"), H10 = h1El ? h1El.textContent : "";
+  const wreckB = pageEl.querySelector("#cp-wreck"), WRECK0 = wreckB ? wreckB.textContent : "";
   const rng = { sel: "next", from: null, to: null, calM: null, pick: null };
   const PRESETS = [["next", "Next 24 hours"], ["1", LAST_RS ? `Last day (${dayTxt(LAST_RS)})` : "Last day"], ["7", "Last 7 days"], ["30", "Last 30 days"]];
   const presetBtns = PRESETS.map(([k, t]) => h("button", { type: "button", class: "x-cp-pre", "data-preset": k, "aria-pressed": String(k === "next"), onclick: () => choose(k) }, t));
   const calBtn = h("button", { type: "button", class: "x-cp-pre x-cp-calbtn", "aria-expanded": "false", "aria-controls": "cp-cal", onclick: () => setCal(cal.hidden) }, "Choose dates", ICON.chev());
   const cal = h("div", { class: "x-cp-cal", id: "cp-cal", hidden: true, role: "group", "aria-label": "Choose the first and last day" });
   const rlab = h("div", { class: "x-cp-rlab", hidden: true, "aria-live": "polite" });
-  const bar = h("div", { class: "x-cp-range", hidden: !IDX.length }, h("div", { class: "x-cp-pres", role: "group", "aria-label": "Which close passes" }, ...presetBtns, calBtn), cal, rlab);
+  const bar = h("div", { class: "x-cp-range" }, h("div", { class: "x-cp-pres", hidden: !IDX.length, role: "group", "aria-label": "Which close passes" }, ...presetBtns, calBtn), cal, rlab);
   // the list's tools in a past range: find by name, number or operator; newest first or closest first
   const qIn = h("input", { type: "search", class: "x-cp-q", placeholder: "Find a satellite, number or operator", "aria-label": "Find a satellite, catalogue number or operator", autocomplete: "off" });
   let qT = 0;
   qIn.addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() => { st.qRaw = qIn.value.trim(); st.q = st.qRaw.toUpperCase(); st.n = {}; update(); }, 200); });
-  const sortB = (k, dir, t) => h("button", { type: "button", "data-sort": k, "aria-pressed": "false", onclick: () => { st.sort = { k, dir }; st.n = {}; paintSort(); resort(); } }, t);
-  const sortSeg = h("div", { class: "x-cp-seg x-cp-sortseg", role: "group", "aria-label": "Order of the list" }, sortB("t", -1, "Newest first"), sortB("miss", 1, "Closest first"));
-  const paintSort = () => sortSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(st.sort.k === b.dataset.sort && (b.dataset.sort !== "t" || st.sort.dir < 0))));
-  const tools = h("div", { class: "x-cp-tools", hidden: true }, qIn, sortSeg);
+  const ORDERS = [["sure", 1, "Closest, even with the ±"], ["miss", 1, "Closest"], ["miss", -1, "Farthest"], ["unc", 1, "Smallest ±"], ["unc", -1, "Largest ±"], ["t", 1, "Earliest first"], ["t", -1, "Latest first"]];
+  const orderIn = h("select", { class: "x-cp-sel x-cp-order", onchange: () => { const [k, d] = orderIn.value.split("|"); st.sort = { k, dir: Number(d) }; st.n = {}; resort(); } }, ...ORDERS.map(([k, d, t]) => h("option", { value: `${k}|${d}`, text: t })));
+  const paintSort = () => { orderIn.value = `${st.sort.k}|${st.sort.dir}`; };
+  const findL = h("label", { class: "x-cp-flab x-cp-find" }, "Find", qIn);
+  // the list as a file: every pass that matches, in the order shown (a range over 7 days is not all in the browser)
+  const csvB = h("button", { type: "button", class: "x-cp-tl x-cp-csv", onclick: () => {
+    const cell = (v) => { const t = v === null || v === undefined ? "" : String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const one = (o) => [o.name, o.id, KIND[kindNo(o)], o.operator || o.owner, o.constellation, o.launch];
+    const cols = ["closest_utc", "closest_km", "uncertainty_km", "status", "relative_speed_km_s", "height_km", "latitude", "longitude", ...["a", "b"].flatMap((x) => ["name", "catalogue_number", "kind", "owner_or_operator", "fleet", "launch_year"].map((c) => `${x}_${c}`))];
+    const lines = ordered(rows()).map((p) => [p.tca, p.k === "gone" ? "" : p.dm, p.E === null ? "" : p.E.toFixed(3), statusOf(p), p.vrel, p.h.toFixed(1), p.lat.toFixed(2), p.lon.toFixed(2), ...one(p.a), ...one(p.b)].map(cell).join(","));
+    const url = URL.createObjectURL(new Blob([cols.join(",") + "\n" + lines.join("\n") + "\n"], { type: "text/csv" })), a = h("a", { href: url, download: `sattrack-close-passes${MODE.past ? `-${rng.from}-to-${rng.to}` : ""}.csv` });
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000); } }, "Download this list (CSV)");
+  const listHead = h("div", { class: "x-cp-lhead", id: "cp-list" }, h("h2", { text: "Every close pass, by what is involved" }), findL, h("label", { class: "x-cp-flab" }, "Order", orderIn), csvB);
   const more2 = h("div", { class: "x-cp-more2", "aria-live": "polite" });
 
   const LOCAL_DAYS = 7;   // ranges up to a week load every pass; longer ones ask the app (app/core/close_pass_query.py)
@@ -611,17 +707,18 @@ export async function mount(root) {
   }
   function setUrl() {
     const u = new URL(location.href);
+    if (st.view === "g") u.searchParams.set("view", "globe"); else u.searchParams.delete("view");
     if (rng.sel === "next") u.searchParams.delete("days"); else u.searchParams.set("days", `${rng.from}..${rng.to}`);
     history.replaceState(history.state, "", u.pathname + u.search + u.hash);
   }
   function showNext() {
     loadToken++;
     rng.sel = "next"; rng.from = rng.to = null;
-    MODE = { past: false }; PASSES = NEXT; st.sort = { ...NEXT_SORT }; defaults();
+    MODE = { past: false }; PASSES = NEXT; st.sort = { ...NEXT_SORT }; defaults(); qIn.value = "";
     if (st.sel) select(null);
-    G.reset(); paintKey(); paintPresets(); setUrl();
-    rlab.hidden = true; tools.hidden = true; more2.replaceChildren();
-    if (ledeEl) ledeEl.textContent = LEDE0;
+    G.reset(); paintKey(); paintPresets(); paintSort(); setUrl();
+    rlab.hidden = true; more2.replaceChildren();
+    if (ledeEl) ledeEl.replaceChildren(...LEDE0.map((n) => n.cloneNode(true)));
     update();
   }
   function showRange(from, to, sel) {
@@ -635,13 +732,18 @@ export async function mount(root) {
     PASSES = []; st.sort = { k: "t", dir: -1 }; defaults(); qIn.value = ""; st.qRaw = "";
     if (st.sel) select(null);
     G.reset(); paintKey(); paintPresets(); paintSort(); setUrl();
-    tools.hidden = false;
     const lab = from === to ? dayLong(from) : `${dayTxt(from)}${from.slice(0, 4) !== to.slice(0, 4) ? " " + from.slice(0, 4) : ""} – ${dayLong(to)}`;
-    if (ledeEl) ledeEl.textContent = `Close passes on ${from === to ? dayLong(from) : `the ${days.length} days ${lab}`}, each labelled Predicted or Re-screened. Screening of public element sets, not collision predictions.`;
+    if (ledeEl) ledeEl.textContent = `Each is labelled Predicted, or Re-screened once it has been worked out again with newer orbits, about a day later. From public orbits: not a record of what operators measured.`;
     MODE.lab = lab;
+    MODE.head = `${n0(sum(MODE.rows, "events"))} close passes ${from === to ? "on" : ","} ${lab}`.replace(" ,", ",");
     if (server) { render(); requery(); return; }
     render();
     loadMore(Infinity);   // a week or less: every pass, so the counts, the list and the globe cover the same passes
+  }
+  function paintHead() {
+    if (h1El) h1El.textContent = MODE.past ? MODE.head : H10;
+    if (wreckB) wreckB.textContent = MODE.past ? "Show the passes with those pieces" : WRECK0;
+    csvB.hidden = !!MODE.server;
   }
   // The range's summary. Every count on the page covers the same passes: the whole range once its days are in (while
   // they load, the line says how many days are in so far), narrowed by the filter and the search when either is on.
@@ -649,14 +751,13 @@ export async function mount(root) {
   // and a re-screen is one Re-screened row)
   const isRsTag = (p) => p.tag === "Re-screened";
   const split = (rs, pred) => `${n0(rs)} re-screened, ${n0(pred)} predicted`;
-  function clearFilter() { for (const k of Object.keys(FG)) st.f[k] = new Set(DEF[k]); st.q = st.qRaw = ""; qIn.value = ""; st.n = {}; update(); }
   function paintLabel() {
     if (!MODE.past) return;
     const rs = MODE.rows, open = rs.filter((r) => r.status === "open").map((r) => r.day).sort(), nopred = rs.some((r) => !r.predicted);
     const notes = [];
     if (open.length) notes.push(`${open.length === 1 ? dayTxt(open[0]) : `${dayTxt(open[0])}–${dayTxt(open[open.length - 1])}`}: still being re-screened, so the latest passes show their prediction.`);
     if (nopred) notes.push("No predictions were kept before 18 Dec, so earlier days show re-screened passes only.");
-    const filtered = !!st.q || Object.keys(FG).some(changed), r = MODE.res;
+    const filtered = anyFilter(), r = MODE.res;
     const all = MODE.server ? !!r : MODE.loaded.size === MODE.days.length, R = MODE.server ? [] : rows();
     const cnt = (list) => { const k = list.filter(isRsTag).length; return split(k, list.length - k); };
     let line;
@@ -671,23 +772,23 @@ export async function mount(root) {
       h("p", {}, h("b", { text: MODE.lab }), line, all && filtered ? h("button", { type: "button", class: "x-cp-clear x-cp-rclear", onclick: clearFilter }, "Clear filter") : null),
       notes.length ? h("p", { class: "x-cp-rnote", text: notes.join(" ") }) : null].filter(Boolean));
   }
-  // The globe's dots: every matching pass as { n, lat, lon (degrees), ck (first object's colour x 4 + the second's:
+  // The picture's dots: every matching pass as { n, lat, lon (degrees), h (km), ck (first object's colour x 4 + the second's:
   // 0 satellite, 1 rocket body, 2 debris, 3 not known) }. From the passes in hand, or unpacked from the app's answer
-  // (close_pass_query.points: all latitudes, all longitudes, in hundredths of a degree as int16 little-endian, then the
-  // colour bytes, base64)
+  // (close_pass_query.points: all latitudes, all longitudes, in hundredths of a degree, all heights in km, each int16
+  // little-endian, then the colour bytes, base64)
   const CK = { pay: 0, rck: 1, deb: 2, unk: 3 };
   function dotsOf(list) {
-    const n = list.length, d = { n, lat: new Float32Array(n), lon: new Float32Array(n), ck: new Uint8Array(n), unk: false };
-    list.forEach((p, j) => { d.lat[j] = p.lat; d.lon[j] = p.lon; d.ck[j] = CK[p.ca] * 4 + CK[p.cb]; });
+    const n = list.length, d = { n, lat: new Float32Array(n), lon: new Float32Array(n), h: new Float32Array(n), ck: new Uint8Array(n), unk: false };
+    list.forEach((p, j) => { d.h[j] = p.h; d.lat[j] = p.lat; d.lon[j] = p.lon; d.ck[j] = CK[p.ca] * 4 + CK[p.cb]; });
     d.unk = list.some((p) => p.cb === "unk");   // a dot takes the second object's colour
     return d;
   }
   function unpackDots(b64, n) {
     const bin = atob(b64), raw = new Uint8Array(bin.length);
     for (let j = 0; j < bin.length; j++) raw[j] = bin.charCodeAt(j);
-    if (raw.length !== n * 5) throw new Error("the globe's dots did not match the count");
-    const v = new DataView(raw.buffer), d = { n, lat: new Float32Array(n), lon: new Float32Array(n), ck: raw.slice(4 * n), unk: false };
-    for (let j = 0; j < n; j++) { d.lat[j] = v.getInt16(2 * j, true) / 100; d.lon[j] = v.getInt16(2 * (n + j), true) / 100; }
+    if (raw.length !== n * 7) throw new Error("the globe's dots did not match the count");
+    const v = new DataView(raw.buffer), d = { n, lat: new Float32Array(n), lon: new Float32Array(n), h: new Float32Array(n), ck: raw.slice(6 * n), unk: false };
+    for (let j = 0; j < n; j++) { d.lat[j] = v.getInt16(2 * j, true) / 100; d.lon[j] = v.getInt16(2 * (n + j), true) / 100; d.h[j] = v.getInt16(2 * (2 * n + j), true); }
     d.unk = d.ck.some((k) => (k & 3) === 3);
     return d;
   }
@@ -702,7 +803,7 @@ export async function mount(root) {
     for (const p of list) c[p.k] = (c[p.k] || 0) + 1;
     MODE.dayInfo[day] = info; MODE.cases[day] = c;
     PASSES.push(...list); MODE.loaded.add(day);
-    GROUP_COUNT = Object.fromEntries(GROUPS.map(([g]) => [g, PASSES.filter((p) => p.g === g).length])); S0.groups = GROUP_COUNT; S0.passes = PASSES.length;
+    countGroups();
   }
   // Load the next n days not yet loaded (newest first), one at a time, repainting after each
   async function loadMore(n) {
@@ -731,10 +832,10 @@ export async function mount(root) {
   let qTok = 0;
   async function requery() {
     const tok = ++qTok, mt = MODE.token;
-    const u = new URLSearchParams({ from: rng.from, to: rng.to, grp: [...st.f.grp].join(","), dist: [...st.f.dist].join(","), unc: [...st.f.unc][0] || "uany",
+    const u = new URLSearchParams({ from: rng.from, to: rng.to, grp: st.pair.length > 2 ? st.pair : GROUPS.map((g) => g[0]).join(","), sub: st.pair.length === 2 ? st.pair : "", fleet: st.fleet, wreck: st.wreck ? "1" : "0", dist: [...st.f.dist].join(","), unc: [...st.f.unc][0] || "uany",
       q: st.q || "", sort: st.sort.k, dir: String(st.sort.dir < 0 ? -1 : 1), n: GROUPS.map(([g]) => st.n[g] || ROWS0).join(","), thr: String(THR) });
     // the globe's dots change only with the range, the filter or the search: asked for again only then
-    const pkey = ["from", "to", "grp", "dist", "unc", "q"].map((k) => u.get(k)).join("|");
+    const pkey = ["from", "to", "grp", "sub", "fleet", "wreck", "dist", "unc", "q"].map((k) => u.get(k)).join("|");
     if (MODE.ptsKey !== pkey) u.set("pts", "1");
     MODE.busy = true; S0.loading = true;
     try {
@@ -794,21 +895,47 @@ export async function mount(root) {
 
 
   /* ---------------------------------------------------------------- the page */
-  const viz = h("div", { class: "x-cp-viz" }, stage, band);
-  // Esc closes the drawer first, then the card, from anywhere in the picture or its band
+  const board = h("div", { class: "x-cp-board", "data-view": "h" }, h("div", { class: "x-cp-viz" }, stage, band), pairs);
+  // Esc closes "More filters" first, then the pass picked, from anywhere in the picture, its filters or the replay
   const onEsc = (e) => { if (e.key !== "Escape") return; if (!root.isConnected) { document.removeEventListener("keydown", onEsc); return; }
-    const inside = viz.contains(document.activeElement) || document.activeElement === document.body;   // a repainted band leaves focus on the body
-    if (!inside) return; if (!drawer.hidden) { setDrawer(false); railBtn.focus(); } else if (st.sel) select(null); };
+    const a = document.activeElement, inside = board.contains(a) || bar.contains(a) || card.contains(a) || a === document.body;   // a repainted band leaves focus on the body
+    if (!inside) return; if (!drawer.hidden) { setDrawer(false); railBtn.focus({ preventScroll: true }); } else if (st.sel) select(null); };
   document.addEventListener("keydown", onEsc);
-  root.append(bar, viz, tools, table, more2, live);
+  picSlot.append(card);
+  bar.prepend(viewSw); bar.insertBefore(railBtn, cal); bar.insertBefore(drawer, cal);
+  root.append(bar, board, picSlot, listHead, table, more2, live);
+  // the picture's two views; the globe (Cesium, a few MB) loads the first time it is asked for
+  function setView(v) {
+    st.view = v; board.dataset.view = v; S0.view = v; tip.hidden = true;
+    viewSw.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+    hcv.hidden = v !== "h"; gl.hidden = v !== "g"; gwait.hidden = v !== "g" || S0.globeReady === true;
+    if (v === "g") G.show(); else HP.paint();
+    setUrl();
+  }
+  // the three notes above the picture: open side by side on a wide page; on a phone only the first, the rest one tap away
+  { const fr = pageEl.querySelector("#cp-fr"), narrow = matchMedia("(max-width: 760px)");
+    const lay = () => fr && fr.querySelectorAll("details").forEach((d, i) => { d.open = !narrow.matches || i === 0; const sm = d.querySelector("summary"); if (narrow.matches) sm.removeAttribute("tabindex"); else sm.setAttribute("tabindex", "-1"); });
+    lay(); narrow.addEventListener("change", lay);
+    if (fr) fr.addEventListener("click", (e) => { if (!narrow.matches && e.target.closest("summary")) e.preventDefault(); });
+    const go = (el) => el.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }), on = (id, fn) => { const b = pageEl.querySelector(id); if (b) { b.hidden = false; b.addEventListener("click", () => fn(b)); } };
+    const deep = pageEl.querySelector("#cp-deep"); if (deep) deep.hidden = true;
+    on("#cp-deeper", (b) => { deep.hidden = !deep.hidden; b.setAttribute("aria-expanded", String(!deep.hidden)); b.textContent = deep.hidden ? "Read more on the crashes and the method" : "Show less"; });
+    on("#cp-wreck", () => { resetFilters(); qIn.value = ""; st.wreck = true; if (st.sel) select(null); update(); go(board); });
+    on("#cp-closest", () => { st.sort = { ...NEXT_SORT }; st.n = {}; paintSort(); resort(); go(listHead); });
+    on("#cp-method", () => { const d = pageEl.querySelector("#cp-about"); if (d) d.open = true; });
+    on("#cp-copy", async (b) => { const w = MODE.past ? `${MODE.head}, within ${cutTxt(THR)} of each other` : `${n0(doc.records.length)} pairs of objects predicted to pass within ${cutTxt(THR)} of each other in the ${doc.window_hours} hour${doc.window_hours === 1 ? "" : "s"} from ${fdt(doc.window_start)}`;
+      try { await navigator.clipboard.writeText(`${w} (SatTrack screening of public orbits, not collision predictions). ${location.href}`); b.textContent = "Copied"; } catch (e) { b.textContent = "Couldn’t copy. Select the headline instead"; }
+      setTimeout(() => { b.textContent = "Copy the headline with its source"; }, 2500); }); }
+  const HP = makeHeight();
   const G = makeGlobe();
-  earthTexture(root.dataset.cesium).then((tx) => { TEX = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the Earth picture for the replay did not load; drawing outlines instead", e));
+  earthTexture(root.dataset.cesium).then((tx) => { TEX = tx; RP.refresh(); HP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the Earth picture for the replay did not load; drawing outlines instead", e));
   skyTexture().then((tx) => { SKY = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the sky for the replay did not load; a plain dark sky instead", e));
   lightsTexture().then((tx) => { LIGHTS = tx; RP.refresh(); }).catch((e) => console.warn("SatTrack close passes: the city lights for the replay did not load", e));
-  update();
+  paintSort(); update();
+  if (new URL(location.href).searchParams.get("view") === "globe") setView("g");
   // a link from Events > Orbit changes > Orbit history (#sat-<SATCAT number>) opens that object's soonest pass
   { const m = location.hash.match(/^#sat-(\d+)$/); if (m) { const id = Number(m[1]), p = PASSES.filter((x) => x.a.id === id || x.b.id === id).sort((x, y) => x.t - y.t)[0];
-    if (p) { for (const k of Object.keys(FG)) st.f[k] = new Set(FG[k].map((x) => x[0])); update(); select(p); } } }
+    if (p) select(p); } }
   // a shared link to a past range (?days=YYYY-MM-DD..YYYY-MM-DD) opens on it
   { const m = (new URL(location.href).searchParams.get("days") || "").match(/^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/);
     if (m && IDX.length && m[1] <= m[2]) { const b = m[2] > LAST ? LAST : m[2]; let a = m[1] < FIRST ? FIRST : m[1];
@@ -817,8 +944,93 @@ export async function mount(root) {
   const byI = (i) => PASSES.find((p) => p.i === i) || null;
   Object.assign(S0, { selectIndex: (i) => select(byI(i)), passInfo: (i) => { const p = byI(i); return p ? { tca: p.tca, vrel: p.vrel } : null; }, rows: () => S0.shown, replay: RP,
     history: () => ({ past: !!MODE.past, server: !!MODE.server, days: MODE.past ? MODE.days.slice() : [], loaded: MODE.past ? [...MODE.loaded] : [], pageGlobe: !!MODE.pageGlobe, onGlobe: G.shown.size, dots: G.dotsShown || 0, globeLine: S0.globeLine || null,
-      listed: PASSES.filter((p) => st.onPage && st.onPage.has(p.i)).map((p) => ({ i: p.i, k: p.k, tag: p.tag, dm: p.dm, day: p.day })) }),
-    setFilter: (g, k, on) => { const inp = drawer.hidden ? null : drawer.querySelector(`fieldset[data-g="${g}"] input[data-k="${k}"]`); if (on === undefined) on = !st.f[g].has(k); if (on) st.f[g].add(k); else st.f[g].delete(k); update(); return !!inp; } });
+      filters: { pair: st.pair, fleet: st.fleet, wreck: st.wreck }, listed: PASSES.filter((p) => st.onPage && st.onPage.has(p.i)).map((p) => ({ i: p.i, k: p.k, tag: p.tag, dm: p.dm, day: p.day })) }),
+    setFilter: (g, k, on) => { const inp = drawer.hidden ? null : drawer.querySelector(`fieldset[data-g="${g}"] input[data-k="${k}"]`); if (on === undefined) on = !st.f[g].has(k); if (on) st.f[g].add(k); else st.f[g].delete(k); update(); return !!inp; }, setPair: (k) => { st.pair = k; st.n = {}; update(); }, setView });
+
+  /* ================================================================ the picture by height, over the Earth */
+  // Across: latitude, the South Pole to the North Pole. Up: height above the ground, to scale from 0 to TOP km. The
+  // ground is the Earth seen from the side with north to the right (the same Natural Earth picture as the replay's), so
+  // every line of equal height bends with it. Its air is drawn 100 km deep on the same scale. The Earth's own size is not
+  // to that scale (it would be 12,742 km across).
+  function makeHeight() {
+    const api = { paint() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }, refresh() { baseKey = ""; api.paint(); } };
+    let raf = 0, base = null, baseKey = "", spots = [], geo = null;
+    const font = (px, w = 400) => `${w} ${px}px ${token("--st-font", "sans-serif")}`;
+    const MARKS = [[1200, "1,200 km", "OneWeb’s height"], [800, "800 km", "Where the wrecks are"], [480, "480 km", "Starlink’s height"]];
+    function layout() {
+      const W = hcv.clientWidth, H = hcv.clientHeight; if (!W || !H) return null;
+      const ph = W < 620, L = ph ? 12 : 26, R = ph ? 12 : 158, mid = L + (W - L - R) / 2, half = (W - L - R) / 2;
+      const deep = Math.round(H * (ph ? 0.2 : 0.21)), sag = Math.round(deep * 0.52);
+      let hi = 1800; for (const p of PASSES) if (p.h > hi) hi = Math.ceil(p.h / 100) * 100;
+      if (MODE.dots) for (const v of MODE.dots.h) if (v > hi) hi = Math.ceil(v / 100) * 100;
+      const ground = (x) => { const u = (x - mid) / half; return H - deep + sag * u * u; }, up = (H - deep - 14) / hi;
+      return { W, H, ph, L, R, mid, half, deep, hi, ground, X: (la) => mid + la / 90 * half, Y: (la, km) => ground(mid + la / 90 * half) - km * up, up };
+    }
+    function drawBase(q, d) {
+      base = base || document.createElement("canvas"); base.width = Math.round(q.W * d); base.height = Math.round(q.H * d);
+      const g = base.getContext("2d", { willReadFrequently: true }), bw = base.width, bh = base.height; g.fillStyle = token("--st-globe", "#020305"); g.fillRect(0, 0, bw, bh);
+      // the ground: each pixel's place on the Earth. Down the picture is east, from 12° W at the skyline
+      const y0 = Math.max(0, Math.floor((q.H - q.deep) * d) - 1), im = g.getImageData(0, y0, bw, bh - y0), px = im.data, R = 2.6 * q.deep, out = [0, 0, 0];
+      for (let i = 0; i < bw; i++) {
+        const x = (i + 0.5) / d, la0 = (x - q.mid) / q.half * 90, over = Math.abs(la0) > 90, la = over ? Math.sign(la0) * 180 - la0 : la0, gy = q.ground(x), sl = Math.sin(la * RAD), cl = Math.cos(la * RAD);
+        const side = 1 - 0.45 * Math.min(1, Math.abs(la0) / 100) ** 2;
+        for (let j = 0; j < bh - y0; j++) {
+          const dep = (j + y0 + 0.5) / d - gy; if (dep < 0) continue;
+          const lo = (-12 + Math.acos(Math.max(-1, 1 - dep / R)) / RAD + (over ? 180 : 0)) * RAD, k = (j * bw + i) * 4;
+          if (TEX) earthColour(TEX, cl * Math.cos(lo), cl * Math.sin(lo), sl, out, 0); else { out[0] = 10; out[1] = 26; out[2] = 46; }
+          const lit = (1.62 - 0.95 * Math.min(1, dep / (q.deep * 0.95))) * side, air = Math.exp(-dep / 7) * 0.55, a = Math.min(1, dep * d);
+          px[k] = px[k] * (1 - a) + Math.min(255, out[0] * lit * (1 - air) + 120 * air) * a; px[k + 1] = px[k + 1] * (1 - a) + Math.min(255, out[1] * lit * (1 - air) + 175 * air) * a; px[k + 2] = px[k + 2] * (1 - a) + Math.min(255, out[2] * lit * (1 - air) + 250 * air) * a;
+        }
+      }
+      g.putImageData(im, 0, y0); g.setTransform(d, 0, 0, d, 0, 0);
+      const along = (km) => { g.beginPath(); for (let x = 0; x <= q.W; x += 6) { const y = q.ground(x) - km * q.up; if (x) g.lineTo(x, y); else g.moveTo(x, y); } };
+      // the air: 100 km deep, brightest at the ground
+      for (let km = 0; km < 100; km += 2) { along(km); g.lineWidth = 2 * q.up + 0.8; g.strokeStyle = `rgba(96,160,255,${(0.42 * (1 - km / 100) ** 2.2).toFixed(3)})`; g.stroke(); }
+      for (const [km, t, note] of MARKS) {
+        g.setLineDash([2, 5]); g.lineWidth = 1; g.strokeStyle = "rgba(170,185,208,.36)"; g.beginPath();
+        const end = q.ph ? q.W - 6 : q.W - q.R + 14; for (let x = 6; x <= end; x += 6) { const y = q.ground(x) - km * q.up; if (x > 6) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+        if (q.ph) continue;
+        const x = q.W - q.R + 22, y = q.ground(q.W - q.R + 14) - km * q.up; g.textAlign = "left"; g.textBaseline = "alphabetic";
+        g.font = font(15, 600); g.fillStyle = token("--st-fg", "#fff"); g.fillText(t, x, y + 1); g.font = font(13); g.fillStyle = token("--st-muted", "#aaa"); g.fillText(note, x, y + 18);
+      }
+      g.textBaseline = "middle"; g.font = font(13, 600);
+      for (const [la, t, al] of q.ph ? [[-90, "South Pole", "left"], [0, "Equator", "center"], [90, "North Pole", "right"]] : [[-90, "South Pole", "left"], [-33.9, "Cape Town", "center"], [0, "Equator", "center"], [51.5, "London", "center"], [90, "North Pole", "center"]]) {
+        const x = la === -90 ? Math.max(6, q.X(la) - 14) : q.X(la), y = Math.min(q.H - 10, q.ground(q.X(la)) + 24), w = g.measureText(t).width;
+        g.fillStyle = "rgba(5,8,14,.62)"; g.beginPath(); g.roundRect(al === "left" ? x - 5 : al === "right" ? x - w - 5 : x - w / 2 - 5, y - 10, w + 10, 20, 4); g.fill();
+        g.fillStyle = token("--st-fg", "#fff"); g.textAlign = al; g.fillText(t, x, y + 0.5);
+      }
+    }
+    function draw() {
+      if (hcv.hidden || !hcv.isConnected) return; const q = geo = layout(); if (!q) return;
+      const d = Math.min(2, devicePixelRatio || 1), k = [q.W, q.H, d, q.hi, !!TEX].join("|");
+      if (hcv.width !== Math.round(q.W * d) || hcv.height !== Math.round(q.H * d)) { hcv.width = Math.round(q.W * d); hcv.height = Math.round(q.H * d); }
+      if (k !== baseKey) { drawBase(q, d); baseKey = k; }
+      const g = hcv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, 0, 0); g.setTransform(d, 0, 0, d, 0, 0);
+      const dots = MODE.pageGlobe ? MODE.dots : null, C4 = [COL.pay, COL.rck, COL.deb, COL.unk]; spots = [];
+      if (dots) { const r = dots.n > 8000 ? 1.2 : 1.7; g.globalAlpha = st.sel ? 0.12 : dots.n > 8000 ? 0.42 : 0.6;
+        for (let c = 0; c < 4; c++) { g.fillStyle = C4[c]; for (let j = 0; j < dots.n; j++) if ((dots.ck[j] & 3) === c) g.fillRect(q.X(dots.lat[j]) - r / 2, q.Y(dots.lat[j], dots.h[j]) - r / 2, r, r); } }
+      const list = MODE.pageGlobe ? PASSES.filter((p) => st.onPage && st.onPage.has(p.i)) : PASSES, arm = q.ph ? 4.2 : 5.4;
+      const cross = (p, a, s, w) => { const x = q.X(p.lat), y = q.Y(p.lat, p.h); g.globalAlpha = a; g.lineWidth = w; [[p.az[0], p.ca], [p.az[1], p.cb]].forEach(([az, c]) => { const dx = Math.sin(az * RAD) * s, dy = Math.cos(az * RAD) * s; g.strokeStyle = COL[c]; g.beginPath(); g.moveTo(x - dy, y - dx); g.lineTo(x + dy, y + dx); g.stroke(); }); return [x, y]; };
+      g.lineCap = "round"; const on = [];
+      for (const p of list) if (MODE.server || match(p)) on.push(p); else cross(p, 0.09, arm, 1);
+      for (const p of on) if (p !== st.sel) { const [x, y] = cross(p, st.sel ? 0.16 : p.past ? 0.5 : 0.95, arm, dots ? 1.8 : 1.5); spots.push({ p, x, y }); }
+      if (st.sel) { const [x, y] = cross(st.sel, 1, 11, 2.6); spots.push({ p: st.sel, x, y });
+        const t = `${n0(st.sel.h)} km up`; g.globalAlpha = 1; g.font = font(13, 600); const w = g.measureText(t).width, lx = Math.min(q.W - w - 10, x + 16); g.fillStyle = "rgba(5,8,14,.8)"; g.fillRect(lx - 5, y - 11, w + 10, 22); g.fillStyle = COL.gap; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(t, lx, y + 0.5); }
+      g.globalAlpha = 1;
+      if (q.ph) { g.textAlign = "right"; g.textBaseline = "middle"; g.font = font(12, 600); for (const [km, t, note] of MARKS) { const s2 = `${t}, ${km === 800 ? "wrecks" : note.replace("’s height", "")}`, w = g.measureText(s2).width, y = q.ground(q.W - 8) - km * q.up - 12; g.fillStyle = "rgba(5,8,14,.78)"; g.fillRect(q.W - w - 16, y - 9, w + 10, 18); g.fillStyle = COL.gap; g.fillText(s2, q.W - 11, y + 0.5); } }
+      S0.height = { top: q.hi, crossings: on.length, dots: dots ? dots.n : 0, earth: !!TEX };
+    }
+    const near = (e) => { const r = hcv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = e.pointerType === "touch" ? 20 : 12; for (const q of spots) { const m = Math.hypot(q.x - x, q.y - y); if (m < bd) { bd = m; best = q; } } return best; };
+    hcv.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const n = near(e); hcv.style.cursor = n ? "pointer" : ""; tip.hidden = !n; if (!n) return;
+      tip.replaceChildren(h("b", { text: `${n.p.A} and ${n.p.B}` }), `${distTxt(n.p)}${n.p.E === null ? ", error not measured" : ` ±${kmTxt(n.p.E)}`}, ${n0(n.p.h)} km up`);
+      tip.style.left = `${Math.max(6, Math.min(stage.clientWidth - tip.offsetWidth - 6, n.x + 14))}px`; tip.style.top = `${n.y > tip.offsetHeight + 18 ? n.y - tip.offsetHeight - 12 : n.y + 16}px`; });
+    hcv.addEventListener("pointerleave", () => { tip.hidden = true; });
+    hcv.addEventListener("click", (e) => { const n = near(e); if (n) select(n.p); else if (st.sel) select(null); });
+    new ResizeObserver(() => api.paint()).observe(hcv);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => api.refresh());
+    S0.spotOf = (i) => { const q = spots.find((x) => x.p.i === i), r = hcv.getBoundingClientRect(); return q ? { x: r.x + q.x, y: r.y + q.y } : null; };
+    return api;
+  }
 
   /* ================================================================ the Cesium globe with the crossing lines */
   function makeGlobe() {
@@ -827,18 +1039,22 @@ export async function mount(root) {
       setShown(set) { api.shown = set; api.apply && api.apply(); },
       setDots(d) { if (d === api.dots) return; api.dots = d || null; if (api.paintDots) api.paintDots(); },
       reset() { api.sel = null; api.shown = new Set(); api.dots = null; if (api.clear) api.clear(); if (api.paintDots) api.paintDots(); } };
+    let begun = false;
+    api.show = () => { if (!begun) { begun = true; begin(); } else if (api.apply) api.apply(); };
+    function begin() {
     const level = webglLevel();
-    if (!level) { gwait.textContent = "This browser can't draw the globe (it needs WebGL). The table below has the same passes."; S0.globeError = "no WebGL"; console.error("SatTrack close passes: no WebGL in this browser"); return api; }
+    if (!level) { gwait.textContent = "This browser can't draw the globe (it needs WebGL). The list below has the same passes."; S0.globeError = "no WebGL"; console.error("SatTrack close passes: no WebGL in this browser"); return; }
     const start = () => startCesium(api, level).catch((e) => {
       S0.globeError = String(e && e.message || e);
       console.error("SatTrack close passes: the globe could not start", e);
       gl.replaceChildren();
-      gwait.replaceChildren(h("p", { text: "The globe could not load. The table below has the same passes." }),
+      gwait.replaceChildren(h("p", { text: "The globe could not load. The list below has the same passes." }),
         h("p", { class: "x-cp-gwhy", text: `What went wrong: ${S0.globeError}` }),
         h("button", { type: "button", class: "x-cp-btn", onclick: () => { gwait.replaceChildren(h("p", { text: "Loading the globe…" })); S0.globeError = null; start(); } }, "Try again"));
-      gwait.hidden = false;
+      gwait.hidden = st.view !== "g";
     });
     start();
+    }
     return api;
   }
   function tickImage(col) {
@@ -889,7 +1105,7 @@ export async function mount(root) {
     ctl2.enableTilt = false; ctl2.enableLook = false; ctl2.enableTranslate = false;
     ctl2.minimumZoomDistance = 3e5; ctl2.maximumZoomDistance = 6e7;
 
-    // every matching pass of a long range as a small, half-clear dot below the crossings (10 km up, the crossings 20 km),
+    // every matching pass of a long range as a small, half-clear dot at its real height, as the crossings are,
     // so a busy region reads denser; coloured by the second object of the pair (the satellite is first, so this is the
     // debris or rocket body when there is one); not pickable (the listed passes are the crossings)
     const dotsC = scene.primitives.add(new C.PointPrimitiveCollection());
@@ -903,7 +1119,7 @@ export async function mount(root) {
       const d = api.dots, sc = new C.Cartesian3();
       if (d) for (let j = 0; j < d.n; j++) {
         const k = d.ck[j];
-        const pt = dotsC.add({ position: C.Cartesian3.fromDegrees(d.lon[j], d.lat[j], 10000, undefined, sc), pixelSize: 2, color: DOTC[k & 3] });
+        const pt = dotsC.add({ position: C.Cartesian3.fromDegrees(d.lon[j], d.lat[j], d.h[j] * 1000, undefined, sc), pixelSize: 2, color: DOTC[k & 3] });
         pt._ck = k;
       }
       api.dotsShown = d ? d.n : 0; S0.dotsLayer = dotsC; dimDots(); scene.requestRender();
@@ -919,7 +1135,7 @@ export async function mount(root) {
     const M = new Map();
     const ensure = (p) => {
       if (M.has(p.i)) return;
-      const pos = C.Cartesian3.fromDegrees(p.lon, p.lat, 20000);
+      const pos = C.Cartesian3.fromDegrees(p.lon, p.lat, p.h * 1000);
       const up = C.Cartesian3.normalize(pos, new C.Cartesian3());
       const north = C.Cartesian3.normalize(C.Cartesian3.cross(C.Cartesian3.cross(up, C.Cartesian3.UNIT_Z, new C.Cartesian3()), up, new C.Cartesian3()), new C.Cartesian3());
       const mk = (az, k) => bbs.add({ position: pos, image: IMG[k], id: p.i, alignedAxis: north, rotation: -az * RAD, scale: 0.5, show: false });
@@ -943,8 +1159,9 @@ export async function mount(root) {
     const farNow = () => { const w = scene.canvas.clientWidth || 1, hh = scene.canvas.clientHeight || 1, half = Math.atan(Math.tan(Math.PI / 6) * Math.min(w, hh) / Math.max(w, hh)); return 6378137 / Math.sin(Math.atan(0.8 * Math.tan(half))); };
     const viewOver = (lon, lat, distance) => ({ destination: C.Cartesian3.multiplyByScalar(C.Cartesian3.normalize(C.Cartesian3.fromDegrees(lon, lat), new C.Cartesian3()), distance, new C.Cartesian3()), orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 } });
     const lookAt = (lon, lat, s, distance) => { camera.cancelFlight(); const v = viewOver(lon, lat, distance || farNow()); if (!s || reduced()) { camera.setView(v); scene.requestRender(); } else camera.flyTo({ ...v, duration: s }); };
-    lookAt(0, 15, 0);
-    // a light zoom: the pair centred (the stage moves the globe aside for the card), still showing where on Earth it is
+    // opens on the sunlit side, a little before local noon, so the day and the night edge both show
+    { const s0 = sunAndTurn(Date.now()), sl = (Math.atan2(s0.sun[1], s0.sun[0]) - s0.turn) / RAD; lookAt(((sl - 30 + 540) % 360 + 360) % 360 - 180, 15, 0); }
+    // a light zoom: the pair centred, still showing where on Earth it is
     api.fly = (p) => lookAt(p.lon, p.lat, 0.7, Math.min(C.Cartesian3.magnitude(camera.positionWC), farNow() * 0.75));
     const handler = new C.ScreenSpaceEventHandler(scene.canvas);
     // the dots are left out of picking (hidden for the pick only), so a crowd of them never hides a crossing
@@ -953,7 +1170,7 @@ export async function mount(root) {
     handler.setInputAction((c) => { const p = pickAt(c.position); if (p) select(p); }, C.ScreenSpaceEventType.LEFT_CLICK);
     let hoverT = 0;
     handler.setInputAction((mv) => { if (hoverT) return; hoverT = setTimeout(() => { hoverT = 0; if (!widget.isDestroyed()) scene.canvas.style.cursor = pickAt(mv.endPosition) ? "pointer" : ""; }, 80); }, C.ScreenSpaceEventType.MOUSE_MOVE);
-    gwait.hidden = true;
+    S0.globeReady = true; gwait.hidden = true; if (api.sel) api.fly(api.sel);
     const gone = setInterval(() => { if (root.isConnected) return; clearInterval(gone); if (!handler.isDestroyed()) handler.destroy(); if (!widget.isDestroyed()) widget.destroy(); S0.ready = false; }, 1000);
     Object.assign(S0, { globeReady: true, scene,
       screenOf: (i) => { const m = M.get(i); if (!m) return null; const w = C.SceneTransforms.worldToWindowCoordinates(scene, m.pos), b = scene.canvas.getBoundingClientRect(); return w ? { x: b.x + w.x, y: b.y + w.y } : null; } });

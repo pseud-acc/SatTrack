@@ -1,13 +1,12 @@
-"""Events > Close passes in the browser (design round 22: the owner's layout; D1; colours C1).
+"""Events > Close passes in the browser (the owner's pick of 28 Dec 2026, close-passes round 3 version A).
 
-No dead controls: every filter in the drawer changes the band's count as worked out here with pandas from the sample's
-close_passes dataset, and shows as a chip that can be removed; Clear all restores the defaults. A row and a crossing
-on the globe both open the card; the card's controls all change something (More about both, play and pause, slow
-motion and full speed, reset, close). The replay shows the Earth picture and opens the same way each time; its distance
-label sits just above the upper path, clear of both paths and the dashed gap, from any view. Both the globe and the
-replay have the tracker's sky, Sun and city lights, and every object is drawn in its type's colour. The page
-fits a phone (the drawer and the card are sheets). Past and upcoming are worked out against the browser's own clock,
-as the page does. Expected figures come from the dataset and the error table written out here, never from the page.
+No dead controls: the two views, the pairs and their kinds, every filter behind "More filters", the notes' buttons, the
+order, the download and the replay's controls each change something, checked here against the sample's close_passes
+dataset read with pandas. Every filter works on the count, the pairs and the list alike. A row and a pass in either
+picture open the replay under what was pressed. The replay shows the Earth picture and opens the same way each time; its
+distance label sits just above the upper path, clear of both paths and the dashed gap, from any view. The globe and the
+replay have the tracker's sky, Sun and city lights, and every object is drawn in its type's colour. Expected figures come
+from the dataset, never from the page.
 """
 import gzip
 import json
@@ -38,8 +37,13 @@ def passes():
 
 def open_page(page, base_url):
     page.goto(base_url + "/events/close-passes", wait_until="domcontentloaded")
-    expect(page.locator(".x-ptitle")).to_have_text("Close passes", timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_have_text(re.compile(r"^[\d,]+ close passes in one hour$"), timeout=TIMEOUT)
     page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
+
+
+def show_globe(page):
+    page.locator('.x-cp-view [data-view="g"]').click()
+    page.wait_for_function("() => window.sattrackClosePasses.globeReady || window.sattrackClosePasses.globeError", timeout=GLOBE_TIMEOUT)
 
 
 def count(page):
@@ -61,81 +65,168 @@ def test_the_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base
     response = page.goto(base_url + "/explore/close-passes?from=share#cp", wait_until="domcontentloaded")
     assert response.request.redirected_from.response().status == 301
     assert page.url == base_url + "/events/close-passes?from=share#cp"
-    expect(page.locator(".x-ptitle")).to_have_text("Close passes", timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_have_text(re.compile(r"^[\d,]+ close passes in one hour$"), timeout=TIMEOUT)
     page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
     assert page.errors == []
 
 
-def test_the_drawer_filters_drive_the_band_and_the_table(page, base_url, passes):
-    df, thr, default_km = passes
+def test_more_filters_drive_the_count_the_pairs_and_the_list(page, base_url, passes):
+    """Every filter changes the count as pandas says, shows as a chip that can be removed, and Clear all restores the
+    page. The page opens on every pass (owner's pick, 28 Dec 2026: the headline's count is what the picture shows)."""
+    df, thr, _ = passes
     open_page(page, base_url)
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     df = df.assign(past=df.t < now)
-    allwhen = df[~df.past] if (~df.past).any() else df         # upcoming by default, when there are any
-    base = allwhen[allwhen.E <= default_km]                    # and an uncertainty up to ±5 km
-    assert count(page) == len(base)
-    assert page.evaluate("window.sattrackClosePasses.uncDefault") == "u5"
-    expect(page.locator('.x-cp-chip[data-g="unc"]')).to_contain_text("Up to ±5 km")   # the default range filter always shows
-    rail = page.locator(".x-cp-railbtn")
-    rail.click()
+    assert count(page) == len(df)
+    expect(page.locator(".x-cp-chip")).to_have_count(0)
+    more = page.locator(".x-cp-morebtn")
+    more.click()
     expect(page.locator("#cp-drawer")).to_be_visible()
-    expect(rail).to_have_attribute("aria-expanded", "true")
-    # each group's rows narrow the count as pandas says, and show as a chip in the band
-    checks = [("grp", "sat-sat", base.g != "sat-sat"), ("grp", "deb-deb", base.g != "deb-deb"),
-              ("dist", "d1", base.miss >= thr / 5), ("dist", "d3", base.miss < thr / 2)]
-    for g, k, keep in checks:
+    expect(more).to_have_attribute("aria-expanded", "true")
+    panel, stage = page.locator("#cp-drawer").bounding_box(), page.locator(".x-cp-stage").bounding_box()
+    assert panel["y"] + panel["height"] <= stage["y"] + 1                          # above the picture, never over it
+    pairs = lambda: {g: int(page.locator(f'.x-cp-pair[data-g="{g}"] .x-cp-pn').inner_text().replace(",", "")) for g in ("sat-sat", "sat-deb", "deb-deb")}
+    agree = lambda d: (count(page), pairs()) == (len(d), {g: int((d.g == g).sum()) for g in ("sat-sat", "sat-deb", "deb-deb")})
+    for g, k, keep in [("dist", "d1", df.miss >= thr / 5), ("dist", "d3", df.miss < thr / 2)]:
         drawer_box(page, g, k).uncheck()
-        assert count(page) == int(keep.sum()), (g, k)
+        assert agree(df[keep]), (g, k)
         expect(page.locator(f'.x-cp-chip[data-g="{g}"]')).to_have_count(1)
         drawer_box(page, g, k).check()
-        assert count(page) == len(base)
-    # the uncertainty choice is one at a time: narrower, wider, any (not measured too), back to the 5 km default
-    for k, keep in (("u1", allwhen.E <= 1), ("u25", allwhen.E <= 25), ("uany", allwhen.E.notna() | allwhen.E.isna())):
+        assert agree(df)
+    for k, keep in (("u1", df.E <= 1), ("u5", df.E <= 5), ("u25", df.E <= 25)):     # one at a time
         drawer_box(page, "unc", k).check()
-        assert count(page) == int(keep.sum()), k
+        assert agree(df[keep]), k
         expect(page.locator("#cp-drawer input[name=cp-unc]:checked")).to_have_count(1)
-    drawer_box(page, "unc", "u5").check()
-    assert count(page) == len(base)
-    if df.past.any() and (~df.past).any():
-        drawer_box(page, "when", "past").check()
-        assert count(page) == len(df)
-        drawer_box(page, "when", "past").uncheck()
-    # a chip's ✕ takes its filter off; Clear all goes back to the defaults; the default range chip's ✕ shows every range
-    drawer_box(page, "dist", "d1").uncheck()
-    drawer_box(page, "grp", "sat-deb").uncheck()
-    expect(page.locator(".x-cp-badge")).to_have_text("2")
-    page.locator('.x-cp-chip[data-g="dist"] .x-cp-chipx').click()
-    assert count(page) == int((base.g != "sat-deb").sum())
-    page.get_by_role("button", name="Clear all").click()
-    assert count(page) == len(base)
-    expect(page.locator(".x-cp-badge")).to_be_hidden()
+    expect(page.locator(".x-cp-badge")).to_have_text("1")
     page.locator('.x-cp-chip[data-g="unc"] .x-cp-chipx').click()
-    assert count(page) == len(allwhen)
+    assert agree(df)
+    if df.past.any() and (~df.past).any():
+        drawer_box(page, "when", "past").uncheck()
+        assert agree(df[~df.past])
+        drawer_box(page, "when", "past").check()
+    fleet = page.locator('#cp-drawer select[data-k="fleet"]')
+    options = fleet.locator("option").all_inner_texts()
+    if len(options) > 1:
+        name, n = re.fullmatch(r"(.*) \(([\d,]+)\)", options[1]).groups()
+        fleet.select_option(name)
+        assert count(page) == int(n.replace(",", ""))
+        expect(page.locator('.x-cp-chip[data-g="fleet"]')).to_contain_text(name)
+    drawer_box(page, "dist", "d1").uncheck()
     page.get_by_role("button", name="Clear all").click()
-    assert count(page) == len(base)
+    assert agree(df)
+    expect(page.locator(".x-cp-badge")).to_be_hidden()
+    drawer_box(page, "dist", "d1").focus()
     page.keyboard.press("Escape")
     expect(page.locator("#cp-drawer")).to_be_hidden()
     assert page.errors == []
 
 
+def test_a_pair_picks_itself_out_in_the_picture_and_the_list(page, base_url, passes):
+    df, _, _ = passes
+    open_page(page, base_url)
+    page.wait_for_function("() => window.sattrackClosePasses.height && window.sattrackClosePasses.height.earth", timeout=TIMEOUT)
+    assert page.evaluate("window.sattrackClosePasses.height.crossings") == len(df)  # every pass is in the picture
+    page.locator('.x-cp-plist [data-p="deb-deb"]').click()
+    n = int((df.g == "deb-deb").sum())
+    assert count(page) == n
+    page.wait_for_function(f"() => window.sattrackClosePasses.height.crossings === {n}", timeout=TIMEOUT)
+    expect(page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row')).to_have_count(0)
+    subs = page.locator('.x-cp-pair[data-g="deb-deb"] .x-cp-psubs button')
+    assert sum(int(t.replace(",", "")) for t in subs.locator("b").all_inner_texts()) == n
+    sub = subs.filter(has_not=page.locator("b", has_text=re.compile("^0$"))).first
+    want = int(sub.locator("b").inner_text().replace(",", ""))
+    sub.click()
+    assert count(page) == want
+    page.locator('.x-cp-tsec[data-g="sat-sat"] [data-show]').click()                # another section's own button
+    assert count(page) == int((df.g == "sat-sat").sum())
+    page.locator('.x-cp-plist [data-p="sat-sat"]').click()                          # pressed again: every pass
+    assert count(page) == len(df)
+    assert page.errors == []
+
+
+def test_a_pass_in_the_height_picture_opens_its_replay_under_it(page, base_url):
+    open_page(page, base_url)
+    page.wait_for_function("() => window.sattrackClosePasses.height && window.sattrackClosePasses.height.earth", timeout=TIMEOUT)
+    page.locator(".x-cp-stage").scroll_into_view_if_needed()
+    i = page.evaluate("+document.querySelector('.x-cp-row').dataset.i")
+    xy = page.evaluate("(i) => window.sattrackClosePasses.spotOf(i)", i)
+    page.mouse.move(xy["x"], xy["y"])
+    expect(page.locator(".x-cp-tip")).to_be_visible()
+    page.mouse.click(xy["x"], xy["y"])
+    assert page.evaluate("window.sattrackClosePasses.selected") is not None
+    expect(page.locator(".x-cp-picslot > .x-cp-card")).to_be_visible()
+    expect(page.locator(".x-cp-picked")).to_be_visible()
+    page.locator(".x-cp-toreplay").click()
+    page.locator(".x-cp-others").click()
+    expect(page.locator(".x-cp-card")).to_be_hidden()
+    assert page.errors == []
+
+
+def test_the_notes_and_the_list_buttons_all_do_something(browser, base_url, passes):
+    df, _, _ = passes
+    ctx = browser.new_context(viewport={"width": 1366, "height": 900}, permissions=["clipboard-read", "clipboard-write"], accept_downloads=True)
+    pg = ctx.new_page()
+    try:
+        open_page(pg, base_url)
+        expect(pg.locator("#cp-deep")).to_be_hidden()
+        pg.locator("#cp-deeper").click()
+        expect(pg.locator("#cp-deep")).to_be_visible()
+        pg.locator("#cp-deeper").click()
+        expect(pg.locator("#cp-deep")).to_be_hidden()
+        order = pg.locator(".x-cp-order")
+        order.select_option("t|1")
+        pg.locator("#cp-closest").click()
+        expect(order).to_have_value("sure|1")
+        if pg.locator("#cp-wreck").count():
+            pg.locator("#cp-wreck").click()
+            expect(pg.locator('.x-cp-chip[data-g="wreck"]')).to_have_count(1)
+            pg.get_by_role("button", name="Clear all").click()
+        with pg.expect_download() as d:
+            pg.locator(".x-cp-csv").click()
+        got = pd.read_csv(d.value.path())
+        assert len(got) == len(df) and sorted(got.closest_km.round(6)) == sorted(df.miss.round(6))
+        pg.locator("#cp-copy").click()
+        expect(pg.locator("#cp-copy")).to_have_text("Copied")
+        said = pg.evaluate("navigator.clipboard.readText()")
+        assert said.startswith(f"{len(df):,} pairs of objects") and "not collision predictions" in said
+        pg.locator("#cp-method").click()
+        assert pg.evaluate("document.querySelector('#cp-about').open")
+    finally:
+        ctx.close()
+
+
+def test_the_globe_loads_only_when_asked_for_and_is_the_larger_picture(page, base_url):
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "/index.js" in r.url and "cesium" in r.url else None)
+    open_page(page, base_url)
+    small = page.locator(".x-cp-stage").bounding_box()
+    assert asked == []
+    show_globe(page)
+    big = page.locator(".x-cp-stage").bounding_box()
+    assert asked and big["width"] * big["height"] > 1.5 * small["width"] * small["height"]
+    assert "view=globe" in page.url
+    page.locator('.x-cp-view [data-view="h"]').click()
+    expect(page.locator(".x-cp-hp")).to_be_visible()
+    expect(page.locator(".x-cp-gl")).to_be_hidden()
+    assert "view=" not in page.url and page.errors == []
+
+
 def test_the_table_has_three_sections_with_full_date_times_and_uncertainty(page, base_url, passes):
     """Owner, 17 Dec 2026: Closest distance and a separate ± Uncertainty column (no "between" wording anywhere), and
     "Time of closest approach (UTC)", in the re-entries table's header style."""
-    df, _, default_km = passes
+    df, _, _ = passes
     open_page(page, base_url)
-    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
-    base = df[df.t >= now] if (df.t >= now).any() else df
-    base = base[base.E <= default_km]
+    base = df
     for g in ("sat-sat", "sat-deb", "deb-deb"):
         expect(page.locator(f'.x-cp-tsec[data-g="{g}"] .x-cp-tct')).to_have_text(str(int((base.g == g).sum())))
-    first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row').first   # closest first
-    best = base[base.g == "sat-sat"].sort_values("miss").iloc[0]
+    first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row').first   # closest even with its ± first
+    best = base[base.g == "sat-sat"].assign(sure=lambda d: d.miss + d.E).sort_values("sure").iloc[0]
     assert re.fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}:\d{2} UTC(past)?", first.locator(".x-cp-c-when").inner_text().replace("\n", ""))
     unc = first.locator(".x-cp-c-unc").inner_text()
     km = lambda t: float(re.sub(r"[^\d.]", "", t)) / (1000 if t.strip().endswith(" m") else 1)
     assert unc.startswith("±") and abs(km(unc) - best.E) <= max(0.006, 0.06 * best.E)
     heads = page.locator('.x-cp-tsec[data-g="sat-sat"] thead th').all_inner_texts()
-    assert [re.sub(r"[\u2191\u2193\u2195]", "", t).strip() for t in heads] == ["Objects", "Closest distance", "Uncertainty", "Time of closest approach (UTC)", "Status"]   # Status: every forward pass is Predicted
+    assert [re.sub(r"[\u2191\u2193\u2195]", "", t).strip() for t in heads] == ["Objects", "Closest distance", "Uncertainty", "Time of closest approach (UTC)", "Status", "Replay"]   # Status: every forward pass is Predicted
     assert page.locator(".x-cp-table table.x-rx-table").count() == 3          # the re-entries table's classes
     assert "between" not in page.locator(".x-cp-table").inner_text().lower()
     assert "between" not in page.locator(".x-cp-about").text_content().lower()
@@ -170,7 +261,9 @@ def test_a_row_opens_the_card_and_its_controls_work(page, base_url):
     assert st()["slow"] is True
     card.get_by_role("button", name="Reset the replay").click()
     assert st()["t"] == 0
-    card.get_by_role("button", name="Close the card").click()
+    expect(page.locator(".x-cp-row + .x-cp-det .x-cp-card")).to_be_visible()   # under the row pressed
+    card.get_by_role("button", name="See where it happens").click()
+    card.get_by_role("button", name="Close", exact=True).click()
     expect(card).to_be_hidden()
     assert page.evaluate("window.sattrackClosePasses.selected") is None
     assert page.errors == []
@@ -178,7 +271,7 @@ def test_a_row_opens_the_card_and_its_controls_work(page, base_url):
 
 def test_the_globe_draws_and_a_crossing_opens_its_card(page, base_url):
     open_page(page, base_url)
-    page.wait_for_function("() => window.sattrackClosePasses.globeReady || window.sattrackClosePasses.globeError", timeout=GLOBE_TIMEOUT)
+    show_globe(page)
     assert page.evaluate("window.sattrackClosePasses.globeError || null") is None
     # a crossing on the near side of the globe, clicked where the globe draws it
     xy = page.evaluate("""() => { const S = window.sattrackClosePasses, r = document.querySelector('.x-cp-gl').getBoundingClientRect();
@@ -192,7 +285,6 @@ def test_the_globe_draws_and_a_crossing_opens_its_card(page, base_url):
     page.wait_for_function("() => window.sattrackClosePasses.selected !== null", timeout=TIMEOUT)
     assert page.evaluate("window.sattrackClosePasses.selected") == xy["i"]
     expect(page.locator(".x-cp-card")).to_be_visible()
-    expect(page.locator(".x-cp-stage")).to_have_class(re.compile(r"\bx-cp-open\b"))
     assert page.errors == []
 
 
@@ -204,15 +296,19 @@ def test_the_page_fits_a_phone(browser, base_url):
         pg.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
         assert pg.evaluate("document.documentElement.scrollWidth") <= 361
         box = lambda s: pg.locator(s).bounding_box()
-        rail = box(".x-cp-railbtn")
-        assert rail["width"] >= 44 and rail["height"] >= 44
-        pg.locator(".x-cp-railbtn").tap()
-        stage, drawer = box(".x-cp-stage"), box("#cp-drawer")
-        assert abs(drawer["y"] + drawer["height"] - (stage["y"] + stage["height"])) < 2 and drawer["width"] >= stage["width"] - 2   # a sheet
-        pg.locator(".x-cp-row").first.tap()                       # the filter sheet gives way to the card
-        expect(pg.locator("#cp-drawer")).to_be_hidden()
+        for b in pg.locator(".x-cp-view button, .x-cp-range .x-cp-pre").all():
+            bb = b.bounding_box()
+            assert bb["width"] >= 44 and bb["height"] >= 44 and bb["x"] + bb["width"] <= 361
+        assert pg.locator("#cp-fr details[open]").count() == 1      # the first note open, the others one tap away
+        pg.locator("#cp-fr summary").nth(1).tap()
+        assert pg.locator("#cp-fr details[open]").count() == 2
+        pg.locator(".x-cp-morebtn").tap()
+        stage, panel = box(".x-cp-stage"), box("#cp-drawer")
+        assert panel["y"] + panel["height"] <= stage["y"] + 1       # the filters never cover the picture
+        assert pg.evaluate("document.documentElement.scrollWidth") <= 361
+        pg.locator(".x-cp-row").first.tap()
         card = box(".x-cp-card")
-        assert abs(card["height"] / stage["height"] - 0.6) < 0.03 and card["x"] >= 0 and card["x"] + card["width"] <= 361
+        assert card["x"] >= 0 and card["x"] + card["width"] <= 361
         for b in [b for b in pg.locator(".x-cp-card button").all() if b.is_visible()]:
             bb = b.bounding_box()
             assert bb["height"] >= 26 and bb["x"] >= 0 and bb["x"] + bb["width"] <= 361
@@ -250,6 +346,7 @@ def test_a_globe_that_cannot_start_says_why_and_offers_a_retry(page, base_url):
     messages = []
     page.on("console", lambda m: messages.append(m.text) if m.type == "error" else None)
     open_page(page, base_url)
+    page.locator('.x-cp-view [data-view="g"]').click()
     box = page.locator(".x-cp-gwait")
     expect(box).to_contain_text("The globe could not load", timeout=GLOBE_TIMEOUT)
     expect(box).to_contain_text("What went wrong:")
@@ -293,7 +390,8 @@ def test_every_object_is_drawn_in_its_types_colour(page, base_url):
     seen = set()
     rows = page.locator(".x-cp-row")
     for i in range(min(rows.count(), 12)):
-        rows.nth(i).click()
+        if rows.nth(i).get_attribute("aria-current") != "true":
+            rows.nth(i).click()
         for o in page.locator(".x-cp-card .x-cp-oname").all():
             sid = int(o.locator("a").get_attribute("href").rsplit("/", 1)[1])
             want = tok[TYPE_TOKEN.get(kind[sid], "--st-cat-other")]
@@ -452,7 +550,7 @@ def test_the_globe_and_the_replay_have_the_trackers_sky_sun_moon_rim_and_city_li
     requested = []
     page.on("request", lambda r: requested.append(r.url))
     open_page(page, base_url)
-    page.wait_for_function("() => window.sattrackClosePasses.globeReady || window.sattrackClosePasses.globeError", timeout=GLOBE_TIMEOUT)
+    show_globe(page)
     page.wait_for_function("() => window.sattrackClosePasses.lightsReady || window.sattrackClosePasses.lightsError", timeout=GLOBE_TIMEOUT)
     g = page.evaluate("""() => { const S = window.sattrackClosePasses, sc = S.scene;
         return { sky: S.skyShown, sun: S.sunShown, skyBox: !!(sc.skyBox && sc.skyBox.show), sunOn: !!(sc.sun && sc.sun.show), lights: S.lightsReady || false,
@@ -522,11 +620,9 @@ def test_the_card_gives_each_objects_orbit_and_speed_and_the_replay_how_fast_the
 
 def test_the_table_sorts_by_distance_uncertainty_and_time_within_each_section(page, base_url, passes):
     """Each sortable header orders every section by number or time (not text); pressing again reverses it."""
-    df, _, default_km = passes
+    df, _, _ = passes
     open_page(page, base_url)
-    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
-    base = df[df.t >= now] if (df.t >= now).any() else df
-    base = base[base.E <= default_km]
+    base = df
     g = base.g.value_counts().idxmax()                       # the section with the most rows
     sec = base[base.g == g]
     n = min(len(sec), 8)
@@ -534,7 +630,10 @@ def test_the_table_sorts_by_distance_uncertainty_and_time_within_each_section(pa
     cells = lambda col: page.locator(f'.x-cp-tsec[data-g="{g}"] tbody .{col}').all_inner_texts()
     when = lambda t: datetime.strptime(t.replace("past", "").strip(), "%d %b %Y, %H:%M:%S UTC")
     th = lambda k: page.locator(f'.x-cp-tsec[data-g="{g}"] th:has(.x-cp-sort[data-k="{k}"])')
-    expect(th("miss")).to_have_attribute("aria-sort", "ascending")              # closest first by default
+    expect(page.locator(".x-cp-order")).to_have_value("sure|1")                  # closest even with the ± first
+    expect(th("miss")).to_have_attribute("aria-sort", "none")
+    th("miss").locator("button").click()
+    expect(page.locator(".x-cp-order")).to_have_value("miss|1")                  # the menu follows the headers
     shown = [km(t) for t in cells("x-cp-c-miss")]
     assert shown == sorted(shown) and len(shown) == n
     assert shown[0] == pytest.approx(sec.miss.min(), abs=0.006)
@@ -561,8 +660,8 @@ def test_the_table_sorts_by_distance_uncertainty_and_time_within_each_section(pa
 
 def test_a_run_without_measured_uncertainty_still_opens_with_every_pass(page, base_url):
     """Fix, 18 Dec 2026: the live data came from a run before the uncertainty was measured (D-099), so no pass had a
-    range; the filter opened at ±5 km and the globe and table were empty. With no pass within ±5 km the page opens on
-    "Any" and shows every upcoming pass."""
+    range; the filter opened at ±5 km and the globe and table were empty. The page now opens on
+    every pass, measured or not."""
     d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
     for r in d["records"]:
         for f in ("distance_min_p68_km", "distance_max_p68_km", "distance_min_p95_km", "distance_max_p95_km"):
@@ -570,8 +669,6 @@ def test_a_run_without_measured_uncertainty_still_opens_with_every_pass(page, ba
     body = json.dumps(d)
     page.route("**/data/close_passes.json*", lambda route: route.fulfill(status=200, content_type="application/json", body=body))
     open_page(page, base_url)
-    assert page.evaluate("window.sattrackClosePasses.uncDefault") == "uany"
-    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
-    upcoming = sum(1 for r in d["records"] if datetime.fromisoformat(r["closest_utc"].replace("Z", "+00:00")) >= now)
-    assert count(page) == (upcoming or len(d["records"])) > 0
+    assert count(page) == len(d["records"]) > 0
+    assert set(page.locator(".x-cp-row .x-cp-c-unc").all_inner_texts()) == {"not measured"}
     expect(page.locator(".x-cp-chip[data-g=\"unc\"]")).to_have_count(0)    # "Any" is no filter: no range chip

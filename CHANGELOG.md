@@ -55,6 +55,22 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.44.0] - 2026-12-28
+
+### Added
+- Close passes: every pass is now drawn by its real height above the Earth, from pole to pole. One press switches to the
+  globe, which is now larger and shows each pass at its real height.
+- Close passes: "What is passing what?" gives the number for each of the three pairs and picks them out in the picture
+  and the list, down to kinds such as a working satellite and debris.
+- Close passes: new filters for one fleet and for pieces of the 2007 and 2009 crashes, a find box for every window, and a
+  download of the list (CSV) for up to seven days.
+
+### Changed
+- Close passes: the page starts with why close passes matter, how we find them and how sure we are.
+- Close passes: the replay opens under the pass you press.
+- Close passes: the page opens on every pass of the day. The list starts with those that stay close even with their
+  uncertainty added, in place of hiding the less certain ones.
+
 ## [2.43.0] - 2026-12-28
 
 ### Added
