@@ -23,9 +23,11 @@ TIMEOUT = 30_000
 # each control only the full pages show, by id or data attribute, and the test that checks it
 CONTROLS = {
     r"tab-fleet-(grow|above|orbits|coverage|launches|risks|compare|story|use)": "test_the_sections_open_one_at_a_time",
+    r"fp-fleet": "test_the_drop_down_leads_to_every_fleet_in_the_same_section",
     r"fp-n\d+-info": "test_a_source_opens_and_closes",
     r"fleet-passes|fleet-close-passes|fleet-reentries-(soon|history)": "test_the_links_lead_to_the_other_pages",
-    r"fp-(span|events|map-of|launch-filter|layers) button": "test_each_switch_changes_its_picture",
+    r"fp-(span|events|map-of|launch-filter|layers|tilts) button": "test_each_switch_changes_its_picture",
+    r"fp-fleet": "test_the_drop_down_leads_to_every_fleet_in_the_same_section",
     r"fp-(place|here|ahead)": "test_above_you_follows_the_place_and_the_time",
     r"fp-(moved-sort|moved-find|moved-more|launches-more|years-more|close-more)": "test_the_lists_sort_search_and_grow",
     r"more [a-z-]+": "test_every_show_more_button_shows_the_rest",
@@ -122,6 +124,14 @@ def test_each_switch_changes_its_picture(page, fleets_url):
     height = other.locator("b").inner_text().split()[0]
     changes(page, "#fp-layer", other.click)
     expect(page.locator("#fp-layer-words")).to_contain_text(height)
+    planned = page.evaluate("() => window.sattrackFleet.planned")
+    assert planned["satellites"] == planned["expected"]        # the picture holds the satellites its label counts
+    tilt = page.locator("#fp-tilts button[aria-pressed=false]").first
+    name = tilt.locator("b").inner_text()
+    changes(page, "#fp-planned-globe", tilt.click)
+    expect(page.locator("#fp-planned-globe")).to_have_attribute("aria-label", re.compile(re.escape(f"tilt of {name}")))
+    page.locator("#fleet-planned summary").click()
+    expect(page.locator("#fp-planned")).to_be_visible()
     page.locator("#tab-fleet-launches").click()
     page.locator("#fp-launch-filter button", has_text="Went wrong").click()
     expect(page.locator("#fp-launches tbody tr")).to_have_count(1)
@@ -281,8 +291,7 @@ OVERFLOW_JS = """() => {
     const b = svg.getBoundingClientRect(); if (!b.width) continue;
     for (const t of svg.querySelectorAll('text')) { const r = t.getBoundingClientRect(); if (r.left < b.left - 1 || r.right > b.right + 1) bad.push('label ' + t.textContent); }
   }
-  const L = window.sattrackFleet.labels;
-  if (L) for (const [t, x, y, w, h] of L.labels) if (x < 0 || y < 0 || x + w > L.W + 1 || y + h > L.H + 1) bad.push('globe label ' + t);
+  for (const L of [window.sattrackFleet.labels, window.sattrackFleet.planned]) if (L) for (const [t, x, y, w, h] of L.labels) if (x < 0 || y < 0 || x + w > L.W + 1 || y + h > L.H + 1) bad.push('globe label ' + t);
   return bad.slice(0, 5);
 }"""
 
@@ -293,6 +302,7 @@ def test_nothing_overflows_at_any_width(browser, fleets_url, slug):
     try:
         page = context.new_page()
         open_fleet(page, fleets_url, slug)
+        page.evaluate("document.querySelectorAll('.fp details').forEach(d => { d.open = true; })")     # a folded table has no real width
         for width in WIDTHS:
             page.set_viewport_size({"width": width, "height": 900})
             for pane in PANES[slug]:

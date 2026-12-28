@@ -107,6 +107,12 @@
 .x-frame .fp-decisions p { color: var(--st-story-text); }
 .x-frame .fp-decisions small { color: var(--st-muted); }
 
+/* the planned tilts, one picked at a time; they wrap, so none is out of sight */
+.x-frame .fp-tilts { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 4px; margin-bottom: 14px; }
+.x-frame .fp-tilts button { display: grid; justify-items: center; align-content: center; min-height: 56px; padding: 4px 6px; background: none; border: 0; border-bottom: 2px solid var(--st-line); color: var(--st-muted); font: inherit; font-size: var(--st-fs-sm); cursor: pointer; }
+.x-frame .fp-tilts b { font-size: 18px; font-weight: 600; color: var(--st-story-text); }
+.x-frame .fp-tilts button[aria-pressed="true"] { border-bottom-color: var(--st-story-next); }
+.x-frame .fp-tilts button[aria-pressed="true"] b, .x-frame .fp-tilts button:hover b { color: var(--st-fg); }
 .x-frame .fp-pick { display: grid; }
 .x-frame .fp-pick button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 11px 0 11px 12px; background: none; border: 0; border-left: 3px solid var(--st-line); color: var(--st-muted); font: inherit; font-size: var(--st-fs-sm); text-align: left; cursor: pointer; }
 .x-frame .fp-pick b { font-size: 16px; font-weight: 600; color: var(--st-story-text); }

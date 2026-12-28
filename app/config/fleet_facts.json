@@ -175,7 +175,7 @@
      "note": "First licensed as 4,425 in March 2018, later trimmed."
     }
    ],
-   "targets_note": "The licences cover 4,408 first-generation and 15,000 second-generation satellites. We added them up. Another 15,000 were approved in October 2026 for a separate phone service, and aren’t counted here.",
+   "targets_note": "The licences cover 4,408 first-generation and 15,000 second-generation satellites. We added them up. Two separate SpaceX networks aren’t counted here: 15,000 for a phone service, approved in October 2026, and up to a million orbiting data centres, approved in November 2026.",
    "key_dates": [
     {
      "text": "US regulator approves the first Starlink licence, for 4,425 satellites",
@@ -434,6 +434,34 @@
      "quote": "to deploy and operate a new constellation of 15,000 non-geostationary orbit (NGSO) satellites (the D2D System)",
      "date": "2026-10-06",
      "document": "DA 26-1078"
+    },
+    {
+     "regulator": "FCC (US)",
+     "text": "Approves Starmind, a separate SpaceX network of up to 1,000,000 satellites working as data centres in orbit. Some requests were put off.",
+     "satellites": 1000000,
+     "outcome": "granted in part",
+     "deadlines": [
+      {
+       "date": "2033-11-25",
+       "text": "the first one in orbit"
+      },
+      {
+       "date": "2035-11-25",
+       "text": "a tenth in orbit"
+      },
+      {
+       "date": "2038-11-25",
+       "text": "half in orbit"
+      },
+      {
+       "date": "2040-11-25",
+       "text": "all in orbit"
+      }
+     ],
+     "url": "https://docs.fcc.gov/public/attachments/DA-26-1273A1.txt",
+     "quote": "its proposed Starmind constellation consisting of one million non-geostationary satellite orbit (NGSO) satellites operating as orbital data centers (ODCs)",
+     "date": "2026-11-25",
+     "document": "DA 26-1273"
     }
    ],
    "approved_layers": [
@@ -2269,7 +2297,7 @@
      "satellites_per_plane": 4,
      "generation": null,
      "url": "https://www.gps.gov/space-segment",
-     "quote": "satellites in medium Earth orbit (MEO) at an altitude of approximately 20,200 km",
+     "quote": "satellites fly in medium Earth orbit (MEO) at an altitude of approximately 20,200 km",
      "date": "2026-12-28",
      "date_is": "checked",
      "document": "GPS.gov, Space Segment",

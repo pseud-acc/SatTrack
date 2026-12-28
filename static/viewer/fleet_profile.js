@@ -62,8 +62,8 @@ export function mount(root, config) {
   function under(r) { const p = at(r), far = Math.hypot(...p); return { lat: Math.asin(p[2] / far) / RAD, lon: (((Math.atan2(p[1], p[0]) - sky.gmst) / RAD + 540) % 360 + 360) % 360 - 180, far }; }
 
   // The Earth seen from over (lon0, lat0) (inertial, radians), R px in radius. behind(g) draws first, what is beyond it
-  function earth(canvas, ratio, lon0, lat0, radius, behind, over) {
-    const [x, W, H] = paper(canvas, ratio), rad = radius(W, H), cx = W / 2, cy = H / 2, sl = Math.sin(lon0), cl = Math.cos(lon0), sf = Math.sin(lat0), cf = Math.cos(lat0);
+  function earth(canvas, ratio, lon0, lat0, radius, behind, over, centre = (W) => W / 2) {
+    const [x, W, H] = paper(canvas, ratio), rad = radius(W, H), cx = centre(W, H), cy = H / 2, sl = Math.sin(lon0), cl = Math.cos(lon0), sf = Math.sin(lat0), cf = Math.cos(lat0);
     const P = (v) => [cx + rad * (-v[0] * sl + v[1] * cl), cy - rad * (-v[0] * sf * cl - v[1] * sf * sl + v[2] * cf), v[0] * cf * cl + v[1] * cf * sl + v[2] * sf];
     const g = { x, W, H, R: rad, cx, cy, P, seen: (q) => q[2] > 0 || Math.hypot(q[0] - cx, q[1] - cy) > rad,
       limb: (v) => { const q = P(v); if (q[2] >= 0) return q; const h = Math.hypot(q[0] - cx, q[1] - cy) || 1; return [cx + (q[0] - cx) / h * rad, cy + (q[1] - cy) / h * rad, q[2]]; },
@@ -276,6 +276,33 @@ export function mount(root, config) {
     for (const b of bands) { const a = b.from === b.to ? `${num(b.from)} km` : `${num(b.from)} to ${num(b.to)} km`, t = `${num(b.n)} ${b.state === "lowered" ? "lowered" : b.state === "waiting" ? "waiting to climb" : b.k > 1 ? `in ${b.k} layers` : "satellites"}`;
       if (small) { const both = `${a}, ${t}`, w = x.measureText(both).width; let y = b.y - b.h / 2 - 6; if (y < 16) y = b.y + b.h / 2 + 17; if (last - y < 20) continue; last = y; x.fillStyle = "rgba(5,7,13,.8)"; x.fillRect(W - right - w - 10, y - 15, w + 8, 20); x.fillStyle = BRIGHT; x.fillText(both, W - right - w - 6, y); }
       else { const y = clamp(18, Math.min(b.y, last - 42), H - 20); last = y; x.font = `600 15px ${font}`; x.fillStyle = BRIGHT; x.fillText(a, W - right + 22, y - 3); x.font = `14px ${font}`; x.fillStyle = TEXT; x.fillText(t, W - right + 22, y + 16); } }
+  }
+  // Planned heights: one tilt at a time, seen from over the equator, so the picture's edge is a true cut through the heights.
+  // Heights are stretched config.planned.stretch times. A satellite belongs to the nearest tilt, as planned_tilts() counts it
+  const plan = config.planned; let tiltShown = plan ? plan.tilts.reduce((a, g, i, l) => (g.flying > l[a].flying ? i : a), 0) : 0;
+  function plannedGlobe() {
+    const canvas = one("#fp-planned-globe"), W0 = canvas && canvas.clientWidth;
+    if (!plan || !W0 || !sky) return;
+    const small = W0 < 620, tall = small ? 380 : 600, side = small ? 150 : 230, g0 = plan.tilts[tiltShown], K = plan.stretch, up = (km) => 1 + km * K / RE;
+    const far = up(Math.max(...plan.tilts.flatMap((g) => [...g.heights_km, ...g.gathered.map((c) => c.height_km)])));
+    const away = (g, v) => Math.min(...g.tilts.map((t) => Math.abs(t - v)));
+    const mine = S().satcat_id.filter((_, i) => { const v = S().inclination_deg[i], d = away(g0, v); return d < plan.within_deg && plan.tilts.every((g, k) => (k < tiltShown ? away(g, v) > d : away(g, v) >= d)); });
+    const spots = rowsOf(mine).map((r) => { const v = at(r), m = Math.hypot(...v), k = (1 + (m - 1) * K) / m; return v.map((c) => c * k); }), size = mine.length > 2000 ? 1 : mine.length > 400 ? 1.3 : mine.length > 60 ? 1.7 : 2.6;
+    const radius = (W, H) => Math.min((H / 2 - 10) / far, (W - side) / (2 * far) * (small ? 1.5 : 1)), turn = Math.max(...g0.tilts) * RAD, limit = turn > Math.PI / 2 ? Math.PI - turn : turn;
+    const ghosts = (g, front) => { if (!mine.length) for (let k = 0; k < 14; k++) g.track(k * Math.PI / 7, turn, up(g0.heights_km[0]), front, GOLD, 1.2, front ? 0.6 : 0.16); };
+    const g = earth(canvas, tall / W0, sky.gmst + 10 * RAD, 0, radius, (g) => { ghosts(g, false); g.x.fillStyle = "#2f5470"; for (const v of spots) { const q = g.P(v); if (q[2] <= 0) g.dot(q, size); } }, null, (W, H) => (small ? W - side - radius(W, H) * far : (W - side) / 2));
+    const { x, W, H, R: rad, cx, cy } = g; ghosts(g, true); x.fillStyle = CYAN; for (const v of spots) { const q = g.P(v); if (q[2] > 0) g.dot(q, size); }
+    const arc = (km, colour, width, dash) => { x.strokeStyle = colour; x.lineWidth = width; x.setLineDash(dash); for (const m of [0, Math.PI]) { x.beginPath(); x.arc(cx, cy, rad * up(km), m - limit, m + limit); x.stroke(); } x.setLineDash([]); };
+    for (const c of g0.gathered) arc(c.height_km, CYAN, 2.5, []); for (const h of g0.heights_km) arc(h, GOLD, 1.8, [6, 4]);
+    const near = (a, b) => Math.abs(a - b) <= plan.near_km, word = plan.design ? "planned" : "approved";
+    const lines = [...g0.gathered.map((c) => ({ km: c.height_km, colour: CYAN, a: `${num(c.satellites)} flying`, b: `${small ? "" : "at "}${num(c.height_km)} km${g0.heights_km.some((h) => near(h, c.height_km)) ? `, ${small ? "" : "as "}${word}` : ""}` })),
+      ...g0.heights_km.filter((h) => !g0.gathered.some((c) => near(h, c.height_km))).map((h) => ({ km: h, colour: GOLD, a: `${num(h)} km`, b: plan.design || mine.length ? word : `${word}, none yet` }))].sort((a, b) => b.km - a.km);
+    const gap = Math.min(small ? 46 : 54, (H - 30) / lines.length), left = W - side + (small ? 10 : 26), labels = []; x.textAlign = "left";
+    lines.forEach((l, i) => { const r = rad * up(l.km), y = cy + (i - (lines.length - 1) / 2) * gap, reach = Math.sin(limit * 0.96) * r, ya = clamp(cy - reach, y, cy + reach), xa = cx + Math.sqrt(Math.max(0, r * r - (ya - cy) ** 2));
+      x.strokeStyle = l.colour; x.globalAlpha = 0.75; x.lineWidth = 1; x.beginPath(); x.moveTo(xa, ya); x.lineTo(left - 14, y); x.lineTo(left - 6, y); x.stroke(); x.globalAlpha = 1; x.fillStyle = l.colour; g.dot([xa, ya], 3.5);
+      x.fillStyle = BRIGHT; x.font = `600 ${small ? 15 : 17}px ${font}`; x.fillText(l.a, left, y - 1); let w = x.measureText(l.a).width; x.fillStyle = SOFT; x.font = `${small ? 14 : 15}px ${font}`; x.fillText(l.b, left, y + (small ? 16 : 18)); w = Math.max(w, x.measureText(l.b).width); labels.push([l.a, left, y - 16, w, gap < 38 ? gap : 38]); });
+    canvas.setAttribute("aria-label", `Satellites at a tilt of ${g0.name}: ${lines.map((l) => `${l.a} ${l.b}`).join("; ")}`);
+    status.planned = { labels, W, H, satellites: mine.length, expected: g0.flying };
   }
   function planes() {   // one tilt, turned round the Earth: three pictures of this fleet's own planes
     const canvases = [1, 2, 3].map((i) => one(`#fp-plane-${i}`)), l = config.layers[config.first_layer];
@@ -507,7 +534,7 @@ export function mount(root, config) {
   function off(e) { status.error = String((e && e.message) || e); root.classList.add("is-off"); const p = one("#fp-message"); p.hidden = false; p.textContent = "The live pictures could not load, so some are missing. Every figure is still here."; }
 
   // ---- what each section draws ----
-  const DRAW = { grow: [growth, sameAge], above: [everywhere], orbits: [layerGlobe, heightsNow, planes, hanging, heightHistory], coverage: [coverageMap, finished, filledIn], launches: [build], risks: [closePasses, falling], compare: [compare], story: [], sats: [], use: [] };
+  const DRAW = { grow: [growth, sameAge], above: [everywhere], orbits: [layerGlobe, heightsNow, planes, hanging, plannedGlobe, heightHistory], coverage: [coverageMap, finished, filledIn], launches: [build], risks: [closePasses, falling], compare: [compare], story: [], sats: [], use: [] };
   const open = () => { const pane = all(".fp-pane").find((p) => !p.hidden); return pane ? pane.id.replace("pane-fleet-", "") : null; };
   function draw() { if (!R || !land) return; for (const f of DRAW[open()] || []) try { f(); } catch (e) { status.error = `${f.name}: ${e && e.stack}`; console.error(e); } }
 
@@ -527,6 +554,7 @@ export function mount(root, config) {
     on("#fp-here", "click", () => { const fail = () => { one("#fp-sky-words").textContent = "Your browser didn’t share a location. Choose a place from the list instead."; }; if (!navigator.geolocation) { fail(); return; } navigator.geolocation.getCurrentPosition((p) => { place = { name: "", lat: p.coords.latitude, lon: p.coords.longitude, zone: undefined }; everywhere(); }, fail); });
     on("#fp-ahead", "input", (e) => { ahead = +e.target.value; aboveYou(); });
     pressIn("#fp-layers", "[data-layer]", (b) => { layer = +b.dataset.layer; status.pressed = true; layerGlobe(); heightsNow(); });
+    pressIn("#fp-tilts", "[data-tilt]", (b) => { tiltShown = +b.dataset.tilt; press("#fp-tilts", b); plannedGlobe(); });
     on("#fp-moved-sort", "change", (e) => { movedSort = e.target.value; movedShown = 12; moved(); }); on("#fp-moved-find", "input", (e) => { movedFind = e.target.value; movedShown = 12; moved(); }); on("#fp-moved-more", "click", () => { movedShown += 50; moved(); });
     pressIn("#fp-map-of", "button", (b) => { mapOf = b.dataset.v; press("#fp-map-of", b); coverageMap(); });
     pressIn("#fp-build", "[data-go]", (b) => go(b.dataset.go === "play" || b.dataset.go === "bad" ? b.dataset.go : chosen + +b.dataset.go)); pressIn("#fp-build-years", "[data-year]", (b) => go(L.findIndex((q) => yearOf(q) === +b.dataset.year)));

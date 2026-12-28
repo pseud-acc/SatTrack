@@ -631,26 +631,110 @@ class Page:
                          f'<div>{drawing(f"fp-plane-{i}", head)}<b>{head}</b><p>{words}</p></div>' for i, (head, words) in enumerate(steps, 1)) + "</div>",
                      ident="fleet-planes")
 
-    def planned(self):
-        """The heights and tilts it planned. The picture that sets them against today's orbits is still being designed, so
-        this gives the figures only; #fleet-planned is where it goes."""
+    def planned_rows(self):
+        """The approved or designed layers that still stand and give a height; [] where the page doesn't compare them."""
         skip = ("superseded", "D2D", "Replacement", "Third", "As built")
         rows = [a for a in self.x.get("approved_layers", []) if not any(w in (a.get("generation") or "") for w in skip)
                 and a["height_km"] is not None]
-        if not rows or self.medium and self.service != "navigation":
+        return [] if self.medium and self.service != "navigation" else rows
+
+    def planned_tilts(self):
+        """The planned layers by tilt, each with the satellites that fly at it today and the heights where they gather.
+        A satellite belongs to the nearest planned tilt within `within_deg` (fleet_profile.js places them the same way)."""
+        groups = []
+        for a in self.planned_rows():
+            if a["inclination_deg"] is None or isinstance(a["height_km"], str):
+                continue
+            of = [float(v) for v in str(a["inclination_deg"]).split(" or ")]
+            g = next((g for g in groups if len(g["tilts"]) == len(of) and abs(g["tilts"][0] - of[0]) < 1.7
+                      and (len(of) == 1 or g["tilts"] == of)), None)
+            if not g:
+                g = {"name": " or ".join(str(round(v)) for v in of) + "°", "tilts": of, "heights_km": [], "planned": 0, "unnumbered": False}
+                groups.append(g)
+            elif len(of) == 1 and of[0] not in g["tilts"]:
+                g["all"] = sorted({*g.get("all", g["tilts"]), of[0]})
+            g["heights_km"] = sorted({*g["heights_km"], a["height_km"]}, reverse=True)
+            g["planned"] += a["satellites"] or 0
+            g["unnumbered"] |= not a["satellites"]
+        for g in groups:
+            g["tilts"] = g.pop("all", g["tilts"])
+        groups.sort(key=lambda g: g["tilts"][0])
+        within, joined = (4, 300) if self.medium else (1.6, 10)     # degrees from the tilt; km between neighbouring heights
+        held, sats = [[] for _ in groups], self.r["satellites"]
+        for lean, height in zip(sats["inclination_deg"], sats["height_km"], strict=True):
+            gap, i = min(((min(abs(lean - v) for v in g["tilts"]), i) for i, g in enumerate(groups)), default=(99, 0))
+            if gap < within:
+                held[i].append(height)
+        for g, heights in zip(groups, held, strict=True):
+            steps = Counter(round(h / joined) for h in heights)
+            runs = []
+            for k in sorted(k for k, n in steps.items() if n >= max(2, .05 * len(heights))):
+                if runs and k - runs[-1][-1] <= 1:
+                    runs[-1].append(k)
+                else:
+                    runs.append([k])
+            at = [sorted(h for h in heights if run[0] <= round(h / joined) <= run[-1]) for run in runs]
+            g["flying"] = len(heights)
+            g["gathered"] = [{"height_km": h[len(h) // 2], "satellites": len(h)} for h in sorted(at, key=len, reverse=True)[:3]]
+        return {"tilts": groups, "within_deg": within, "stretch": 1 if self.medium else 5,
+                "near_km": 250 if self.medium else 8, "design": self.service == "navigation"}
+
+    def planned_heading(self, plan):
+        """What the picture shows, worked out from the figures behind it."""
+        groups = plan["tilts"]
+        kept = sum(c["satellites"] for g in groups for c in g["gathered"]
+                   if any(abs(c["height_km"] - h) <= plan["near_km"] for h in g["heights_km"]))
+        flying, empty = sum(g["flying"] for g in groups), sum(not g["flying"] for g in groups)
+        rows = self.planned_rows()
+        first = [a["height_km"] for a in rows if a.get("generation") == rows[0].get("generation")]
+        lower = sum(h < min(first) - 20 for h in self.r["satellites"]["height_km"])
+        if not plan["design"] and lower > .5 * len(self.r["satellites"]["height_km"]):
+            span = f"{num(min(first))} to {num(max(first))}" if max(first) > min(first) else num(first[0])
+            return f"It was first approved to fly {span} km up. Most now fly lower"
+        if empty:
+            return (f"{'One' if empty == 1 else num(empty)} of its {len(groups)} {'planned' if plan['design'] else 'approved'} tilts "
+                    f"{'has' if empty == 1 else 'have'} no satellites yet")
+        if kept > .5 * flying:
+            return "It flies where its design says" if plan["design"] else "It flies where it said it would"
+        return "Where it planned to fly, and where it flies now"
+
+    def planned_globe(self, plan):
+        """The picked tilt round the Earth: where satellites fly now against the heights planned."""
+        groups, word = plan["tilts"], "planned" if plan["design"] else "approved"
+        first = max(range(len(groups)), key=lambda i: groups[i]["flying"])
+
+        def count(g):
+            if not g["flying"]:
+                return "none yet"
+            if not g["planned"] or g["unnumbered"]:
+                return f"{num(g['flying'])} flying"
+            return (f"{num(g['flying'])} flying, {num(g['planned'])} {word}" if g["flying"] > g["planned"]
+                    else f"{num(g['flying'])} of {num(g['planned'])}")
+        tabs = "" if len(groups) < 2 else ('<div class="fp-tilts fp-js" id="fp-tilts" role="group" aria-label="Tilt">' + "".join(
+            f'<button type="button" data-tilt="{i}" aria-pressed="{"true" if i == first else "false"}"><b>{g["name"]}</b><span>{count(g)}</span></button>'
+            for i, g in enumerate(groups)) + "</div>")
+        scale = f"Heights are stretched {plan['stretch']} times so the layers can be told apart." if plan["stretch"] > 1 else "Drawn to scale."
+        return (tabs + f'<div class="fp-js">{drawing("fp-planned-globe", f"Satellites at a tilt of {groups[first]["name"]} round the Earth, with the heights they fly at and the heights {word}")}'
+                + fine(f"Blue: where satellites fly now. Dashed gold: {'the planned height' if plan['design'] else 'a height it has approval for'}. {scale}") + "</div>")
+
+    def planned(self):
+        """The heights and tilts it planned, against today's orbits."""
+        rows = self.planned_rows()
+        if not rows:
             return ""
+        plan = self.planned_tilts()
+        globe = self.planned_globe(plan) if plan["tilts"] else ""
         tilts = {a["inclination_deg"] for a in rows}
         design = self.service == "navigation"
-        lean = self.r["satellites"]["inclination_deg"]
         if len(tilts) == 1 and isinstance(rows[0]["inclination_deg"], (int, float)):
             a = rows[0]
-            near = sum(abs(v - a["inclination_deg"]) < (4 if self.medium else 1.6) for v in lean)
+            near = plan["tilts"][0]["flying"]
             total = sum(x["satellites"] or 0 for x in rows)
             heights = " and ".join(dict.fromkeys(num(x["height_km"]) for x in rows))
             more = a.get("more_sources", [])          # a source that backs one figure stands beside that figure
             by = lambda field: "".join(self.cite(m) for m in more if m.get("for_field") == field)
             rest = self.cite(a) + "".join(self.cite(m) for m in more if m.get("for_field") not in ("satellites", "inclination_deg"))
-            return block(f"{'Its design' if design else 'Its licence'} names {heights} km",
+            return block(self.planned_heading(plan), globe,
                          para((f"It calls for <b>{num(total)}</b> satellites {by('satellites')} about {heights} km up {rest}, tilted "
                                f"{trim(a['inclination_deg'])}° {by('inclination_deg')}. " if total
                                else f"It gives a tilt of {trim(a['inclination_deg'])}°. {rest}{by('satellites')}{by('inclination_deg')} ")
@@ -659,11 +743,14 @@ class Page:
         for a in rows:
             named[(str(a["inclination_deg"]) if a["inclination_deg"] is not None else "", a["height_km"])] += a["satellites"] or 0
         by_doc = list({a["url"]: a for a in rows}.values())
-        body = [f'<tr>{cell(f"<b>{esc(t)}°</b>" if t else "Not given")}{cell(f"{h if isinstance(h, str) else num(h)} km", "fp-r")}{cell(num(c) if c else "no number given", "fp-r")}</tr>'
+        body = [f'<tr>{cell(f"<b>{esc(t)}°</b>" if t else "Not given")}{cell(f"{h if isinstance(h, str) else num(h)} km", "fp-r")}{cell(num(c) if c else "not given", "fp-r")}</tr>'
                 for (t, h), c in named.items()]
-        return block("Where it plans to fly", para(f"The heights and tilts its {'design' if design else 'licence or filing'} names. "
-                                                   + "".join(self.cite(a) for a in by_doc[:4])),
-                     table("fp-planned", [("Tilt", ""), ("Height", "fp-r"), ("Satellites", "fp-r")], body, "fp-narrow"), ident="fleet-planned")
+        figures = table("fp-planned", [("Tilt", ""), ("Height", "fp-r"), ("Satellites", "fp-r")], body, "fp-narrow")
+        named_by = para(f"The heights and tilts its {'design' if design else 'licence or filing'} names. " + "".join(self.cite(a) for a in by_doc[:4]))
+        if not globe:
+            return block("Where it plans to fly", named_by, figures, ident="fleet-planned")
+        return block(self.planned_heading(plan), globe, named_by,
+                     f'<details class="fp-figures"><summary>See every height as a table</summary>{figures}</details>', ident="fleet-planned")
 
     def heights(self):
         past = self.r["height_history"]
@@ -1124,7 +1211,8 @@ class Page:
                           "width_deg": round(got["width"], 1) if got else None})
         ln = self.r["launches"]
         _left, aim, _due = self.ahead()
-        return {"globe": globe, "profile": f"/fleets/{slug}/profile.json", "land": "/fleets/land.json",
+        plan = self.planned_tilts()
+        return {"planned": plan if plan["tilts"] else None, "globe": globe, "profile": f"/fleets/{slug}/profile.json", "land": "/fleets/land.json",
                 "members": f"/fleets/members/{self.service}.json" if len(self.peers) > 1 else None, "slug": slug,
                 "title": self.t, "short": self.s, "service": self.service, "in_view_words": self.reach_word,
                 "high": self.high, "medium": self.medium, "layers": shown, "first_layer": layers.index(self.lead_layer()) if layers else 0,

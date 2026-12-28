@@ -67,6 +67,7 @@ version is deployed.
 - Above you: how many are over your place now and through the next day, all six internet networks side by side, when they
   catch the sunlight, and trains of new satellites. It always links to Passes.
 - Orbits: a globe drawn to scale for each layer, and what a tilt and a plane are, in three steps.
+- Orbits: the heights each fleet was approved for or designed to use, against where its satellites fly now, one tilt at a time.
 - Launches: watch the fleet build launch by launch, with what went wrong.
 - Risks: a day of close passes above the Earth. Press a cross to find its row, or a row to find its cross.
 
