@@ -93,6 +93,35 @@ export function mount(root, config) {
     x.fillStyle = glow; x.beginPath(); x.arc(W / 2, cy, r + 46, 0, 7); x.fill(); const body = x.createLinearGradient(0, top, 0, H); body.addColorStop(0, "#1b4580"); body.addColorStop(1, "#0a1a38"); x.fillStyle = body; x.beginPath(); x.arc(W / 2, cy, r, 0, 7); x.fill(); }
   function heightLines(x, W, lo, hi, left, Y, unit) { const s = step(hi - lo, 5, [10, 20, 50, 100, 200, 500, 1000, 2000]); x.textAlign = "right"; for (let v = Math.ceil(lo / s) * s; v < hi; v += s) { x.strokeStyle = "rgba(154,168,189,.16)"; x.beginPath(); x.moveTo(left, Y(v)); x.lineTo(W, Y(v)); x.stroke(); x.fillStyle = TEXT; x.fillText(num(v) + unit, left - 8, Y(v) + 5); } x.textAlign = "left"; }
 
+  // Labels in shaded boxes, a little way off the line each one names and joined to it by a pointer. Each goes where it covers
+  // the fewest of `busy` (points along every line drawn) and none of the boxes before it. A label: {text, colour, points: where
+  // on its line it may point, best first}. `taken`: boxes [x, y, w, h] to keep clear of; the new ones are added to it.
+  const ruler = document.createElement("canvas").getContext("2d");
+  function boxed(labels, busy, taken, [x0, y0, x1, y1]) {
+    let o = ""; ruler.font = `600 14px ${font}`;
+    const meets = (a, c, m = 5) => a[0] < c[0] + c[2] + m && c[0] < a[0] + a[2] + m && a[1] < c[1] + c[3] + m && c[1] < a[1] + a[3] + m;
+    for (const l of labels) {
+      const w = Math.ceil(ruler.measureText(l.text).width) + 16, h = 25; let best = null;
+      l.points.forEach(([px, py], rank) => {
+        if (px < x0 || px > x1) return;
+        for (const gap of [15, 22, 32, 46, 64]) for (const [bx, by, ex, ey, less] of [
+          ...[0.5, 0.12, 0.88].flatMap((k, i) => [[px - w * k, py - gap - h, px, py - gap, i], [px - w * k, py + gap, px, py + gap, i + 1]]),
+          [px + gap, py - h / 2, px + gap, py, 2], [px - gap - w, py - h / 2, px - gap, py, 3]]) {
+          if (bx < x0 || bx + w > x1 || by < y0 || by + h > y1) continue;
+          const at_ = [bx, by, w, h], way = [Math.min(px, ex) - 1, Math.min(py, ey) - 1, Math.abs(px - ex) + 2, Math.abs(py - ey) + 2];
+          if (taken.some((c) => meets(at_, c) || meets(way, c, 1))) continue;
+          let cost = gap + less * 3 + rank * 4; for (const [x, y] of busy) if (x > bx - 4 && x < bx + w + 4 && y > by - 4 && y < by + h + 4) cost += 30; else if (x > way[0] - 2 && x < way[0] + way[2] + 2 && y > way[1] - 2 && y < way[1] + way[3] + 2 && Math.hypot(x - px, y - py) > 9) cost += 12;
+          if (!best || cost < best.cost) best = { cost, at_, line: [px, py, ex, ey] };
+        }
+      });
+      if (!best) continue;
+      const [bx, by] = best.at_, [px, py, ex, ey] = best.line; taken.push(best.at_);
+      o += `<g class="fp-tag"><line x1="${px}" y1="${py}" x2="${ex}" y2="${ey}" stroke="${l.colour}"/><circle cx="${px}" cy="${py}" r="2.5" fill="${l.colour}"/><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${w}" height="${h}" rx="4" stroke="${l.colour}"/>${words((bx + w / 2).toFixed(1), (by + 17.5).toFixed(1), l.text, "middle", `fill:${l.colour}`)}</g>`;
+      l.box = best.at_;
+    }
+    return o;
+  }
+
   // ---- growth ----
   let span = "all", event = -1;
   function growth() {
@@ -116,29 +145,28 @@ export function mount(root, config) {
     if (t1 > now) o += `<rect x="${X(now)}" y="14" width="${W - Rt - X(now)}" height="${H - 42}" fill="#0b1220"/>${X(t1) - X(now) > 100 ? words(X(now) + 7, H - 36, "Our estimate") : ""}`;
     const line = path("working");
     o += `<path d="${line}V${Y(0)}H${X(t0)}Z" fill="${BLUE}" opacity=".24"/>${launched ? `<path d="${path("launched_total")}" fill="none" stroke="${SOFT}" stroke-width="1.4" opacity=".7"/>` : ""}<path d="${line}V${Y(have)}" fill="none" stroke="${BLUE}" stroke-width="2.6"/>`;
-    let last = 1e9;
+    const busy = [], tags = [], along = (xa, ya, xb, yb) => { const n = Math.ceil(Math.hypot(xb - xa, yb - ya) / 4); for (let k = 0; k <= n; k++) busy.push([xa + (xb - xa) * k / n, ya + (yb - ya) * k / n]); };
+    for (const key of launched ? ["working", "launched_total"] : ["working"]) { let q = null; for (const d of daily) { const x = X(ms(d.date)); if (x < L || (q && x - q[0] < 3)) continue; const y = Y(d[key]); if (q) along(q[0], q[1], x, y); q = [x, y]; } }
+    let last = 1e9, key = "";
     for (const t of [...shown].sort((a, b) => a.satellites - b.satellites)) {
       const y = Y(t.satellites), done = have >= t.satellites;
       if (last - y < 21) continue;
-      last = y;
-      o += across(L, W - Rt, y, done ? "#5f7fb0" : GOLD, 'stroke-dasharray="2 5"') + words(L + 8, y - 6, small ? num(t.satellites) : `${num(t.satellites)}: ${t.label[0].toLowerCase()}${t.label.slice(1)}`, "start", `fill:${done ? PALE : GOLD}`);
+      last = y; along(L, y, W - Rt, y);
+      o += across(L, W - Rt, y, done ? "#5f7fb0" : GOLD, 'stroke-dasharray="2 5"');
+      tags.push({ text: small ? num(t.satellites) : `${num(t.satellites)}: ${t.label[0].toLowerCase()}${t.label.slice(1)}`, colour: done ? PALE : GOLD, points: [0.06, 0.12, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map((k) => [L + k * (W - Rt - L), y]) });
     }
-    const taken = [];   // where the deadlines' words are, so the paces' words keep clear of them
-    for (const t of T) { const when = t.deadline && ms(t.deadline); if (!small && when && when >= t0 && when <= t1) taken.push(t.satellites <= most ? Y(t.satellites) + 20 : 34); }
-    for (const t of shown) taken.push(Y(t.satellites) - 2);
-    if (small) taken.push(Y(have) + 22);
-    let due = 0;   // on a phone the deadlines' words stand at the foot of their lines, each on a row of its own
-    if (guess) {
-      const rows = pace.map((p, i) => ({ p, y: Y(then(p, t1)), colour: i ? PALE : BRIGHT, text: i ? (small ? "3-month pace" : "Pace of the past 3 months") : small ? "1-year pace" : "Pace of the past year" })).filter((r) => r.p >= 0).sort((a, b) => a.y - b.y), wide = small ? 92 : 176;
-      for (const r of rows) o += `<line x1="${X(now)}" y1="${Y(have)}" x2="${X(t1)}" y2="${r.y}" stroke="${r.colour}" stroke-width="2" stroke-dasharray="7 6"/>`;
-      let above = -99;
-      rows.forEach((r, i) => { let y = clamp(Math.max(24, above + 18), i ? r.y + 17 + (Y(have) - r.y) / (X(t1) - X(now)) * wide : r.y - 9, H - 34); if (i) while (taken.some((v) => Math.abs(v - y) < 17) && y < H - 52) y += 3; above = y; o += words(W - Rt - 4, y, r.text, "end", `fill:${r.colour}`); });
-    }
+    if (guess) pace.map((p, i) => ({ p, y: Y(then(p, t1)), colour: i ? PALE : BRIGHT, text: i ? "Pace of the past 3 months" : "Pace of the past year" })).filter((r) => r.p >= 0).forEach((r) => {
+      const xa = X(now), ya = Y(have), xb = X(t1); along(xa, ya, xb, r.y);
+      o += `<line x1="${xa}" y1="${ya}" x2="${xb}" y2="${r.y}" stroke="${r.colour}" stroke-width="2" stroke-dasharray="7 6"/>`;
+      if (small) key += `<span><svg width="26" height="4" aria-hidden="true"><line x1="0" x2="26" y1="2" y2="2" stroke="${r.colour}" stroke-width="2" stroke-dasharray="6 4"/></svg>${r.text}</span>`;
+      if (!small) tags.unshift({ text: r.text, colour: r.colour, points: [0.72, 0.62, 0.82, 0.52, 0.9, 0.42, 0.97, 0.32].map((k) => [xa + k * (xb - xa), ya + k * (r.y - ya)]) });
+    });
     for (const t of T) {
       const when = t.deadline && ms(t.deadline);
       if (!when || when < t0 || when > t1) continue;
-      const x = X(when), y = Y(t.satellites), on = t.satellites <= most, right = x > W - 150;
-      o += up(x, Math.max(16, y), H - 28, "#d9806f", 'stroke-width="1.4"') + (on ? `<circle cx="${x}" cy="${y}" r="5" fill="${DARK}" stroke="#d9806f" stroke-width="2"/>` : "") + words(x + (right ? -7 : 7), small ? H - 54 - 18 * due++ : on ? y + 20 : 34, small ? `Due ${t.deadline.slice(0, 4)}` : `${when < now ? "Was due" : "Due"} ${monthOf(t.deadline)}`, right ? "end" : "start", "fill:#e79c8d");
+      const x = X(when), y = Y(t.satellites), on = t.satellites <= most, from = Math.max(16, y); along(x, from, x, H - 28);
+      o += up(x, from, H - 28, "#d9806f", 'stroke-width="1.4"') + (on ? `<circle cx="${x}" cy="${y}" r="5" fill="${DARK}" stroke="#d9806f" stroke-width="2"/>` : "");
+      tags.unshift({ text: small ? `Due ${t.deadline.slice(0, 4)}` : `${when < now ? "Was due" : "Due"} ${monthOf(t.deadline)}`, colour: "#e79c8d", points: [0.25, 0.4, 0.55, 0.7, 0.85, 0.12].map((k) => [x, from + k * (H - 28 - from)]) });
     }
     const had = (t) => { let v = 0; for (const d of daily) if (ms(d.date) <= t) v = d.working; return v; };
     let px = -99;
@@ -146,11 +174,15 @@ export function mount(root, config) {
       const t = ms(e.date);
       if (t < t0) return;
       const x = Math.max(L + 9, X(t)), y = Math.max(26, Y(had(t)) - (x - px < 20 ? 36 : 16)), on = i === event;
-      px = x;
+      px = x; for (const d of [-9, 0, 9]) busy.push([x + d, y - 9], [x + d, y], [x + d, y + 9]);
       o += `${up(x, y, Y(had(t)), TEXT)}<circle cx="${x}" cy="${y}" r="9.5" fill="${on ? GOLD : "#1a2336"}" stroke="${TEXT}"/>${words(x, y + 4.5, i + 1, "middle", `font-size:12px;fill:${on ? DARK : BRIGHT}`)}`;
     });
-    o += `<circle cx="${X(now)}" cy="${Y(have)}" r="4.5" fill="#fff"/>${t1 > now && X(now) + 16 + 9 * `${num(have)} now`.length < W ? words(X(now) + 7, Math.min(H - 50, Y(have) + 22), `${num(have)} now`, "start", "fill:#fff;font-weight:600") : words(X(now) - 4, Math.max(18, Y(have) - 12), `${num(have)} now`, "end", "fill:#fff;font-weight:600")}`;
-    box.innerHTML = svg(W, H, `${num(have)} working now. ${config.verdict}.`, o) + fine(`Blue is satellites working${launched ? "; the pale line is all launched so far" : ""}.${shown.some((t) => t.deadline) ? " Red marks a deadline." : ""}`);
+    o += `<circle cx="${X(now)}" cy="${Y(have)}" r="4.5" fill="#fff"/>`;
+    tags.unshift({ text: `${num(have)} now`, colour: "#ffffff", points: [[X(now), Y(have)]] });
+    const estimate = t1 > now && X(t1) - X(now) > 100 ? [[X(now) + 4, H - 52, 96, 22]] : [];
+    o += boxed(tags, busy, estimate, [L + 2, 3, W - 3, H - 30]);
+    status.growth = { labels: tags.map((l) => ({ text: l.text, box: l.box || null, over: l.box ? busy.filter(([x, y]) => x > l.box[0] && x < l.box[0] + l.box[2] && y > l.box[1] && y < l.box[1] + l.box[3]).length : 0 })), W, H };
+    box.innerHTML = svg(W, H, `${num(have)} working now. ${config.verdict}.`, o) + (key ? `<p class="fp-key">${key}</p>` : "") + fine(`Blue is satellites working${launched ? "; the pale line is all launched so far" : ""}.${shown.some((t) => t.deadline) ? " Red marks a deadline." : ""}`);
   }
   function sameAge() {
     const box = one("#fp-same-age"), W = box && box.clientWidth;

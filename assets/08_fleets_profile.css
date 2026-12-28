@@ -24,6 +24,10 @@
 .x-frame .fp :is(button, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
 .x-frame .fp-svg { display: block; fill: var(--st-muted); font: 14px var(--st-font); overflow: hidden; }
 .x-frame .fp-svg text { paint-order: stroke; stroke: var(--st-bg); stroke-width: 4px; stroke-linejoin: round; }
+.x-frame .fp-tag rect { fill: var(--st-bg); fill-opacity: 0.9; stroke-opacity: 0.4; }
+.x-frame .fp-tag line { stroke-opacity: 0.7; }
+.x-frame #fp-growth .fp-key svg { flex: none; margin-right: 8px; }
+.x-frame .fp-tag text { stroke: none; font-weight: 500; }
 
 /* the top: words left, globe right */
 .x-frame .fp-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: 24px 48px; align-items: center; margin: 8px 0 20px; }

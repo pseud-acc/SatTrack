@@ -296,6 +296,26 @@ OVERFLOW_JS = """() => {
 }"""
 
 
+def test_the_growth_labels_keep_clear_of_each_other_and_the_lines(page, fleets_url):
+    """Each label sits in its own box, a little way off its line; on a laptop none covers a line."""
+    page.set_viewport_size({"width": 1366, "height": 900})
+    open_fleet(page, fleets_url, "starlink")
+    page.locator("#tab-fleet-grow").click()
+    for width in (1366, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_timeout(300)
+        labels = page.evaluate("window.sattrackFleet.growth.labels")
+        assert len(labels) > 3 and all(label["box"] for label in labels), labels
+        boxes = [label["box"] for label in labels]
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                assert a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0] or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1], labels
+        if width > 1000:
+            assert not [label for label in labels if label["over"]], labels
+        else:
+            assert page.locator("#fp-growth .fp-key span").count() == 2
+
+
 @pytest.mark.parametrize("slug", PANES)
 def test_nothing_overflows_at_any_width(browser, fleets_url, slug):
     context = browser.new_context(viewport={"width": 1440, "height": 900})
