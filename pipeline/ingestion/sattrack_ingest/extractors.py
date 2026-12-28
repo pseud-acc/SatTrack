@@ -23,8 +23,8 @@ from . import audit
 from .config import (GCAT_BASE, GCAT_FILES, SPACETRACK_BASE, SPACETRACK_MAX_CONSECUTIVE_LOGIN_FAILURES,
                      RunContext)
 from .credentials import resolve_spacetrack_credentials
-from .gcat_docs import (CODE_LABELS_URL, PHASE_STATUS_URL, ingest_doc_table, parse_code_labels,
-                        parse_phase_statuses)
+from .gcat_docs import (CODE_LABELS_URL, FAILURE_CODES_URL, PHASE_STATUS_URL,
+                        ingest_doc_table, parse_code_labels, parse_launch_failure_codes, parse_phase_statuses)
 from .raw_writer import append_records, ensure_table, land_delimited, land_records
 
 UA = {"User-Agent": "SatTrack-pipeline/0.1 (+https://github.com/pseud-acc/SatTrack)"}
@@ -238,6 +238,9 @@ def ingest_gcat(con, ops, ctx: RunContext) -> dict:
                                                          parse_code_labels)
         out["gcat_phase_status"] = _ingest_gcat_doc_table(con, ops, ctx, s, "gcat_phase_status", PHASE_STATUS_URL,
                                                           parse_phase_statuses, keep_last=True)
+        out["gcat_launch_failure_codes"] = _ingest_gcat_doc_table(con, ops, ctx, s, "gcat_launch_failure_codes",
+                                                                  FAILURE_CODES_URL, parse_launch_failure_codes,
+                                                                  keep_last=True)
     return out
 
 

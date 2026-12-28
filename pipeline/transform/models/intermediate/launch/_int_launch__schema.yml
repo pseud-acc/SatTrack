@@ -419,6 +419,147 @@ models:
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+  - name: int__jsr__launch_attempts
+    description: "One row per orbital, near-orbital or deep space launch attempt since 1957 (GCAT launch list), with its outcome and, when it failed, why."
+    data_tests:
+      - model_health:
+          name: mh__int__jsr__launch_attempts__pk_unique
+          arguments: {check: pk_unique, columns: [launch_tag]}
+      - model_health:
+          name: mh__int__jsr__launch_attempts__pk_not_null
+          arguments: {check: pk_not_null, columns: [launch_tag]}
+    columns:
+      - name: launch_tag
+        description: '{{ doc("col__launch_tag") }}'
+      - name: launch_datetime
+        description: '{{ doc("col__launch_datetime") }}'
+      - name: launch_datetime_start
+        description: '{{ doc("col__launch_datetime_start") }}'
+      - name: launch_datetime_end
+        description: '{{ doc("col__launch_datetime_end") }}'
+      - name: launch_datetime_precision
+        description: '{{ doc("col__launch_datetime_precision") }}'
+      - name: launch_vehicle_type
+        description: '{{ doc("col__launch_vehicle_type") }}'
+      - name: launch_vehicle_variant
+        description: '{{ doc("col__launch_vehicle_variant") }}'
+      - name: launch_vehicle_brand
+        description: '{{ doc("col__launch_vehicle_brand") }}'
+      - name: launch_vehicle_flight_number
+        description: '{{ doc("col__launch_vehicle_flight_number") }}'
+      - name: flight_id
+        description: '{{ doc("col__flight_id") }}'
+      - name: launch_flight_name
+        description: '{{ doc("col__launch_flight_name") }}'
+      - name: launch_mission_name
+        description: '{{ doc("col__launch_mission_name") }}'
+      - name: launch_flight_code
+        description: '{{ doc("col__launch_flight_code") }}'
+      - name: launch_platform
+        description: '{{ doc("col__launch_platform") }}'
+      - name: site_code
+        description: '{{ doc("col__site_code") }}'
+        data_tests:
+          - relationships:
+              name: fk__int__jsr__launch_attempts__site_code
+              arguments:
+                to: "ref('int__jsr__launch_sites')"
+                field: site_code
+      - name: flag_site_uncertain
+        description: '{{ doc("col__flag_site_uncertain") }}'
+      - name: launch_pad
+        description: '{{ doc("col__launch_pad") }}'
+      - name: ascent_site_code
+        description: '{{ doc("col__ascent_site_code") }}'
+      - name: ascent_pad
+        description: '{{ doc("col__ascent_pad") }}'
+      - name: launch_agency_code
+        description: '{{ doc("col__launch_agency_code") }}'
+      - name: launch_code
+        description: '{{ doc("col__launch_code") }}'
+      - name: launch_category
+        description: '{{ doc("col__launch_category") }}'
+      - name: launch_outcome
+        description: '{{ doc("col__launch_outcome") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__jsr__launch_attempts__launch_outcome
+              arguments: {values: ['Success', 'Partial success', 'Failure', 'Pad explosion', 'Pad abort', 'Unknown']}
+      - name: launch_success_fraction
+        description: '{{ doc("col__launch_success_fraction") }}'
+      - name: launch_failure_code
+        description: '{{ doc("col__launch_failure_code") }}'
+      - name: launch_failure_type
+        description: '{{ doc("col__launch_failure_type") }}'
+      - name: launch_failure_meaning
+        description: '{{ doc("col__launch_failure_meaning") }}'
+      - name: launch_failure_stage
+        description: '{{ doc("col__launch_failure_stage") }}'
+      - name: launch_failure_burn
+        description: '{{ doc("col__launch_failure_burn") }}'
+      - name: flag_failure_cause_uncertain
+        description: '{{ doc("col__flag_failure_cause_uncertain") }}'
+      - name: insertion_apogee_km
+        description: '{{ doc("col__insertion_apogee_km") }}'
+      - name: insertion_apogee_flag
+        description: '{{ doc("col__insertion_apogee_flag") }}'
+      - name: orbital_payload_t
+        description: '{{ doc("col__orbital_payload_t") }}'
+      - name: launch_service_code
+        description: '{{ doc("col__launch_service_code") }}'
+      - name: launch_profile_code
+        description: '{{ doc("col__launch_profile_code") }}'
+      - name: launch_time_ref
+        description: '{{ doc("col__launch_time_ref") }}'
+      - name: launch_notes
+        description: '{{ doc("col__launch_notes") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+  - name: int__jsr__launch_failed_payloads
+    description: "One row per payload that never reached orbit (GCAT failed-to-orbit catalog), with the launch it was on."
+    data_tests:
+      - model_health:
+          name: mh__int__jsr__launch_failed_payloads__pk_unique
+          arguments: {check: pk_unique, columns: [jcat]}
+      - model_health:
+          name: mh__int__jsr__launch_failed_payloads__pk_not_null
+          arguments: {check: pk_not_null, columns: [jcat]}
+    columns:
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+      - name: launch_tag
+        description: '{{ doc("col__launch_tag") }}'
+      - name: cospar_id
+        description: '{{ doc("col__cospar_id") }}'
+      - name: sat_type
+        description: '{{ doc("col__sat_type") }}'
+      - name: gcat_name
+        description: '{{ doc("col__gcat_name") }}'
+      - name: pre_launch_name
+        description: '{{ doc("col__pre_launch_name") }}'
+      - name: owner_code
+        description: '{{ doc("col__owner_code") }}'
+      - name: owner_state_code
+        description: '{{ doc("col__owner_state_code") }}'
+      - name: manufacturer_code
+        description: '{{ doc("col__manufacturer_code") }}'
+      - name: bus
+        description: '{{ doc("col__bus") }}'
+      - name: mass_kg
+        description: '{{ doc("col__mass_kg") }}'
+      - name: mass_flag
+        description: '{{ doc("col__mass_flag") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
 unit_tests:
   - name: ut__int__jsr__launch_events__launch_without_a_jcat_is_left_out
     description: >-

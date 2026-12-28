@@ -1,0 +1,12 @@
+-- 1:1 with raw_jsr.gcat_launch_failure_codes (GCAT's failure codes, parsed from success.html at ingestion): rename + cast only.
+with cte_final as (
+    select
+        cast(failure_code as varchar) as launch_failure_type
+        , cast(failure_meaning as varchar) as launch_failure_meaning
+        , cast(_source_url as varchar) as _source_url
+        , cast(_loaded_at as timestamp) as _loaded_at
+        , _run_id
+    from {{ source('jsr', 'gcat_launch_failure_codes') }}
+)
+
+select * from cte_final
