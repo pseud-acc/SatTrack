@@ -18,7 +18,15 @@ either made part of the pipeline or watched, so that nothing on the site quietly
 
 A site that refuses automated reads is never worked around. It is listed as not watched, or a source that allows it is used.
 
+## What a program may write, and what it may not
+
+- Figures from the pipeline are worked out by code from the publishers' own files. No language model is used in the pipeline or the app.
+- A fact taken from a document may be found and worded with a language model's help, but it is stored with its page, the exact words it
+  rests on and a date, and it is reviewed in a pull request. It never goes from a model straight to the site.
+- Where a publisher gives its own wording, such as GCAT's launch failure causes, it is shown as given, so it can update itself (owner, 28 Dec 2026).
+
 ## Tools
 
-- `pipeline/scripts/watch_fleet_sources.py`: new FCC rulings that name an operator we follow, and whether the words
-  quoted in `app/config/fleet_facts.json` still stand on their pages. It changes nothing; it writes a report.
+- `pipeline/scripts/watch_fleet_sources.py`, weekly by `.github/workflows/fleet-sources-watch.yml`: new FCC rulings that name an operator
+  we follow, new company filings, and whether the words quoted in `app/config/fleet_facts.json` still stand. It changes no fact; what is new
+  goes to the GitHub issue labelled `fleet-sources`.

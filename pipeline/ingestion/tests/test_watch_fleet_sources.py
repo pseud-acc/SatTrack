@@ -51,3 +51,30 @@ def test_a_run_leaves_out_known_rulings_and_remembers_where_it_got_to(pages, mon
     report = (tmp_path / "r.md").read_text(encoding="utf-8")
     assert f"DA {year}-2]" in report and f"DA {year}-1]" not in report and facts.read_bytes() == before
     assert json.loads((tmp_path / "s.json").read_text())[f"DA-{year}"] == 2
+
+
+def test_the_contact_goes_to_the_sec_only(monkeypatch):
+    monkeypatch.setenv("SEC_CONTACT", "a-contact")
+    assert "a-contact" in watch.headers("https://data.sec.gov/submissions/x.json")["User-Agent"]
+    for url in ("https://docs.fcc.gov/a", "https://sec.gov.example/a", "https://notsec.gov/a", "https://example.org/www.sec.gov"):
+        assert watch.headers(url) == watch.AGENT
+
+
+def test_new_filings_of_the_forms_that_matter(pages, monkeypatch):
+    monkeypatch.setattr(watch, "COMPANIES", {"Iridium": (7, {"8-K"}), "Spire": (8, {"8-K"})})
+    recent = {"filingDate": ["2026-12-20", "2026-12-19", "2026-12-01"], "form": ["8-K", "4", "8-K"], "accessionNumber": ["1-2-3", "1-2-4", "1-2-5"],
+              "primaryDocument": ["a.htm", "b.htm", "c.htm"], "primaryDocDescription": ["NEWS", "", ""]}
+    pages[watch.FILINGS.format(cik=7)] = (json.dumps({"filings": {"recent": recent}}), None)
+    new, failed = watch.filings("2026-12-10")
+    assert new == [("2026-12-20", "Iridium", "8-K", "NEWS", "https://www.sec.gov/Archives/edgar/data/7/123/a.htm")] and failed == ["Spire"]
+
+
+def test_a_page_that_stays_down_is_reported_once():
+    down, changed = ("u", "HTTP 403", ""), ("v", "words not found", "q")
+    now, report = watch.new_page_problems([down, changed, ("w", "PDF", ""), ("x", None, "")], {})
+    assert now == {"u": 1, "v": 1} and report == [changed]
+    now, report = watch.new_page_problems([down, changed], now)
+    assert report == [down]
+    assert watch.new_page_problems([down, changed], now)[1] == []
+    now, report = watch.new_page_problems([down, changed], None)            # the first run: what is down is the starting point
+    assert report == [changed] and watch.new_page_problems([down], now)[1] == []

@@ -1,0 +1,87 @@
+# The weekly watch on the sources behind the Fleets pages' hand-kept facts (docs/DATA_HYGIENE.md; owner, 28 Dec 2026):
+# new FCC rulings, new company filings and quoted words that changed. It reads public pages and changes no fact.
+#
+# - What is new goes to the open issue labelled fleet-sources, so GitHub emails the owner. Nothing new: no comment.
+# - Where the last run got to is kept in that issue's own text, so nothing is written to the repository or AWS.
+# - SEC_CONTACT (a repository secret) is the contact the SEC asks automated readers to name. It goes to sec.gov only.
+#   Without it the filings check is left out.
+# - `schedule` runs from the default branch only. GitHub stops it after 60 days without repository activity.
+name: fleet sources watch
+
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: fleet-sources-watch
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  watch:
+    name: watch the fleets' sources
+    if: github.repository == 'pseud-acc/SatTrack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_REPO: ${{ github.repository }}
+      LABEL: fleet-sources
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12.3"
+
+      - name: Read where the last run got to
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          number="$(gh issue list --state open --label "$LABEL" --limit 1 --json number --jq '.[0].number // empty')"
+          echo "ISSUE=$number" >> "$GITHUB_ENV"
+          if [ -n "$number" ]; then
+            gh issue view "$number" --json body --jq .body | sed -n '/^<!-- state$/,/^-->$/p' | sed '1d;$d' > "$RUNNER_TEMP/state.json"
+          fi
+          # the first run starts from what was read by hand on 28 December 2026
+          [ -s "$RUNNER_TEMP/state.json" ] || echo '{"DA-26": 1382, "FCC-26": 96}' > "$RUNNER_TEMP/state.json"
+
+      - name: Read the sources
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+        run: python pipeline/scripts/watch_fleet_sources.py --state "$RUNNER_TEMP/state.json" --report "$RUNNER_TEMP/report.md" > /dev/null
+
+      - name: Post what is new and remember where it got to
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          { echo "What the weekly watch finds is posted below, for a person to read. Nothing here changes the site."
+            echo
+            echo "Last run: $(date -u +%F), $RUN_URL"
+            echo
+            echo '<!-- state'
+            cat "$RUNNER_TEMP/state.json"
+            echo '-->'; } > "$RUNNER_TEMP/body.md"
+          head -c 60000 "$RUNNER_TEMP/report.md" > "$RUNNER_TEMP/comment.md"
+          news="$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["news"])' "$RUNNER_TEMP/state.json")"
+          if [ -z "$ISSUE" ]; then
+            gh label create "$LABEL" --color 69C4F7 --force --description "New rulings, filings and changed pages behind the Fleets facts"
+            ISSUE="$(gh issue create --title "Fleets: sources to review" --label "$LABEL" --body-file "$RUNNER_TEMP/body.md" | grep -oE '[0-9]+$')"
+          fi
+          # the comment first: if it fails, the next run finds the same news again
+          if [ "$news" -gt 0 ]; then gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/comment.md"; fi
+          gh issue edit "$ISSUE" --body-file "$RUNNER_TEMP/body.md"
