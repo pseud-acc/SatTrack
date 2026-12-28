@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.43.0] - 2026-12-27
+## [2.43.0] - 2026-12-28
 
 ### Added
 - Every page now says what it is, why it matters and how it works while it loads, instead of "Loading...". Search engines, link previews and assistants that don't run scripts can read it too, and so can visitors with JavaScript switched off.
