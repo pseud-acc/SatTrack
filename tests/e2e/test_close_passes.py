@@ -180,6 +180,11 @@ def test_a_pass_pressed_in_the_picture_shows_its_card_without_scrolling(browser,
         expect(pg.locator(".x-cp-picslot .x-cp-big")).to_be_in_viewport()      # how close they came
         expect(pg.locator(".x-cp-picslot .x-cp-oname").first).to_be_in_viewport()     # and who they are
         assert pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1
+        pg.locator(".x-cp-row").nth(5).click()                                        # and from the list, back up at the picture
+        expect(pg.locator(".x-cp-picslot .x-cp-big")).to_be_in_viewport()
+        expect(pg.locator(".x-cp-stage")).to_be_in_viewport()
+        pg.get_by_role("button", name="Back to the list").click()
+        expect(pg.locator(".x-cp-row").nth(5)).to_be_in_viewport()
     finally:
         ctx.close()
 
@@ -190,16 +195,27 @@ def test_the_notes_and_the_list_buttons_all_do_something(browser, base_url, pass
     pg = ctx.new_page()
     try:
         open_page(pg, base_url)
-        expect(pg.locator("#cp-deep")).to_be_hidden()
-        pg.locator("#cp-deeper").click()
-        expect(pg.locator("#cp-deep")).to_be_visible()
-        pg.locator("#cp-deeper").click()
-        expect(pg.locator("#cp-deep")).to_be_hidden()
+        for k in ("how", "sure", "why"):                                # one note at a time, in the same room
+            top = pg.locator(".x-cp-stage").bounding_box()["y"]
+            pg.locator(f"#cp-tab-{k}").click()
+            assert pg.evaluate("[...document.querySelectorAll('.x-cp-note')].filter(e => getComputedStyle(e).visibility === 'visible').map(e => e.id)") == [f"cp-note-{k}"]
+            assert abs(pg.locator(".x-cp-stage").bounding_box()["y"] - top) < 1
+        pg.keyboard.press("ArrowRight")
+        expect(pg.locator("#cp-tab-how")).to_be_focused()
+        pg.locator("#cp-how").click()
+        assert pg.evaluate("document.querySelector('#cp-about').open")
+        for k in ("why", "sure"):
+            pg.locator(f"#cp-tab-{k}").click()
+            pg.locator(f"#cp-more-{k}").click()
+            expect(pg.locator(f"#cp-long-{k}")).to_be_visible()
+            pg.locator(f"#cp-more-{k}").click()
+            expect(pg.locator(f"#cp-long-{k}")).to_be_hidden()
         order = pg.locator(".x-cp-order")
         order.select_option("t|1")
         pg.locator("#cp-closest").click()
         expect(order).to_have_value("sure|1")
         if pg.locator("#cp-wreck").count():
+            pg.locator("#cp-tab-why").click()
             pg.locator("#cp-wreck").click()
             expect(pg.locator('.x-cp-chip[data-g="wreck"]')).to_have_count(1)
             pg.get_by_role("button", name="Clear all").click()
@@ -283,8 +299,10 @@ def test_a_row_opens_the_card_and_its_controls_work(page, base_url):
     assert st()["slow"] is True
     card.get_by_role("button", name="Reset the replay").click()
     assert st()["t"] == 0
-    expect(page.locator(".x-cp-row + .x-cp-det .x-cp-card")).to_be_visible()   # under the row pressed
-    card.get_by_role("button", name="See where it happens").click()
+    expect(page.locator(".x-cp-board .x-cp-card .x-cp-big")).to_be_in_viewport()   # up at the picture, not in the list
+    expect(page.locator(".x-cp-stage")).to_be_in_viewport(ratio=0.9)
+    page.get_by_role("button", name="Back to the list").click()
+    expect(page.locator(".x-cp-row").first).to_be_in_viewport()
     card.get_by_role("button", name="Close", exact=True).click()
     expect(card).to_be_hidden()
     assert page.evaluate("window.sattrackClosePasses.selected") is None
@@ -295,10 +313,11 @@ def test_the_globe_draws_and_a_crossing_opens_its_card(page, base_url):
     open_page(page, base_url)
     show_globe(page)
     assert page.evaluate("window.sattrackClosePasses.globeError || null") is None
+    page.evaluate("scrollBy({ top: document.querySelector('.x-cp-stage').getBoundingClientRect().top - 64, behavior: 'instant' })")   # all of it in sight
     # a crossing on the near side of the globe, clicked where the globe draws it
     xy = page.evaluate("""() => { const S = window.sattrackClosePasses, r = document.querySelector('.x-cp-gl').getBoundingClientRect();
         const c = S.scene.canvas.getBoundingClientRect();
-        for (let i = 0; i < S.passes; i++) { const p = S.screenOf(i); if (!p || p.x < r.left + 80 || p.x > r.right - 80 || p.y < r.top + 80 || p.y > r.bottom - 80) continue;
+        for (let i = 0; i < S.passes; i++) { const p = S.screenOf(i); if (!p || p.x < r.left + 80 || p.x > r.right - 80 || p.y < r.top + 80 || p.y > Math.min(r.bottom, innerHeight) - 80) continue;
           if (S.scene.drillPick({ x: p.x - c.left, y: p.y - c.top }, 4, 10, 10).some((o) => o.id === i)) return { i, ...p }; }   // drawn there, not behind the Earth
         return null; }""")
     if xy is None:
@@ -321,9 +340,11 @@ def test_the_page_fits_a_phone(browser, base_url):
         for b in pg.locator(".x-cp-view button, .x-cp-range .x-cp-pre").all():
             bb = b.bounding_box()
             assert bb["width"] >= 44 and bb["height"] >= 44 and bb["x"] + bb["width"] <= 361
-        assert pg.locator("#cp-fr details[open]").count() == 1      # the first note open, the others one tap away
-        pg.locator("#cp-fr summary").nth(1).tap()
-        assert pg.locator("#cp-fr details[open]").count() == 2
+        for b in pg.locator(".x-cp-tabs button").all():
+            bb = b.bounding_box()
+            assert bb["height"] >= 44 and bb["x"] + bb["width"] <= 361
+        pg.locator("#cp-tab-how").tap()
+        expect(pg.locator("#cp-note-how")).to_be_visible()
         pg.locator(".x-cp-morebtn").tap()
         stage, panel = box(".x-cp-stage"), box("#cp-drawer")
         assert panel["y"] + panel["height"] <= stage["y"] + 1       # the filters never cover the picture

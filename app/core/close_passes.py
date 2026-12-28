@@ -143,7 +143,8 @@ def _plural(n, one, many):
 
 
 def _framing(doc, f, wrecks, hours, thr_txt):
-    """The three notes above the picture: why it matters, how we find them, how sure we are, and the longer read."""
+    """One card of three tabs above the picture: why it matters, how we find them, how sure we are, each with its own
+    longer read (owner, 28 Dec 2026: three columns side by side were cluttered). Without scripts all three are shown."""
     up = wrecks or {}
     crash, strike = up.get(WRECKS[1], 0) + up.get(WRECKS[2], 0), up.get(WRECKS[0], 0)
     why = ("In 2009 a dead satellite hit a working one" + (f", and <b>{crash:,}</b> pieces are still up there" if crash else "")
@@ -155,29 +156,34 @@ def _framing(doc, f, wrecks, hours, thr_txt):
              "Satellites of the same fleet passing each other aren\u2019t counted.")
     sure = ("Each distance has a \u00b1, its typical error. A pass at 300 m \u00b1200 m is a surer close one than 50 m \u00b15 km, so "
             "the list starts with passes that stay close <b>even with the \u00b1 added</b>. It isn\u2019t a collision warning.")
-    note = lambda title, text, button, first=False: (f'<details{" open" if first else ""}><summary>{title}</summary><p>{text}</p>{button}</details>')
     button = lambda ident, text, extra="": f'<button type="button" class="x-cp-tl" id="{ident}"{extra} hidden>{text}</button>'
     known = (f"<p>Only <b>{f['ww_known']:,} of {f['ww']:,}</b> passes between two working satellites are known to \u00b15 km, against "
              f"<b>{f['dd_known']:,} of {f['dd']:,}</b> between two pieces of debris. Working satellites keep adjusting their "
              "orbits.</p>") if f["ww"] and f["dd"] and f["ww_known"] / f["ww"] < f["dd_known"] / f["dd"] else ""
-    return ('<div class="x-cp-fr" id="cp-fr">'
-            + note("Why it matters", why, button("cp-wreck", f"Show those {f['wreck']:,} passes") if f["wreck"] else "", True)
-            + note("How we find them", how, button("cp-deeper", "Read more on the crashes and the method",
-                                                   ' aria-expanded="false" aria-controls="cp-deep"'))
-            + note("How sure we are", sure, button("cp-closest", "See the closest"))
-            + '</div><div class="x-cp-deep" id="cp-deep"><div>'
-              "<h3>10 February 2009, over northern Siberia</h3><p>Iridium 33, a working phone satellite, met Cosmos 2251, a dead "
-              "Russian one, at a height of 790 km. It was the first accidental high-speed crash between two whole satellites.</p>"
-              "<h3>11 January 2007, a deliberate strike</h3><p>A missile destroyed China\u2019s own old weather satellite, "
-              "Fengyun-1C. "
-            + (f"With the pieces from 2009, its debris meets a working satellite in <b>{f['wreck_working']:,}</b> of the passes in this "
-               "forecast." if f["wreck_working"] else "Its pieces are still something to dodge.")
-            + info("cp-crash", "NASA Orbital Debris Quarterly News, volumes 11 (2007) and 13 (2009). Pieces still in orbit: counted from "
-                               "the Space-Track catalogue.")
-            + "</p></div><div><h3>We test our own error</h3><p>We took a year of old orbits, predicted ahead, and compared with where "
+    crashes = ("<h3>10 February 2009, over northern Siberia</h3><p>Iridium 33, a working phone satellite, met Cosmos 2251, a dead "
+               "Russian one, at a height of 790 km. It was the first accidental high-speed crash between two whole satellites.</p>"
+               "<h3>11 January 2007, a deliberate strike</h3><p>A missile destroyed China\u2019s own old weather satellite, "
+               "Fengyun-1C. "
+               + (f"With the pieces from 2009, its debris meets a working satellite in <b>{f['wreck_working']:,}</b> of the passes in this "
+                  "forecast." if f["wreck_working"] else "Its pieces are still something to dodge.")
+               + info("cp-crash", "NASA Orbital Debris Quarterly News, volumes 11 (2007) and 13 (2009). Pieces still in orbit: counted from "
+                                  "the Space-Track catalogue.") + "</p>")
+    tested = ("<h3>We test our own error</h3><p>We took a year of old orbits, predicted ahead, and compared with where "
               "later orbits put each object: over a million checks. The \u00b1 is a typical error and not a limit. The smallest ones are "
-              "probably too small.</p>"
-            + (f"<h3>Some pairs are harder than others</h3>{known}" if known else "") + "</div></div>")
+              "probably too small.</p>" + (f"<h3>Some pairs are harder than others</h3>{known}" if known else ""))
+    longer = lambda k, text: button(f"cp-more-{k}", text, f' aria-expanded="false" aria-controls="cp-long-{k}" data-more="{text}"')
+    tabs = [("why", "Why it matters", why, (button("cp-wreck", f"Show those {f['wreck']:,} passes") if f["wreck"] else "")
+             + longer("why", "Read about both crashes"), crashes),
+            ("how", "How we find them", how, '<a class="x-cp-tl" id="cp-how" href="#cp-about">How the method works in full</a>', ""),
+            ("sure", "How sure we are", sure, button("cp-closest", "See the closest") + longer("sure", "How we test this"), tested)]
+    return ('<section class="x-cp-fr" id="cp-fr"><div class="x-cp-tabs" role="tablist" aria-label="About close passes">'
+            + "".join(f'<button type="button" role="tab" id="cp-tab-{k}" aria-controls="cp-note-{k}" aria-selected="{"false" if i else "true"}"'
+                      f'{" tabindex=-1" if i else ""}>{title}</button>' for i, (k, title, *_) in enumerate(tabs))
+            + '</div><div class="x-cp-notes">'
+            + "".join(f'<div class="x-cp-note{"" if i else " x-on"}" role="tabpanel" id="cp-note-{k}" aria-labelledby="cp-tab-{k}"><h2>{title}</h2><p>{text}</p>'
+                      f'<div class="x-cp-acts">{acts}</div>' + (f'<div class="x-cp-long" id="cp-long-{k}">{long}</div>' if long else "") + "</div>"
+                      for i, (k, title, text, acts, long) in enumerate(tabs))
+            + "</div></section>")
 
 
 def _why_use():

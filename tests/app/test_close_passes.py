@@ -55,7 +55,7 @@ def test_the_notes_above_the_picture_give_figures_worked_out_from_the_dataset(cl
     d = doc()
     assert text.index('id="cp-fr"') < text.index('id="cp-ev"')          # they frame the picture, so they come first
     for title in ("Why it matters", "How we find them", "How sure we are"):
-        assert f"<summary>{title}</summary>" in text
+        assert f">{title}</button>" in text
     assert f"<b>{d['objects_screened']:,}</b> objects in low orbit" in text
     working = lambda o: o["object_type"] == "PAYLOAD" and o["operational_status"] == "Active"
     known = lambda o: o["object_type"] in ("PAYLOAD", "ROCKET BODY", "DEBRIS")

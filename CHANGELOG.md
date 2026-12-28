@@ -66,9 +66,9 @@ version is deployed.
   download of the list (CSV) for up to seven days.
 
 ### Changed
-- Close passes: the page starts with why close passes matter, how we find them and how sure we are.
-- Close passes: a pass pressed in the picture opens its card right beside it (under it on a phone); one pressed in the
-  list opens under its row.
+- Close passes: the page starts with one card on why close passes matter, how we find them and how sure we are, a tab each.
+- Close passes: a pass pressed in the picture or the list opens its card right beside the picture (under it on a phone).
+  From the list, the page moves up to it, with a way back to the row.
 - Close passes: the page opens on every pass of the day. The list starts with those that stay close even with their
   uncertainty added, in place of hiding the less certain ones.
 

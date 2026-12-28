@@ -10,8 +10,8 @@
 // - Filters: the window (Next 24 hours, Last day, 7 days, 30 days, dates), the find box, and "More filters" (when,
 //   closest distance, uncertainty, fleet). Those in use show as chips under the picture. Every filter works on the
 //   picture, the pairs' counts and the list alike.
-// - The list: three sections, one per pair, each with its kinds of pair. Pressing a row, or a pass in the picture, opens
-//   the replay and both objects' details under what was pressed.
+// - The list: three sections, one per pair, each with its kinds of pair. Pressing a row, or a pass in the picture, shows
+//   the replay and both objects' details beside the picture; from a row the page moves up to it, with a way back.
 // - The replay is true to scale, from both objects' Earth-fixed positions and velocities with gravity (RK4): play and
 //   pause, slow motion or full speed, reset, with the time and distance shown.
 // - The +- is the typical (68%) error in the closest distance (D-099; for re-screens D-119). Each object's own measured
@@ -429,8 +429,7 @@ export async function mount(root) {
   moreB.addEventListener("click", () => { st.more = !st.more; paintCard(); });
   const hist = h("div", { class: "x-cp-hist", hidden: true });   // a past pass: its prediction and re-screen, in words
   const rangeEl = h("div", { class: "x-cp-rl" });               // the predicted distance and its ± on one line
-  const seeB = h("button", { type: "button", class: "x-cp-tl x-cp-see", onclick: () => stage.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }) }, "See where it happens");
-  card.append(h("div", { class: "x-cp-rpwrap" }, RP.el, ctl), h("div", { class: "x-cp-side" }, top, objs, moreB, rangeEl, sure, more, hist, seeB));
+  card.append(h("div", { class: "x-cp-rpwrap" }, RP.el, ctl), h("div", { class: "x-cp-side" }, top, objs, moreB, rangeEl, sure, more, hist));
   // The distance with its ± as a stretch of a scale from 0: where the two objects may really have been
   function paintRange(p) {
     if (p.E === null || p.lo === null || p.k === "gone") { rangeEl.replaceChildren(); return; }
@@ -477,7 +476,7 @@ export async function mount(root) {
         h("dt", { text: "Catalogue number" }), h("dd", { text: String(o.id) }))] : []));
     objs.replaceChildren(one(p.a, p.ca), one(p.b, p.cb));
     moreB.setAttribute("aria-expanded", String(st.more)); moreB.firstChild.textContent = st.more ? "Less about both" : "More about both";
-    sure.textContent = uncLine(p); paintRange(p); seeB.hidden = st.where !== "row";
+    sure.textContent = uncLine(p); paintRange(p);
     more.hidden = !st.more;
     more.textContent = `How far out each prediction typically is, from SatTrack's own measurement of 2025's public element sets for this kind of object, height and element-set age: ${errLine(p.a)} ${errLine(p.b)} The ± combines the two where they change the distance; it is a typical error (68% level), not a limit and not a chance of a collision.`;
   }
@@ -520,7 +519,7 @@ export async function mount(root) {
     const p = st.sel, hint = p ? "" : say.length ? say.join(" ") : anyFilter() ? "" : insight();
     band.replaceChildren(...[
       p ? h("div", { class: "x-cp-picked" }, h("p", {}, h("b", { text: `${p.A} and ${p.B}` }), h("span", { text: `${subLong(p.sub)}, ${distTxt(p)}${p.E === null ? ", error not measured" : ` ±${kmTxt(p.E)}`}, ${n0(p.h)} km up` })),
-          st.where !== "row" ? null : h("button", { type: "button", class: "x-cp-tl x-cp-toreplay", onclick: () => card.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }) }, "Go to the replay"),
+          st.where !== "row" ? null : h("button", { type: "button", class: "x-cp-tl x-cp-tolist", onclick: toRow }, "Back to the list"),
           h("button", { type: "button", class: "x-cp-tl x-cp-others", onclick: () => select(null) }, "Show the others"))
         : h("p", { class: "x-cp-bn" }, anyFilter() ? null : "All ", h("b", { class: "x-cp-total", text: n0(matchN()) }), anyFilter() ? ` of ${n0(totalN())} close passes` : " close passes",
           MODE.past && !MODE.server && MODE.loaded.size < MODE.days.length ? ` (${MODE.loaded.size} of ${MODE.days.length} days loaded)` : "", hint ? ". " : ".", hint ? h("span", { class: "x-cp-bhint", text: hint }) : null),
@@ -595,17 +594,15 @@ export async function mount(root) {
       if (!cnt) { sec.append(h("p", { class: "x-cp-none", text: st.q ? `None involving “${st.qRaw}”.` : MODE.server ? (anyFilter() ? "None with these filters." : MODE.res ? "None in these days." : "Counting…") : GROUP_COUNT[g] ? "None with these filters." : MODE.past && MODE.loaded.size < MODE.days.length ? "None in the days loaded so far." : MODE.past ? "None in these days." : "None in this window." })); out.push(sec); continue; }
       const body = h("tbody");
       for (const p of gr.slice(0, lim)) {
-        const isOpen = p === st.sel && st.where === "row";
-        const open = () => { if (p === st.sel && st.where === "row") select(null); else { select(p, "row"); card.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" }); } };
+        const open = () => { select(p, "row"); toPicture(); };
         body.append(h("tr", { class: "x-cp-row" + (p.past ? " x-cp-past" : ""), "data-i": p.i, "aria-current": String(p === st.sel), onclick: open },
-          h("td", { class: "x-cp-c-pair", "data-l": "Objects" }, h("button", { type: "button", class: "x-cp-rowbtn", "aria-expanded": String(isOpen), "aria-label": `${p.A} and ${p.B}: replay and details`, onclick: (e) => { e.stopPropagation(); open(); } },
+          h("td", { class: "x-cp-c-pair", "data-l": "Objects" }, h("button", { type: "button", class: "x-cp-rowbtn", "aria-label": `${p.A} and ${p.B}: show in the picture, with replay and details`, onclick: (e) => { e.stopPropagation(); open(); } },
             h("i", { class: "x-cp-dot", style: `background:${COL[p.ca]}` }), h("b", { text: p.A }), h("span", { class: "x-cp-c-and", text: " and " }), h("i", { class: "x-cp-dot", style: `background:${COL[p.cb]}` }), h("b", { text: p.B })), h("span", { class: "x-cp-c-kind", text: subTxt(p.sub) })),
           h("td", { class: "x-rx-num x-cp-c-miss" + (p.far ? " x-cp-far" : ""), "data-l": "Closest distance", text: p.hist ? distTxt(p) : kmTxt(p.miss) }),
           h("td", { class: "x-rx-num x-cp-c-unc", "data-l": "Uncertainty", text: p.k === "gone" ? "–" : uncTxt(p) }),
           h("td", { class: "x-cp-c-when", "data-l": "Time (UTC)" }, fdt(p.tca), p.past ? h("em", { text: "past" }) : null),
           h("td", { class: "x-cp-c-st", "data-l": "Status" }, h("span", { class: "x-cp-tag", text: statusOf(p) })),
-          h("td", { class: "x-cp-c-go", "aria-hidden": "true", text: isOpen ? "Close" : "Replay" })));
-        if (isOpen) body.append(h("tr", { class: "x-cp-det" }, h("td", { colspan: String(COLS.length + 2) }, card)));
+          h("td", { class: "x-cp-c-go", "aria-hidden": "true", text: "Show" })));
         if (MODE.pageGlobe) st.onPage.add(p.i);
       }
       sec.append(h("div", { class: "tscroll" }, h("table", { class: "x-rx-table x-cp-tbl" }, h("caption", { class: "x-cp-sr", text: `${title}: close passes` }), head(), body)));
@@ -619,28 +616,39 @@ export async function mount(root) {
     if (MODE.past) paintMore();
     else more2.replaceChildren();
     if (MODE.pageGlobe) { G.setShown(st.onPage); G.setDots(MODE.dots); }
-    if (st.sel && !table.contains(card)) picSlot.append(card);   // opened from the picture, or its row is no longer listed
-    board.classList.toggle("x-cp-open", !!st.sel && picSlot.contains(card));
+    board.classList.toggle("x-cp-open", !!st.sel);
     if (sf) { const b = table.querySelector(sf); if (b) b.focus({ preventScroll: true }); }
     if (fs >= 0) { const n = table.querySelectorAll(".x-cp-sort")[fs]; if (n) n.focus(); }   // keep focus on the header pressed
   }
 
   /* ---------------------------------------------------------------- selection and the update */
-  // `where`: "row" when a row of the list was pressed (the card opens under it), "pic" from the picture: the card opens
-  // beside it, or straight under it on a narrow page, always in sight of what was pressed (owner, 28 Dec 2026)
+  // The card always opens beside the picture, or straight under it on a narrow page. `where`: "pic" when a pass was
+  // pressed in the picture; "row" from the list, which takes the page up to the picture and offers the way back
+  // (owner, 28 Dec 2026: a press must show its result, and a row must lead to the globe)
   const picSlot = h("div", { class: "x-cp-picslot" });
   function select(p, where = "pic") {
     st.sel = p; st.where = p ? where : null; S0.selected = p ? p.i : null;
     G.select(p); tip.hidden = true;
-    if (!p) { card.hidden = true; RP.stop(); picSlot.append(card); paintTable(); paintBand(); HP.paint(); live.textContent = "Closed"; return; }
+    if (!p) { card.hidden = true; RP.stop(); paintTable(); paintBand(); HP.paint(); live.textContent = "Closed"; return; }
     card.hidden = false;
-    paintCard(); paintTable(); paintBand(); HP.paint(); requestAnimationFrame(() => { RP.show(p); if (picSlot.contains(card)) showCard(); });
+    paintCard(); paintTable(); paintBand(); HP.paint(); requestAnimationFrame(() => { RP.show(p); if (st.where === "pic") showCard(); });
     live.textContent = `${p.A} and ${p.B}: ${distTxt(p)} apart, ${fdt(p.tca)}`;
   }
   // On a narrow page the card starts under the picture: move the page only as far as it takes to show its first part
   function showCard() {
     const c = card.getBoundingClientRect(), s = stage.getBoundingClientRect(); if (c.top < s.bottom - 1) return;
     const by = c.top - (innerHeight - Math.min(c.height, 300)); if (by > 0) scrollBy({ top: by, behavior: reduced() ? "auto" : "smooth" });
+  }
+  const glide = () => (reduced() ? "auto" : "smooth");
+  // From a row up to the picture: its top under the top bar, or a little lower on a narrow page so the card shows too
+  function toPicture() {
+    const c = card.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    const by = Math.max(s.top - 64, c.top < s.bottom - 1 ? -Infinity : c.top - (innerHeight - Math.min(c.height, 300)));
+    card.focus({ preventScroll: true }); scrollBy({ top: by, behavior: glide() });
+  }
+  function toRow() {
+    const b = st.sel && table.querySelector(`.x-cp-row[data-i="${st.sel.i}"] .x-cp-rowbtn`); if (!b) { listHead.scrollIntoView({ block: "start", behavior: glide() }); return; }
+    b.focus({ preventScroll: true }); b.closest(".x-cp-row").scrollIntoView({ block: "center", behavior: glide() });
   }
   function update() { if (MODE.server) requery(); else render(); }
   function resort() { if (MODE.server) requery(); else { paintTable(); paintBand(); HP.paint(); } }
@@ -919,16 +927,19 @@ export async function mount(root) {
     if (v === "g") G.show(); else HP.paint();
     setUrl();
   }
-  // the three notes above the picture: open side by side on a wide page; on a phone only the first, the rest one tap away
-  { const fr = pageEl.querySelector("#cp-fr"), narrow = matchMedia("(max-width: 760px)");
-    const lay = () => fr && fr.querySelectorAll("details").forEach((d, i) => { d.open = !narrow.matches || i === 0; const sm = d.querySelector("summary"); if (narrow.matches) sm.removeAttribute("tabindex"); else sm.setAttribute("tabindex", "-1"); });
-    lay(); narrow.addEventListener("change", lay);
-    if (fr) fr.addEventListener("click", (e) => { if (!narrow.matches && e.target.closest("summary")) e.preventDefault(); });
+  // the card above the picture: one note at a time, by press or by arrow key
+  { const tabs = [...pageEl.querySelectorAll("#cp-fr [role=tab]")];
+    const show = (b, focus) => { tabs.forEach((x) => { const on = x === b; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; pageEl.querySelector("#" + x.getAttribute("aria-controls")).classList.toggle("x-on", on); shut(x, on); }); if (focus) b.focus(); };
+    const longOf = (x) => pageEl.querySelector("#" + x.getAttribute("aria-controls") + " .x-cp-long"), moreOf = (x) => pageEl.querySelector("#" + x.getAttribute("aria-controls") + " [data-more]");
+    const setLong = (x, open) => { const l = longOf(x), m = moreOf(x); if (!l) return; l.hidden = !open; m.setAttribute("aria-expanded", String(open)); m.textContent = open ? "Show less" : m.dataset.more; };
+    const shut = (x, on) => { if (!on) setLong(x, false); };   // a longer read left open would hold the card tall
+    tabs.forEach((b, i) => { setLong(b, false); b.addEventListener("click", () => show(b));
+      b.addEventListener("keydown", (e) => { const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); show(tabs[(to + tabs.length) % tabs.length], true); });
+      const m = moreOf(b); if (m) { m.hidden = false; m.addEventListener("click", () => setLong(b, longOf(b).hidden)); } });
     const go = (el) => el.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }), on = (id, fn) => { const b = pageEl.querySelector(id); if (b) { b.hidden = false; b.addEventListener("click", () => fn(b)); } };
-    const deep = pageEl.querySelector("#cp-deep"); if (deep) deep.hidden = true;
-    on("#cp-deeper", (b) => { deep.hidden = !deep.hidden; b.setAttribute("aria-expanded", String(!deep.hidden)); b.textContent = deep.hidden ? "Read more on the crashes and the method" : "Show less"; });
     on("#cp-wreck", () => { resetFilters(); qIn.value = ""; st.wreck = true; if (st.sel) select(null); update(); go(board); });
     on("#cp-closest", () => { st.sort = { ...NEXT_SORT }; st.n = {}; paintSort(); resort(); go(listHead); });
+    on("#cp-how", () => { const d = pageEl.querySelector("#cp-about"); if (d) d.open = true; });
     on("#cp-method", () => { const d = pageEl.querySelector("#cp-about"); if (d) d.open = true; });
     on("#cp-copy", async (b) => { const w = MODE.past ? `${MODE.head}, within ${cutTxt(THR)} of each other` : `${n0(doc.records.length)} pairs of objects predicted to pass within ${cutTxt(THR)} of each other in the ${doc.window_hours} hour${doc.window_hours === 1 ? "" : "s"} from ${fdt(doc.window_start)}`;
       try { await navigator.clipboard.writeText(`${w} (SatTrack screening of public orbits, not collision predictions). ${location.href}`); b.textContent = "Copied"; } catch (e) { b.textContent = "Couldn’t copy. Select the headline instead"; }
