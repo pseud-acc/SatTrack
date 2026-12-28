@@ -488,6 +488,8 @@ day files through the routes of PR 1.
     file's own record). The page asks again on every filter, search, order or "Show more". The rules repeat the page
     script's (the pass's kind, best figure, distance bands from the screen's threshold, uncertainty caps, order); tests
     work them out again from the sample.
+    Since 2.44.0 it also takes `sub` (the kind of pair, such as working × dead), `fleet`, `wreck` (the 2007 and 2009
+    breakups) and the order `sure` (closest with the uncertainty added), and returns the counts for the first two.
   - Server cost: a compact copy of each day (numpy columns plus the search text and where each record starts, about
     0.17 MB a day) per worker, LRU-capped at 6 MB, keyed by the day file's SHA-256; rows are read from the day files
     through the 4 MB history cache. Ranges are capped at 31 days (the calendar disables days further away). Measured
@@ -519,7 +521,7 @@ predicted, 778 re-screened" added up to 936. Owner, 25 Dec 2026: "start the fix 
   every pass is a crossing and the band keeps its usual hint, as the count beside it already covers the globe (owner,
   25 Dec 2026: one colour per dot is fine; no repeated count on short ranges). Over a week the dots come from query.json with `&pts=1`: per match the
   latitude and longitude in hundredths of a degree (int16) and one colour byte, packed column by column and base64,
-  5 bytes a pass. The page asks for them only when the range, filter or search changes, not for a new order or more
+  5 bytes a pass (7 since 2.44.0, which adds the height for the By height picture and the globe). The page asks for them only when the range, filter or search changes, not for a new order or more
   rows. Up to a week the page makes the dots from the passes it has loaded.
 - **The split** under the range follows each row's Status tag (Re-screened, or Predicted for a pass still due or not
   re-screened), so the two parts add up to the count. A pass with both a kept prediction and a re-screen counts once,

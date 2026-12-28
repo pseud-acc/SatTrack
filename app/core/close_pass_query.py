@@ -6,10 +6,15 @@ GET /data/close_passes/history/query.json for the counts and one page of passes:
 
     ?from=YYYY-MM-DD&to=YYYY-MM-DD   the range (days not in the index are skipped)
     &grp=sat-sat,sat-deb,deb-deb     the pairs kept (the page's group keys)
+    &sub=00,03                       only these kinds of pair: two object kinds (0 working satellite, 1 satellite not working,
+                                     2 rocket body, 3 debris, 4 not known); none given keeps every kind
+    &fleet=Starlink                  only passes with a member of this constellation (exact name)
+    &wreck=1                         only passes with a piece of the 2007 and 2009 wrecks (close_passes.WRECKS)
     &dist=d1,d2,d3,d4                the distance bands kept: under 200 m, 200-500 m, 500 m-1 km, now farther than 1 km
     &unc=u1|u5|u25|uany              the most the 68% uncertainty may be: 1, 5 or 25 km, or any (also not measured)
     &q=text                          a satellite name, catalogue number, operator, owner or group (case ignored)
-    &sort=t|miss|unc&dir=1|-1        the list's order (time, best distance or uncertainty), with the page's tie rules
+    &sort=t|miss|unc|sure&dir=1|-1   the list's order (time, best distance, uncertainty, or the distance with its
+                                     uncertainty added), with the page's tie rules
     &n=8,8,8                         how many rows of each pair group to send
     &thr=1                           the screen's threshold, km (the bands are its fifth, half and whole)
     &pts=1                           also send every matching pass as a dot for the globe (points(); the page asks only
@@ -17,7 +22,8 @@ GET /data/close_passes/history/query.json for the counts and one page of passes:
 
 It answers the range's totals and the matching totals (each split by the rows' status tag, so the parts add up), each
 filter choice's count with the other filters applied (the drawer's counts), each group's matching count, and that many
-rows per group: each the day file's own event, unchanged, with its day; with pts=1, also a dot for every match. The
+rows per group (the pairs' own counts, "grp" and "sub", leave both pair filters out; "fleets" counts the whole range):
+each the day file's own event, unchanged, with its day; with pts=1, also a dot for every match. The
 rules mirror static/viewer/close_passes.js (caseOf, the best figure, the bands); tests check the two give the same
 answers on the sample.
 
@@ -38,11 +44,13 @@ from collections import OrderedDict
 import numpy as np
 
 from app.core import close_pass_history as cph
+from app.core.close_passes import WRECKS, object_kind
 
 SUMMARY_BYTES = 6 * 1024 * 1024
 GROUPS = ("sat-sat", "sat-deb", "deb-deb")
 GROUP_OF = {"sat_sat": 0, "sat_deb": 1, "deb_deb": 2}
 DISTS = ("d1", "d2", "d3", "d4")
+SUBS = tuple(f"{a}{b}" for a in range(5) for b in range(a, 5))   # the kinds of pair, by object_kind, the lower first
 UNCS = {"u1": 1.0, "u5": 5.0, "u25": 25.0, "uany": None}
 MAX_ROWS = 500   # rows a group may ask for in one request
 MAX_DAYS = 31    # the longest range counted here: about 4.5 MB of compact days per worker at today's 1,200 passes a day
@@ -93,7 +101,7 @@ class Day:
     pair group (0 sat-sat, 1 sat-deb, 2 deb-deb), the row's status tag, the globe's dot (where and its colours), and
     the search text (each pass's names, numbers, operators, owners and constellations, upper case, one line each), as
     the page script builds them."""
-    __slots__ = ("day", "n", "t", "dm", "e", "g", "tag", "lat", "lon", "ck", "text", "starts", "nbytes", "info",
+    __slots__ = ("day", "n", "t", "dm", "e", "g", "tag", "lat", "lon", "h", "ck", "sub", "wreck", "names", "fa", "fb", "text", "starts", "nbytes", "info",
                  "at")
 
     def __init__(self, doc, raw=""):
@@ -102,6 +110,7 @@ class Day:
         self.info = {"day": self.day, "status": doc.get("status"), "predicted_h": cov.get("predicted_h") or 0,
                      "latest_rescreen": cov.get("latest_rescreen")}
         t, dm, e, g, tag, lat, lon, ck, lines = [], [], [], [], [], [], [], [], []
+        height, kinds, wreck, fleets, fa, fb = [], [], [], {"": 0}, [], []
         for ev in doc.get("records") or []:
             k = kind(ev, self.info["predicted_h"])
             geo = ev["rescreened"] if k in ("held", "farther", "found", "nopred") else ev["predicted"]
@@ -123,6 +132,12 @@ class Day:
             lat.append((la + lb) / 2)
             lon.append((oa + ob) / 2 if abs(oa - ob) < 180 else oa)
             ck.append(_colour(a) * 4 + _colour(b))
+            height.append(((_num(a.get("height_km")) or 0.0) + (_num(b.get("height_km")) or 0.0)) / 2)
+            ka, kb = sorted((object_kind(a), object_kind(b)))
+            kinds.append(SUBS.index(f"{ka}{kb}"))
+            wreck.append(na in WRECKS or nb in WRECKS)
+            fa.append(fleets.setdefault(a.get("satellite_constellation_name") or "", len(fleets)))
+            fb.append(fleets.setdefault(b.get("satellite_constellation_name") or "", len(fleets)))
             tag.append(k not in ("due", "notrs"))
             words = [na, nb, _nice(na), _nice(nb), a.get("satcat_id"), b.get("satcat_id"), a.get("operator_group_name"),
                      b.get("operator_group_name"), a.get("owner_country"), b.get("owner_country"),
@@ -134,7 +149,10 @@ class Day:
         # the globe's dot: where (hundredths of a degree) and its two colours
         self.lat = np.round(np.array(lat, float) * 100).astype(np.int16)
         self.lon = np.round(np.array(lon, float) * 100).astype(np.int16)
+        self.h = np.round(np.array(height, float)).astype(np.int16)   # km up, halfway between the two
         self.ck = np.array(ck, np.uint8)
+        self.sub, self.wreck = np.array(kinds, np.int8), np.array(wreck, bool)
+        self.names, self.fa, self.fb = list(fleets), np.array(fa, np.int16), np.array(fb, np.int16)
         self.n = len(t)
         lens = np.array([len(x) + 1 for x in lines], np.int64)
         self.starts = np.concatenate([[0], np.cumsum(lens)[:-1]]) if self.n else np.zeros(0, np.int64)
@@ -146,7 +164,14 @@ class Day:
             at.append(i)
             i = raw.find(mark, i + 1)
         self.at = np.array(at, np.int64) if len(at) == self.n else None
-        self.nbytes = self.t.nbytes * 3 + self.n * 7 + self.starts.nbytes + len(self.text) + 600
+        self.nbytes = self.t.nbytes * 3 + self.n * 15 + self.starts.nbytes + len(self.text) + 600 + 70 * len(fleets)
+
+    def fleet(self, name):
+        """A mask of the passes with a member of the constellation `name`, or None for no fleet filter."""
+        if not name:
+            return None
+        k = self.names.index(name) if name in self.names else -1
+        return (self.fa == k) | (self.fb == k)
 
     def search(self, q):
         """A mask of the passes whose search text holds q (upper case), or None for no search."""
@@ -230,19 +255,31 @@ def records(d, row, picks):
     return {i: _decoder.raw_decode(text, int(d.at[i]))[0] for i in picks}
 
 
-def points(lat, lon, ck):
-    """Every matching pass as a dot for the globe, packed: all latitudes, then all longitudes (in hundredths of a
-    degree, as Day keeps them: int16 little-endian), then all colour keys (one byte: the first object's colour x 4 +
-    the second's; colours 0 satellite, 1 rocket body, 2 debris, 3 not known), base64. Five bytes a pass; about 160 KB
-    compressed for a month."""
-    la, lo = np.asarray(lat).astype("<i2"), np.asarray(lon).astype("<i2")
-    return base64.b64encode(la.tobytes() + lo.tobytes() + np.asarray(ck, np.uint8).tobytes()).decode("ascii")
+def points(lat, lon, height, ck):
+    """Every matching pass as a dot for the globe and the height picture, packed: all latitudes, then all longitudes (in
+    hundredths of a degree, as Day keeps them), then all heights (km), each int16 little-endian, then all colour keys (one
+    byte: the first object's colour x 4 + the second's; colours 0 satellite, 1 rocket body, 2 debris, 3 not known), base64.
+    Seven bytes a pass."""
+    cols = b"".join(np.asarray(x).astype("<i2").tobytes() for x in (lat, lon, height))
+    return base64.b64encode(cols + np.asarray(ck, np.uint8).tobytes()).decode("ascii")
 
 
-def query(days, rows_by_day, grp, dist, unc, q, sort="t", direction=-1, n=(8, 8, 8), thr=1.0, want_points=False):
+def _fleet_counts(days):
+    """[[constellation, passes with a member of it]] over the days, most first: the fleet filter's choices."""
+    out = {}
+    for d in days:
+        for k, name in enumerate(d.names):
+            if name:
+                out[name] = out.get(name, 0) + int(((d.fa == k) | (d.fb == k)).sum())
+    return sorted(([k, v] for k, v in out.items()), key=lambda x: (-x[1], x[0]))
+
+
+def query(days, rows_by_day, grp, dist, unc, q, sort="t", direction=-1, n=(8, 8, 8), thr=1.0, want_points=False,
+          sub=(), fleet="", wreck=False):
     """The counts and rows for one request, by the page script's rules (match, ordered). `days`: [Day];
     rows_by_day: {day: index record}, to read the rows sent; thr: the screen's threshold (km), whose fifth and half
-    split the distance bands; want_points: also send every matching pass as a dot for the globe (points())."""
+    split the distance bands; want_points: also send every matching pass as a dot for the globe (points());
+    sub: the kinds of pair kept (SUBS; empty: all), fleet: a constellation, wreck: only pieces of the known wrecks."""
     cat = lambda name: np.concatenate([getattr(d, name) for d in days]) if days else np.zeros(0)
     t, dm, e, g = cat("t"), cat("dm"), cat("e"), cat("g").astype(int)
     tag = cat("tag").astype(bool)
@@ -250,6 +287,13 @@ def query(days, rows_by_day, grp, dist, unc, q, sort="t", direction=-1, n=(8, 8,
     pos = np.concatenate([np.arange(d.n) for d in days]) if days else np.zeros(0, int)
     hits = [d.search(q) for d in days]
     found = np.concatenate([h if h is not None else np.ones(d.n, bool) for h, d in zip(hits, days)]) if days else np.zeros(0, bool)
+    in_fleet = [d.fleet(fleet) for d in days]
+    if fleet and days:
+        found = found & np.concatenate(in_fleet)
+    if wreck and days:
+        found = found & cat("wreck").astype(bool)
+    kinds = cat("sub").astype(int)
+    ok_s = np.isin(kinds, [SUBS.index(x) for x in sub]) if sub else np.ones(len(t), bool)
     with np.errstate(invalid="ignore"):
         band = np.where(dm < thr / 5, 0, np.where(dm < thr / 2, 1, np.where(dm < thr, 2, 3)))
         band = np.where(np.isnan(dm), 0, band)   # a distance not given counts as under the first cut, as in the page
@@ -257,11 +301,12 @@ def query(days, rows_by_day, grp, dist, unc, q, sort="t", direction=-1, n=(8, 8,
         ok_d = np.isin(band, [DISTS.index(x) for x in dist])
         unc_ok = {k: np.ones(len(e), bool) if cap is None else (~np.isnan(e)) & (e <= cap) for k, cap in UNCS.items()}
     ok_u = unc_ok[unc]
-    m = found & ok_g & ok_d & ok_u
+    m = found & ok_g & ok_s & ok_d & ok_u
     opt = {"grp": {x: int((found & ok_d & ok_u & (g == k)).sum()) for k, x in enumerate(GROUPS)},
-           "dist": {x: int((found & ok_g & ok_u & (band == k)).sum()) for k, x in enumerate(DISTS)},
-           "unc": {k: int((found & ok_g & ok_d & v).sum()) for k, v in unc_ok.items()}}
-    key = t if sort == "t" else dm if sort == "miss" else e
+           "dist": {x: int((found & ok_g & ok_s & ok_u & (band == k)).sum()) for k, x in enumerate(DISTS)},
+           "unc": {k: int((found & ok_g & ok_s & ok_d & v).sum()) for k, v in unc_ok.items()},
+           "sub": {x: int((found & ok_d & ok_u & (kinds == k)).sum()) for k, x in enumerate(SUBS)}}
+    key = t if sort == "t" else dm if sort == "miss" else dm + e if sort == "sure" else e
     missing = np.isnan(key)
     with np.errstate(invalid="ignore"):
         primary = np.where(missing, 0.0, key * direction)
@@ -282,9 +327,9 @@ def query(days, rows_by_day, grp, dist, unc, q, sort="t", direction=-1, n=(8, 8,
     # both a kept prediction and a re-screen counts once, as Re-screened
     out = {"total": int(len(t)), "total_rescreened": int(tag.sum()), "total_predicted": int((~tag).sum()),
            "matched": int(m.sum()), "matched_rescreened": int((m & tag).sum()), "matched_predicted": int((m & ~tag).sum()),
-           "options": opt, "groups": groups, "days": [d.info for d in days]}
+           "options": opt, "groups": groups, "days": [d.info for d in days], "fleets": _fleet_counts(days)}
     if want_points:
-        out["points"] = points(cat("lat")[m], cat("lon")[m], cat("ck")[m])
+        out["points"] = points(cat("lat")[m], cat("lon")[m], cat("h")[m], cat("ck")[m])
     return out
 
 
@@ -309,7 +354,7 @@ def register_close_pass_query_route(server):
         unc = unc if unc in UNCS else "uany"
         q = request.args.get("q", "").strip().upper()[:80]
         sort = request.args.get("sort", "t")
-        sort = sort if sort in ("t", "miss", "unc") else "t"
+        sort = sort if sort in ("t", "miss", "unc", "sure") else "t"
         direction = -1 if request.args.get("dir", "-1") == "-1" else 1
         try:
             n = tuple(int(x) for x in request.args.get("n", "8,8,8").split(","))[:3]
@@ -322,13 +367,15 @@ def register_close_pass_query_route(server):
             abort(400)
         if not (0 < thr < 100):
             abort(400)
+        sub = tuple(x for x in request.args.get("sub", "").split(",") if x in SUBS)
+        fleet, wreck = request.args.get("fleet", "").strip()[:80], request.args.get("wreck", "0") == "1"
         want_points = request.args.get("pts", "0") == "1"
         chosen = {k: v for k, v in days.items() if a <= k <= b}
         if len(chosen) > MAX_DAYS:
             abort(400)
         try:
             summaries = [summary(chosen[k], k) for k in sorted(chosen)]
-            out = query(summaries, chosen, grp, dist, unc, q, sort, direction, n, thr, want_points)
+            out = query(summaries, chosen, grp, dist, unc, q, sort, direction, n, thr, want_points, sub, fleet, wreck)
         except cph.Unavailable:
             return Response(b'{"error":"close-pass history is unavailable just now"}', status=503,
                             mimetype="application/json", headers={"Retry-After": "60"})

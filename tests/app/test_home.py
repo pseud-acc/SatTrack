@@ -155,7 +155,7 @@ def test_every_story_is_short_and_no_mark_up_shows(callbacks):
 
 
 LANDS = {"/explore": "Everything put in orbit since 1957", "/events/reentries/soon": "forecasts",
-         "/events/close-passes": "Close passes", "/events/launches": "Upcoming launches"}
+         "/events/close-passes": "close passes in", "/events/launches": "Upcoming launches"}
 SERVED = ("/fleets", "/radio")   # server-written pages, not the router's
 PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)
 
