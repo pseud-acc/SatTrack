@@ -3117,7 +3117,7 @@ each day a fleet's counts changed, by `fleet_yearly`'s rules; until it is publis
 CSV stay by year end, and every day is in a new CSV. Dates known only to the month or year count on their first day.
 
 ## D-132 Every page says what it is before any script runs
-**Status:** Proposed, 2026-12-27 (the owner chose "page titles and descriptions" on 27 Dec; the words await their look).
+**Status:** Accepted, 2026-12-28 (owner, after seeing the preview).
 **Component:** every Dash page's first HTML. Record: [D-132](decisions/D-132-words-before-scripts.md).
 
 **Decision.** The server writes each Dash page's title, description, canonical address, preview tags and a short plain text into

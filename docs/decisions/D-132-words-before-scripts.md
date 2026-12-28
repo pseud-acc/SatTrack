@@ -1,6 +1,6 @@
 # D-132 Every page says what it is before any script runs
 
-**Status:** Proposed (the owner chose better titles and descriptions on 27 Dec 2026; the words await their look) · **Date:** 2026-12-27 · **PRs:** this PR (feature/search-text)
+**Status:** Accepted (owner, 28 Dec 2026, after seeing the preview) · **Date:** 2026-12-27 · **PRs:** this PR (feature/search-text)
 **Component:** `app/core/page_intro.py`, `assets/05_intro.js`, `assets/05_intro.css`, the tab title in `callback_navbar.py` · **Tier:** light (contained: one wrapper on Dash's index, one hook, one route)
 
 ## Context
