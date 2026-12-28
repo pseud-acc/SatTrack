@@ -162,6 +162,49 @@ def test_a_fleet_without_a_profile_keeps_the_shorter_page(get):
     assert 'id="tab-fleet-now"' in page and "fp-hero" not in page and "fleet_profile.js" not in page
 
 
+def with_operator(stores, sample, **more):
+    """A store whose SpaceX entry is changed, built afresh so no page is remembered from another test."""
+    return stores(sample | {"operators": [sample["operators"][0] | more]})
+
+
+def test_an_operator_with_one_main_fleet_leads_to_that_fleets_page(stores, sample):
+    s = with_operator(stores, sample)
+    page = s.render(s.get("operator/spacex"))
+    assert "Nearly all of its working satellites are Starlink" in page
+    assert 'href="/fleets/starlink"' in page and 'id="fp-globe"' in page
+    assert re.search(r'<option value="/fleets/operator/spacex"[^>]* selected', page)
+    assert '<option value="/fleets/operator/spacex"' in s.render(s.get("starlink"))
+
+
+def test_an_operator_with_no_public_orbits_says_so_and_draws_no_globe(stores, sample):
+    s = with_operator(stores, sample, working_with_public_orbit=0, main_fleet_kind=None, main_fleet_name=None, main_fleet_working=0,
+                      organisation_name="A Secret Office")
+    page = s.render(s.get("operator/spacex"))
+    assert "none with a public orbit" in page and "A Secret Office" in page
+    assert 'id="fp-globe"' not in page and "data-config" not in page
+
+
+def test_a_fleet_with_secret_orbits_counts_them_in_its_share(stores, sample):
+    """A fifth of its orbits public: the share is of every working satellite, not only of those with an orbit to draw."""
+    half = json.loads(json.dumps(sample))
+    r = next(r for r in half["records"] if r["fleet_name"] == "GPS")
+    r["working_with_public_orbit"], r["percent_of_all_working"], r["years"][-1]["percent_of_all_working"] = r["working"] // 5, .04, 7.0
+    s = stores(half)
+    page = s.render(s.get("gps"))
+    assert '<dd id="fleet-share">7%' in page and "have public orbits, so the maps and passes here show those" in page
+
+
+def test_satellites_alone_on_their_tracks_are_not_called_planes(stores, sample):
+    """Three or more tracks with one satellite each: no plane count, and the page still opens."""
+    lone = json.loads(json.dumps(sample))
+    r = next(r for r in lone["records"] if r["fleet_name"] == "OneWeb")
+    for g in r["plane_groups"]:
+        for p in g["planes"] or []:
+            p["satellites"] = 1
+    s = stores(lone)
+    assert "planes: one tilt" not in s.render(s.get("oneweb"))
+
+
 @pytest.mark.parametrize("doc", [None, {"dataset": "fleet_profiles", "records": "?"}, {"dataset": "other", "records": []}])
 def test_without_usable_profiles_every_fleet_has_the_shorter_page(client, stores, doc, monkeypatch):
     from app.core import state

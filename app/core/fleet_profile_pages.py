@@ -13,11 +13,12 @@ back until "Show more".
 """
 import gzip
 import json
+import re
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
-from app.core.fleet_profile_text import (OPERATORS, as_date, brightness, compass, day, esc, hours, link, lower_first, num,
+from app.core.fleet_profile_text import (OPERATOR_TITLES, OPERATORS, as_date, brightness, compass, day, esc, hours, link, lower_first, num,
                                          percent_of_day, period, pl, reach, reach_name, rocket, share, signed, site, trim,
                                          weight, years_between)
 from app.core.sources import SATCHECKER_ACKNOWLEDGEMENT, SATCHECKER_CREDIT
@@ -85,6 +86,7 @@ class Profiles:
         if doc.get("dataset") != "fleet_profiles" or doc.get("schema") != SCHEMA:
             raise ValueError("not a fleet_profiles dataset this app reads")
         self._records, self.peers, self._members = {}, {}, {}
+        self.operators = {o["operator_name"]: o for o in doc.get("operators", [])}   # the largest, and how each one's page is made
         for r in doc["records"]:
             key = (r["fleet_kind"], r["fleet_name"])
             self._records[key] = gzip.compress(json.dumps(r, separators=(",", ":"), ensure_ascii=False).encode(), 6, mtime=0)
@@ -117,11 +119,26 @@ class Profiles:
 
 def title(name):
     """The name people use: Kuiper is Amazon Leo, Hulianwang Digui is Guowang."""
-    return facts()["fleets"].get(name, {}).get("display_name") or name
+    return facts()["fleets"].get(name, {}).get("display_name") or OPERATOR_TITLES.get(name, name)
 
 
 def short(name):
     return title(name).split(" (")[0]
+
+
+def organisation(name, o, owners=()):
+    """"National Reconnaissance Office, United States": who an operator's short name stands for, or None when GCAT's full
+    name says no more than the short one. o: its entry in the dataset's operators; owners: [(country, satellites)]."""
+    full = (o or {}).get("organisation_name")
+    full = re.sub(r" \(.*\)$", "", full) if full else None
+    plain = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+    if not full or plain(full).startswith(plain(name)) or plain(full).startswith(plain(short(name))):
+        full = None
+    if title(name) != name and name in OPERATOR_TITLES and name.lower() not in title(name).lower():
+        full = ", ".join(x for x in (full, f"listed in GCAT as {name}") if x)
+        full = full[0].upper() + full[1:]
+    country = owners[0][0] if owners else None
+    return ", ".join(x for x in (full, country if not full or country not in full else None) if x) or None
 
 
 # ---------------------------------------------------------------------------------------------------------- pieces
@@ -498,7 +515,7 @@ class Page:
         near = 500 if not self.low else 20
         got = next((g for g in self.r["plane_groups"] if g["planes"] and abs(g["inclination_deg"] - layer["inclination_deg"]) < 2
                     and abs(g["height_km"] - layer["height_km"]) < near), None)
-        if got:
+        if got and self.full_planes(got):   # single satellites on tracks of their own are no planes
             return {"planes": got["planes"], "width": 5 if not self.low else 1.5}
         return self.by_gaps(layer) if self.medium and not self.high else None
 
@@ -1183,17 +1200,26 @@ class Page:
         return ("<h2>Why our number may differ from others</h2>" + para(f"Trackers rarely say what they count. Here is each way of counting {esc(self.t)}, so you can quote the right one.")
                 + '<div class="fp-cards">' + "".join(f"<div><b>{a}</b><p>{b}</p></div>" for a, b in ways) + "</div>" + over_time + who)
 
+    # ---- an operator with one main fleet ------------------------------------------------------------------------
+    def lead_in(self):
+        """The way from an operator's page into this fleet's: the page, and each of its sections by what it answers."""
+        slug = self.f.slug
+        ways = [("grow", "Growth and plans", "How fast it is growing, and what it has approval for."), ("above", "Above you", "How many are over your place now."),
+                ("orbits", "Orbits", "How high they fly and how they are spread out."), ("launches", "Launches", "Every launch in order, and what went wrong."),
+                ("risks", "Risks", "Close passes, falling satellites and dead ones.")]
+        return (f'<div class="fp-cards fp-ways">' + "".join(f'<a href="/fleets/{esc(slug)}#pane-fleet-{k}"><b>{label}</b><p>{words}</p></a>' for k, label, words in ways) + "</div>")
+
     # ---- the whole page ---------------------------------------------------------------------------------------
     def hero(self, globe_link, switcher="", change_note=""):
         r, change = self.r, self.r["working_change_this_year"]
-        purpose = self.x.get("purpose")
-        words = (f"{esc(purpose['text'])} {self.cite(purpose)}" if purpose else esc(self.f.facts.get("purpose") or ""))
+        purpose, partly_secret = self.x.get("purpose"), r["working_with_public_orbit"] < .9 * r["working"]
+        words = (f"{esc(purpose['text'])} {self.cite(purpose)}" if purpose else f"Mostly {esc(lower_first(self.f.facts['purpose']))}." if self.f.facts.get("purpose") and not partly_secret else "")
         lead = self.x.get("headline") or (f"{num(r['working'])} working satellites" + ("" if change is None else ", the same as at New Year" if not change
                                           else f", {num(abs(change))} {'more' if change > 0 else 'fewer'} than at New Year"))
         figures = [(num(r["working"]), "working satellites", "fleet-working")]
         if change is not None:
             figures.append(("0" if not change else signed(change), "this year", "fleet-change"))
-        figures.append((share(r["percent_of_all_working"]) + "%", "of all working satellites", "fleet-share"))
+        figures.append((share(r["years"][-1]["percent_of_all_working"] if partly_secret and r["years"] else r["percent_of_all_working"]) + "%", "of all working satellites", "fleet-share"))
         owner = self.x.get("owner")
         if owner:
             who = f"Run by {esc(owner['text'])}. {self.cite(owner)}"
@@ -1201,6 +1227,14 @@ class Page:
             names = list(dict.fromkeys(OPERATORS.get(n, n) for n, _ in self.f.facts.get("operators", [])))
             names = [f"the {n}" if n.startswith("US ") else n for n in names]
             who = "" if not names else "Run by " + (f"{esc(names[0])} and others" if len(names) > 2 else " and ".join(map(esc, names))) + "."
+        if self.f.kind == "operator" and not owner:
+            org = organisation(self.f.name, self.store.profiles.operators.get(self.f.name), self.f.facts.get("owners", []))
+            who = f"{esc(org)}." if org else ""
+        flown = self.store.own_fleets(self.f)
+        if flown:
+            words += (" " if words else "") + "Its fleets here: " + ", ".join(f'<a href="/fleets/{esc(g.slug)}">{esc(title(g.name))}</a> ({num(c)})' for g, c in flown) + "."
+        if partly_secret:
+            words += (" " if words else "") + f"Only <b>{num(r['working_with_public_orbit'])}</b> of the {num(r['working'])} have public orbits, so the maps and passes here show those."
         first = f"First launched in {r['first_launch_date'][:4]}. " if r["first_launch_date"] else ""
         return (f'<header class="fp-hero"><div class="fp-globe fp-js" id="fp-globe" aria-hidden="true"><canvas></canvas><canvas></canvas></div><div class="fp-lead">{switcher}'
                 f'<h1>{esc(self.t)}</h1><p class="fp-say">{esc(lead)}</p>{para(words) if words else ""}<dl class="fp-figures">'

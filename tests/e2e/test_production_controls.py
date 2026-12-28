@@ -601,7 +601,7 @@ PROFILE_CONTROLS_JS = """() => [...new Set([...document.querySelectorAll('main a
   .map(e => e.id || (e.dataset.more ? 'more ' + e.dataset.more : e.closest('[id]').id + ' ' + e.tagName.toLowerCase())))]"""
 
 
-@pytest.mark.parametrize("slug", ["starlink", "gps", "sdcm"])
+@pytest.mark.parametrize("slug", ["starlink", "gps", "sdcm", "operator/spacex"])
 def test_every_control_on_a_fleets_full_page_has_an_effect_check(page, fleets_url, slug):
     """A fleet's full page (D-134), section by section: every control shown is in tests/e2e/test_fleet_profiles.py or
     test_fleet_pages.py CONTROLS, or is a plain link or a native fold, which can't be dead."""
@@ -620,7 +620,7 @@ def test_every_control_on_a_fleets_full_page_has_an_effect_check(page, fleets_ur
                 continue
             seen.add(ident)
             assert any(re.fullmatch(p, ident) for p in known), (slug, tab, ident)
-    assert len(seen) > 12 and page.errors == []
+    assert len(seen) > (3 if slug.startswith("operator/") else 12) and page.errors == []
 
 
 # The top bar's and the footer's controls (D-121: five labels, the Tools menu, the search, the footer's site links), each with the test

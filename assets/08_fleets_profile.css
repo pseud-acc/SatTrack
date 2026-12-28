@@ -186,6 +186,11 @@
 .x-frame #fp-build-line { cursor: pointer; touch-action: pan-y; }
 .x-frame .fp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px 32px; }
 .x-frame .fp-cards b { color: var(--st-fg); font-size: 16px; }
+.x-frame .fp .fp-ways a { display: block; min-height: 46px; padding: 14px 0; border-top: 1px solid var(--st-line); text-decoration: none; }
+.x-frame .fp .fp-ways a:hover b { text-decoration: underline; }
+.x-frame .fp-lead .fp-go ~ .x-sat-actions .x-cta, .x-frame .fp-lead .fp-go ~ * .x-cta, .x-frame .fp-lead .fp-go ~ .x-cta { background: none; border: 1px solid var(--st-line); color: var(--st-fg); }
+.x-frame .fp-others { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 32px; }
+.x-frame .fp-others li { padding: 10px 0; }
 .x-frame .fp-cards p { color: var(--st-story-text); line-height: 1.5; }
 .x-frame .fp-wrong li { display: grid; grid-template-columns: 120px 240px minmax(0, 1fr); gap: 4px 24px; padding: 12px 0; border-bottom: 1px solid var(--st-line); color: var(--st-story-text); }
 .x-frame .fp-wrong b { color: var(--st-fg); }

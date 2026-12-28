@@ -49,6 +49,10 @@ ROOT = Path(__file__).resolve().parents[2]
 FACTS = ROOT / "app" / "config" / "fleet_facts.json"
 CONTRACT = ROOT / "app" / "contracts" / "fleet_profiles.schema.json"
 NAME, SCHEMA = "fleet_profiles", 1
+INDEX_OPERATORS = 50         # as many as /fleets' Operators tab lists (app/core/fleet_pages.py)
+ONE_FLEET_SHARE = .85        # an operator with this much of its working satellites in one fleet has that fleet's page
+MIN_ORBITS = 5               # working satellites with a public orbit, for an operator's record
+HOSTED = "Search & Rescue (SARSAT)"   # equipment aboard other fleets' satellites, never an operator's own fleet
 ATTRIBUTION = ["Orbital data: USSPACECOM via Space-Track.org",
                "Launch, owner and mission details: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
                "Constellation groups: CelesTrak (Dr T.S. Kelso)",
@@ -483,13 +487,51 @@ class Run:
         self.has_gcat_records = "failures" in extra
         self.launch_tags = {r["launch_tag"]: r for r in extra.get("launches", [])}
         self.buses = {r["satcat_id"]: r["bus"] for r in extra.get("buses", [])}
+        self.organisations = {r["org_code"]: r for r in extra.get("organisations", [])}
+        self.operators = self._operators()
         self.fleets = self._fleets()
         self.failures = self._failures(extra.get("failures", []))
+
+    def _operators(self):
+        """The largest operators, as /fleets' Operators tab lists them, and any the facts file describes. Each has a record
+        of its own, but for two kinds: one whose satellites are nearly all in one constellation or system (`main_fleet`:
+        that fleet's record says it all, and the operator's page leads there), and one with no public orbits to draw,
+        such as the NRO."""
+        described = {n for n, f in self.facts["fleets"].items() if f["fleet_kind"] == "operator"}
+        latest = {name: max(rows, key=lambda r: r["date"])["working"] for (kind, name), rows in self.daily.items()
+                  if kind == "current_operator" and name}
+        largest = sorted(latest, key=lambda n: (-latest[n], n))[:INDEX_OPERATORS]
+        shares, up = defaultdict(Counter), defaultdict(list)
+        for r in self.payloads:
+            if is_active(r) and (name := r.get("current_operator_group_name")):
+                up[name].append(r)
+                shares[name].update({("constellation", r["satellite_constellation_name"]),
+                                     *(("system", s) for s in r["satellite_system_names"] or [])} - {("constellation", None), ("system", HOSTED)})
+        owner = {r["satcat_id"]: r["owner_code"] for r in self.life if r["satcat_id"]}
+        ever = defaultdict(list)
+        for r in self.life:
+            ever[r["current_operator_group_name"]].append((r["gcat_launch_date"], r["owner_code"] or ""))
+        out = []
+        for name in sorted(described | set(largest)):
+            rows = up[name]
+            fleet, most = min(shares[name].items(), key=lambda kv: (-kv[1], kv[0]), default=(None, 0))
+            if name in described or not rows or most < ONE_FLEET_SHARE * len(rows):
+                fleet, most = None, 0
+            # the name GCAT gives the owner of its newest satellite: a group's older codes are often its former names
+            codes = ([owner.get(r["satcat_id"]) or "" for r in sorted(rows, key=lambda r: -r["satcat_id"])]
+                     or [code for _, code in sorted(ever[name], reverse=True)])
+            codes = [c.split("/")[0].rstrip("?") for c in codes]
+            org = next((self.organisations[c] for c in codes if c in self.organisations), None)
+            out.append({"operator_name": name, "organisation_name": org["name"] if org else None, "country_code": org["country_code"] if org else None,
+                        "working": latest.get(name, len(rows)), "working_with_public_orbit": len(rows),
+                        "main_fleet_kind": fleet[0] if fleet else None, "main_fleet_name": fleet[1] if fleet else None, "main_fleet_working": most,
+                        "has_record": name in described or (fleet is None and len(rows) >= MIN_ORBITS)})
+        return out
 
     def _fleets(self):
         """{(fleet_kind, fleet_name): its payloads in the objects dataset}, as /fleets lists them."""
         out = defaultdict(list)
-        operators = {n for n, f in self.facts["fleets"].items() if f["fleet_kind"] == "operator"}
+        operators = {o["operator_name"] for o in self.operators if o["has_record"]}
         for r in self.payloads:
             if r["satellite_constellation_name"]:
                 out[("constellation", r["satellite_constellation_name"])].append(r)
@@ -870,7 +912,7 @@ def document(run, records):
     credit = ATTRIBUTION + ([SATCHECKER] if run.past.satchecker_days else [])
     return {"dataset": NAME, "schema": SCHEMA, "count": len(records), "generated_at": run.meta["generated_at"],
             "run_id": run.meta["run_id"], "key": ["fleet_kind", "fleet_name"], "attribution": credit, "caution": CAUTION,
-            "records": records}
+            "operators": run.operators, "records": records}
 
 
 def check(doc):

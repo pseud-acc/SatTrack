@@ -18,11 +18,20 @@ SITES = {"Baykonur": "Baikonur", "NIIP-5": "Baikonur", "GIK-5": "Baikonur", "Can
          "Huang Hai": "At sea, China", "Yangjiang": "At sea, China", "Starbase": "Starbase, Texas", "Taiyuan": "Taiyuan, China",
          "TYSC": "Taiyuan, China", "Jiuquan": "Jiuquan, China", "JQ": "Jiuquan, China", "Xichang": "Xichang, China",
          "Mahia": "Mahia, New Zealand", "MAHIA": "Mahia, New Zealand"}
-OPERATORS = {"USSF SSC": "US Space Force", "EU SPA": "European Union", "VVKO VKS": "Russian military",
+OPERATORS = {"USSF SSC": "US Space Force", "PLA ASF": "China’s military space force", "EU SPA": "European Union", "VVKO VKS": "Russian military",
              "Resehetnev ISS": "Reshetnev, Russia", "CNSA": "China", "SSST": "Shanghai Spacecom", "Kuiper Systems": "Amazon",
              "OneWeb": "Eutelsat OneWeb", "NOAA": "NOAA, US", "GSFC": "NASA", "ESA": "European Space Agency",
              "Copernicus": "European Union", "NUSS": "Japan’s Cabinet Office", "DMCii": "DMCii, UK", "INMARSAT-Ltd": "Inmarsat",
              "SES Sat. Leasing": "SES", "EutelsatSA": "Eutelsat", "Intelsat SA (US)": "Intelsat"}
+# operators known here by a code, by the name GCAT gives the organisation
+OPERATOR_TITLES = {"USSF SSC": "US Space Force", "PLA ASF": "China’s military space force", "VVKO VKS": "Russian Aerospace Forces",
+                   "SSST": "Shanghai Spacecom", "Intelsat SA (US)": "Intelsat", "EutelsatSA": "Eutelsat", "Astra (GB)": "SES O3b",
+                   "MO RF": "Russian Ministry of Defence", "ZLZB?": "China’s Strategic Support Troops (likely)", "CNSA": "China National Space Administration",
+                   "SDA": "Space Development Agency (SDA)", "ASI": "Italian Space Agency (ASI)", "ESA": "European Space Agency (ESA)",
+                   "GSFC": "NASA Goddard", "TASA": "Taiwan Space Agency (TASA)", "EU SPA": "EU Agency for the Space Programme",
+                   "G. Cehui dili": "China’s mapping bureau", "NRO": "National Reconnaissance Office (NRO)", "STTs": "Special Technology Center",
+                   "URUGUS S.A.": "Satellogic", "ISRO": "Indian Space Research Organization (ISRO)", "SAST": "Shanghai Academy of Space Technology",
+                   "CAST": "Chinese Academy of Space Technology", "Guoxing": "ADA Space (Guoxing)"}
 # how far north a tilt reaches, in places people know
 REACH = ((0, "the equator"), (13, "Chennai"), (19, "Mumbai"), (28, "the Canary Islands"), (31, "Cairo"), (33.5, "Casablanca"),
          (38, "Athens"), (42, "Rome"), (43.3, "Marseille"), (47, "Zurich"), (48.8, "Paris"), (51.4, "London"), (53, "Dublin"),

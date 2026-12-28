@@ -629,5 +629,10 @@ export function mount(root, config) {
   return status;
 }
 
-const page = document.querySelector(".fp[data-config]");
-if (page) mount(page, JSON.parse(page.dataset.config));
+const page = document.querySelector(".fp");
+if (page && page.dataset.config) mount(page, JSON.parse(page.dataset.config));
+else if (page) {   // an operator with no public orbits: nothing to draw, but its sections and the way to another fleet work
+  page.classList.add("is-live"); window.sattrackFleet = { ready: true, error: null };
+  const s = page.querySelector("#fp-fleet"), own = s && s.value;
+  if (s) { s.addEventListener("change", () => { location.href = s.value + location.hash; }); addEventListener("pageshow", () => { s.value = own; }); }
+}

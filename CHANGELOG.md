@@ -58,9 +58,11 @@ version is deployed.
 ## [2.45.0] - 2026-12-28
 
 ### Added
-- Fleet pages with depth: 39 constellations, satellite systems and operators each have a full page, one section at a
+- Fleet pages with depth: every constellation and satellite system, and the largest operators, have a full page, one section at a
   time: growth and plans, above you, orbits, coverage, launches, risks, how it compares, its story, its satellites and
   the figures to quote.
+- All 50 operators listed on Fleets open the new design. One with nearly all its satellites in a single fleet, such as SpaceX, gets a
+  short page that leads to that fleet, and one with no public orbits, such as the NRO, says so.
 - A drop-down at the top of these pages goes straight to any other fleet, in the section you are reading.
 - Growth and plans: the fleet since its first launch, our estimate of where it is heading, its licence deadlines and every
   regulator decision, each with its source.

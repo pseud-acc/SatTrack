@@ -14,6 +14,7 @@
     "key",
     "attribution",
     "caution",
+    "operators",
     "records"
   ],
   "properties": {
@@ -69,6 +70,79 @@
       "type": "string",
       "minLength": 1,
       "description": "The citation to copy (D-122)."
+    },
+    "operators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operator_name",
+          "organisation_name",
+          "country_code",
+          "working",
+          "working_with_public_orbit",
+          "main_fleet_kind",
+          "main_fleet_name",
+          "main_fleet_working",
+          "has_record"
+        ],
+        "properties": {
+          "operator_name": {
+            "type": "string",
+            "description": "Today's operator group, as the objects dataset names it."
+          },
+          "organisation_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "GCAT's full name for the owner of its newest working satellite."
+          },
+          "country_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "GCAT's code for that organisation's state."
+          },
+          "working": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Working satellites, by GCAT, as fleet_daily counts them."
+          },
+          "working_with_public_orbit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Working satellites in the objects dataset."
+          },
+          "main_fleet_kind": {
+            "enum": [
+              "constellation",
+              "system",
+              null
+            ],
+            "description": "The kind of the one fleet nearly all of its satellites are in, when there is one."
+          },
+          "main_fleet_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "That fleet's name."
+          },
+          "main_fleet_working": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many of its working satellites with a public orbit are in that fleet."
+          },
+          "has_record": {
+            "type": "boolean",
+            "description": "Whether it has a record of its own below."
+          }
+        }
+      },
+      "description": "The largest operators and how each one's page is made."
     },
     "records": {
       "type": "array",

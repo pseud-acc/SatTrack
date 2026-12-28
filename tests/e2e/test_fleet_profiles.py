@@ -24,6 +24,7 @@ TIMEOUT = 30_000
 CONTROLS = {
     r"tab-fleet-(grow|above|orbits|coverage|launches|risks|compare|story|use)": "test_the_sections_open_one_at_a_time",
     r"fp-fleet": "test_the_drop_down_leads_to_every_fleet_in_the_same_section",
+    r"fleet-main|tab-fleet-runs": "test_an_operators_short_page_leads_to_its_fleet",
     r"fp-n\d+-info": "test_a_source_opens_and_closes",
     r"fleet-passes|fleet-close-passes|fleet-reentries-(soon|history)": "test_the_links_lead_to_the_other_pages",
     r"fp-(span|events|map-of|launch-filter|layers|tilts) button": "test_each_switch_changes_its_picture",
@@ -76,8 +77,8 @@ def test_the_sections_open_one_at_a_time(page, fleets_url):
 def test_the_drop_down_leads_to_every_fleet_in_the_same_section(page, fleets_url, records):
     open_fleet(page, fleets_url, "starlink", "orbits")
     pick = page.locator("#fp-fleet")
-    assert page.evaluate("[...document.querySelectorAll('#fp-fleet optgroup')].map(g => g.label)") == ["Constellations", "Satellite systems"]    # the sample has no operators
-    assert pick.locator("option").count() == len(records)
+    assert page.evaluate("[...document.querySelectorAll('#fp-fleet optgroup')].map(g => g.label)") == ["Constellations", "Satellite systems", "Operators"]
+    assert pick.locator("option").count() == len(records) + 1    # and SpaceX, whose page is a short one
     assert pick.input_value() == "/fleets/starlink"
     pick.select_option("/fleets/gps")
     page.wait_for_url("**/fleets/gps#pane-fleet-orbits", timeout=TIMEOUT)
@@ -86,6 +87,24 @@ def test_the_drop_down_leads_to_every_fleet_in_the_same_section(page, fleets_url
     page.go_back(wait_until="load")
     page.wait_for_function("() => window.sattrackFleet && window.sattrackFleet.ready", timeout=TIMEOUT)
     assert page.locator("#fp-fleet").input_value() == "/fleets/starlink"
+
+
+def test_an_operators_short_page_leads_to_its_fleet(page, fleets_url):
+    """SpaceX in the sample: nearly all its satellites are Starlinks, so it has the new design and a way in, not a copy."""
+    open_fleet(page, fleets_url, "operator/spacex")
+    for width in WIDTHS:
+        page.set_viewport_size({"width": width, "height": 900})
+        for tab in page.locator(".fl-tabs [id^=tab-fleet-]").evaluate_all("t => t.map(e => e.id)"):
+            page.locator(f"#{tab}").click()
+            expect(page.locator("#" + tab.replace("tab-", "pane-", 1))).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, (width, tab)
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.locator("#fp-fleet").select_option("/fleets/gps")
+    page.wait_for_url("**/fleets/gps*", timeout=TIMEOUT)
+    open_fleet(page, fleets_url, "operator/spacex")
+    page.locator("#fleet-main").click()
+    page.wait_for_url("**/fleets/starlink", timeout=TIMEOUT)
+    assert page.errors == []
 
 
 def test_a_source_opens_and_closes(page, fleets_url):

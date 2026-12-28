@@ -88,6 +88,16 @@ def test_without_the_launch_marts_only_rockets_sites_and_models_are_given(con):
     assert got == {"launches": [{"launch_tag": "2020-001", "rocket": "Falcon 9", "site": "Canaveral"}], "buses": [{"satcat_id": 1, "bus": "BUS-A"}]}
 
 
+def test_the_organisations_come_with_their_names(con, tmp_path):
+    con.execute("detach live")
+    with duckdb.connect(str(tmp_path / "wh.duckdb")) as c:
+        c.execute("""create table marts.dim__org as select * from (values ('SPX', 'SpaceX', 'US'), ('NON', null, 'US'), ('ESA', 'European Space Agency', 'I-ESA'))
+            t(org_code, org_display_full_name, org_state_code)""")
+    con.execute(f"attach '{(tmp_path / 'wh.duckdb').as_posix()}' as live (read_only)")
+    assert fps.gcat_records(con)["organisations"] == [{"org_code": "ESA", "name": "European Space Agency", "country_code": "I-ESA"},
+                                                      {"org_code": "SPX", "name": "SpaceX", "country_code": "US"}]
+
+
 def test_the_launch_marts_give_failures_with_gcats_cause(con, tmp_path):
     con.execute("detach live")
     with duckdb.connect(str(tmp_path / "wh.duckdb")) as c:
@@ -167,7 +177,7 @@ def test_each_way_the_facts_can_fall_behind():
 
 def test_a_fleet_without_an_entry_and_an_old_file_are_named_once():
     old = fps.stale_facts({"checked_on": "2026-06-01", "fleets": {"A": {}, "B": {"checked_on": "2026-06-01"}}},
-                          [fleet(fleet_name=n) for n in ("A", "B", "New (one)")], "2026-12-28")
+                          [fleet(fleet_name=n) for n in ("A", "B", "New (one)")] + [fleet(fleet_name="SES", fleet_kind="operator")], "2026-12-28")
     assert fps.warning_lines(old) == ["fleet_facts:b:not_checked_for_180_days", "fleet_facts:new-one:no_entry", "fleet_facts:the-whole-file:not_checked_for_180_days"]
 
 

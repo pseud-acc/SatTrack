@@ -50,6 +50,13 @@ the matching by designator corrects and two operators now counted by their exact
   than planned, more launches than booked, a model without a plain name, a fleet without an entry, or 180 days since the last
   check. Each fleet is one warning in the run report. Moving `checked_on`, for the file or one fleet, says it was looked at.
   Outside sources are watched as [DATA_HYGIENE.md](../DATA_HYGIENE.md) sets out.
+- **Operators by rule** (owner, 28 Dec 2026: every operator listed on /fleets opens the new design). The dataset's `operators` lists the
+  50 with most working satellites, as the Operators tab does, and any with facts of their own. One with 85% or more of its
+  working satellites in one constellation or system has no record: its page is short and leads to that fleet's. Hosted search and
+  rescue equipment doesn't count as a fleet. One with fewer than five public orbits has no record either, and its page says so (the NRO: 343
+  working, none public). Its name is the one GCAT gives the owner of its newest satellite. Operators need no entry in the facts
+  file; plans and rulings show only where there is one. Smaller operators keep the shorter page. With them: 72 records, 7.1 MB of JSON,
+  440 KB as Brotli, about 3 minutes with two workers on the same laptop.
 - **Failed launches go to fleets by rule**, not by a list: by the first word of a lost satellite's name, its model or, for an
   operator, its owner's code, when nine in ten satellites that share it are that fleet's. Causes are GCAT's own words.
 

@@ -109,6 +109,45 @@ def test_the_counts_layers_and_planes_are_the_fleets_own(data):
     assert r["median_mass_kg"] == 150
 
 
+def operators(daily, payloads, life, described=()):
+    run = object.__new__(efp.Run)
+    run.facts = {"fleets": {n: {"fleet_kind": "operator"} for n in described}}
+    run.daily = {("current_operator", n): [{"date": "2026-12-01", "working": 1}, {"date": "2026-12-28", "working": w}] for n, w in daily.items()}
+    run.payloads, run.life = payloads, life
+    run.organisations = {"NEW": {"org_code": "NEW", "name": "Its new name", "country_code": "US"}, "OLD": {"org_code": "OLD", "name": "Its old name", "country_code": "US"}}
+    return {o["operator_name"]: o for o in run._operators()}
+
+
+def test_an_operator_has_a_record_unless_one_fleet_or_no_orbit_says_it_all():
+    """17 of 20 satellites in one fleet lead to that fleet's page and 16 don't; hosted equipment is no fleet; no public orbit, no record."""
+    working = next(r for r in sample("objects")["records"] if efp.is_active(r))
+    payloads, life = [], []
+
+    def fly(name, in_fleet, others, system=None):
+        for k in range(in_fleet + others):
+            number = 90001 + len(payloads)
+            payloads.append(working | {"satcat_id": number, "current_operator_group_name": name, "satellite_system_names": [system] if system and k < in_fleet else [],
+                                       "satellite_constellation_name": "Alpha" if not system and k < in_fleet else None})
+            life.append({"satcat_id": number, "owner_code": "OLD" if k == 0 else "NEW/X", "current_operator_group_name": name, "gcat_launch_date": "2025-01-01"})
+    fly("One fleet", 17, 3)
+    fly("Mixed", 16, 4)
+    fly("Hosts", 20, 0, efp.HOSTED)
+    fly("Few", 0, 4)
+    life += [{"satcat_id": 80001, "owner_code": "OLD", "current_operator_group_name": "Secret", "gcat_launch_date": "2001-01-01"},
+             {"satcat_id": 80002, "owner_code": "NEW?", "current_operator_group_name": "Secret", "gcat_launch_date": "2026-01-01"}]
+    got = operators({"One fleet": 20, "Mixed": 20, "Hosts": 20, "Few": 4, "Secret": 9}, payloads, life)
+    assert {n: (o["main_fleet_name"], o["main_fleet_working"], o["has_record"]) for n, o in got.items()} == {
+        "One fleet": ("Alpha", 17, False), "Mixed": (None, 0, True), "Hosts": (None, 0, True), "Few": (None, 0, False), "Secret": (None, 0, False)}
+    assert (got["Secret"]["working"], got["Secret"]["working_with_public_orbit"]) == (9, 0)
+    assert {o["organisation_name"] for o in got.values()} == {"Its new name"}
+    assert operators({"One fleet": 20}, payloads, life, described=["One fleet"])["One fleet"]["has_record"]
+
+
+def test_only_the_largest_operators_and_those_described_are_listed():
+    got = operators({f"Op {k:02}": 100 - k for k in range(60)}, [], [], described=["Op 59"])
+    assert len(got) == efp.INDEX_OPERATORS + 1 and {"Op 49", "Op 59"} <= set(got) and "Op 50" not in got
+
+
 def test_every_launch_is_listed_newest_first_with_its_satellites_matched_by_number_or_designator(data):
     r = export(data)
     assert [(q["launch_date"], q["carried"], q["in_orbit"], q["working"]) for q in r["launches"]] == [
