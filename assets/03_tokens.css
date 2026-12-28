@@ -138,6 +138,11 @@
      the same four (static/viewer/home_stories.js) */
   --st-story-now: #74c9a0; --st-story-next: #e2b765; --st-story-you: #b7a2e3; --st-story-past: #86aeea;
   --st-story-text: #c3cddb; --st-story-icon: #74839b; --st-story-sky: #05070d; --st-story-on: #ffffff;
+  /* A fleet's full page (D-134): data colours only. Words for good and bad, a failed launch, sunlit satellites, daylight, the
+     satellite models' bar, and what came close (as static/viewer/fleet_profile.js KINDS). */
+  --st-fleet-good: #8fc7a4; --st-fleet-bad: #ef9482; --st-fleet-failed: #e0705c; --st-fleet-lit: #f1d595; --st-fleet-day: #142138; --st-fleet-none: #0a101c;
+  --st-fleet-1: #7fa9ea; --st-fleet-2: #5f7fb0; --st-fleet-3: #8d9bb0; --st-fleet-4: #b08f55; --st-fleet-5: #4a5a75; --st-fleet-6: #39465c;
+  --st-fleet-near-working: #5cb8ea; --st-fleet-near-dead: #5585d6; --st-fleet-near-rocket: #e29a2d; --st-fleet-near-unknown: #8b98ad;
 }
 
 /* ---- Bootstrap 5.3 (dark) onto the tokens ---------------------------------------------------------------------- */

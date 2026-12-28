@@ -106,6 +106,7 @@
       return;
     }
     var found = tabs.some(function (t) { return t.getAttribute("aria-controls") === id; });
+    if (!found && id === "pane-fleet-over" && document.getElementById("pane-fleet-use")) { id = "pane-fleet-use"; found = true; }   // the full pages' figures
     if (!found) id = tabs.length ? tabs[0].getAttribute("aria-controls") : null;
     tabs.forEach(function (t) {
       var on = t.getAttribute("aria-controls") === id;
@@ -118,6 +119,7 @@
     });
     drawAll();
     if (id === "pane-fleet-sats") sats.load();
+    document.dispatchEvent(new CustomEvent("fleet-pane", { detail: id }));   // static/viewer/fleet_profile.js draws it
   }
   tabs.forEach(function (t, i) {
     t.addEventListener("click", function (e) {

@@ -30,6 +30,7 @@ pipeline = [
     "pycountry==24.6.1",
     "requests==2.34.2",
     "sgp4==2.27",                         # the close-pass screen: the model the element sets are made for; the app's version
+    "tzdata>=2026.1",                     # time zones for local times in fleet_profiles (Windows has none of its own)
 ]
 charts = [
     "dbt-charts==0.9.1",

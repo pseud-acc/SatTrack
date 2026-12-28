@@ -674,6 +674,51 @@ def test_push_history_dry_run_uploads_only_the_log(env):
     assert all(w.startswith("logs/") for w in env.s3.writes) and len(env.s3.writes) == 1
 
 
+# ---- fleet_profiles (D-134): made in its own step; a run without it keeps naming the last one published -----------
+
+def add_fleet_profiles(env, text="one"):
+    app = env.data / "app"
+    m = json.loads((app / "manifest.json").read_text(encoding="utf-8"))
+    for n in state.FLEET_PROFILES_FILES:
+        (app / n).write_bytes(f"{text} {n}".encode())
+        m["files"].append({"file": n, "rows": 39, "sha256": state.sha256_file(app / n), "dataset": "fleet_profiles", "schema": 1})
+    (app / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+
+
+def fleet_entries(env):
+    return {n: e for n, e in env.s3.json(state.APP_POINTER_KEY)["files"].items() if n in state.FLEET_PROFILES_FILES}
+
+
+def test_a_run_without_fleet_profiles_keeps_naming_the_last_one(env, capsys):
+    pull()
+    run_pipeline(env)
+    add_fleet_profiles(env)
+    assert push() == 0
+    first = fleet_entries(env)
+    assert set(first) == set(state.FLEET_PROFILES_FILES) and first["fleet_profiles.json.gz"]["dataset"] == "fleet_profiles"
+    assert env.s3.json(state.FLEET_PROFILES_STATE_KEY)["files"] == first
+    env.s3.writes.clear()
+
+    next_run(env, "run_2026-11-19T091752Z")
+    assert push() == 0
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == "run_2026-11-19T091752Z" and fleet_entries(env) == first
+    assert not any("fleet_profiles" in w for w in env.s3.writes)
+    assert "keeps naming the last one published" in capsys.readouterr().out
+
+    next_run(env, "run_2026-11-19T151752Z")
+    add_fleet_profiles(env, "two")
+    assert push() == 0
+    assert fleet_entries(env) != first and env.s3.json(state.FLEET_PROFILES_STATE_KEY)["files"] == fleet_entries(env)
+
+
+def test_before_the_first_fleet_profiles_the_pointer_names_none(env):
+    pull()
+    run_pipeline(env)
+    assert push() == 0
+    assert not fleet_entries(env) and state.FLEET_PROFILES_STATE_KEY not in env.s3.writes
+
+
 # ---- close-pass history day files (D-111): checked against the run's index, uploaded before the pointer -----------
 
 def add_close_pass_history(env, days=("2026-11-18", "2026-11-19"), tamper=None):

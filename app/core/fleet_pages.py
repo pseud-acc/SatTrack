@@ -62,12 +62,14 @@ from urllib.parse import quote
 
 from flask import redirect, request
 
+from app.core.fleet_profile_pages import organisation, Page as ProfilePage, Profiles, land_json, title as profile_title
 from app.core import explore_over_time, fleet_redirects
 from app.core.explore_data import kind
 from app.core.explore_ui import and_list, owner_label, share_of
 from app.core.fleet_menu import fleet_slug, hosted_systems, slugify
 from app.core.page_shell import SITE, TRACKER, Shell, html_response
 from app.core.state import get_app_data
+from app.core.viewer import profile_globe_config, profile_script_url
 
 esc = html.escape
 ROUTE = "/fleets"
@@ -353,7 +355,8 @@ class FleetStore:
     PAGE_CACHE_BYTES)."""
 
     def __init__(self, records, history=None, groupings=None, objects_generated_at=None, tle_as_of=None, yearly=None,
-                 list_rows=None, today=None, fleet_names=None, daily=None):
+                 list_rows=None, today=None, fleet_names=None, daily=None, profiles=None):
+        self.profiles = profiles   # fleet_profile_pages.Profiles or None: the fleets with a full page (D-134)
         self.history = history     # explore_over_time.index(...) or None; only its fleet series are kept below
         self.yearly = yearly       # yearly_index(fleet_yearly) or None; the same
         self.daily = daily         # daily_index(fleet_daily) or None; the same
@@ -723,7 +726,8 @@ class FleetStore:
     # -------------------------------------------------------------------------------------------- the pages
     def page(self, f, shell):
         def build():
-            title = f"{f.name}: {KIND_LABEL[f.kind].lower()}, working satellites and history · SatTrack"
+            name = profile_title(f.name) if self.has_profile(f) or self.short_page(f) else f.name
+            title = f"{name}: {KIND_LABEL[f.kind].lower()}, working satellites and history · SatTrack"
             desc = re.sub(r"<[^>]+>", "", html.unescape(self.finding(f)))
             return shell.document(title, self.render(f), description=desc, canonical=f"{SITE}{ROUTE}/{f.slug}",
                                   script=SCRIPT, current="nav-fleets").encode("utf-8")
@@ -805,24 +809,28 @@ class FleetStore:
                   if ch is not None and len(f.years) >= 2 else "")
         when = (f"end of {esc(self.year_label(f))}, {esc(self.count_source(f))}" if f.has_history
                 else f"{esc(self.count_source(f))}, {esc(self.tracker_as_of_text())}")
+        inactive = (f'<p class="fl-sub" id="fleet-inactive">{n(f.inactive)} more in orbit no longer work'
+                    f'{"" if f.has_history else " (tracker)"}.</p>' if f.inactive else "")
+        return (f'<div class="fl-head"><p class="fl-big"><b id="fleet-working">{n(f.working)}</b> '
+                f'<span class="fl-unit">working satellites</span>{change}</p>'
+                f'<p class="fl-when">{when}</p>{inactive}{self.launch_basis(f)}{self.cite_figure(f)}</div>')
+
+    def cite_figure(self, f):
         cite = (f"{f.name}: {n(f.working)} working satellites"
                 + (f" at the end of {self.year_label(f)}" if f.has_history else " with public orbits")
                 + f", data as of {self.as_of_text(f)}. Source: "
                 + (GCAT_CREDIT if f.has_history else f"SatTrack tracker ({SPACE_TRACK_CREDIT}; {GCAT_CREDIT})")
                 + f". {SITE}{ROUTE}/{f.slug}")
-        inactive = (f'<p class="fl-sub" id="fleet-inactive">{n(f.inactive)} more in orbit no longer work'
-                    f'{"" if f.has_history else " (tracker)"}.</p>' if f.inactive else "")
+        return (f'<button type="button" class="x-chip fl-cite" id="fleet-cite-working" data-copy="{esc(cite)}" hidden>'
+                'Copy this figure with its source</button>')
+
+    def launch_basis(self, f):
         # the note the owner asked for (23 Dec 2026: "Current operator - but leave a note re. operator at launch"):
         # one quiet line, only when the count by operator at launch differs
         lw = f.launch_working
-        launch = (f'<p class="fl-sub" id="fleet-launch-basis">By operator at launch: {n(lw)} working. Both counts, year '
+        return (f'<p class="fl-sub" id="fleet-launch-basis">By operator at launch: {n(lw)} working. Both counts, year '
                   f'by year, are in the table under <a id="fleet-launch-data" href="#fleet-table-toggle">Over time</a>.</p>'
-                  if lw is not None and lw != f.working else "")
-        return (f'<div class="fl-head"><p class="fl-big"><b id="fleet-working">{n(f.working)}</b> '
-                f'<span class="fl-unit">working satellites</span>{change}</p>'
-                f'<p class="fl-when">{when}</p>{inactive}{launch}'
-                f'<button type="button" class="x-chip fl-cite" id="fleet-cite-working" data-copy="{esc(cite)}" hidden>'
-                'Copy this figure with its source</button></div>')
+                if lw is not None and lw != f.working else "")
 
     def who(self, f):
         x = f.facts
@@ -1021,7 +1029,117 @@ class FleetStore:
         Data section exists it is the Sources page, the top bar's Data menu's first entry, so it never leads nowhere."""
         return '<p class="x-cap fl-alldata"><a id="fleet-all-data" href="/sources">All SatTrack data \u203a</a></p>'
 
+    def has_profile(self, f):
+        return self.profiles is not None and (f.kind, f.name) in self.profiles
+
+    def slug_of(self, key):
+        """The address under /fleets of (kind, name), or None when it has no page."""
+        if not hasattr(self, "_slug_by_key"):
+            self._slug_by_key = {(f.kind, f.name): f.slug for f in self.fleets + self.operators}
+        return self._slug_by_key.get(key)
+
+    def switcher(self, f):
+        """Every fleet with a full page in one drop-down, by kind and largest first, to go straight from one to the next
+        (owner, 28 Dec 2026: "really useful"). It needs the page's script; the breadcrumb leads to the same fleets without."""
+        def group(kind_):
+            rows = sorted(((self.profiles.peers[(g.kind, g.name)]["working"] if self.has_profile(g) else g.working, g)
+                           for g in self.fleets + self.operators if g.kind == kind_ and (self.has_profile(g) or self.short_page(g))),
+                          key=lambda row: (-row[0], row[1].name))
+            options = "".join(f'<option value="{ROUTE}/{esc(g.slug)}"{" selected" if g is f else ""}>{esc(profile_title(g.name))}, '
+                              f'{n(working)}</option>' for working, g in rows)
+            return f'<optgroup label="{KIND_PLURAL[kind_]}">{options}</optgroup>' if rows else ""
+        return ('<div class="fp-place fp-fleets fp-js"><select id="fp-fleet" autocomplete="off" aria-label="Choose a fleet">'
+                + "".join(map(group, KIND_PLURAL)) + "</select></div>")
+
+    def render_profile(self, f):
+        """The full page (D-134; app/core/fleet_profile_pages.py), with what this module already writes for every fleet:
+        the daily chart and its downloads, who runs it, the satellites list, the citation, the definition and the credits."""
+        page = ProfilePage(self, f, self.profiles.get((f.kind, f.name)), info)
+        over = (self.over_time(f) if f.has_history else self.cite_line(f)) + self.launch_basis(f) + self.cite_figure(f)
+        note = (f'<p class="x-cap" id="fleet-operator-note">{esc(OPERATOR_NOTE_CURRENT if self.current else OPERATOR_NOTE)}</p>'
+                if f.kind == "operator" else "")
+        config = esc(json.dumps(page.config(profile_globe_config(), f.slug), separators=(",", ":"), ensure_ascii=False))
+        return self.framed(f, page.hero(self.globe_link(f), self.switcher(f)),
+                           page.sections(self.sats_pane(f) if self.has_list(f) else "", over, self.who(f) + note), f' data-config="{config}"')
+
+    def framed(self, f, hero, panes, config):
+        """The full pages' frame: the breadcrumb, the top, and [(key, label, html)] one section at a time."""
+        tabs = "".join(f'<a class="x-xtab{" x-on" if i == 0 else ""}" role="tab" id="tab-fleet-{k}" href="#pane-fleet-{k}" '
+                       f'aria-controls="pane-fleet-{k}" aria-selected="{"true" if i == 0 else "false"}">{label}</a>'
+                       for i, (k, label, _) in enumerate(panes))
+        body = "".join(f'<div class="x-tabpane fl-pane fp-pane" id="pane-fleet-{k}" role="tabpanel" aria-labelledby="tab-fleet-{k}">{html_}</div>'
+                       for k, _, html_ in panes)
+        crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
+                  f'<a id="fleet-crumb-kind" href="{self.kind_href(f.kind)}">{KIND_PLURAL[f.kind]}</a></div>')
+        return (f'<div class="x-frame"><main class="x-page x-sat fl-page fp" id="page-fleet" data-slug="{esc(f.slug)}"{config}>{crumbs}'
+                f'{hero}<div class="x-tabrow fp-tabrow"><div class="x-xtabs fl-tabs" role="tablist" aria-label="Views of this page">'
+                f'{tabs}</div></div><p class="x-cap fp-js" id="fp-message" role="status" hidden></p>{body}{self.what(f.kind)}{self.data_link()}'
+                f'{self.credits(f)}</main></div><script type="module" src="{profile_script_url()}"></script>')
+
+    def own_fleets(self, f):
+        """[(fleet, how many of the operator's working satellites are in it)]: those with a page, but not equipment hosted
+        aboard other fleets' satellites."""
+        if f.kind != "operator" or not getattr(f, "fleets", None):
+            return []
+        got = [(self._fleet_by_key_get(*key), count) for key, count in f.fleets.items()]
+        return sorted(((g, c) for g, c in got if g and not g.hosted), key=lambda gc: (-gc[1], gc[0].name))[:4]
+
+    def short_page(self, f):
+        """The dataset's entry for an operator that has no record of its own (D-134): nearly all of its satellites are in
+        one fleet that has a page, or none has a public orbit. None for every other fleet."""
+        if f.kind != "operator" or self.profiles is None or self.has_profile(f):
+            return None
+        o = self.profiles.operators.get(f.name)
+        if o and o["main_fleet_name"] and (o["main_fleet_kind"], o["main_fleet_name"]) not in self.profiles:
+            return None
+        return o
+
+    def render_operator(self, f, o):
+        """An operator's short page, in the full pages' form: who it is, the fleet it runs and the way into that fleet's
+        page, whatever else it flies, its count over time and its satellites."""
+        main = self._fleet_by_key_get(o["main_fleet_kind"], o["main_fleet_name"]) if o["main_fleet_name"] else None
+        page = ProfilePage(self, main, self.profiles.get((main.kind, main.name)), info) if main else None
+        name, up, org = esc(profile_title(f.name)), o["working_with_public_orbit"], organisation(f.name, o, f.facts.get("owners", []))
+        if main:
+            fleet, count = esc(profile_title(main.name)), o["main_fleet_working"]
+            say = ("All" if count == up else "Nearly all" if count >= .97 * up else "Most") + f" of its working satellites are {fleet}"
+            words = f"So the {fleet} page is where its story is: growth, orbits, launches, passes over you and risks."
+            go = f'<a class="fp-go" id="fleet-main" href="{ROUTE}/{esc(main.slug)}">Open the {fleet} page</a>'
+            globe = '<div class="fp-globe fp-js" id="fp-globe" aria-hidden="true"><canvas></canvas><canvas></canvas></div>'
+            others = [r for r in self.sats(f) if r[2] == "Working" and r[0] not in set(main.members)] if self.has_list(f) else []
+        else:
+            say = f"{n(f.working)} working satellites, {'none' if not up else f'only {n(up)}'} with a public orbit"
+            words = ("Their orbits aren’t in the public catalogue, so there is no map, coverage or pass to show. The count comes from "
+                     "Jonathan McDowell’s catalogue, GCAT, which follows launches and official statements.")
+            go = globe = ""
+            others = []
+        change = f.change if f.has_history else None
+        figures = [(n(f.working), "working satellites")] + ([("0" if not change else f"{'+' if change > 0 else '−'}{n(abs(change))}", "this year")] if change is not None else [])
+        hero = (f'<header class="fp-hero">{globe}<div class="fp-lead">{self.switcher(f)}<h1>{name}</h1><p class="fp-say">{say}</p>'
+                f'<p>{words}</p><dl class="fp-figures">' + "".join(f"<div><dd>{v}</dd><dt>{label}</dt></div>" for v, label in figures)
+                + f'</dl>{f"""<p class="fp-fine">{esc(org)}.</p>""" if org else ""}{go}{self.globe_link(f) if up else ""}</div></header>')
+        panes = []
+        if main:
+            rest = ""
+            if others:
+                shown = "".join(f'<li><a href="{SAT_ROUTE}{r[0]}">{esc(r[1] or str(r[0]))}</a>{f", launched {r[3][:4]}" if r[3] else ""}</li>' for r in others[:12])
+                more = f'<p class="fp-fine">And {n(len(others) - 12)} more, in the Satellites section.</p>' if len(others) > 12 else ""
+                rest = (f'<section class="fp-block" id="fleet-others"><h2>What else it flies</h2><p>{n(len(others))} working {"satellite is" if len(others) == 1 else "satellites are"} '
+                        f'not in {fleet}.</p><ul class="fp-others">{shown}</ul>{more}</section>')
+            panes.append(("runs", "What it flies", f'<section class="fp-block"><h2>Inside the {fleet} page</h2>{page.lead_in()}</section>{rest}'))
+        over = (self.over_time(f) if f.has_history else self.cite_line(f)) + self.launch_basis(f) + self.cite_figure(f)
+        note = f'<p class="x-cap" id="fleet-operator-note">{esc(OPERATOR_NOTE_CURRENT if self.current else OPERATOR_NOTE)}</p>'
+        panes.append(("over", "Over time", over + self.who(f) + note))
+        if self.has_list(f):
+            panes.append(("sats", "Satellites", self.sats_pane(f)))
+        config = f' data-config="{esc(json.dumps(page.config(profile_globe_config(), main.slug), separators=(",", ":"), ensure_ascii=False))}"' if main else ""
+        return self.framed(f, hero, panes, config)
+
     def render(self, f):
+        if self.has_profile(f):
+            return self.render_profile(f)
+        if o := self.short_page(f):
+            return self.render_operator(f, o)
         crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
                   f'<a id="fleet-crumb-kind" href="{self.kind_href(f.kind)}">{KIND_PLURAL[f.kind]}</a></div>')
         tag = f'<span class="fl-tag">{KIND_LABEL[f.kind]}{" · hosted" if f.hosted else ""}</span>'
@@ -1221,6 +1339,16 @@ def fleet_response(store, shell, slug, if_none_match=None):
                 return html_response(store.sats_json(f), if_none_match, mimetype="application/json")
             return html_response(store.sats_csv(f), if_none_match, mimetype="text/csv", extra_headers={
                 "Content-Disposition": f'attachment; filename="sattrack-{f.key}-satellites.csv"'})
+    if store.profiles is not None:   # the full pages' data (D-134)
+        if slug == "land.json":
+            return html_response(land_json(), if_none_match, mimetype="application/json")
+        m = re.fullmatch(r"members/([a-z]+)\.json", slug)
+        if m and store.profiles.alike(m.group(1)):
+            return html_response(store.profiles.members_json(m.group(1), store.slug_of), if_none_match, mimetype="application/json")
+        if slug.endswith("/profile.json") and SLUG.fullmatch(slug[:-13]):
+            f = store.get(slug[:-13])
+            if f is not None and store.has_profile(f):
+                return html_response(store.profiles.json((f.kind, f.name)), if_none_match, mimetype="application/json")
     if slug.endswith("/daily.csv"):   # the daily chart's figures (D-131)
         base = slug[:-len("/daily.csv")]
         f = store.get(base) if SLUG.fullmatch(base) else None
@@ -1263,7 +1391,8 @@ def register_fleet_routes(app):
 
 
 def build_store(records, history_doc=None, groupings_dataset=None, objects_generated_at=None, tle_as_of=None,
-                yearly_doc=None, list_rows=None, today=None, fleet_names_dataset=None, daily_doc=None):
+                yearly_doc=None, list_rows=None, today=None, fleet_names_dataset=None, daily_doc=None,
+                profiles_doc=None):
     """The FleetStore for one data copy (app/core/state.py), or None when it cannot be built. history_doc, the
     groupings dataset, fleet_yearly (yearly_doc), fleet_daily (daily_doc) and fleet_names are optional (D-064): without them the pages fall back
     as described above (no fleet_names: no redirects)."""
@@ -1272,8 +1401,15 @@ def build_store(records, history_doc=None, groupings_dataset=None, objects_gener
         history = explore_over_time.index(history_doc)
         groups = groupings_mod.load(groupings_dataset) if groupings_dataset else None
         names = fleet_redirects.load(fleet_names_dataset) if fleet_names_dataset else None
+        profiles = None
+        if profiles_doc:
+            try:
+                profiles = Profiles(profiles_doc)
+            except (KeyError, IndexError, TypeError, ValueError) as error:   # every fleet keeps its shorter page
+                print(f" - Full fleet pages not built ({type(error).__name__}: {error})")
         return FleetStore(records, history, groups, objects_generated_at, tle_as_of, yearly_index(yearly_doc), list_rows,
-                          today, fleet_names=names, daily=daily_index(daily_doc))
+                          today, fleet_names=names, daily=daily_index(daily_doc),
+                          profiles=profiles)
     except (KeyError, TypeError, ValueError) as error:
         print(f" - Fleets section not built ({type(error).__name__}: {error})")
         return None

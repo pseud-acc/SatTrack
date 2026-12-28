@@ -199,3 +199,7 @@ and compression from a local build of the warehouse on the 27 Nov 2026 GCAT file
 new `fct__satellite_parent` built 25 Dec 2026; `run_id` "manual", `generated_at` that build time). Checks: Feng Yun 1C
 (1999-025, 2007) 3,572 pieces, 2,117 in Earth orbit; Kosmos-1408 1,805; Kosmos-2251 1,722; CZ-6A Y2 Stage 2 800;
 Pegasus F05 Stage 4 754; CZ-6A Y21 Stage 2 705; Iridium 33 680. GCAT (J. McDowell, planet4589.org), CC BY 4.0.
+
+- `fleet_profiles/fleet_profiles.json.br`, `.gz`: the fleets' full pages (D-134), cut from a local export of 28 Dec 2026: GPS, OneWeb
+  and SDCM whole; Starlink with every 37th satellite, the first 60 of each longer list and every launch. In a folder of its own, so
+  the app loads it only where a test copies it beside the other files (`fleets_url`); the rest of the sample tests the shorter pages.

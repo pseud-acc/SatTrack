@@ -72,6 +72,8 @@ SCREEN_TIMEOUT_S = 1500
 # (D-111 section 7); the day files take seconds.
 RESCREEN_TIMEOUT_S = 1500
 HISTORY_DAYS_TIMEOUT_S = 300
+# scripts/fleet_profiles_stage.py: its exporter stops itself after EXPORT_BUDGET_S (900 s); the rest makes its inputs
+FLEET_PROFILES_TIMEOUT_S = 1200
 
 
 def _stage_process(name: str, cmd: list[str], timeout: int, detail: str) -> dict:
@@ -124,6 +126,19 @@ def close_pass_history_days(run_id: str) -> dict:
            "--run-id", run_id]
     return _stage_process("screen:close_pass_history", cmd, HISTORY_DAYS_TIMEOUT_S,
                           "day files not rebuilt this run; the published ones stay")
+
+
+def fleet_profiles_stage() -> dict:
+    """Step 10 (D-134): the Fleets pages' dataset, made from the files step 8 exported (scripts/fleet_profiles_stage.py)
+    and listed in their manifest. Never fails the run: on any problem the manifest doesn't name it and the state script
+    keeps the last published one."""
+    name = "fleet_profiles:not_made_last_published_kept"
+    stage = _stage_process("fleet_profiles", [sys.executable, str(ROOT / "scripts" / "fleet_profiles_stage.py")],
+                           FLEET_PROFILES_TIMEOUT_S, "not made this run; the last published one stays")
+    if stage["status"] == "warn" and not stage.get("warnings"):   # it crashed or ran out of time
+        stage["warnings"] = [name]
+        stage["detail"] = f"{stage['detail']} ({stage.get('reason')})"
+    return stage
 
 
 def gp_pull_utc() -> datetime | None:
@@ -443,6 +458,9 @@ def main() -> int:
     # run's credentials have expired by now). Never fails the run (the last published files stay).
     if os.environ.get("SATTRACK_ORBIT_HISTORY_PRODUCTS", "1") != "0" and overall != "error":
         RUN_STATE["stages"].append(orbit_history_products_stage(ctx.run_id))
+    # 10. the Fleets pages' dataset (D-134), from step 8's files and what the prefetch downloaded. Never fails the run.
+    if reports["app_csv"] == 0 and overall != "error":
+        RUN_STATE["stages"].append(fleet_profiles_stage())
     path = write_run_log()
     if args.quiet:
         units = " ".join(f"{u}={s}" for u, s in unit_status.items())
