@@ -141,6 +141,20 @@ def launches_globe_config(manifest):
     return {**home_globe_config(manifest), "module": f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"}
 
 
+def profile_script_url():
+    """The full fleet pages' script (static/viewer/fleet_profile.js, D-133)."""
+    name = "fleet_profile.js"
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
+def profile_globe_config():
+    """What the full fleet pages' globes load, the front page's; None when the globe can't run here."""
+    state = viewer_state()
+    if not state["available"]:
+        return None
+    return {k: v for k, v in home_globe_config(state["manifest"]).items() if k != "module"}
+
+
 HOME_PATH = "/"
 # home_stories.js's static imports. Imported by the relative name, so their URLs carry no ?v= (tests/app/test_home.py
 # checks this list against the file's imports)
