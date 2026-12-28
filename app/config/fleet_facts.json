@@ -230,11 +230,11 @@
      "note": "NASA does not name Starlink in this sentence."
     },
     {
-     "text": "A Falcon 9 fails while carrying Starlinks. Launches stop until cleared on 25 July.",
+     "text": "A Falcon 9 fails while carrying Starlinks, late on 11 July in California. Launches stop until cleared on 25 July.",
      "url": "https://www.faa.gov/newsroom/statements/general-statements",
      "quote": "The FAA gave approval for the Falcon 9 to return to flight on July 25",
-     "date": "2024-07-11",
-     "note": "The year is not printed beside this entry; it is the July 2024 section. The mission is named there as Starlink Group 9-3, launched July 11."
+     "date": "2024-07-12",
+     "note": "The year is not printed beside this entry; it is the July 2024 section. The mission is named there as Starlink Group 9-3, launched July 11, the local date. It was 12 July in UTC, the date used for every launch on the site."
     },
     {
      "text": "A Falcon 9 upper stage fails after a Starlink launch. Flights are cleared again on 6 February.",

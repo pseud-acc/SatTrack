@@ -758,9 +758,17 @@ class Page:
             return ""
         then = next((h for h in past if h["date"] >= f"{self.year - 2}-12"), past[0])
         moved = past[-1]["middle_km"] - then["middle_km"]
-        big = abs(moved) >= (100 if self.medium else 12)
+        limit = 100 if self.medium else 12
+        big = abs(moved) >= limit
+        # how far back every height has stayed this close to today's
+        steady = past[-1]
+        for h in reversed(past):
+            if abs(h["middle_km"] - past[-1]["middle_km"]) >= limit:
+                break
+            steady = h
+        since = f"since {'at least ' if steady is past[0] else ''}{day(steady['date'][:7])}"
         return block(f"The fleet flies {num(abs(moved))} km {'lower' if moved < 0 else 'higher'} than in {day(then['date'][:7])}" if big
-                     else f"It has kept to the same height since {day(then['date'][:7])}",
+                     else f"It has kept to about the same height {since}",
                      para(f"The line is the middle satellite. The band holds eight in ten. {self.past_orbits()}"),
                      '<div class="fp-js" id="fp-height-history"></div>')
 
@@ -955,7 +963,7 @@ class Page:
         extra = len(bad) - ROWS["failures"]
         causes = any(q["failure_cause"] for q in bad)
         return block("What went wrong" + (f", {len(bad)} times" if len(bad) > 1 else ""), f'<ul class="fp-wrong" id="fp-wrong">{"".join(one(i, q) for i, q in enumerate(bad))}</ul>',
-                     more_button("fp-wrong", f"Show {extra} more") if extra > 0 else "", fine("Causes as recorded in GCAT, put into plain words.") if causes else "")
+                     more_button("fp-wrong", f"Show {extra} more") if extra > 0 else "", fine("Causes in the words of GCAT, Jonathan McDowell’s catalogue of launches.") if causes else "")
 
     def rockets(self, rows):
         by = {}
