@@ -107,6 +107,34 @@ def parse_phase_statuses(page: str) -> list[dict]:
     return records
 
 
+# --- Launch failure codes (D-133) -------------------------------------------------------------------
+FAILURE_CODES_URL = "https://planet4589.org/space/gcat/web/intro/success.html"
+FAILURE_CODES_MARKER = "<H2>Failure codes</H2>"
+
+
+def parse_launch_failure_codes(page: str) -> list[dict]:
+    """GCAT's launch failure codes (success.html), verbatim: one record per code as listed, e.g. "SnP", "Propulsion
+    failure in stage n, early shutdown including lack of propellant". n is the stage and m the burn.
+    Raises GcatDocsError when the table is missing, a row does not parse, a code repeats or the plain stage code goes."""
+    i = page.find(FAILURE_CODES_MARKER)
+    j = page.upper().find("<TABLE", i)
+    k = page.upper().find("</TABLE", j)
+    if min(i, j, k) < 0:
+        raise GcatDocsError(f"failure code table not found on {FAILURE_CODES_URL} (page layout changed?)")
+    records = []
+    for row in re.findall(r"<TR>(.*?)</TR>", page[j:k], flags=re.I | re.S):
+        cells = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", c))).strip()
+                 for c in re.split(r"<TD[^>]*>", row, flags=re.I)[1:]]
+        if len(cells) != 2 or not re.fullmatch(r"- [A-Z][A-Za-z]*", cells[0]) or not cells[1]:
+            raise GcatDocsError(f"unexpected failure code row on {FAILURE_CODES_URL}: {cells!r}")
+        records.append({"failure_code": cells[0][2:], "failure_meaning": cells[1]})
+    codes = [r["failure_code"] for r in records]
+    dupes = sorted({c for c in codes if codes.count(c) > 1})
+    if dupes or "Sn" not in codes:
+        raise GcatDocsError(f"failure codes on {FAILURE_CODES_URL}: repeated {dupes} or no stage codes")
+    return records
+
+
 def ingest_doc_table(con, ops, ctx, name: str, url: str, parser, *, get, is_fresh, keep_last: bool = False):
     """Land one of GCAT's code tables (the code labels of pcols.html, the phase status codes of phases.html) as
     raw_jsr.<name>, parsed from its documentation page by `parser`. `get(url)` returns (response, retries) and raises

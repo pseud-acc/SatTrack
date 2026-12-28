@@ -450,6 +450,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_reentry_status`, `dim__reentr
 Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_lifecycle`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 22).
 {% enddocs %}
 
+{% docs col__flag_failure_cause_uncertain %}
+1 when GCAT marks the cause of a failure with a `?`, else 0. E.g. 1 for the Simorgh launch of 15 January 2019 (`S2?`).
+
+Source: SatTrack-derived: see `int__jsr__launch_attempts`, `fct__launch`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
 {% docs col__flag_from_gp_history %}
 1 when SatTrack took the element set from Space-Track's `gp_history` archive ("the complete set of historical ephemerides"), 0 when a SatTrack run saw it in the Space-Track GP feed. E.g. 0 for every ISS (NORAD 25544) element set kept since December 2026.
 
@@ -1038,10 +1044,40 @@ Where the object's launch details come from: `own` (its own GCAT launch-log row)
 Source: SatTrack-derived: see `int__jsr__satellite_launch_details`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__launch_failure_burn %}
+Which burn of the failed stage went wrong: the last digit of GCAT's `FailCode`, when it gives one. E.g. 2 for `S2P2`.
+
+Source: SatTrack-derived: see `int__jsr__launch_attempts`, `fct__launch`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
+{% docs col__launch_failure_stage %}
+The rocket stage that failed: the first digit of GCAT's `FailCode`. NULL when the fault was not in a stage. E.g. 2 for `S2R`, the Starlink launch of 12 July 2024.
+
+Source: SatTrack-derived: see `int__jsr__launch_attempts`, `fct__launch`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
+{% docs col__launch_outcome %}
+How a launch ended, from the letter in GCAT's `LaunchCode`: `Success`, `Partial success`, `Failure`, `Pad explosion`, `Pad abort` or `Unknown`. E.g. `Failure` for the Starlink launch of 12 July 2024 (`OF40`).
+
+Source: SatTrack-derived: see `int__jsr__launch_attempts`, `fct__launch`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
+{% docs col__launch_success_fraction %}
+GCAT's score for a launch, from 0 (orbit not reached) to 1 (full success), from the digits of `LaunchCode`. NULL for pad explosions, aborts and unknown results. E.g. 0.4 for the Starlink launch of 12 July 2024.
+
+Source: SatTrack-derived: see `int__jsr__launch_attempts`, `fct__launch`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
 {% docs col__launch_vehicle_brand %}
 A rocket name SatTrack derives from GCAT's vehicle name (upper stages and variant words dropped), then GCAT lv `LV_Family` when the name starts with it. E.g. `Thor` for Thor Delta and Thor Agena; `Falcon` for Falcon 9.
 
 Source: SatTrack-derived: see `helper__derive_lv_brand`, `helper__derive_lv_family_brand`, `int__jsr__launch_vehicles`, `int__jsr__launch_events`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 8).
+{% enddocs %}
+
+{% docs col__launch_vehicle_flight_number %}
+How many times this type of rocket had flown, this launch included, counted by SatTrack in date order over GCAT's launch list. E.g. 6 for Apollo 11's Saturn V. NULL when it never left the pad.
+
+Source: SatTrack-derived: see `int__jsr__launch_attempts`, `fct__launch`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
 {% enddocs %}
 
 {% docs col__launch_vehicle_manufacturer_codes %}

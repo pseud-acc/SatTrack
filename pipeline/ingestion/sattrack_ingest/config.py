@@ -46,6 +46,9 @@ GCAT_FILES = [
     GcatFile("psatcat100k", "cat/psatcat100k.tsv", "https://planet4589.org/space/gcat/web/cat/pcols.html"),
     GcatFile("currentcat", "derived/currentcat.tsv", "https://planet4589.org/space/gcat/web/cat/curcols.html"),
     GcatFile("launchlog", "derived/launchlog.tsv", "https://planet4589.org/space/gcat/web/cat/llog.html"),
+    # Every launch attempt, with why the failed ones failed, and the payloads that never reached orbit (D-133)
+    GcatFile("launch", "launch/launch.tsv", "https://planet4589.org/space/gcat/web/launch/lcols.html"),
+    GcatFile("ftocat", "cat/ftocat.tsv", "https://planet4589.org/space/gcat/web/cat/cols.html"),
     GcatFile("orgs", "tables/orgs.tsv", "https://planet4589.org/space/gcat/web/orgs/index.html"),
     GcatFile("sites", "tables/sites.tsv", "https://planet4589.org/space/gcat/web/sites/index.html"),
     GcatFile("lv", "tables/lv.tsv", "https://planet4589.org/space/gcat/web/lvs/lv/index.html"),
