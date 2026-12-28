@@ -3115,3 +3115,11 @@ past year's launches from its site and says so; when there is none the page says
 **Decision.** One chart by day: launched so far above what is in orbit, working and not. A new optional dataset holds a record for
 each day a fleet's counts changed, by `fleet_yearly`'s rules; until it is published the chart stays by year. The table and its
 CSV stay by year end, and every day is in a new CSV. Dates known only to the month or year count on their first day.
+
+## D-132 Every page says what it is before any script runs
+**Status:** Accepted, 2026-12-28 (owner, after seeing the preview).
+**Component:** every Dash page's first HTML. Record: [D-132](decisions/D-132-words-before-scripts.md).
+
+**Decision.** The server writes each Dash page's title, description, canonical address, preview tags and a short plain text into
+the shell it already sends. The text is what everyone sees while the page loads, then it goes. Unknown addresses answer 404.
+D-062's reasons against drawing a page twice still hold for whole pages; this is a few sentences beside Dash's element, not in it.

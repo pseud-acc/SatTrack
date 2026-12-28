@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.43.0] - 2026-12-28
+
+### Added
+- Every page now says what it is, why it matters and how it works while it loads, instead of "Loading...". Search engines, link previews and assistants that don't run scripts can read it too, and so can visitors with JavaScript switched off.
+- Each page has its own title in the browser tab, its own description, and its own preview when shared.
+- `/llms.txt`: a short plain-text guide to the site's pages.
+
+### Fixed
+- An address the site doesn't have now says so, with ways back, instead of showing the front page.
+- The footer no longer shows at the top of the page for a moment while a page loads.
+
 ## [2.42.0] - 2026-12-27
 
 Fleets: see how a constellation, system or operator grew day by day.

@@ -43,7 +43,7 @@ from app.layouts.layout_pages import (create_about_layout, create_events_layout,
                                       create_sources_layout)
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
-from app.callbacks.callback_navbar import moved_to, page_for, view_key
+from app.callbacks.callback_navbar import moved_to, page_for, page_title, view_key
 
 ## >>>>>>>> Initialize App <<<<<<<<<<<<
 
@@ -119,6 +119,7 @@ def serve_layout():
     return html.Div([
         dcc.Location(id='url', refresh=False),  # URL router component
         create_navbar(),  # Persistent navigation bar
+        page_title(),  # the browser tab's title as pages change without a reload (D-132)
         html.Div(id='navbar-content'),  # Container for navbar state updates
         html.Div(id='page-content'),  # Main content area (dynamically updated)
         create_footer(),  # Version and build, on every page (D-066)
@@ -202,6 +203,8 @@ register_launch_routes(server)   # D-130: one launch as a calendar file
 # The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads
 from app.core.data_pages import register_data_pages  # noqa: E402
 register_data_pages(app)
+from app.core.page_intro import install as install_page_intros  # noqa: E402
+install_page_intros(app)   # each page's own title, description and first words before any script runs; 404s, after the redirects above (D-132)
 
 ## >>>>>>>> Define Page Routing + Layouts <<<<<<<<<<<<
 
