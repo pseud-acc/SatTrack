@@ -152,6 +152,7 @@ def test_each_way_the_facts_can_fall_behind():
     assert reasons({}) == []
     assert reasons({"targets": [{"satellites": 100, "deadline": "2026"}]}) == []                 # 2026 isn't over
     assert reasons({"targets": [{"satellites": 100, "deadline": "2026-11"}]}) == ["target_date_passed"]
+    assert reasons({"targets": [{"satellites": 100, "deadline": "2026-11", "deadline_meaning": "US licence, waived in June 2026"}]}) == []
     granted = {"decisions": [{"satellites": 100, "deadlines": [{"date": "2026-12-20"}]}]}
     assert reasons(granted) == ["licence_deadline_passed"] and reasons(granted, checked="2026-12-21") == []
     assert reasons({"targets": [{"satellites": 50, "deadline": None}]}) == ["more_working_than_planned"]

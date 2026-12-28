@@ -214,7 +214,8 @@ def stale_facts(facts: dict, records: list, today: str) -> dict:
             continue
         checked = f.get("checked_on") or facts["checked_on"]
         targets, decisions = f.get("targets", []), f.get("decisions", [])
-        if any(t.get("deadline") and last_day(t["deadline"]) < today for t in targets):
+        # a deadline the regulator waived is settled, and the page says so (Amazon Leo's of July 2026)
+        if any(t.get("deadline") and last_day(t["deadline"]) < today and "waived" not in (t.get("deadline_meaning") or "") for t in targets):
             why.append("target_date_passed")
         if any(checked < last_day(d["date"]) < today for x in decisions for d in x.get("deadlines") or []):
             why.append("licence_deadline_passed")
