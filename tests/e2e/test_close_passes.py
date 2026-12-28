@@ -144,7 +144,7 @@ def test_a_pair_picks_itself_out_in_the_picture_and_the_list(page, base_url, pas
     assert page.errors == []
 
 
-def test_a_pass_in_the_height_picture_opens_its_replay_under_it(page, base_url):
+def test_a_pass_in_the_height_picture_opens_its_card_beside_it(page, base_url):
     open_page(page, base_url)
     page.wait_for_function("() => window.sattrackClosePasses.height && window.sattrackClosePasses.height.earth", timeout=TIMEOUT)
     page.locator(".x-cp-stage").scroll_into_view_if_needed()
@@ -156,10 +156,32 @@ def test_a_pass_in_the_height_picture_opens_its_replay_under_it(page, base_url):
     assert page.evaluate("window.sattrackClosePasses.selected") is not None
     expect(page.locator(".x-cp-picslot > .x-cp-card")).to_be_visible()
     expect(page.locator(".x-cp-picked")).to_be_visible()
-    page.locator(".x-cp-toreplay").click()
+    stage, card = page.locator(".x-cp-stage").bounding_box(), page.locator(".x-cp-card").bounding_box()
+    assert card["x"] >= stage["x"] + stage["width"] and abs(card["y"] - stage["y"]) < 2      # beside it, level with its top
+    expect(page.locator(".x-cp-pairs")).to_be_hidden()
     page.locator(".x-cp-others").click()
     expect(page.locator(".x-cp-card")).to_be_hidden()
+    expect(page.locator(".x-cp-pairs")).to_be_visible()
     assert page.errors == []
+
+
+@pytest.mark.parametrize("size", [(1366, 768), (1024, 768), (768, 1024), (390, 844), (360, 640), (844, 390)])
+def test_a_pass_pressed_in_the_picture_shows_its_card_without_scrolling(browser, base_url, size):
+    ctx = browser.new_context(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce")
+    pg = ctx.new_page()
+    try:
+        open_page(pg, base_url)
+        pg.wait_for_function("() => window.sattrackClosePasses.height && window.sattrackClosePasses.height.earth", timeout=TIMEOUT)
+        pg.evaluate("document.querySelector('.x-cp-stage').scrollIntoView({ block: 'center' })")
+        xy = pg.evaluate("""() => { const S = window.sattrackClosePasses; for (const r of document.querySelectorAll('.x-cp-row')) {
+            const p = S.spotOf(+r.dataset.i); if (p && p.y > 70 && p.y < innerHeight - 10) return p; } return null; }""")
+        assert xy, "no listed pass in sight"
+        pg.mouse.click(xy["x"], xy["y"])
+        expect(pg.locator(".x-cp-picslot .x-cp-big")).to_be_in_viewport()      # how close they came
+        expect(pg.locator(".x-cp-picslot .x-cp-oname").first).to_be_in_viewport()     # and who they are
+        assert pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1
+    finally:
+        ctx.close()
 
 
 def test_the_notes_and_the_list_buttons_all_do_something(browser, base_url, passes):

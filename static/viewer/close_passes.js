@@ -520,7 +520,7 @@ export async function mount(root) {
     const p = st.sel, hint = p ? "" : say.length ? say.join(" ") : anyFilter() ? "" : insight();
     band.replaceChildren(...[
       p ? h("div", { class: "x-cp-picked" }, h("p", {}, h("b", { text: `${p.A} and ${p.B}` }), h("span", { text: `${subLong(p.sub)}, ${distTxt(p)}${p.E === null ? ", error not measured" : ` ±${kmTxt(p.E)}`}, ${n0(p.h)} km up` })),
-          h("button", { type: "button", class: "x-cp-tl x-cp-toreplay", onclick: () => card.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }) }, "Go to the replay"),
+          st.where !== "row" ? null : h("button", { type: "button", class: "x-cp-tl x-cp-toreplay", onclick: () => card.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }) }, "Go to the replay"),
           h("button", { type: "button", class: "x-cp-tl x-cp-others", onclick: () => select(null) }, "Show the others"))
         : h("p", { class: "x-cp-bn" }, anyFilter() ? null : "All ", h("b", { class: "x-cp-total", text: n0(matchN()) }), anyFilter() ? ` of ${n0(totalN())} close passes` : " close passes",
           MODE.past && !MODE.server && MODE.loaded.size < MODE.days.length ? ` (${MODE.loaded.size} of ${MODE.days.length} days loaded)` : "", hint ? ". " : ".", hint ? h("span", { class: "x-cp-bhint", text: hint }) : null),
@@ -620,20 +620,27 @@ export async function mount(root) {
     else more2.replaceChildren();
     if (MODE.pageGlobe) { G.setShown(st.onPage); G.setDots(MODE.dots); }
     if (st.sel && !table.contains(card)) picSlot.append(card);   // opened from the picture, or its row is no longer listed
+    board.classList.toggle("x-cp-open", !!st.sel && picSlot.contains(card));
     if (sf) { const b = table.querySelector(sf); if (b) b.focus({ preventScroll: true }); }
     if (fs >= 0) { const n = table.querySelectorAll(".x-cp-sort")[fs]; if (n) n.focus(); }   // keep focus on the header pressed
   }
 
   /* ---------------------------------------------------------------- selection and the update */
-  // `where`: "row" when a row of the list was pressed (the replay opens under it), "pic" from the picture (under it)
+  // `where`: "row" when a row of the list was pressed (the card opens under it), "pic" from the picture: the card opens
+  // beside it, or straight under it on a narrow page, always in sight of what was pressed (owner, 28 Dec 2026)
   const picSlot = h("div", { class: "x-cp-picslot" });
   function select(p, where = "pic") {
     st.sel = p; st.where = p ? where : null; S0.selected = p ? p.i : null;
     G.select(p); tip.hidden = true;
     if (!p) { card.hidden = true; RP.stop(); picSlot.append(card); paintTable(); paintBand(); HP.paint(); live.textContent = "Closed"; return; }
     card.hidden = false;
-    paintCard(); paintTable(); paintBand(); HP.paint(); requestAnimationFrame(() => RP.show(p));
+    paintCard(); paintTable(); paintBand(); HP.paint(); requestAnimationFrame(() => { RP.show(p); if (picSlot.contains(card)) showCard(); });
     live.textContent = `${p.A} and ${p.B}: ${distTxt(p)} apart, ${fdt(p.tca)}`;
+  }
+  // On a narrow page the card starts under the picture: move the page only as far as it takes to show its first part
+  function showCard() {
+    const c = card.getBoundingClientRect(), s = stage.getBoundingClientRect(); if (c.top < s.bottom - 1) return;
+    const by = c.top - (innerHeight - Math.min(c.height, 300)); if (by > 0) scrollBy({ top: by, behavior: reduced() ? "auto" : "smooth" });
   }
   function update() { if (MODE.server) requery(); else render(); }
   function resort() { if (MODE.server) requery(); else { paintTable(); paintBand(); HP.paint(); } }
@@ -895,7 +902,7 @@ export async function mount(root) {
 
 
   /* ---------------------------------------------------------------- the page */
-  const board = h("div", { class: "x-cp-board", "data-view": "h" }, h("div", { class: "x-cp-viz" }, stage, band), pairs);
+  const board = h("div", { class: "x-cp-board", "data-view": "h" }, h("div", { class: "x-cp-viz" }, stage, band), picSlot, pairs);
   // Esc closes "More filters" first, then the pass picked, from anywhere in the picture, its filters or the replay
   const onEsc = (e) => { if (e.key !== "Escape") return; if (!root.isConnected) { document.removeEventListener("keydown", onEsc); return; }
     const a = document.activeElement, inside = board.contains(a) || bar.contains(a) || card.contains(a) || a === document.body;   // a repainted band leaves focus on the body
@@ -903,7 +910,7 @@ export async function mount(root) {
   document.addEventListener("keydown", onEsc);
   picSlot.append(card);
   bar.prepend(viewSw); bar.insertBefore(railBtn, cal); bar.insertBefore(drawer, cal);
-  root.append(bar, board, picSlot, listHead, table, more2, live);
+  root.append(bar, board, listHead, table, more2, live);
   // the picture's two views; the globe (Cesium, a few MB) loads the first time it is asked for
   function setView(v) {
     st.view = v; board.dataset.view = v; S0.view = v; tip.hidden = true;
