@@ -1038,6 +1038,18 @@ class FleetStore:
             self._slug_by_key = {(f.kind, f.name): f.slug for f in self.fleets + self.operators}
         return self._slug_by_key.get(key)
 
+    def switcher(self, f):
+        """Every fleet with a full page in one drop-down, by kind and largest first, to go straight from one to the next
+        (owner, 28 Dec 2026: "really useful"). It needs the page's script; the breadcrumb leads to the same fleets without."""
+        def group(kind_):
+            rows = sorted((g for g in self.fleets + self.operators if g.kind == kind_ and self.has_profile(g)),
+                          key=lambda g: (-self.profiles.get((g.kind, g.name))["working"], g.name))
+            options = "".join(f'<option value="{ROUTE}/{esc(g.slug)}"{" selected" if g is f else ""}>{esc(profile_title(g.name))}, '
+                              f'{n(self.profiles.get((g.kind, g.name))["working"])}</option>' for g in rows)
+            return f'<optgroup label="{KIND_PLURAL[kind_]}">{options}</optgroup>' if rows else ""
+        return ('<div class="fp-place fp-fleets fp-js"><select id="fp-fleet" autocomplete="off" aria-label="Choose a fleet">'
+                + "".join(map(group, KIND_PLURAL)) + "</select></div>")
+
     def render_profile(self, f):
         """The full page (D-134; app/core/fleet_profile_pages.py), with what this module already writes for every fleet:
         the daily chart and its downloads, who runs it, the satellites list, the citation, the definition and the credits."""
@@ -1055,7 +1067,7 @@ class FleetStore:
         crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
                   f'<a id="fleet-crumb-kind" href="{self.kind_href(f.kind)}">{KIND_PLURAL[f.kind]}</a></div>')
         return (f'<div class="x-frame"><main class="x-page x-sat fl-page fp" id="page-fleet" data-slug="{esc(f.slug)}" data-config="{config}">{crumbs}'
-                f'{page.hero(self.globe_link(f))}<div class="x-tabrow fp-tabrow"><div class="x-xtabs fl-tabs" role="tablist" aria-label="Views of this page">'
+                f'{page.hero(self.globe_link(f), self.switcher(f))}<div class="x-tabrow fp-tabrow"><div class="x-xtabs fl-tabs" role="tablist" aria-label="Views of this page">'
                 f'{tabs}</div></div><p class="x-cap fp-js" id="fp-message" role="status" hidden></p>{body}{self.what(f.kind)}{self.data_link()}'
                 f'{self.credits(f)}</main></div><script type="module" src="{profile_script_url()}"></script>')
 

@@ -61,6 +61,7 @@ version is deployed.
 - Fleet pages with depth: 39 constellations, satellite systems and operators each have a full page, one section at a
   time: growth and plans, above you, orbits, coverage, launches, risks, how it compares, its story, its satellites and
   the figures to quote.
+- A drop-down at the top of these pages goes straight to any other fleet, in the section you are reading.
 - Growth and plans: the fleet since its first launch, our estimate of where it is heading, its licence deadlines and every
   regulator decision, each with its source.
 - Above you: how many are over your place now and through the next day, all six internet networks side by side, when they

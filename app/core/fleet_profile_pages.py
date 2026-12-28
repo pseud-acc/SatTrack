@@ -1089,7 +1089,7 @@ class Page:
                 + '<div class="fp-cards">' + "".join(f"<div><b>{a}</b><p>{b}</p></div>" for a, b in ways) + "</div>" + over_time + who)
 
     # ---- the whole page ---------------------------------------------------------------------------------------
-    def hero(self, globe_link, change_note=""):
+    def hero(self, globe_link, switcher="", change_note=""):
         r, change = self.r, self.r["working_change_this_year"]
         purpose = self.x.get("purpose")
         words = (f"{esc(purpose['text'])} {self.cite(purpose)}" if purpose else esc(self.f.facts.get("purpose") or ""))
@@ -1107,7 +1107,7 @@ class Page:
             names = [f"the {n}" if n.startswith("US ") else n for n in names]
             who = "" if not names else "Run by " + (f"{esc(names[0])} and others" if len(names) > 2 else " and ".join(map(esc, names))) + "."
         first = f"First launched in {r['first_launch_date'][:4]}. " if r["first_launch_date"] else ""
-        return (f'<header class="fp-hero"><div class="fp-globe fp-js" id="fp-globe" aria-hidden="true"><canvas></canvas><canvas></canvas></div><div class="fp-lead">'
+        return (f'<header class="fp-hero"><div class="fp-globe fp-js" id="fp-globe" aria-hidden="true"><canvas></canvas><canvas></canvas></div><div class="fp-lead">{switcher}'
                 f'<h1>{esc(self.t)}</h1><p class="fp-say">{esc(lead)}</p>{para(words) if words else ""}<dl class="fp-figures">'
                 + "".join(f'<div><dd id="{ident}">{v}</dd><dt>{label}</dt></div>' for v, label, ident in figures)
                 + f'</dl><p class="fp-fine">{who + " " if who else ""}{first}Counted to {day(self.today)}.</p>{globe_link}</div></header>')

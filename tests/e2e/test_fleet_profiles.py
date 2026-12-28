@@ -66,8 +66,24 @@ def test_the_sections_open_one_at_a_time(page, fleets_url):
         page.locator(f"#tab-fleet-{pane}").click()
         assert page.evaluate("[...document.querySelectorAll('.fp-pane')].filter(e => e.offsetWidth).map(e => e.id)") == [f"pane-fleet-{pane}"]
         assert page.url.endswith(f"#pane-fleet-{pane}")
+    assert page.evaluate("() => { const l = document.querySelector('.fp-dates li'), s = getComputedStyle(l, '::before'); return s.width }") == "10px"    # key dates are a line with dots
     page.goto(f"{fleets_url}/fleets/starlink#pane-fleet-over", wait_until="load")    # an address the shorter page used
     expect(page.locator("#pane-fleet-use")).to_be_visible()
+
+
+def test_the_drop_down_leads_to_every_fleet_in_the_same_section(page, fleets_url, records):
+    open_fleet(page, fleets_url, "starlink", "orbits")
+    pick = page.locator("#fp-fleet")
+    assert page.evaluate("[...document.querySelectorAll('#fp-fleet optgroup')].map(g => g.label)") == ["Constellations", "Satellite systems"]    # the sample has no operators
+    assert pick.locator("option").count() == len(records)
+    assert pick.input_value() == "/fleets/starlink"
+    pick.select_option("/fleets/gps")
+    page.wait_for_url("**/fleets/gps#pane-fleet-orbits", timeout=TIMEOUT)
+    expect(page.locator("#pane-fleet-orbits")).to_be_visible()
+    assert page.locator("#fp-fleet").input_value() == "/fleets/gps"
+    page.go_back(wait_until="load")
+    page.wait_for_function("() => window.sattrackFleet && window.sattrackFleet.ready", timeout=TIMEOUT)
+    assert page.locator("#fp-fleet").input_value() == "/fleets/starlink"
 
 
 def test_a_source_opens_and_closes(page, fleets_url):

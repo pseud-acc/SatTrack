@@ -520,6 +520,8 @@ export function mount(root, config) {
     pressIn("#fp-events", "[data-event]", (b) => { event = event === +b.dataset.event ? -1 : +b.dataset.event; all("#fp-events [data-event]").forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.event === event)));
       if (event >= 0 && span === "near" && ms(config.events[event].date) < ms(R.as_of) - 2 * YEAR) { span = "all"; press("#fp-span", one('#fp-span [data-v="all"]')); }   // before this view starts
       growth(); });
+    // another fleet, in the section being read; coming back with the browser's Back button shows this fleet's name again
+    { const s = one("#fp-fleet"), own = s && s.querySelector("option[selected]").value; if (s) { s.addEventListener("change", () => { location.href = s.value + location.hash; }); addEventListener("pageshow", () => { s.value = own; }); } }
     on("#fp-place", "change", (e) => { const name = e.target.selectedOptions[0].textContent, p = PLACES[name]; if (p) { place = { name, lat: p[0], lon: p[1], zone: p[2] }; everywhere(); } });
     on("#fp-here", "click", () => { const fail = () => { one("#fp-sky-words").textContent = "Your browser didn’t share a location. Choose a place from the list instead."; }; if (!navigator.geolocation) { fail(); return; } navigator.geolocation.getCurrentPosition((p) => { place = { name: "", lat: p.coords.latitude, lon: p.coords.longitude, zone: undefined }; everywhere(); }, fail); });
     on("#fp-ahead", "input", (e) => { ahead = +e.target.value; aboveYou(); });
