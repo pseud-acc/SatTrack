@@ -1,19 +1,18 @@
 """The fleet_profiles dataset: what a fleet page draws beyond the yearly and daily counts, one record per fleet.
 
-  python pipeline/scripts/export_fleet_profiles.py --data DIR --out DIR [--as-of ISO] [--objects-month-ago FILE]
-         [--element-history DIR] [--gcat-records FILE] [--fleets NAME ...] [--workers N]
+  python pipeline/scripts/export_fleet_profiles.py --data DIR --out DIR [--as-of ISO] [--element-sets FILE]
+         [--gcat-records FILE] [--fleets NAME ...] [--workers N] [--budget-s SECONDS]
 
 Reads only files that are already on disk; it makes no network call and never touches the warehouse:
   --data               the published datasets of one run (objects, object_detail, fleet_daily, satellite_lifecycle,
                        close_passes, launches_upcoming, reentry_predictions; .json, .json.gz or .json.br)
-  --objects-month-ago  the objects dataset of about a month before: height changes and coverage then. Optional.
-  --element-history    a folder of {date: {satcat_id: [line 1, line 2]}} files: past heights and coverage. Optional.
-                       2026 sets come from SatChecker's copies of Space-Track's own (D-096: analyst views only).
-  --gcat-records       a file with up to three tables of GCAT records the published datasets don't carry: `launches`
-                       (rocket and site of launches with nothing left in orbit), `failures` (launches that failed or
-                       missed their orbit, with the cause) and `buses` (each satellite's model). Optional: without it
-                       those launches have no rocket, no failure or model is listed, and has_gcat_records is false.
-                       Launches and failures are to come from the launch marts once they are published.
+  --element-sets       every payload's orbit on past dates (.npz, see ElementSets): heights and coverage then, and, for
+                       the date about a month ago, height changes. Optional. 2026 sets up to mid-November come from
+                       SatChecker's copies of Space-Track's own (D-096: analyst views only) and bring its credit.
+  --gcat-records       up to three tables of GCAT records the published datasets don't carry: `launches` (rocket and
+                       site of launches with nothing left in orbit, and which ones failed), `failures` (the satellites
+                       lost with each launch that never reached orbit) and `buses` (each satellite's model). Optional:
+                       without `failures` none is listed and has_gcat_records is false.
   app/config/fleet_facts.json  each fleet's service, its launch names and its finished design, all with sources.
 
 Which fleets: every constellation and satellite system with a working satellite (CelesTrak's groups, as on /fleets),
@@ -23,7 +22,8 @@ Left out, never wrong: an optional input that is missing leaves its fields null 
 Satellites are linked to GCAT's history by catalogue number and, where GCAT's row has none yet, by international
 designator (cospar_id): new launches wait weeks for a number in GCAT, and by number alone Chang Guang loses 33 of 72.
 
-Not called by run_pipeline.py yet. Deterministic: the same files and --as-of give the same bytes.
+In the pipeline scripts/fleet_profiles_stage.py makes the two optional files and runs this (D-134). Deterministic: the
+same files and --as-of give the same bytes. Past --budget-s the workers are stopped and nothing is written.
 """
 from __future__ import annotations
 
@@ -31,11 +31,12 @@ import argparse
 import gzip
 import json
 import math
+import multiprocessing
 import re
 import sys
+import time
 from bisect import bisect_right
 from collections import Counter, OrderedDict, defaultdict
-from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from statistics import median
@@ -106,6 +107,45 @@ def satrec(r) -> Satrec:
                r["arg_of_pericenter"] * RAD, r["inclination"] * RAD, r["mean_anomaly"] * RAD,
                r["mean_motion"] * 2 * math.pi / 1440, r["ra_of_asc_node"] * RAD)
     return s
+
+
+class ElementSets:
+    """Every payload's orbit on past dates, from one .npz file: `days` (YYYY-MM-DD, in order), `from_satchecker` (one per
+    day), `month_ago` (one of the days, or ""), and one entry per set, in order of day and number: `day_index`,
+    `satcat_id`, `epoch` (days since SGP4's 31 Dec 1949) and the elements in Space-Track's units (FIELDS)."""
+    FIELDS = ("mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar")
+
+    def __init__(self, path=None):
+        self.days, self.month_ago, self.satchecker_days = [], None, set()
+        if path is None:
+            return
+        with np.load(path, allow_pickle=False) as z:
+            self.days = [str(d) for d in z["days"]]
+            self.month_ago = str(z["month_ago"]) or None
+            self.satchecker_days = {d for d, yes in zip(self.days, z["from_satchecker"]) if yes}
+            self.number, self.epoch = z["satcat_id"], z["epoch"]
+            self.of = {f: z[f] for f in self.FIELDS}
+            self.edges = np.searchsorted(z["day_index"], np.arange(len(self.days) + 1))
+
+    def find(self, day, ids):
+        """{satcat_id: row} of these satellites on a day; one without a set that day is left out."""
+        if day not in self.days or not len(ids):
+            return {}
+        k, want = self.days.index(day), np.array(sorted(ids))
+        numbers = self.number[self.edges[k]:self.edges[k + 1]]
+        if not len(numbers):
+            return {}
+        at = np.minimum(np.searchsorted(numbers, want), len(numbers) - 1)
+        return {int(i): int(self.edges[k] + j) for i, j in zip(want, at) if numbers[j] == i}
+
+    def height_km(self, row):
+        return height_km(float(self.of["mean_motion"][row]))
+
+    def satrec(self, row):
+        n, e, i, node, w, m, bstar = (float(self.of[f][row]) for f in self.FIELDS)
+        s = Satrec()
+        s.sgp4init(WGS72, "i", 1, float(self.epoch[row]), bstar, 0, 0, e, w * RAD, i * RAD, m * RAD, n * 2 * math.pi / 1440, node * RAD)
+        return s
 
 
 def even_layout(layers, at: datetime):
@@ -412,7 +452,7 @@ def link(life, payloads):
 class Run:
     """One run's datasets, indexed once for every fleet."""
 
-    def __init__(self, data, as_of=None, month_ago=None, history=None, gcat_records=None):
+    def __init__(self, data, as_of=None, element_sets=None, gcat_records=None):
         data = Path(data)
         objects = load(data, "objects")
         self.meta = {k: objects.get(k) for k in ("run_id", "generated_at")}
@@ -437,22 +477,14 @@ class Run:
         first = int(min((a for a, _ in spans), default=str(self.year))[:4])
         self.working_at = {y: sum(a <= f"{y}-12-31" < b for a, b in spans) for y in range(first, self.year)}
         self.working_at[self.year] = self.total_working
-        old = load_file(Path(month_ago)) if month_ago else None
-        self.month_ago = {r["satcat_id"]: r for r in old["records"]} if old else {}
-        self.month_ago_at = datetime.fromisoformat(old["generated_at"][:10]) if old else None
-        self.history = {}
-        for path in sorted(Path(history).glob("*.json")) if history else []:
-            for day, sets in json.loads(path.read_text(encoding="utf-8")).items():
-                self.history.setdefault(day, {}).update(
-                    {int(k): v for k, v in sets.items() if len(v[0]) >= 68 and len(v[1]) >= 68 and v[1][:2] == "2 "})
-        extra = json.loads(Path(gcat_records).read_text(encoding="utf-8")) if gcat_records else None
-        self.has_gcat_records = extra is not None
-        self.launch_tags = {r["launch_tag"]: r for r in (extra or {}).get("launches", [])}
-        self.buses = {r["satcat_id"]: r["bus"] for r in (extra or {}).get("buses", [])}
-        self.failures = defaultdict(list)
-        for r in (extra or {}).get("failures", []):
-            self.failures[r["fleet_name"]].append(r)
+        self.past = ElementSets(element_sets)
+        self.month_ago_at = datetime.fromisoformat(self.past.month_ago) if self.past.month_ago else None
+        extra = json.loads(Path(gcat_records).read_text(encoding="utf-8")) if gcat_records else {}
+        self.has_gcat_records = "failures" in extra
+        self.launch_tags = {r["launch_tag"]: r for r in extra.get("launches", [])}
+        self.buses = {r["satcat_id"]: r["bus"] for r in extra.get("buses", [])}
         self.fleets = self._fleets()
+        self.failures = self._failures(extra.get("failures", []))
 
     def _fleets(self):
         """{(fleet_kind, fleet_name): its payloads in the objects dataset}, as /fleets lists them."""
@@ -466,6 +498,29 @@ class Run:
             if r.get("current_operator_group_name") in operators:
                 out[("operator", r["current_operator_group_name"])].append(r)
         return {k: out[k] for k in sorted(out) if any(map(is_active, out[k]))}
+
+    def _failures(self, launches):
+        """{fleet: its launches that never reached orbit}. A lost satellite is in no fleet's list, so it goes by what it
+        shares with those that are: the first word of its names ("Kuiper-00625", "Navstar 7"), its model (GLONASS's
+        Uragan) or, for an operator, its owner's code. Each is a fleet's sign when at least nine in ten payloads that
+        bear it, and three or more, are that fleet's own."""
+        word = lambda name: (re.match(r"[^\W\d_]+", name or "") or [""])[0].lower()
+
+        def signs(names, bus, owner):
+            return {("word", w) for w in map(word, names) if w} | ({("bus", bus)} if bus else set()) | ({("owner", owner)} if owner else set())
+        out = defaultdict(list)
+        if not launches:
+            return out
+        of = lambda r: signs([r["gcat_name"]], self.buses.get(r["satcat_id"]), r["owner_code"])
+        everyone = Counter(s for r in self.life for s in of(r))
+        for (kind, name), rows in self.fleets.items():
+            own = Counter(s for r in self.members(kind, name, rows) for s in of(r) if kind == "operator" or s[0] != "owner")
+            own = {s for s, n in own.items() if n >= 3 and n >= .9 * everyone[s]}
+            for f in launches:
+                lost = sum(bool(own & signs(x["names"], x["bus"], x["owner_code"])) for x in f["satellites"])
+                if lost:   # GCAT's launch log can list more aboard than its table of lost satellites
+                    out[(kind, name)].append(f | {"carried": max(lost, f.get("payloads") or 0) if lost == len(f["satellites"]) else lost})
+        return out
 
     @staticmethod
     def end_of(r):
@@ -491,6 +546,16 @@ class Run:
 
 
 # ------------------------------------------------------------------------------------------------------ one fleet
+def working_on(run, day, ever, active=()):
+    """The satellites that worked on a past day: those up by then and not yet stopped. One of today's that GCAT's
+    lifecycle table doesn't have yet counts too (`active`): it has a set that day only if it was up."""
+    if not day:
+        return set()
+    known = {r["satcat_id"] for r in ever}
+    return ({r["satcat_id"] for r in ever if r["satcat_id"] and day_of(r["gcat_launch_date"]) <= day < run.end_of(r)}
+            | {r["satcat_id"] for r in active if r["satcat_id"] not in known})
+
+
 def profile(run: Run, kind: str, name: str) -> dict:
     rows = run.fleets[(kind, name)]
     facts = run.facts["fleets"].get(name, {})
@@ -503,7 +568,7 @@ def profile(run: Run, kind: str, name: str) -> dict:
     middle = float(np.median(heights))
     low_orbit = middle < LOW_ORBIT_KM
     sats = [satrec(r) for r in active]
-    then = [run.month_ago[i] for i in sorted(ids) if i in run.month_ago and is_active(run.month_ago[i])]
+    then = [run.past.satrec(q) for _, q in sorted(run.past.find(run.past.month_ago, working_on(run, run.past.month_ago, ever, active)).items())]
     cities, by_lat = coverage(sats, elevation, run.at)
     bright = sorted(magnitude(r["estimated_standard_magnitude"], height_km(r["mean_motion"])) for r in active
                     if r["estimated_standard_magnitude"] is not None)
@@ -515,11 +580,11 @@ def profile(run: Run, kind: str, name: str) -> dict:
         "median_period_minutes": round(1440 / float(np.median([r["mean_motion"] for r in active])), 1),
         **orbits(run, active, heights, sats, low_orbit, middle),
         "coverage_cities": cities, "mean_in_view_by_latitude": by_lat,
-        "coverage_cities_month_ago": coverage([satrec(r) for r in then], elevation, run.month_ago_at, False)[0]
+        "coverage_cities_month_ago": coverage(then, elevation, run.month_ago_at, False)[0]
         if then and middle < HIGH_ORBIT_KM else None,
         "position_spread": position_spread(sats, run.at) if service == "navigation" else None,
         **through_time(run, ever, heights, sats, then, elevation, middle, facts),
-        "launches": launches(run, name, ever), "launches_upcoming": upcoming(run, name, facts),
+        "launches": launches(run, kind, name, ever), "launches_upcoming": upcoming(run, name, facts),
         **movement(run, rows, ids, ever, low_orbit),
         "trains": trains(run, active) if low_orbit else [],
         "night_sky": night_sky(active, run.at) if low_orbit and service != "rescue" else None,
@@ -628,20 +693,19 @@ def through_time(run, ever, heights, sats, then, elevation, middle, facts):
     past, cover, design = [], [], None
     spread = lambda v: dict(zip(("lowest_tenth_km", "middle_km", "highest_tenth_km"),
                                 (round(float(z)) for z in np.percentile(v, [10, 50, 90]))))
-    for day, sets in sorted(run.history.items()):
-        got = [sets[r["satcat_id"]] for r in ever
-               if r["satcat_id"] in sets and day_of(r["gcat_launch_date"]) <= day < run.end_of(r)]
+    for day in run.past.days:
+        got = list(run.past.find(day, working_on(run, day, ever)).values()) if day != run.past.month_ago else []
         if not got:
             continue
-        past.append({"date": day, **spread([height_km(float(g[1][52:63])) for g in got]), "satellites": len(got)})
+        past.append({"date": day, **spread([run.past.height_km(q) for q in got]), "satellites": len(got)})
         if middle < HIGH_ORBIT_KM and (day[5:7] in ("01", "07") or day[:4] == str(run.year)):
             cover.append({"date": day, "satellites": len(got),
-                          **coverage_by_latitude([Satrec.twoline2rv(*g) for g in got], elevation, datetime.fromisoformat(day))})
+                          **coverage_by_latitude([run.past.satrec(q) for q in got], elevation, datetime.fromisoformat(day))})
     past.append({"date": run.today, **spread(heights), "satellites": len(sats)})
     if middle < HIGH_ORBIT_KM:
         if then:
             cover.append({"date": run.month_ago_at.date().isoformat(), "satellites": len(then),
-                          **coverage_by_latitude([satrec(r) for r in then], elevation, run.month_ago_at)})
+                          **coverage_by_latitude(then, elevation, run.month_ago_at)})
         cover.append({"date": run.today, "satellites": len(sats), **coverage_by_latitude(sats, elevation, run.at)})
         if facts.get("finished_design"):
             full = even_layout(facts["finished_design"], run.at)
@@ -649,33 +713,43 @@ def through_time(run, ever, heights, sats, then, elevation, middle, facts):
     return {"height_history": past, "coverage_history": cover, "finished_network": design}
 
 
-def launches(run, name, ever):
+def tag_of(r):
+    """GCAT's launch tag of a catalogued satellite, from its designator; its launch day when it has none."""
+    c = re.match(r"(\d{4})[- ]?(\d{3})", r["cospar_id"] or "")
+    return f"{c[1]}-{c[2]}" if c else day_of(r["gcat_launch_date"])
+
+
+def launches(run, kind, name, ever):
     """Everything that went up, newest first, with the satellites of each still in orbit (the globe that fills launch
-    by launch); with GCAT's own records also the failures and the lost rockets' names."""
+    by launch); with GCAT's own records also the failures and the lost rockets' names. A launch GCAT calls a failure
+    whose satellites were catalogued all the same left them in the wrong orbit."""
     got = OrderedDict()
     for r in sorted(ever, key=lambda r: (r["gcat_launch_date"], r["satcat_id"] or 0)):
-        c = re.match(r"(\d{4})[- ]?(\d{3})", r["cospar_id"] or "")
-        tag = f"{c[1]}-{c[2]}" if c else day_of(r["gcat_launch_date"])
+        tag = tag_of(r)
         d, known = run.detail.get(r["satcat_id"], {}), run.launch_tags.get(tag, {})
         q = got.setdefault(tag, {"launch_date": day_of(r["gcat_launch_date"]), "rocket": None, "site": None, "carried": 0,
                                  "in_orbit": 0, "working": 0, "outcome": "reached_orbit", "failure_cause": None,
                                  "satcat_ids_in_orbit": []})
         q["rocket"] = q["rocket"] or d.get("launch_vehicle_type") or known.get("rocket")
         q["site"] = q["site"] or d.get("site_name") or known.get("site")
+        if run.has_gcat_records and known.get("failed"):
+            q.update(outcome="wrong_orbit", failure_cause=known["cause"])
         q["carried"] += 1
         q["in_orbit"] += bool(r["flag_gcat_in_orbit"])
         now = run.by_id.get(r["satcat_id"])
         if now:
             q["satcat_ids_in_orbit"].append(r["satcat_id"])
         q["working"] += bool(is_active(now) if now else is_active(r) and r["flag_gcat_in_orbit"])
+    if run.has_gcat_records:   # some satellites of a failed launch were never catalogued: count all aboard, if it was all this fleet's
+        aboard = Counter(tag_of(r) for r in run.life if tag_of(r) in got and got[tag_of(r)]["outcome"] == "wrong_orbit")
+        for tag, n in aboard.items():
+            if n == got[tag]["carried"]:
+                got[tag]["carried"] = max(n, run.launch_tags[tag].get("payloads") or 0)
     out = list(got.values())
-    for f in run.failures.get(name, []):
-        hit = next((q for q in out if q["launch_date"] == f["launch_date"]), None)
-        if hit:
-            hit.update(outcome="wrong_orbit", failure_cause=f["cause"], carried=max(hit["carried"], f["carried"]))
-        else:
+    for f in run.failures.get((kind, name), []):
+        if f["launch_tag"] not in got:
             out.append({k: f[k] for k in ("launch_date", "rocket", "site", "carried")}
-                       | {"in_orbit": 0, "working": 0, "outcome": f["outcome"], "failure_cause": f["cause"], "satcat_ids_in_orbit": []})
+                       | {"in_orbit": 0, "working": 0, "outcome": "failed", "failure_cause": f["cause"], "satcat_ids_in_orbit": []})
     return sorted(out, key=lambda q: q["launch_date"], reverse=True)
 
 
@@ -702,11 +776,11 @@ def movement(run, rows, ids, ever, low_orbit):
            "median_life_years": round(life[len(life) // 2], 1) if life else None, "below_350_km": 0}
     if not low_orbit:
         return out
-    new_year, moved, lowest = run.history.get(f"{run.year}-01-01", {}), [], []
+    new_year, last_month, moved, lowest = run.past.find(f"{run.year}-01-01", ids), run.past.find(run.past.month_ago, ids), [], []
     for r in rows:
-        now, old = height_km(r["mean_motion"]), run.month_ago.get(r["satcat_id"])
-        month = height_km(old["mean_motion"]) if old else None
-        january = height_km(float(new_year[r["satcat_id"]][1][52:63])) if r["satcat_id"] in new_year else None
+        now, was = height_km(r["mean_motion"]), r["satcat_id"]
+        month = run.past.height_km(last_month[was]) if was in last_month else None
+        january = run.past.height_km(new_year[was]) if was in new_year else None
         base = {"object_name": r["object_name"], "satcat_id": r["satcat_id"], "height_km": round(now),
                 "working": is_active(r), "launch_year": r["launch_year"]}
         since = january if january is not None else month
@@ -793,7 +867,7 @@ def _one(key):
 
 
 def document(run, records):
-    credit = ATTRIBUTION + ([SATCHECKER] if any("2026-01-01" < d for d in run.history) else [])
+    credit = ATTRIBUTION + ([SATCHECKER] if run.past.satchecker_days else [])
     return {"dataset": NAME, "schema": SCHEMA, "count": len(records), "generated_at": run.meta["generated_at"],
             "run_id": run.meta["run_id"], "key": ["fleet_kind", "fleet_name"], "attribution": credit, "caution": CAUTION,
             "records": records}
@@ -816,18 +890,24 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", required=True)
     ap.add_argument("--out", required=True, type=Path)
-    for option in ("--as-of", "--objects-month-ago", "--element-history", "--gcat-records"):
+    for option in ("--as-of", "--element-sets", "--gcat-records"):
         ap.add_argument(option)
     ap.add_argument("--fleets", nargs="*")
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--budget-s", type=float, help="stop and write nothing when the records take longer than this")
     a = ap.parse_args(argv)
-    inputs = (a.data, a.as_of, a.objects_month_ago, a.element_history, a.gcat_records)
+    started, inputs = time.monotonic(), (a.data, a.as_of, a.element_sets, a.gcat_records)
     _start(*inputs)
     keys = [k for k in _run.fleets if not a.fleets or k[1] in a.fleets]
     largest_first = sorted(keys, key=lambda k: -len(_run.fleets[k]))
     if a.workers > 1 and len(keys) > 1:
-        with ProcessPoolExecutor(a.workers, initializer=_start, initargs=inputs) as pool:
-            records = list(pool.map(_one, largest_first))
+        with multiprocessing.get_context("spawn").Pool(a.workers, initializer=_start, initargs=inputs) as pool:
+            left = None if a.budget_s is None else max(1.0, a.budget_s - (time.monotonic() - started))
+            try:   # leaving the block stops the workers, whatever happened
+                records = pool.map_async(_one, largest_first, chunksize=1).get(left)
+            except multiprocessing.TimeoutError:
+                print(f"{NAME}: not finished in {a.budget_s:.0f} s; nothing written", file=sys.stderr)
+                return 1
     else:
         records = [_one(k) for k in largest_first]
     body = check(document(_run, sorted(records, key=lambda r: (r["fleet_kind"], r["fleet_name"]))))
@@ -838,7 +918,8 @@ def main(argv=None):
         tmp.write_bytes(data)
         tmp.replace(a.out / f"{NAME}{suffix}")
     print(f"{NAME}: {len(records)} fleets, {len(body):,} bytes")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

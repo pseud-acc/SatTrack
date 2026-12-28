@@ -3129,5 +3129,6 @@ D-062's reasons against drawing a page twice still hold for whole pages; this is
 **Component:** `/fleets/<slug>`, dataset `fleet_profiles`. Record: [D-134](decisions/D-134-fleet-profiles.md).
 
 **Decision.** A new optional dataset holds one record per fleet with everything its page shows, worked out by the pipeline; the
-sourced facts (plans, licences, dates) sit in one file, each with its address, words and date. The server writes every section
+sourced facts (plans, licences, dates) sit in one file, each with its address, words and date, and every run checks that file
+against our own data. The step runs last and never fails the run: on a problem the last published dataset stays. The server writes every section
 in words and tables and a script draws the pictures. A fleet without a record keeps the shorter page.

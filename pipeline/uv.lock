@@ -1192,6 +1192,7 @@ pipeline = [
     { name = "pycountry" },
     { name = "requests" },
     { name = "sgp4" },
+    { name = "tzdata" },
 ]
 
 [package.metadata]
@@ -1228,6 +1229,7 @@ pipeline = [
     { name = "pycountry", specifier = "==24.6.1" },
     { name = "requests", specifier = "==2.34.2" },
     { name = "sgp4", specifier = "==2.27" },
+    { name = "tzdata", specifier = ">=2026.1" },
 ]
 
 [[package]]

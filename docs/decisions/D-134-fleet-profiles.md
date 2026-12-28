@@ -16,9 +16,9 @@ come from regulators and operators, not from our feeds. The app has two workers 
 | Work it out on the server | No new dataset | Too slow and too large for 512 MB | Poor |
 
 ## Decision
-- `pipeline/scripts/export_fleet_profiles.py` writes `fleet_profiles` (schema 1) from the app's published datasets. Its other
-  inputs are optional: element sets from past dates, the objects file of a month ago, and GCAT's launch records. Without
-  one, its part of the page is left out; nothing is guessed.
+- The pipeline's last step, `pipeline/scripts/fleet_profiles_stage.py`, makes `fleet_profiles` (schema 1) from that run's own
+  app datasets (the owner, 28 Dec 2026: "Yes add it to the daily run"). It runs `export_fleet_profiles.py`, which checks the
+  contract, then lists the files in the export's manifest. A part whose input is missing is left out; nothing is guessed.
 - Facts we can't measure are in `app/config/fleet_facts.json`, each with its address, the source's own words and a date.
   This is the one hand-kept input. A fact that is missing hides its line; no figure depends on it.
 - The server writes every section in words and tables (D-132). `static/viewer/fleet_profile.js` draws the pictures from
@@ -31,8 +31,35 @@ On this machine, 28 Dec 2026, local copies of the data: 39 fleets, 3.1 MB of JSO
 441 KB of HTML and its record 1.6 MB before compression. A worker holds 1.3 MB of it (26 MB at its peak while loading). The figures match the approved mock for every fleet, apart from those
 the matching by designator corrects and two operators now counted by their exact group.
 
+## In the pipeline
+| Input | From | How fresh | Without it |
+|---|---|---|---|
+| Satellites, counts by day, history, close passes, booked launches, re-entries | The run's own export | This run | No dataset; the last one stays |
+| Orbits 30 days ago | The orbit history store (D-087), downloaded before the run | 30 days before each run | No change in a month, no coverage then |
+| Orbits on the first of each quarter since 2005 | The same store. Each date is read once and kept as a small file (`orbit_history/_derived/quarter_starts/`), four dates a run, newest first: 88 dates take 22 runs, about six days | A new date a week after each quarter starts | No height or coverage history; what rose or fell since January |
+| Failed launches and causes | `fct__launch`, `fct__launch_failed_payload` (D-133) | GCAT, daily | No failure listed; rockets and sites come from `fct__launch_event` |
+| Satellite models | GCAT's catalogue, `int__jsr__satellite_catalogue` | GCAT, daily | No models |
+| Plans, licences, deadlines, contracts | `app/config/fleet_facts.json`, by hand | Each fact has its date | Its line is hidden |
+
+- **2026 before mid-November is only in SatChecker's copies** (D-096): our own capture starts on 16 November. All four quarter dates
+  of 2026 use them, with the credit. Those files are written once: when Space-Track's 2026 file is loaded, give the folder a new
+  name so they are made again.
+- **Never fails the run.** On any problem, or past its 15 minutes, the step warns and the pointer keeps naming the last dataset
+  published (`warehouse/fleet_profiles_published.json`). It needs no new permission and no workflow change.
+- **The facts file is checked every run** against our own data: a target date or licence deadline gone by, more satellites working
+  than planned, more launches than booked, a model without a plain name, a fleet without an entry, or 180 days since the last
+  check. Each fleet is one warning in the run report. Moving `checked_on`, for the file or one fleet, says it was looked at.
+  Outside sources are watched as [DATA_HYGIENE.md](../DATA_HYGIENE.md) sets out.
+- **Failed launches go to fleets by rule**, not by a list: by the first word of a lost satellite's name, its model or, for an
+  operator, its owner's code, when nine in ten satellites that share it are that fleet's. Causes are GCAT's own words.
+
+**Measured** on 28 Dec 2026 on this laptop, on local copies with all 88 quarter dates: 3 to 6 minutes with two workers, 3.6 GB of
+memory at most, 1.2 GB for the largest process; 39 fleets, 4.1 MB of JSON, 253 KB as Brotli. A run on GitHub uses four workers,
+about 6 GB by the same figures, of the runner's 16 GB. The date files are 21 MB in all. Not yet run on a GitHub runner.
+
 ## Consequences
-- Until the pipeline publishes the dataset, visitors see the shorter pages.
+- Until the first run after the merge, visitors see the shorter pages. The history charts fill over the next six days.
+- A warning that stands is posted to the warnings issue on every run (D-037) until the file is corrected or checked.
 - Two catalogues disagree on what works for seven fleets; the page says so beside the count.
 - The 2026 element sets come through SatChecker (D-096) and carry its credit and acknowledgement.
 - `fleet_facts.json` goes stale: each fact shows its date.

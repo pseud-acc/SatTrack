@@ -171,11 +171,11 @@
               "null"
             ],
             "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
-            "description": "The day of the earlier objects dataset that heights and coverage a month ago come from; null when none was given."
+            "description": "The day, 30 days before, that heights and coverage a month ago are for; null when no orbits from then were given."
           },
           "has_gcat_records": {
             "type": "boolean",
-            "description": "Whether GCAT's launch, failure and model records were given; when false no failure is listed, buses is empty and some rockets and sites are null."
+            "description": "Whether GCAT's launch failures were given; when false no failure is listed."
           },
           "working": {
             "type": "integer",

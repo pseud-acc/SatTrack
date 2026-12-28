@@ -55,7 +55,7 @@ def data(tmp_path):
                                "arg_of_pericenter": 0.0, "launch_year": int(day[:4]), "satellite_constellation_name": "OneWeb",
                                "satellite_system_names": [], "epoch": "2026-11-21T06:00:00", "bstar": 0.0, "mean_motion_dot": 0.0})
             lives.append(lived | {"jcat": f"S{number}", "satcat_id": number, "cospar_id": tag, "gcat_launch_date": day,
-                                  "satellite_program_display_name": "OneWeb", "mass_kg": 150.0, "operational_status": "Active",
+                                  "satellite_program_display_name": "OneWeb", "gcat_name": f"OneWeb-{number}", "mass_kg": 150.0, "operational_status": "Active",
                                   "flag_gcat_in_orbit": 1, "descent_date": None, "end_operation_date": None})
             details.append({"satcat_id": number, "launch_vehicle_type": "Falcon 9", "site_name": "Canaveral", "mass_kg": 150.0})
     lives[-1]["satcat_id"] = None                    # not yet numbered in GCAT
@@ -81,9 +81,13 @@ def data(tmp_path):
     save("satellite_lifecycle", life, lives)
     save("object_detail", sample("object_detail"), details)
     save("close_passes", screen)
-    (tmp_path / "gcat.json").write_text(json.dumps({"launches": [], "buses": [], "failures": [
-        {"fleet_name": "OneWeb", "launch_date": "2025-09-09", "rocket": "Falcon 9", "site": "Canaveral", "carried": 5, "outcome": "failed",
-         "cause": "The engine stopped early."}]}), encoding="utf-8")
+    lost = lambda *names, bus=None: {"names": names, "bus": bus, "owner_code": None}
+    (tmp_path / "gcat.json").write_text(json.dumps({"buses": [{"satcat_id": 90010 + k, "bus": "ARROW"} for k in range(3)], "launches": [
+        {"launch_tag": "2025-101", "rocket": "Falcon 9", "site": "Canaveral", "failed": True, "payloads": 10, "cause": "It stopped early."}], "failures": [
+        {"launch_tag": "2025-F09", "launch_date": "2025-09-09", "rocket": "Falcon 9", "site": "Canaveral", "cause": "The engine failed.",
+         "satellites": [lost("Oneweb-0900"), lost("Test sat", "OneWeb L99"), lost("Unnamed", bus="ARROW"), lost("Somebody else 1")]},
+        {"launch_tag": "2025-F10", "launch_date": "2025-10-10", "rocket": "Electron", "site": "Mahia", "cause": None,
+         "satellites": [lost("Somebody else 2")]}]}), encoding="utf-8")
     return tmp_path
 
 
@@ -114,11 +118,49 @@ def test_every_launch_is_listed_newest_first_with_its_satellites_matched_by_numb
 
 
 def test_gcats_launch_records_add_the_failures(data):
+    """A lost satellite is this fleet's by the first word of either name or by its model; a launch GCAT calls a failure whose satellites
+    were catalogued left them in the wrong orbit, with two that never were; another fleet's failure is not listed."""
     r = export(data, "--gcat-records", str(data / "gcat.json"))
     bad = [q for q in r["launches"] if q["outcome"] != "reached_orbit"]
     assert [(q["launch_date"], q["outcome"], q["carried"], q["in_orbit"], q["failure_cause"]) for q in bad] == [
-        ("2025-09-09", "failed", 5, 0, "The engine stopped early.")]
+        ("2025-09-09", "failed", 3, 0, "The engine failed."), ("2025-06-01", "wrong_orbit", 10, 8, "It stopped early.")]
     assert [q["launch_date"] for q in r["launches"]] == ["2026-03-01", "2025-09-09", "2025-06-01", "2025-02-01"]
+    assert r["has_gcat_records"]
+
+
+def test_rockets_and_models_without_the_failure_table_say_no_failure_is_known(data):
+    (data / "part.json").write_text(json.dumps({"launches": [], "buses": [{"satcat_id": 90005, "bus": "ARROW"}]}), encoding="utf-8")
+    r = export(data, "--gcat-records", str(data / "part.json"))
+    assert not r["has_gcat_records"] and {b["bus"]: b["satellites"] for b in r["buses"]} == {None: 22, "ARROW": 1}
+
+
+def element_sets(path, days, month_ago="", satchecker=()):
+    """An --element-sets file: {day: {satcat_id: height above the equator, km}}, circular orbits at 53 degrees."""
+    import numpy as np
+    rows = [(k, i, h) for k, day in enumerate(sorted(days)) for i, h in sorted(days[day].items())]
+    n = len(rows)
+    np.savez(path, days=np.array(sorted(days)), month_ago=np.array(month_ago), from_satchecker=np.array([d in satchecker for d in sorted(days)]),
+             day_index=np.array([k for k, _, _ in rows]), satcat_id=np.array([i for _, i, _ in rows]), epoch=np.full(n, 27700.0),
+             mean_motion=np.array([86400 / (2 * math.pi * math.sqrt((6378.137 + h) ** 3 / 398600.4418)) for *_, h in rows]),
+             inclination=np.full(n, 53.0), **{f: np.zeros(n) for f in ("eccentricity", "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly", "bstar")})
+    return str(path)
+
+
+def test_past_orbits_give_the_heights_then_and_what_moved(data):
+    """2025-04-01: only the first launch was up (90001 to 90008, one since fallen); 80001 is debris and never counts."""
+    file = element_sets(data / "sets.npz", {"2025-04-01": {90001: 500, 90002: 500, 90010: 400, 80001: 300},
+                                            "2026-01-01": {90002: 520, 90003: 550},
+                                            "2026-10-22": {90002: 540, 90003: 550}}, month_ago="2026-10-22", satchecker=["2026-01-01"])
+    r = export(data, "--element-sets", file)
+    assert [(h["date"], h["satellites"], h["middle_km"]) for h in r["height_history"][:-1]] == [("2025-04-01", 2, 500), ("2026-01-01", 2, 535)]
+    assert r["month_ago_date"] == "2026-10-22" and r["coverage_cities_month_ago"]
+    assert [(m["satcat_id"], m["height_km_1_january"], m["height_km_month_ago"], m["change_km"]) for m in r["moved"]] == [(90002, 520, 540, 30)]
+    assert [c["date"] for c in r["coverage_history"]][:2] == ["2026-01-01", "2026-10-22"]    # April isn't one of its months
+    doc = json.loads(gzip.decompress((data / "out" / "fleet_profiles.json.gz").read_bytes()))
+    assert efp.SATCHECKER in doc["attribution"]
+    export(data, "--element-sets", element_sets(data / "two.npz", {"2025-04-01": {90002: 500}}))
+    doc = json.loads(gzip.decompress((data / "out" / "fleet_profiles.json.gz").read_bytes()))
+    assert efp.SATCHECKER not in doc["attribution"]
 
 
 def test_close_passes_leave_out_its_own_and_put_a_large_error_last(data):

@@ -6,7 +6,7 @@
 and by .github/workflows/pipeline.yml, before the long pipeline run (its 15-minute credentials would have expired
 by the time the orbit-history step runs at the end):
 
-    python scripts/orbit_history_monthly.py fetch --mode recent   # read-only downloads for run_pipeline step 9
+    python scripts/orbit_history_monthly.py fetch --mode recent   # read-only downloads for run_pipeline steps 9 and 10
 
 `fetch` reads the published app/history/index.json and downloads everything the build reads (the store months it
 needs, every derived daily and manoeuvre-events file, the last closed month's noise table if already built) into
@@ -55,6 +55,13 @@ def fetch(mode: str = "monthly") -> int:
     (cache_dir() / PLANS[mode]).write_text(json.dumps({"now": now.isoformat(), "published_through":
                                                        published.isoformat() if published else None}),
                                            encoding="utf-8")
+    if mode == "recent":   # the Fleets pages' past orbits (D-134); a failure leaves them out of this run's pages only
+        try:
+            import fleet_profiles_stage
+            extra = fleet_profiles_stage.prefetch(src, now)
+            print(f"orbit history recent fetch: {extra['new_dates']} more quarter dates for fleet_profiles")
+        except Exception as exc:  # noqa: BLE001 - public-safe line
+            print(rp.audit.scrub(f"orbit history recent fetch: fleet dates failed ({type(exc).__name__}: {exc})"))
     print(f"orbit history {mode} fetch: ok, {counts['store_months']} store months, published frozen_through="
           f"{published.isoformat() if published else 'none'}")
     return 0
