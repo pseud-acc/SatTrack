@@ -773,11 +773,12 @@ class Page:
         if len(rows) < 4:
             return ""
         london = lambda h: min(h["in_view_percent_of_day"][23], h["in_view_percent_of_day"][24])
-        always = all(v >= 98 for h in rows for v in h["in_view_percent_of_day"])
+        least = min(v for h in rows for v in h["in_view_percent_of_day"])
+        always = least >= 90                 # five full maps would all look the same: how many are up is what changed
         since = None
         if london(rows[-1]) >= 98:
             since = rows[max((i for i, h in enumerate(rows) if london(h) < 98), default=-1) + 1]
-        heading = (f"Every place has had one in view all day since at least {rows[0]['date'][:4]}" if always
+        heading = (f"Every place has had one in view {'all day' if least >= 98 else 'nearly all day'} since at least {rows[0]['date'][:4]}" if always
                    else "London has been covered all day for as long as our records go" if since is rows[0]
                    else f"London has had one {self.reach_word} all day since {day(since['date'][:7])}" if since
                    else f"How coverage has filled in since {rows[0]['date'][:4]}")

@@ -148,13 +148,13 @@ export function mount(root, config) {
       px = x;
       o += `${up(x, y, Y(had(t)), TEXT)}<circle cx="${x}" cy="${y}" r="9.5" fill="${on ? GOLD : "#1a2336"}" stroke="${TEXT}"/>${words(x, y + 4.5, i + 1, "middle", `font-size:12px;fill:${on ? DARK : BRIGHT}`)}`;
     });
-    o += `<circle cx="${X(now)}" cy="${Y(have)}" r="4.5" fill="#fff"/>${t1 > now ? words(X(now) + 7, Math.min(H - 50, Y(have) + 22), `${num(have)} now`, "start", "fill:#fff;font-weight:600") : words(X(now) - 4, Math.max(18, Y(have) - 12), `${num(have)} now`, "end", "fill:#fff;font-weight:600")}`;
+    o += `<circle cx="${X(now)}" cy="${Y(have)}" r="4.5" fill="#fff"/>${t1 > now && X(now) + 16 + 9 * `${num(have)} now`.length < W ? words(X(now) + 7, Math.min(H - 50, Y(have) + 22), `${num(have)} now`, "start", "fill:#fff;font-weight:600") : words(X(now) - 4, Math.max(18, Y(have) - 12), `${num(have)} now`, "end", "fill:#fff;font-weight:600")}`;
     box.innerHTML = svg(W, H, `${num(have)} working now. ${config.verdict}.`, o) + fine(`Blue is satellites working${launched ? "; the pale line is all launched so far" : ""}.${shown.some((t) => t.deadline) ? " Red marks a deadline." : ""}`);
   }
   function sameAge() {
     const box = one("#fp-same-age"), W = box && box.clientWidth;
     if (!W || !members) return;
-    const small = phone(), H = small ? 230 : 280, L = 52, Rt = small ? 104 : 128, of = members.filter((m) => m.launched_by_month.length > 3), mine = of.find((m) => m.slug === config.slug);
+    const small = phone(), H = small ? 230 : 280, L = 60, Rt = small ? 104 : 128, of = members.filter((m) => m.launched_by_month.length > 3), mine = of.find((m) => m.slug === config.slug);
     if (!mine) return;
     const months = mine.name === "Starlink" ? 36 : Math.max(12, mine.launched_by_month.length + 2), end = (m) => Math.min(months, m.launched_by_month.length - 1), most = Math.max(...of.map((m) => m.launched_by_month[end(m)])) * 1.06;
     const X = (m) => L + m / months * (W - L - Rt), Y = (v) => H - 26 - v / most * (H - 38);
@@ -388,7 +388,7 @@ export function mount(root, config) {
     const box = one("#fp-build-line"), W = box.clientWidth, small = phone(), H = small ? 130 : 150, t0 = Date.UTC(year || yearOf(L[0]), 0, 1), t1 = year ? Date.UTC(year + 1, 0, 1) : ms(R.as_of) + 20 * DAY, X = (l) => 14 + (ms(l.launch_date) - t0) / (t1 - t0) * (W - 28), most = Math.max(...L.map((l) => l.carried), 1), Y = (v) => H - 30 - Math.sqrt(v / most) * (H - 54), r = clamp(1.6, (W - 28) / shown.length * 0.42, 6);
     let o = across(0, W, H - 29.5, "#2a3548");
     if (year) for (let m = 0; m < 12; m++) { const x = 14 + (Date.UTC(year, m, 1) - t0) / (t1 - t0) * (W - 28); o += up(x, H - 29, H - 23, "#51607a") + (small && m % 2 ? "" : words(x + 3, H - 9, MONTHS[m])); }
-    else { const s = step((t1 - t0) / YEAR, small ? 6 : 14, [1, 2, 5, 10]), last = +R.as_of.slice(0, 4); for (let y = Math.ceil(yearOf(L[0]) / s) * s; y <= last; y += s) { const x = 14 + (Date.UTC(y, 0, 1) - t0) / (t1 - t0) * (W - 28); if (x > 0 && x < W - 34) o += up(x, H - 29, H - 23, "#51607a") + words(x + 3, H - 9, y); } }
+    else { const s = step((t1 - t0) / YEAR, small ? 6 : 14, [1, 2, 5, 10]), last = +R.as_of.slice(0, 4); for (let y = Math.ceil(yearOf(L[0]) / s) * s; y <= last; y += s) { const x = 14 + (Date.UTC(y, 0, 1) - t0) / (t1 - t0) * (W - 28); if (x > 0 && x < W - 42) o += up(x, H - 29, H - 23, "#51607a") + words(x + 3, H - 9, y); } }
     for (const [l, i] of shown) { if (i === chosen) continue; const x = X(l), y = Y(l.carried), c = wrong(l) ? RED : BLUE; o += `${up(x, H - 30, y, c, `stroke-width="${r < 3 ? 1.2 : 1.8}" opacity=".55"`)}<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`; }
     const q = L[chosen]; o += `${up(X(q), H - 30, Y(q.carried), GOLD, 'stroke-width="3"')}<circle cx="${X(q)}" cy="${Y(q.carried)}" r="${Math.max(6, r + 2)}" fill="${GOLD}" stroke="${DARK}" stroke-width="2"/>`;
     box.innerHTML = svg(W, H, "Launches in date order; taller carried more satellites", o); box.nearest = (px) => shown.reduce((a, [l, i]) => { const d = Math.abs(X(l) - px); return d < a[0] ? [d, i] : a; }, [1e9, chosen])[1];

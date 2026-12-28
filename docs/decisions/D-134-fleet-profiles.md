@@ -28,7 +28,7 @@ come from regulators and operators, not from our feeds. The app has two workers 
 
 ## Evidence
 On this machine, 28 Dec 2026, local copies of the data: 39 fleets, 3.1 MB of JSON, 250 KB as Brotli. Starlink's page is
-441 KB of HTML and its record 1.6 MB before compression. The figures match the approved mock for every fleet, apart from those
+441 KB of HTML and its record 1.6 MB before compression. A worker holds 1.3 MB of it (26 MB at its peak while loading). The figures match the approved mock for every fleet, apart from those
 the matching by designator corrects and two operators now counted by their exact group.
 
 ## Consequences
