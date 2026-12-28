@@ -74,6 +74,23 @@ version is deployed.
 ### Changed
 - The daily chart, downloads and citations moved to "Use the figures" on these pages. Old links still open them.
 
+## [2.44.0] - 2026-12-28
+
+### Added
+- Close passes: every pass is now drawn by its real height above the Earth, from pole to pole. One press switches to the
+  globe, which is now larger and shows each pass at its real height.
+- Close passes: "What is passing what?" gives the number for each of the three pairs and picks them out in the picture
+  and the list, down to kinds such as a working satellite and debris.
+- Close passes: new filters for one fleet and for pieces of the 2007 and 2009 crashes, a find box for every window, and a
+  download of the list (CSV) for up to seven days.
+
+### Changed
+- Close passes: the page starts with one card on why close passes matter, how we find them and how sure we are, a tab each.
+- Close passes: a pass pressed in the picture or the list opens its card right beside the picture (under it on a phone).
+  From the list, the page moves up to it, with a way back to the row.
+- Close passes: the page opens on every pass of the day. The list starts with those that stay close even with their
+  uncertainty added, in place of hiding the less certain ones.
+
 ## [2.43.0] - 2026-12-28
 
 ### Added
@@ -1378,6 +1395,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-28: Pipeline: GCAT's full launch list, with why each failed launch failed, and the payloads that never reached orbit (D-133)
 - 2026-12-26: Decision record D-126: amateur radio frequencies from SatNOGS DB (fourth source exception) and "last heard" from AMSAT's reports (#267)
 - 2026-12-25: CI: browser tests run in 4 groups instead of 3, with refreshed timings, so a slow runner no longer cancels a deploy at the 20-minute limit (#263)
 - 2026-12-24: Tests: browser tests no longer fail when Chromium reports a data request cancelled by navigation a moment before the navigation itself (the flaky failures on the #255 and #256 merges) (#261)

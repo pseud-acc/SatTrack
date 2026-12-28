@@ -38,6 +38,7 @@ ORIGINS = [  # read order = precedence for names defined in several origins
     "gcat__satcat_psatcat",
     "gcat__currentcat",
     "gcat__launchlog",
+    "gcat__launch",
     "gcat__orgs_sites_lv",
     "spacetrack__gp",
     "spacetrack__code_tables",

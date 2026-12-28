@@ -59,6 +59,7 @@ def split(evs):
 
 
 def globe_ready(page):
+    page.locator('.x-cp-view [data-view="g"]').click()
     page.wait_for_function("() => window.sattrackClosePasses.globeReady || window.sattrackClosePasses.globeError", timeout=60_000)
     assert page.evaluate("window.sattrackClosePasses.globeError") is None
 
@@ -111,7 +112,6 @@ def test_the_range_row_opens_on_next_24_hours_and_leaves_that_page_as_it_was(pag
     expect(pres).to_have_text(["Next 24 hours", f"Last day ({int(last_rs[8:])} Dec)", "Last 7 days", "Last 30 days", re.compile("Choose dates")])
     expect(page.locator('[data-preset="next"]')).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("window.sattrackClosePasses.history().past") is False
-    expect(page.locator(".x-cp-tools")).to_be_hidden()
     # the forward screen: every row Predicted, in the Status column too (owner, 24 Dec 2026: "for all instances")
     rows = page.locator(".x-cp-row")
     expect(rows.first).to_be_visible()
@@ -149,8 +149,8 @@ def test_last_day_lists_every_pass_with_its_tag_and_amber_when_farther(page, bas
     assert f"{len(evs)} close passes: {split(evs)}." in lab
     # up to 3 days every pass is a crossing: the band's count covers the globe, with the usual hint and no second count
     expect(page.locator(".x-cp-bglobe")).to_have_count(0)
-    expect(page.locator(".x-cp-bhint")).to_have_text("Tap a crossing on the globe, or a row below.")
-    assert page.evaluate("window.sattrackClosePasses.history().onGlobe") == len(evs)
+    page.wait_for_function(f"() => window.sattrackClosePasses.height && window.sattrackClosePasses.height.crossings === {len(evs)}", timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_have_text(re.compile(rf"^{len(evs)} close passes on "))
     assert page.errors == []
 
 
@@ -159,7 +159,7 @@ def _filter_check(page, days, total):
     out here from the sample's files; Clear filter puts them back."""
     lab = page.locator(".x-cp-rlab")
     want = [(ev, k) for ev, k in events(days) if ev["group"] == "deb_deb"]
-    page.evaluate("for (const g of ['sat-sat', 'sat-deb']) window.sattrackClosePasses.setFilter('grp', g, false)")
+    page.evaluate("window.sattrackClosePasses.setPair('deb-deb')")
     settled(page)
     expect(lab).to_contain_text(f"{len(want)} of {total} close passes match your filter ({split(want)}).")
     expect(page.locator(".x-cp-total")).to_have_text(str(len(want)))
@@ -167,13 +167,14 @@ def _filter_check(page, days, total):
     page.wait_for_function(f"() => window.sattrackClosePasses.dotsLayer && window.sattrackClosePasses.dotsLayer.length === {len(want)}", timeout=TIMEOUT)
     listed = len(page.evaluate("window.sattrackClosePasses.history()")["listed"])
     if listed < len(want):
-        expect(page.locator(".x-cp-bglobe")).to_have_text(f"On the globe: all {len(want)}, the {listed} listed below as crossings (tap one) and the rest as dots.")
+        expect(page.locator(".x-cp-bglobe")).to_have_text(f"In the picture: all {len(want)}, the {listed} listed below as crossings (tap one) and the rest as dots.")
     else:
-        expect(page.locator(".x-cp-bglobe")).to_have_text("The globe shows the passes listed below. Tap one, or a row.")
-    page.locator(".x-cp-railbtn").click()
-    expect(page.locator(".x-cp-dcount")).to_have_text(f"{len(want)} of {total}")
-    expect(page.locator('fieldset[data-g="grp"] input[data-k="deb-deb"] ~ .x-cp-fct')).to_have_text(str(len(want)))
-    page.locator(".x-cp-railbtn").click()
+        expect(page.locator(".x-cp-bglobe")).to_have_count(0)
+    expect(page.locator('.x-cp-pair[data-g="deb-deb"] .x-cp-pn')).to_have_text(str(len(want)))
+    page.locator(".x-cp-morebtn").click()
+    expect(page.locator('fieldset[data-g="unc"] input[data-k="uany"] ~ .x-cp-fct')).to_have_text(str(len(want)))
+    page.locator(".x-cp-morebtn").click()
+    page.wait_for_function(f"() => window.sattrackClosePasses.history().dots === {len(want)}", timeout=TIMEOUT)
     show_all_rows(page)
     h = page.evaluate("window.sattrackClosePasses.history()")
     assert h["onGlobe"] == len(h["listed"]) == len(want)            # the globe shows the rows listed, no more
@@ -216,7 +217,7 @@ def test_a_month_is_counted_by_the_app_and_every_count_agrees_with_the_filter(pa
     globe_ready(page)
     page.wait_for_function(f"() => window.sattrackClosePasses.dotsLayer && window.sattrackClosePasses.dotsLayer.length === {total}", timeout=TIMEOUT)
     listed = len(page.evaluate("window.sattrackClosePasses.history()")["listed"])
-    expect(page.locator(".x-cp-bglobe")).to_have_text(f"On the globe: all {total}, the {listed} listed below as crossings (tap one) and the rest as dots.")
+    expect(page.locator(".x-cp-bglobe")).to_have_text(f"In the picture: all {total}, the {listed} listed below as crossings (tap one) and the rest as dots.")
     expect(lab).to_contain_text("No predictions were kept before 18 Dec")
     expect(lab.locator(".x-cp-rclear")).to_have_count(0)
     assert len(h["listed"]) <= 3 * 8 < total                       # only the first rows of each section are in hand
@@ -232,14 +233,14 @@ def test_newest_first_closest_first_and_search(page, base_url):
     open_page(page, base_url, f"?days={DAYS[0]}..{LAST}")
     h = settled(page)
     assert h["past"] and h["days"] == DAYS[::-1]
-    expect(page.locator('[data-sort="t"]')).to_have_attribute("aria-pressed", "true")   # newest first by default
+    expect(page.locator(".x-cp-order")).to_have_value("t|-1")   # newest first by default
     first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row .x-cp-c-when').first.inner_text()
     evs = [(ev, k) for ev, k in events(DAYS) if ev["group"] == "sat_sat"]
     newest = max(evs, key=lambda e: (e[0]["rescreened"] if e[1] in ("held", "farther", "found", "nopred") else e[0]["predicted"])["closest_utc"])
     t = (newest[0]["rescreened"] if newest[1] in ("held", "farther", "found", "nopred") else newest[0]["predicted"])["closest_utc"]
     assert first.startswith(f"{int(t[8:10])} Dec 2026, {t[11:19]} UTC")
-    page.click('[data-sort="miss"]')
-    expect(page.locator('[data-sort="miss"]')).to_have_attribute("aria-pressed", "true")
+    page.locator(".x-cp-order").select_option("miss|1")
+    settled(page)
     best = lambda e: float("inf") if e[1] == "gone" else (e[0]["rescreened"] if e[1] in ("held", "farther", "found", "nopred") else e[0]["predicted"])["miss_km"]
     m = min(best(e) for e in evs)
     km = f"{round(m * 100) * 10} m" if m < 1 else f"{m:.1f} km"
@@ -313,7 +314,7 @@ def test_the_calendar_on_a_phone_chooses_a_range_in_two_taps(browser, base_url):
 CHECK = """(w) => {
           const out = [];
           if (document.documentElement.scrollWidth > w + 1) out.push('page ' + document.documentElement.scrollWidth);
-          for (const e of document.querySelectorAll('.x-cp-range *, .x-cp-tools *, .x-cp-more2 *, .x-cp-row *, .x-cp-hist *, .x-cp-ctop *, .x-cp-band *')) {
+          for (const e of document.querySelectorAll('.x-cp-range *, .x-cp-lhead *, .x-cp-pairs *, .x-cp-subs *, .x-cp-side *, .x-cp-fpanel *, .x-cp-fr *, .x-cp-hb *, .x-cp-use *, .x-cp-more2 *, .x-cp-row *, .x-cp-hist *, .x-cp-ctop *, .x-cp-band *')) {
             if (!e.offsetParent || e.closest('svg')) continue;
             const s = getComputedStyle(e);
             if (s.overflowX === 'auto' || s.overflowX === 'scroll') continue;
@@ -333,6 +334,9 @@ def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
         check = lambda: pg.evaluate(CHECK, width)
         expect(pg.locator(".x-cp-row td.x-cp-c-st").first).to_be_visible()   # the Status column is in the check
         expect(pg.locator(".x-cp-bglobe")).to_be_visible()                  # the globe's line is in the check
+        pg.locator(".x-cp-morebtn").click()
+        assert check() == []
+        pg.locator('.x-cp-view [data-view="g"]').click()
         assert check() == []
         pg.fill(".x-cp-q", "MANGOSHRIKHAND")
         pg.wait_for_function("() => document.querySelectorAll('.x-cp-row').length > 0", timeout=TIMEOUT)

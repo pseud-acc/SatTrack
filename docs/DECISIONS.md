@@ -3116,6 +3116,14 @@ past year's launches from its site and says so; when there is none the page says
 each day a fleet's counts changed, by `fleet_yearly`'s rules; until it is published the chart stays by year. The table and its
 CSV stay by year end, and every day is in a new CSV. Dates known only to the month or year count on their first day.
 
+## D-133 GCAT's launch list: every launch, and why the failed ones failed
+**Status:** Accepted, 2026-12-28 (owner).
+**Component:** pipeline, marts `fct__launch` and `fct__launch_failed_payload`. Record: [D-133](decisions/D-133-gcat-launch-list.md).
+
+**Decision.** The pipeline also downloads GCAT's launch list, its failed-to-orbit catalog and its page of failure codes. One mart has a
+row per launch with its outcome and cause in GCAT's own words, the other a row per payload lost. No app dataset until the Launches
+page is redesigned.
+
 ## D-132 Every page says what it is before any script runs
 **Status:** Accepted, 2026-12-28 (owner, after seeing the preview).
 **Component:** every Dash page's first HTML. Record: [D-132](decisions/D-132-words-before-scripts.md).
