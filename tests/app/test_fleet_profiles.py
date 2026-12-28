@@ -1,0 +1,183 @@
+"""A fleet's full page (D-134): every section written by the server from the fleet_profiles dataset, at the fleet's own
+address, with the shorter page kept for a fleet without a profile.
+
+The profiles are the sample in tests/app_data/fleet_profiles (GPS, OneWeb and SDCM whole, Starlink cut to every 37th
+satellite). Expected figures come from that file with plain Python, never from the app's helpers.
+"""
+import gzip
+import html
+import json
+import re
+
+import pytest
+
+from _support import APP_DATA_DIR, REPO_ROOT
+
+# in this order; no Satellites tab here (the store is built without the list), and Compare needs another fleet of the kind
+TABS = {"starlink": ("grow", "above", "orbits", "coverage", "launches", "risks", "compare", "story", "use"),
+        "gps": ("grow", "above", "orbits", "coverage", "launches", "risks", "story", "use")}
+TABS |= {"oneweb": TABS["starlink"], "sdcm": TABS["gps"]}
+SLUGS = {"starlink": "Starlink", "oneweb": "OneWeb", "gps": "GPS", "sdcm": "SDCM"}
+
+
+def read(name):
+    return json.loads(gzip.decompress((APP_DATA_DIR / name).read_bytes()))
+
+
+@pytest.fixture(scope="module")
+def sample():
+    return read("fleet_profiles/fleet_profiles.json.gz")
+
+
+@pytest.fixture(scope="module")
+def records(sample):
+    return {r["fleet_name"]: r for r in sample["records"]}
+
+
+@pytest.fixture(scope="module")
+def stores(app_module, sample):
+    from app.core.fleet_pages import build_store
+    objects = read("objects.json.gz")
+
+    def build(doc):
+        return build_store(objects["records"], read("history_yearly.json.gz"), None, objects["generated_at"], None,
+                           yearly_doc=read("fleet_yearly.json.gz"), daily_doc=read("fleet_daily.json.gz"), profiles_doc=doc)
+    return build
+
+
+@pytest.fixture(scope="module")
+def full(stores, sample):
+    return stores(sample)
+
+
+@pytest.fixture
+def get(client, full, monkeypatch):
+    """GET as a visitor, with the profiles loaded."""
+    from app.core import state
+    monkeypatch.setitem(state.get_app_data()["data"], "fleet_pages", full)
+    return client.get
+
+
+def text_of(page):
+    body = page.split("<main", 1)[1].split("</main>", 1)[0]
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", body)))
+
+
+def test_the_sample_follows_the_contract(sample):
+    from jsonschema import Draft202012Validator
+    schema = json.loads((REPO_ROOT / "app" / "contracts" / "fleet_profiles.schema.json").read_text(encoding="utf-8"))
+    assert list(Draft202012Validator(schema).iter_errors(sample)) == []
+    assert {r["fleet_name"] for r in sample["records"]} == set(SLUGS.values())
+
+
+@pytest.mark.parametrize("slug, name", SLUGS.items())
+def test_each_fleet_has_every_section_and_its_own_figures(get, records, slug, name):
+    r = get(f"/fleets/{slug}")
+    page, me = r.get_data(as_text=True), records[name]
+    assert r.status_code == 200
+    assert tuple(re.findall(r'id="tab-fleet-([a-z]+)"', page)) == TABS[slug]
+    assert set(re.findall(r'id="pane-fleet-([a-z]+)"', page)) == set(TABS[slug])
+    assert len(re.findall(r"<h1", page)) == 1
+    text = text_of(page)
+    assert f"{me['working']:,} working satellites" in text
+    rows = re.findall(r"<tr>(?!<th)(.*?)</tr>", page.split('id="fp-launches"', 1)[1].split("</table>", 1)[0], re.S)   # the newest; the script adds the rest
+    assert len(rows) == min(8, len(me["launches"]))
+    for row, q in zip(rows, me["launches"]):
+        year, _, d = q["launch_date"].split("-")
+        assert f"{int(d)} " in row and year in row and f">{q['carried']:,}<" in row, q["launch_date"]
+    if me["close_passes"]:
+        shown = [int(i) for i in dict.fromkeys(re.findall(r'data-pass="(\d+)"', page))]
+        assert shown == list(range(len(shown))) and len(shown) >= min(6, len(me["close_passes"]))
+    ids = re.findall(r'\sid="([^"]+)"', page)
+    assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1][:5]
+
+
+@pytest.mark.parametrize("slug", SLUGS)
+def test_visitors_never_read_internal_words_or_unfinished_features(get, slug):
+    text = text_of(get(f"/fleets/{slug}").get_data(as_text=True))
+    for bad in (r"\bD-\d{3}\b", r"\bNone(,|\)|\.|$)", r"\bnan\b", r"undefined", r"[Pp]laceholder", r"coming soon", r"[Oo]wner \(", r"isn.t in our records",
+                r"Would this method", r"\.ics\b", r"news\.xml", r"<iframe"):
+        assert not re.search(bad, text), (slug, bad, re.search(f".{{0,60}}{bad}.{{0,40}}", text))
+
+
+@pytest.mark.parametrize("slug, query", [("starlink", "fleet=Starlink"), ("gps", "fleet=GPS"), ("oneweb", "fleet=OneWeb"), ("sdcm", "")])
+def test_above_you_always_links_to_the_passes_page(get, slug, query):
+    page = get(f"/fleets/{slug}").get_data(as_text=True)
+    pane = page.split('id="pane-fleet-above"', 1)[1].split('id="pane-fleet-orbits"', 1)[0]
+    link = re.search(r'<a [^>]*id="fleet-passes"[^>]*>', pane)
+    assert link, slug
+    address = html.unescape(re.search(r'href="([^"]+)"', link[0])[1])
+    assert address.startswith("/tools/passes") or address.startswith("/passes"), address
+    assert get(address.split("#")[0]).status_code == 200, address
+
+
+def test_a_failure_shows_its_cause_only_when_the_data_has_one(client, stores, sample, monkeypatch):
+    from app.core import state
+    data, doc = state.get_app_data()["data"], json.loads(json.dumps(sample))
+    star = next(r for r in doc["records"] if r["fleet_name"] == "Starlink")
+    bad = next(q for q in star["launches"] if q["outcome"] == "wrong_orbit")
+    cause = bad["failure_cause"]
+    assert cause
+    monkeypatch.setitem(data, "fleet_pages", stores(doc))
+    assert html.escape(cause) in client.get("/fleets/starlink").get_data(as_text=True) or cause in text_of(client.get("/fleets/starlink").get_data(as_text=True))
+    bad["failure_cause"] = None
+    monkeypatch.setitem(data, "fleet_pages", stores(doc))
+    text = text_of(client.get("/fleets/starlink").get_data(as_text=True))
+    assert cause not in text and "What went wrong" in text and not re.search(r"cause (is|isn)|no cause|unknown cause", text, re.I)
+
+
+def test_gps_cites_each_figure_to_the_page_that_gives_it(get):
+    page = get("/fleets/gps").get_data(as_text=True)
+    part = page.split('id="fleet-planned"', 1)[1].split("</section>", 1)[0]
+    figures = re.split(r"<b>24</b> satellites|about 20,200 km up|tilted 55°", part)    # what follows each figure is its own source
+    assert len(figures) == 4
+    (count, height, tilt) = [[(a, html.unescape(q)) for a, q in re.findall(r'<a href="([^"]+)"[^>]*>.*?</a>.*?<q>(.*?)</q>', f, re.S)]
+                             for f in figures[1:]]
+    assert len(count) == len(height) == len(tilt) == 1
+    assert count[0][0] == height[0][0] == "https://www.gps.gov/space-segment" and "briefing" in part and tilt[0][0].endswith(".pdf")
+    assert "six" in count[0][1] and "four" in count[0][1] and "20,200 km" in height[0][1] and "55°" in tilt[0][1]
+
+
+def test_two_catalogues_that_disagree_are_explained_beside_the_count(get, records):
+    me = records["GPS"]
+    assert me["working_with_public_orbit"] > me["working"]
+    text = text_of(get("/fleets/gps").get_data(as_text=True))
+    assert f"This counts the {me['working_with_public_orbit']}" in text and f"The {me['working']} at the top is from GCAT" in text
+
+
+def test_the_scripts_data_is_the_fleets_record(get, records):
+    r = get("/fleets/gps/profile.json")
+    assert r.status_code == 200 and r.mimetype == "application/json" and r.get_json() == records["GPS"]
+    assert get("/fleets/gps/profile.json", headers={"If-None-Match": r.headers["ETag"]}).status_code == 304
+    members = get("/fleets/members/internet.json").get_json()
+    assert {m["name"] for m in members} >= {"Starlink", "OneWeb"}
+    land = get("/fleets/land.json")
+    assert land.status_code == 200 and len(land.get_json()) > 50
+    for missing in ("/fleets/none/profile.json", "/fleets/galileo/profile.json", "/fleets/members/none.json"):
+        assert get(missing).status_code == 404, missing
+
+
+def test_a_fleet_without_a_profile_keeps_the_shorter_page(get):
+    page = get("/fleets/galileo").get_data(as_text=True)
+    assert 'id="tab-fleet-now"' in page and "fp-hero" not in page and "fleet_profile.js" not in page
+
+
+@pytest.mark.parametrize("doc", [None, {"dataset": "fleet_profiles", "records": "?"}, {"dataset": "other", "records": []}])
+def test_without_usable_profiles_every_fleet_has_the_shorter_page(client, stores, doc, monkeypatch):
+    from app.core import state
+    monkeypatch.setitem(state.get_app_data()["data"], "fleet_pages", stores(doc))
+    r = client.get("/fleets/starlink")
+    assert r.status_code == 200 and 'id="tab-fleet-now"' in r.get_data(as_text=True)
+
+
+def test_the_scripts_places_are_the_exporters():
+    """The list of places is in two languages; the coverage table and the sky must mean the same city by a name."""
+    exporter = (REPO_ROOT / "pipeline" / "scripts" / "export_fleet_profiles.py").read_text(encoding="utf-8")
+    script = (REPO_ROOT / "static" / "viewer" / "fleet_profile.js").read_text(encoding="utf-8")
+    block = exporter[exporter.index("CITIES ="):]
+    block = block[:block.index("\n\n")]
+    there = {(n, float(a), float(b), z) for n, a, b, z in re.findall(r'"([^"]+)",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*"([A-Z]\w+/\w+)"', block)}
+    block = script[script.index("const PLACES = {"):]
+    block = block[:block.index("};")]
+    here = {(n.strip('"'), float(a), float(b), z) for n, a, b, z in re.findall(r'("[^"]+"|\w+): \[(-?[\d.]+), (-?[\d.]+), "([^"]+)"\]', block)}
+    assert len(there) == 12 and here == there

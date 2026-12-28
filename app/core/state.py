@@ -307,7 +307,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
                                     fleet_doc, objects_df,
                                     today=today_published, fleet_names_dataset=datasets.get("fleet_names"),
                                     daily_doc=fleet_daily_doc,
-                                    # the full pages (D-133), optional: without it every fleet has its shorter page
+                                    # the full pages (D-134), optional: without it every fleet has its shorter page
                                     profiles_doc=_dataset_doc(datasets.get("fleet_profiles"), "fleet_profiles"))
     if fleet_pages is not None:
         basis = "today's operator" if fleet_pages.current else "operator at launch"

@@ -3123,3 +3123,11 @@ CSV stay by year end, and every day is in a new CSV. Dates known only to the mon
 **Decision.** The server writes each Dash page's title, description, canonical address, preview tags and a short plain text into
 the shell it already sends. The text is what everyone sees while the page loads, then it goes. Unknown addresses answer 404.
 D-062's reasons against drawing a page twice still hold for whole pages; this is a few sentences beside Dash's element, not in it.
+
+## D-134 Fleets: a full page per fleet, from a dataset of its own
+**Status:** Proposed, 2026-12-28 (the owner chose the design; awaiting their look at the build). Extends D-120 and D-131.
+**Component:** `/fleets/<slug>`, dataset `fleet_profiles`. Record: [D-134](decisions/D-134-fleet-profiles.md).
+
+**Decision.** A new optional dataset holds one record per fleet with everything its page shows, worked out by the pipeline; the
+sourced facts (plans, licences, dates) sit in one file, each with its address, words and date. The server writes every section
+in words and tables and a script draws the pictures. A fleet without a record keeps the shorter page.

@@ -37,6 +37,7 @@ to the same envelope.
 | `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded (also as `satellite_lifecycle.csv.zip`); the app serves it and never parses it | **Published** (D-086 decision 4); the Data page that offers it follows |
 | `fleet_yearly` | Feature | Yearly payload counts per CelesTrak constellation, satellite system and operator group (by current owner and by owner at launch): launched, came down, in orbit and working at year end (GCAT, D-086) | Whole file, with the Fleets pages | **Published** (the owner, 23 Dec 2026); the Fleets pages that read it follow |
 | `fleet_daily` | Feature | The same fleets by day: launched and came down so far, in orbit and working, on each day one changed (GCAT, D-131) | Whole file, with the Fleets pages | Published by the first pipeline run after its merge |
+| `fleet_profiles` | Feature | One record per fleet with everything its full page shows: growth, plans, orbits, coverage, launches, close passes, trains, night sky (D-134) | Server at start-up; one fleet's record to its page | Built locally only; not yet in the scheduled run |
 | `fleet_names` | Feature | Every name each constellation, satellite system and operator group has had, by the code its publisher keeps (CelesTrak's group code, GCAT's operator group code), with the current name; for the Fleets pages' rename redirects (D-120 as built) | Whole file, at start-up (server only) | **Published** (owner, 24 Dec 2026: "start the automatic rename redirects") |
 | `debris_breakups` | Feature | Catalogued debris grouped by the break-up it came from (launch and separation year, groups of 50 or more pieces): the parent object's GCAT ID, name and owner State, pieces catalogued and still in Earth orbit (GCAT, D-125) | Whole file, with the Space junk page | **Published** (owner, 24 Dec 2026: "yes, add the named break-ups in this PR"); the page's break-up notes read it |
 | `launch_sites`, `organisations` | Feature | Reference lists | Whole file | With plan 5.2 |
@@ -491,6 +492,14 @@ date GCAT gives only to the month or year counts on its first day. Key `["fleet_
 optional: without it the chart is drawn by year. Query: `analyses/app_export/app__fleet_daily.sql`; contract:
 `app/contracts/fleet_daily.schema.json`. About 45,800 records (198 kB Brotli, 6.6 MB of JSON; 28 MB at its peak to parse,
 about 2 MB held) on the 24 Dec 2026 files.
+
+## `fleet_profiles` (D-134): the fleets' full pages
+
+One record per constellation, satellite system or operator named in `app/config/fleet_facts.json` or in CelesTrak's groups. Key
+`["fleet_kind", "fleet_name"]`, schema 1, optional: a fleet without a record keeps the shorter page. Made by
+`pipeline/scripts/export_fleet_profiles.py` from the other app datasets, and optionally past element sets, the objects file of a
+month ago and GCAT's launch records; contract: `app/contracts/fleet_profiles.schema.json`. A field is `null` or empty when
+its input is absent. 39 records, 250 kB Brotli, 3.1 MB of JSON on the 28 Dec 2026 files.
 
 ## `fleet_yearly` (published, D-086): the Fleets pages' summary
 

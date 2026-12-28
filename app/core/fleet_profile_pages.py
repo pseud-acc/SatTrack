@@ -1,4 +1,4 @@
-"""A fleet's full page (D-133): growth and plans, the sky above you, orbits, coverage, launches, risks, how it compares,
+"""A fleet's full page (D-134): growth and plans, the sky above you, orbits, coverage, launches, risks, how it compares,
 its story and its figures, one section at a time.
 
 The data is the optional fleet_profiles dataset (pipeline/scripts/export_fleet_profiles.py; contract
@@ -647,10 +647,14 @@ class Page:
             near = sum(abs(v - a["inclination_deg"]) < (4 if self.medium else 1.6) for v in lean)
             total = sum(x["satellites"] or 0 for x in rows)
             heights = " and ".join(dict.fromkeys(num(x["height_km"]) for x in rows))
-            sources = self.cite(a) + "".join(self.cite(m) for m in a.get("more_sources", []))
+            more = a.get("more_sources", [])          # a source that backs one figure stands beside that figure
+            by = lambda field: "".join(self.cite(m) for m in more if m.get("for_field") == field)
+            rest = self.cite(a) + "".join(self.cite(m) for m in more if m.get("for_field") not in ("satellites", "inclination_deg"))
             return block(f"{'Its design' if design else 'Its licence'} names {heights} km",
-                         para((f"It calls for <b>{num(total)}</b> satellites tilted {trim(a['inclination_deg'])}°. " if total else "")
-                              + f"<b>{num(near)}</b> fly at that tilt today. {sources}"), ident="fleet-planned")
+                         para((f"It calls for <b>{num(total)}</b> satellites {by('satellites')} about {heights} km up {rest}, tilted "
+                               f"{trim(a['inclination_deg'])}° {by('inclination_deg')}. " if total
+                               else f"It gives a tilt of {trim(a['inclination_deg'])}°. {rest}{by('satellites')}{by('inclination_deg')} ")
+                              + f"<b>{num(near)}</b> fly at that tilt today."), ident="fleet-planned")
         named = Counter()
         for a in rows:
             named[(str(a["inclination_deg"]) if a["inclination_deg"] is not None else "", a["height_km"])] += a["satellites"] or 0

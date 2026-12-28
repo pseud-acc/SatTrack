@@ -130,6 +130,18 @@ def worst_case_url(tmp_path_factory, vendor_dir):
 
 
 @pytest.fixture(scope="session")
+def fleets_url(tmp_path_factory, vendor_dir):
+    """The app with the fleet_profiles sample (tests/app_data/fleet_profiles): the fleets' full pages (D-134)."""
+    import shutil
+    data_dir = tmp_path_factory.mktemp("fleets-data")
+    shutil.copytree(REPO_ROOT / "tests" / "app_data", data_dir, dirs_exist_ok=True)
+    for f in (data_dir / "fleet_profiles").iterdir():
+        shutil.copy(f, data_dir / f.name)
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir))
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="session")
 def vendor_dir():
     """The real self-hosted Cesium and satellite.js, fetched and verified by vendor/fetch.py (D-014) into
     SATTRACK_VENDOR_DIR if set (e.g. outside a synced folder), else static/vendor. Downloads only when the folder

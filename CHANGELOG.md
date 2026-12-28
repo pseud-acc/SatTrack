@@ -55,6 +55,23 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.45.0] - 2026-12-28
+
+### Added
+- Fleet pages with depth: 39 constellations, satellite systems and operators each have a full page, one section at a
+  time: growth and plans, above you, orbits, coverage, launches, risks, how it compares, its story, its satellites and
+  the figures to quote.
+- Growth and plans: the fleet since its first launch, our estimate of where it is heading, its licence deadlines and every
+  regulator decision, each with its source.
+- Above you: how many are over your place now and through the next day, all six internet networks side by side, when they
+  catch the sunlight, and trains of new satellites. It always links to Passes.
+- Orbits: a globe drawn to scale for each layer, and what a tilt and a plane are, in three steps.
+- Launches: watch the fleet build launch by launch, with what went wrong.
+- Risks: a day of close passes above the Earth. Press a cross to find its row, or a row to find its cross.
+
+### Changed
+- The daily chart, downloads and citations moved to "Use the figures" on these pages. Old links still open them.
+
 ## [2.43.0] - 2026-12-28
 
 ### Added

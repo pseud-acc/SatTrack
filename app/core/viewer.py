@@ -142,7 +142,7 @@ def launches_globe_config(manifest):
 
 
 def profile_script_url():
-    """The full fleet pages' script (static/viewer/fleet_profile.js, D-133)."""
+    """The full fleet pages' script (static/viewer/fleet_profile.js, D-134)."""
     name = "fleet_profile.js"
     return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
 

@@ -356,7 +356,7 @@ class FleetStore:
 
     def __init__(self, records, history=None, groupings=None, objects_generated_at=None, tle_as_of=None, yearly=None,
                  list_rows=None, today=None, fleet_names=None, daily=None, profiles=None):
-        self.profiles = profiles   # fleet_profile_pages.Profiles or None: the fleets with a full page (D-133)
+        self.profiles = profiles   # fleet_profile_pages.Profiles or None: the fleets with a full page (D-134)
         self.history = history     # explore_over_time.index(...) or None; only its fleet series are kept below
         self.yearly = yearly       # yearly_index(fleet_yearly) or None; the same
         self.daily = daily         # daily_index(fleet_daily) or None; the same
@@ -1039,7 +1039,7 @@ class FleetStore:
         return self._slug_by_key.get(key)
 
     def render_profile(self, f):
-        """The full page (D-133; app/core/fleet_profile_pages.py), with what this module already writes for every fleet:
+        """The full page (D-134; app/core/fleet_profile_pages.py), with what this module already writes for every fleet:
         the daily chart and its downloads, who runs it, the satellites list, the citation, the definition and the credits."""
         page = ProfilePage(self, f, self.profiles.get((f.kind, f.name)), info)
         over = (self.over_time(f) if f.has_history else self.cite_line(f)) + self.launch_basis(f) + self.cite_figure(f)
@@ -1261,7 +1261,7 @@ def fleet_response(store, shell, slug, if_none_match=None):
                 return html_response(store.sats_json(f), if_none_match, mimetype="application/json")
             return html_response(store.sats_csv(f), if_none_match, mimetype="text/csv", extra_headers={
                 "Content-Disposition": f'attachment; filename="sattrack-{f.key}-satellites.csv"'})
-    if store.profiles is not None:   # the full pages' data (D-133)
+    if store.profiles is not None:   # the full pages' data (D-134)
         if slug == "land.json":
             return html_response(land_json(), if_none_match, mimetype="application/json")
         m = re.fullmatch(r"members/([a-z]+)\.json", slug)

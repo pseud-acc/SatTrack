@@ -596,6 +596,33 @@ def test_every_fleets_page_control_has_an_effect_check(page, base_url):
     assert page.errors == []
 
 
+PROFILE_CONTROLS_JS = """() => [...new Set([...document.querySelectorAll('main a[href], main button, main select, main input, main canvas[tabindex], main summary')]
+  .filter(e => e.getBoundingClientRect().width > 0 && !e.closest('[hidden]'))
+  .map(e => e.id || (e.dataset.more ? 'more ' + e.dataset.more : e.closest('[id]').id + ' ' + e.tagName.toLowerCase())))]"""
+
+
+@pytest.mark.parametrize("slug", ["starlink", "gps", "sdcm"])
+def test_every_control_on_a_fleets_full_page_has_an_effect_check(page, fleets_url, slug):
+    """A fleet's full page (D-134), section by section: every control shown is in tests/e2e/test_fleet_profiles.py or
+    test_fleet_pages.py CONTROLS, or is a plain link or a native fold, which can't be dead."""
+    import tests.e2e.test_fleet_pages as short
+    import tests.e2e.test_fleet_profiles as full
+    known = [*short.CONTROLS, *full.CONTROLS]
+    assert all(callable(getattr(full, name, None)) for name in full.CONTROLS.values())
+    page.goto(f"{fleets_url}/fleets/{slug}", wait_until="load")
+    page.wait_for_function("() => window.sattrackFleet && window.sattrackFleet.ready", timeout=CHANGE_TIMEOUT)
+    seen = set()
+    for tab in page.locator(".fl-tabs [id^=tab-fleet-]").evaluate_all("t => t.map(e => e.id)"):
+        page.locator(f"#{tab}").click()
+        page.wait_for_timeout(150)
+        for ident in page.evaluate(PROFILE_CONTROLS_JS):
+            if ident.endswith((" a", " summary")):
+                continue
+            seen.add(ident)
+            assert any(re.fullmatch(p, ident) for p in known), (slug, tab, ident)
+    assert len(seen) > 12 and page.errors == []
+
+
 # The top bar's and the footer's controls (D-121: five labels, the Tools menu, the search, the footer's site links), each with the test
 # that checks what it does. A control added to either without an entry here fails the coverage check below.
 BAR_CONTROLS = {

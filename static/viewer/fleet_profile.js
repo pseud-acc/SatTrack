@@ -1,4 +1,4 @@
-// A fleet's full page (D-133): the pictures and controls of app/core/fleet_profile_pages.py, which writes every word and
+// A fleet's full page (D-134): the pictures and controls of app/core/fleet_profile_pages.py, which writes every word and
 // figure. This draws from the fleet's record (/fleets/<slug>/profile.json), the land's outlines and the front page
 // globe's worker, which places each satellite (home_worker.js).
 //
@@ -517,7 +517,9 @@ export function mount(root, config) {
   function wire() {
     root.addEventListener("click", (e) => { const b = e.target.closest("[data-more]"); if (!b) return; const held = all(".fp-x", document.getElementById(b.dataset.more)), by = +b.dataset.by || held.length; held.slice(0, by).forEach((r) => r.classList.remove("fp-x")); if (held.length <= by) b.remove(); });
     pressIn("#fp-span", "button", (b) => { span = b.dataset.v; press("#fp-span", b); growth(); });
-    pressIn("#fp-events", "[data-event]", (b) => { event = event === +b.dataset.event ? -1 : +b.dataset.event; all("#fp-events [data-event]").forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.event === event))); growth(); });
+    pressIn("#fp-events", "[data-event]", (b) => { event = event === +b.dataset.event ? -1 : +b.dataset.event; all("#fp-events [data-event]").forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.event === event)));
+      if (event >= 0 && span === "near" && ms(config.events[event].date) < ms(R.as_of) - 2 * YEAR) { span = "all"; press("#fp-span", one('#fp-span [data-v="all"]')); }   // before this view starts
+      growth(); });
     on("#fp-place", "change", (e) => { const name = e.target.selectedOptions[0].textContent, p = PLACES[name]; if (p) { place = { name, lat: p[0], lon: p[1], zone: p[2] }; everywhere(); } });
     on("#fp-here", "click", () => { const fail = () => { one("#fp-sky-words").textContent = "Your browser didn’t share a location. Choose a place from the list instead."; }; if (!navigator.geolocation) { fail(); return; } navigator.geolocation.getCurrentPosition((p) => { place = { name: "", lat: p.coords.latitude, lon: p.coords.longitude, zone: undefined }; everywhere(); }, fail); });
     on("#fp-ahead", "input", (e) => { ahead = +e.target.value; aboveYou(); });
