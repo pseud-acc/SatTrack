@@ -120,6 +120,23 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   CelesTrak is the golden source for constellations and systems; a hand-written grouping (the ad-hoc seed
   `manual_satellite_grouping`) is allowed only for one CelesTrak lacks, with a clear quote from its publisher.
 
+**Running tests and reporting progress**
+- Order: show the owner a preview, merge `main` into the branch, run the local tests once, then open the PR when the
+  owner agrees. Merging `main` halfway through a long run wastes the run.
+- Locally, run all of `tests/app` and only the `tests/e2e` files for the pages changed. The full browser suite takes
+  about an hour on the owner's laptop, so leave it to the PR checks, even when a change touches every page. This moves
+  where the tests run; it never removes one.
+- Before a run of more than 10 minutes, say what it covers and how long it should take. If it passes twice that, stop
+  waiting and find out why (the laptop may have slept: compare the clock with the test's own time).
+- A failure that passes when run alone gets one rerun. If it is still unexplained, report it as open, with what was and
+  wasn't ruled out, and watch for it in the PR checks. Don't chase it with repeated long runs.
+- Report without being asked: when the work can be previewed, when the local tests finish, when something fails or
+  blocks, and at least every 30 minutes during long work. A subagent reports to its coordinator, which tells the owner.
+- Each report opens with one status: **building**, **ready to preview**, **PR open, checks running**, **ready to merge**
+  or **blocked**. Then what passed, failed and hasn't run, and what is needed from the owner.
+- "Ready to merge" means the owner has seen the preview, the branch is up to date with `main`, every required check is
+  green and no failure is unexplained. Say so as soon as it is true. Merging still needs the owner's go-ahead.
+
 **Pipeline design**
 - Unattended and deterministic: no hand-maintained lists, manual reviews or rate-limited external lookups.
   Rules come from source data. Unknown values degrade gracefully. A failing build keeps the last good data.
