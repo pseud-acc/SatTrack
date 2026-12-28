@@ -8,6 +8,7 @@
 import { StoryGlobe } from "./story_globe.js";
 
 const RAD = Math.PI / 180, RE = 6378.137, DAY = 864e5, YEAR = 365.25 * DAY, TURN = 7.2921159e-5, REFRESH_MS = 20_000;
+const CYAN = "#69c4f7";    // working satellites on the front page's globe (story_globe.js), the same here (owner, 28 Dec 2026)
 const BLUE = "#7fa9ea", PALE = "#a9c6f5", GOLD = "#e2b765", RED = "#e0705c", TEXT = "#9aa8bd", BRIGHT = "#f4f7fb", SOFT = "#c3cddb", GRID = "#182133", DARK = "#05070d";
 const NETWORKS = { Starlink: BLUE, OneWeb: "#62c7a5", Kuiper: "#e8bd62", Qianfan: "#ec8d78", "Hulianwang Digui": "#b8a0f2", "Byuro 1440": "#e6ebf3" };
 const KINDS = { working_satellite: "#5cb8ea", dead_satellite: "#5585d6", rocket_stage: "#e29a2d", debris: "#a78bfa", unidentified: "#8b98ad" };
@@ -400,8 +401,8 @@ export function mount(root, config) {
     const fresh = L[chosen].rows, old = L.slice(0, chosen).flatMap((l) => l.rows), h = [...S().height_km].sort((a, b) => a - b), far = 1 + h[Math.floor((h.length - 1) * 0.98)] / RE + 0.04, n = h.length, size = n > 4000 ? 1.5 : n > 400 ? 2.2 : n > 60 ? 2.8 : 4; let lon0 = sky.gmst + 10 * RAD;
     if (fresh.length) { let sx = 0, sy = 0; for (const r of fresh) { const p = at(r), d = Math.hypot(...p); sx += p[0] / d; sy += p[1] / d; } if (Math.hypot(sx, sy) > 0.15 * fresh.length) lon0 = Math.atan2(sy, sx); }
     const dots = (g, rows, s, front, colour) => { g.x.fillStyle = colour; for (const r of rows) { const q = g.P(at(r)); if ((q[2] > 0) === front) g.x.fillRect(q[0] - s / 2, q[1] - s / 2, s, s); } };
-    const g = earth(canvas, phone() ? 0.95 : 0.8, lon0, 20 * RAD, (W, H) => Math.min(W, H) * 0.47 / far, (g) => { dots(g, old, size, false, "#3d5278"); dots(g, fresh, size + 2, false, "#8d7746"); });
-    dots(g, old, size, true, "#8fb4f0"); dots(g, fresh, size + 2.5, true, "#ffd98a"); status.drawn.build = [old.length, fresh.length];
+    const g = earth(canvas, phone() ? 0.95 : 0.8, lon0, 20 * RAD, (W, H) => Math.min(W, H) * 0.47 / far, (g) => { dots(g, old, size, false, "#2f5872"); dots(g, fresh, size + 2, false, "#8d7746"); });
+    dots(g, old, size, true, CYAN); dots(g, fresh, size + 2.5, true, "#ffd98a"); status.drawn.build = [old.length, fresh.length];
   }
   function go(where) {
     if (where === "play") { if (playing) { stop(); build(); return; } chosen = 0; const by = Math.max(1, Math.ceil(L.length / 110)); one("#fp-build-card").setAttribute("aria-live", "off"); one('#fp-build [data-go="play"]').textContent = "Stop";
@@ -498,7 +499,7 @@ export function mount(root, config) {
     if (!box || !config.globe || !box.clientWidth) return;
     const [canvas, layer2] = all("canvas", box), h = [...S().height_km].sort((a, b) => a - b), far = 1 + h[Math.floor((h.length - 1) * 0.97)] / RE, n = h.length;
     hero = new StoryGlobe(canvas, layer2, { earth: config.globe.earth, lights: config.globe.lights, sky: config.globe.sky, font, frame: (W, H) => ({ x: W / 2, y: H / 2, r: Math.min(W, H) * (far > 2 ? 0.44 : 0.45) / far, grow: 0.5, small: 0.8 }) });
-    hero.show({ mode: 2, flag: "fleet", size: n > 4000 ? 1.7 : n > 400 ? 2.6 : n > 60 ? 3.6 : 5.5, hot: GOLD, view: { lat: 22, lon: facing(far), zoom: 1 }, spin: false });
+    hero.show({ mode: 2, flag: "fleet", size: n > 4000 ? 1.7 : n > 400 ? 2.6 : n > 60 ? 3.6 : 5.5, hot: CYAN, view: { lat: 22, lon: facing(far), zoom: 1 }, spin: false });
     hero.cam = { ...hero.cam, ...hero.to }; hero.spin = false; hero.pictures.catch(off);
     window.sattrackFleet.globe = hero;
   }
