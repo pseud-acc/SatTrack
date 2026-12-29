@@ -878,7 +878,7 @@ class Page:
         full = self.r["finished_network"]
         if not full:
             return ""
-        source = "".join(self.cite(d) for d in list({d["url"]: d for d in self.x["finished_design"]}.values()))
+        source = "".join(self.cite(d) for d in list({d["url"]: d for d in self.x.get("finished_design", [])}.values()))
         now = self.r["coverage_history"][-1]["mean_in_view"]
         inhabited = [i for i in range(7, 23) if now[i] > .5]
         if full["satellites"] > self.r["working_with_public_orbit"] and inhabited:
