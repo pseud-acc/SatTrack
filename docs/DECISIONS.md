@@ -3101,7 +3101,7 @@ tracked object with a small WebGL globe of its own instead of Cesium. The launch
 Cesium here (heavy for dots, lines and labels).
 
 ## D-130 Upcoming launches: one at a time on a globe, then month by month
-**Status:** Accepted, 2026-12-27 (owner). Replaces D-118's page layout; its source, credit and 48-hour rule stand.
+**Status:** Accepted, 2026-12-27 (owner). Its layout is replaced by D-135. Replaces D-118's page layout; its source, credit and 48-hour rule stand.
 **Component:** `/events/launches`. Record: [D-130](decisions/D-130-launches-on-the-globe.md).
 
 **Decision.** The next 30 days' launches one at a time over the front page's globe, then the later ones month by month beside a
@@ -3141,8 +3141,16 @@ sourced facts (plans, licences, dates) sit in one file, each with its address, w
 against our own data. The step runs last and never fails the run: on a problem the last published dataset stays. The server writes every section
 in words and tables and a script draws the pictures. A fleet without a record keeps the shorter page.
 
+## D-135 Upcoming launches: one filtered list beside a globe, with every rocket's record and every failure
+**Status:** Accepted, 2026-12-29 (owner). Replaces D-130's page layout; its path estimates, and D-118's source, credit and 48-hour rule, stand.
+**Component:** `/events/launches`, datasets `launches_past` and `launch_records`. Record: [D-135](decisions/D-135-launches-with-records.md).
+
+**Decision.** One list of planned launches, soonest first, filtered by purpose and rocket, beside a globe whose launch sites can be pressed. Below it,
+every rocket still flying ranked by a cautious failure rate, and every failed launch since 1957 with GCAT's own words for the cause. The
+pipeline publishes one optional dataset of past launches; the app works out the records from it. Without it the page is the list alone.
+
 ## D-136 SatTrack's own reference files are kept in the bucket, not in the repository
-**Status:** Proposed, 2026-12-29 (the owner approved the move; the upload and the merge wait for their yes). Amends D-099, D-106, D-119 and D-134.
+**Status:** Proposed, 2026-12-29 (the owner approved the move and the upload; the files are in the bucket; the merge waits for their yes). Amends D-099, D-106, D-119 and D-134.
 **Component:** `pipeline/reference/files.json`, `warehouse/reference/`, dataset `fleet_facts`. Record: [D-136](decisions/D-136-own-reference-files-in-the-bucket.md).
 
 **Decision.** The fleets' facts and two measured tables move from the repository to the private bucket. The repository keeps a pin for

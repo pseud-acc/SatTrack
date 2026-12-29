@@ -82,7 +82,7 @@ def create_events_layout(view_key):
         from app.layouts.layout_events import create_events_entry_layout
         return create_events_entry_layout()
     if view_key == "launches":   # Events > Upcoming launches (D-118): drawn per request, from the launches' own clock
-        from app.layouts.layout_events import create_launches_layout
+        from app.layouts.layout_launches import create_launches_layout
         return create_launches_layout()
     drawn = get_app_data()["data"].get("explore_html", {})
     if view_key.startswith("orbit-history/") and view_key[14:].isdigit():

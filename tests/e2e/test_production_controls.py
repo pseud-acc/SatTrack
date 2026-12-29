@@ -623,6 +623,24 @@ def test_every_control_on_a_fleets_full_page_has_an_effect_check(page, fleets_ur
     assert len(seen) > (3 if slug.startswith("operator/") else 12) and page.errors == []
 
 
+def test_every_control_on_the_launches_page_has_an_effect_check(page, base_url):
+    """Events > Upcoming launches (D-135): every button, link, choice and field it can show is in tests/e2e/test_launches.py
+    CONTROLS, which names the test that checks what it does. Links without an id lead to a page: that file checks each answers."""
+    import tests.e2e.test_launches as launch_tests
+    assert all(callable(getattr(launch_tests, name, None)) for name in launch_tests.CONTROLS.values())
+    page.goto(base_url + "/events/launches", wait_until="domcontentloaded")
+    expect(page.locator(".st-ln-vd h3")).to_be_visible(timeout=CHANGE_TIMEOUT)
+    seen = set()
+    for press in (None, "#launch-rocket-1", "#launch-rockets-all"):
+        if press:
+            page.locator(press).click()
+        for ident in page.evaluate("""() => [...document.querySelectorAll('#launches-page :is(button, select, input, summary, [tabindex], a[href])')]
+                .map(e => e.id || (e.matches('a') ? '' : '(no id) ' + e.outerHTML.slice(0, 90)))"""):
+            seen.add(ident)
+            assert not ident or any(re.fullmatch(p, ident) for p in launch_tests.CONTROLS), ident
+    assert len(seen) > 100 and page.errors == []
+
+
 # The top bar's and the footer's controls (D-121: five labels, the Tools menu, the search, the footer's site links), each with the test
 # that checks what it does. A control added to either without an entry here fails the coverage check below.
 BAR_CONTROLS = {

@@ -113,14 +113,19 @@ def launches(d):
     at = L.now()
     held = L.shown(d.get("launches"), at)
     soon = held.split(at)[0] if held is not None else []
+    rec = d.get("launch_records")   # app/core/launch_records.py; None before the pipeline has published past launches
     nxt = (f"Next is {soon[0]['rocket']}" + (f" from {soon[0]['site']}" if soon[0].get("site") else "")
            + f", on {soon[0]['net'].day} {soon[0]['net']:%B}." if soon else "")   # a date: this line is quoted days later
     return ("Upcoming rocket launches: dates, sites and likely orbits · SatTrack",
-            _join(nxt, "See every launch on a globe: countdown, launch site and likely orbit."),
+            _join(nxt, "Every planned launch on a globe, how reliable each rocket is, and every failure since 1957." if rec
+                  else "See every launch on a globe: countdown, launch site and likely orbit."),
             "Upcoming launches",
             [_join(f"{_n(len(soon))} {'launch has' if len(soon) == 1 else 'launches have'} a date in the next {L.AHEAD_DAYS} days." if soon else "", nxt),
-             "See each one on a globe: where it leaves from, what it carries and, where past launches allow an estimate, the orbit it is likely "
-             "to reach. Later launches are listed month by month.",
+             "See each one on a globe: where it leaves from, what it’s for and, where past launches allow an estimate, the path it is likely "
+             "to take. Choose what a launch is for, or its rocket, to narrow the list.",
+             *([f"{rec.years[rec.newest.year][0]:,} rockets have set off for orbit in {rec.newest.year}, and {rec.years[rec.newest.year][1]:,} failed. "
+                f"Compare the {len(rec.rockets):,} rockets that flew in the past two years, and read why each of the {rec.failure_counts()['failed']:,} failed "
+                "launches since 1957 went wrong, in the words of GCAT, Jonathan McDowell’s catalogue."] if rec else []),
              "Launch dates often slip, so each one says how firm it is. Dates come from Launch Library 2. The likely orbits are SatTrack’s own "
              "estimates, from where earlier launches from the same site went."])
 

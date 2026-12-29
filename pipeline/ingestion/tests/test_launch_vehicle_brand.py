@@ -80,7 +80,7 @@ def con():
         site_code_raw varchar, launch_pad varchar, ascent_site_code varchar, ascent_pad varchar,
         launch_platform varchar, launch_vehicle_type varchar, flight_id varchar, launch_agency_code varchar,
         launch_agency_country varchar, launch_code varchar, launch_time_ref varchar, current_owner_code varchar,
-        current_owner_state_code varchar, _source_updated_at timestamp, _source_row_number integer)""")
+        current_owner_state_code varchar, gcat_name varchar, pre_launch_name varchar, _source_updated_at timestamp, _source_row_number integer)""")
     c.executemany("insert into stg__jsr__launchlog (jcat, launch_tag, launch_datetime_raw, launch_vehicle_type, "
                   "launch_code, _source_row_number) values (?, ?, ?, ?, ?, ?)", [
                       ("S00049", "1960 ALP1", "1960 Aug 12", "Thor Delta", "OS", 1),

@@ -61,6 +61,10 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   `ll2_pad_name`, from the same day's saved LL2 answer for the 5 launches it holds and null for the rest; the schema
   stays 1. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
 
+- `launches_past.json.br`, `launches_past.json.gz`: past launches (D-135), from GCAT (J. McDowell, planet4589.org, CC BY 4.0), made on 29 Dec
+  2026 by the export's own query over a local build of the marts, then cut to 1,812 records: every launch that didn't
+  fully succeed since 1957 and every launch from 2022. Its run and time are those of the `launches_upcoming` sample.
+
 - `transmitters.json.br/.gz`, `amateur_reports.json.br/.gz`, `amateur_names.json.br/.gz`: satellite radio (D-126, D-128),
   cut on 27 Dec 2026 from the radio datasets of 26 Dec 2026 (SatNOGS DB and AMSAT, fetched once each and put through the
   dbt models' SQL): every record of the ten sample objects with a signal, plus the ISS, SO-50 and RS-44, which are not in

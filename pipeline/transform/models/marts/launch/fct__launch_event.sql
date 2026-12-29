@@ -8,6 +8,8 @@ with cte_int__jsr__launch_events as (
         , launch_datetime_end
         , launch_datetime_precision
         , cospar_id
+        , gcat_name
+        , pre_launch_name
         , flag_catalog_match_uncertain
         , site_code
         , flag_site_uncertain
@@ -39,6 +41,8 @@ with cte_int__jsr__launch_events as (
         , cast(launch_datetime_end as timestamp) as launch_datetime_end
         , cast(launch_datetime_precision as varchar) as launch_datetime_precision
         , cast(cospar_id as varchar) as cospar_id
+        , cast(gcat_name as varchar) as gcat_name
+        , cast(pre_launch_name as varchar) as pre_launch_name
         , cast(flag_catalog_match_uncertain as integer) as flag_catalog_match_uncertain
         , cast(site_code as varchar) as site_code
         , cast(flag_site_uncertain as integer) as flag_site_uncertain
