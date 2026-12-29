@@ -114,7 +114,7 @@
 .st-ln-vd .st-ln-p { font-size: 15.5px; }
 .st-ln-vd h4 { margin: 14px 0 2px; font-size: 15px; }
 .st-ln-vd .st-ln-tl { min-height: 40px; }
-.st-ln-fa { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; gap: 0 16px; margin: 14px 0 0; }
+.st-ln-fa { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; gap: 8px 16px; margin: 12px 0 6px; }
 .st-ln-fa dt { font-size: 14px; font-weight: 400; color: var(--st-muted); }
 .st-ln-fa dd { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--st-fg); overflow-wrap: anywhere; }
 .st-ln-fa small { display: block; font-size: 14px; font-weight: 400; color: var(--st-muted); }

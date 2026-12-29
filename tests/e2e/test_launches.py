@@ -416,6 +416,8 @@ def test_choosing_a_rocket_shows_its_record(browser, base_url):
             pg.locator(f"#launch-rocket-{v['rank']}").click()
             expect(pg.locator(".st-ln-vd h3")).to_have_text(v["rocket"])
             expect(pg.locator(".st-ln-vd .st-ln-n")).to_contain_text(f"{v['flights']:,} flight")
+            for which, date in (("first", v["first_flight"]), ("latest", v["last_flight"])):
+                expect(pg.locator(f"#launch-rocket-{which}")).to_contain_text(re.compile(rf"^{int(date[8:10])} \w{{3}} {date[:4]}$"))
             if len(v["versions"]) > 1:
                 more, rows = pg.locator("#launch-rocket-more"), pg.locator(".st-ln-vb > span:nth-child(odd)")
                 expect(rows.first).to_be_hidden()

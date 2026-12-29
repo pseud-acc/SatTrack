@@ -63,7 +63,8 @@ version is deployed.
 
 ### Changed
 - A rocket's card keeps its overall record at the top and one flight at a time in its own panel below. Its failures are stepped through
-  there instead of listed, with a button to the picture of every failure, and its versions open on a press.
+  there instead of listed, with a button to the picture of every failure, and its versions open on a press. The card now leads with
+  its first and latest flights, and says plainly what its failure rate is compared with.
 
 ## [2.47.0] - 2026-12-29
 
