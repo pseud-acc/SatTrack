@@ -607,7 +607,7 @@ unit_tests:
         rows:
           - {launch_tag: 2010-023, launch_vehicle_type: Falcon 9, launch_vehicle_variant: null, launch_code: OS, launch_julian_date: 2455352.3}
           - {launch_tag: 2026-268, launch_vehicle_type: Falcon 9, launch_vehicle_variant: FT5, launch_code: OS, launch_julian_date: 2461391.3}
-          - {launch_tag: 2026-100, launch_vehicle_type: Chang Zheng 3B, launch_vehicle_variant: G2?, launch_code: OS, launch_julian_date: 2461200.5}
+          - {launch_tag: 2026-100, launch_vehicle_type: Chang Zheng 3B, launch_vehicle_variant: 'G2?', launch_code: OS, launch_julian_date: 2461200.5}
           - {launch_tag: 2026-101, launch_vehicle_type: New Rocket, launch_vehicle_variant: null, launch_code: OF, launch_julian_date: 2461201.5}
       - input: ref('stg__jsr__gcat_launch_failure_codes')
         rows: []
