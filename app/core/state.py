@@ -372,6 +372,20 @@ def initialise_app_data(raw=None, source=None, origin=None):
     home_body, home_version = home_globe_dataset(objects_doc, [s.id for s in radio.amateur] if radio is not None else ())
     datasets["home_globe"] = _dataset_entry("home_globe", home_body)
     dataset_versions = {"home_globe": home_version}
+    # Past launches worked out for Events > Upcoming launches (D-135): kept small, and served at
+    # /data/launch_records.json?v=<version>. Optional: without them the page is the list of planned launches
+    from app.core import launch_records as past_records
+    launch_records = None
+    try:
+        launch_records = past_records.load(_dataset_doc(datasets.get("launches_past"), "launches_past"), objects_doc["records"])
+        if launch_records is not None:
+            datasets["launch_records"] = _dataset_entry("launch_records", launch_records.body)
+            dataset_versions["launch_records"] = launch_records.version
+            launch_records.body = None   # held once, with the other datasets
+            print(f" - Past launches: {len(launch_records.rockets):,} rockets flying, {len(launch_records.failures):,} failures")
+    except (KeyError, TypeError, ValueError, IndexError) as error:
+        print(f" - Past launches not shown ({type(error).__name__}: {error})")
+        launch_records = None
     print(f" - Home globe: {len(datasets['home_globe']['br']['body']):,} bytes (Brotli), version {home_version}")
     # The home page's Close passes card (front-page refresh): each pass's closest moment and pair type, read once from
     # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
@@ -446,6 +460,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['lifecycle_figures'] = lifecycle_figs   # None until the history_summary dataset is published
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['launches'] = launches   # app/core/launches.py (None: not published; D-118)
+    app_data['data']['launch_records'] = launch_records   # app/core/launch_records.py (None: launches_past not published; D-135)
     app_data['data']['radio'] = radio   # app/core/radio.py (None: not published; D-128)
     app_data['data']['reentry_history_figures'] = history_figures
     # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in

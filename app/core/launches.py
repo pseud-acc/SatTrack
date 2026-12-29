@@ -1,19 +1,17 @@
 """Upcoming launches (D-118): the launches_upcoming dataset, from The Space Devs' Launch Library 2 (LL2), the third
 recorded exception to "take data only from its original publishers" (CLAUDE.md), worked out for the Events page's
-Coming up strip and Events > Upcoming launches (app/layouts/layout_events.py).
+row and Events > Upcoming launches (app/layouts/layout_events.py).
 
-Rules (owner's picks, 23 Dec 2026: horizon=30+later, layout=B, payload=show):
+Rules (owner's picks, 23 and 29 Dec 2026):
 - what is still to come is decided here, from this module's clock, so the same file gives the same pages at a given
   time. A launch stays listed until the end of the period its date is known to (LL2's net precision): an hour after a
   time, the end of the day, month, quarter, half or year;
-- the next 30 days' launches with a day are shown one at a time; everything else comes "After that", month by month, with
-  the launches LL2 gives no month in a last group of their own (owner, 27 Dec 2026: "prefer the segments to stay
-  month-by-month"; D-130);
+- one list, soonest first, narrowed by what a launch is for and by its rocket (D-135). Each row says how firm its date is;
 - a time is shown only as exactly as LL2 knows it ("22:49 UTC" to the minute or second, "about 14:25 UTC" to the hour,
-  "Time not set" to the day, "Day not set" to the month), and LL2's status in plain words;
+  "No time yet" to the day, "No day yet" to the month or longer), and LL2's status in plain words;
 - a launch whose payload LL2 doesn't name ("Unknown Payload") is listed as "Payload not announced";
-- a list fetched more than STALE_HOURS ago is not shown (a schedule goes wrong within days): the strip is left out and
-  the page says the schedule is out of date.
+- a list fetched more than STALE_HOURS ago is not shown (a schedule goes wrong within days): the page says the schedule is
+  out of date.
 Names are LL2's own, never shortened by a hand list (CLAUDE.md: no hand-maintained lists).
 """
 from __future__ import annotations
@@ -84,6 +82,7 @@ class Launches:
                 "lat": rec.get("ll2_pad_latitude"), "lon": rec.get("ll2_pad_longitude"),
                 "purpose": rec.get("ll2_mission_type") if rec.get("ll2_mission_type") not in (None, "Unknown") else None,
                 "orbit_code": rec.get("ll2_orbit_code"),
+                "window": (_time(rec["ll2_window_start"]), _time(rec["ll2_window_end"])) if rec.get("ll2_window_start") and rec.get("ll2_window_end") else None,
                 "estimate": launch_orbits.estimate(rec, past, homes or {}, self.fetched_at) if self.fetched_at else None})
         self.records.sort(key=lambda r: (r["net"], r["rocket"], r["id"]))
 
@@ -129,13 +128,6 @@ def shown(launches, at):
 
 # --- words ------------------------------------------------------------------------------------------------------------
 
-def day_words(t, at):
-    """"Today, Wed 23 Dec", "Tomorrow, Thu 24 Dec", "Sat 26 Dec" (UTC days)."""
-    label = f"{t:%a} {t.day} {t:%b}"
-    days = (t.date() - at.date()).days
-    return f"Today, {label}" if days == 0 else f"Tomorrow, {label}" if days == 1 else label
-
-
 def time_words(r):
     """The launch time as exactly as LL2 knows it."""
     p = r["precision"]
@@ -150,52 +142,17 @@ def time_words(r):
     return PERIOD.get(p, (p,))[0]
 
 
-def row_words(r):
-    """A row's date under After that: "Fri 29 Jan" or "Day not set" under a month; "Jan to Mar 2027", "First half 2027"
-    or "Fiscal year 2027" where LL2 gives no month."""
-    net, p = r["net"], r["precision"]
-    if p == "M":
-        return "Day not set"
-    if p in PERIOD:
-        last = PERIOD[p][1]
-        return (f"{MON[last - 3][:3]} to {MON[last - 1][:3]} {net.year}" if p[0] == "Q" else f"{PERIOD[p][0]} {net.year}")
-    return f"{net:%a} {net.day} {net:%b}"
-
-
-def count_words(n):
-    """"1 launch", "8 launches"."""
-    return f"{n:,} {'launch' if n == 1 else 'launches'}"
-
-
 def when_words(r, at):
-    """Where a launch sits in time for the strip: "Today, 22:49 UTC", "Sat 26 Dec, about 05:15 UTC"."""
+    """Where a launch sits in time for the Events page: "Today, 22:49 UTC", "Sat 26 Dec, about 05:15 UTC"."""
     if r["precision"] == "M":
         return f"{MON[r['net'].month - 1]}, day not set"
-    day = day_words(r["net"], at).split(",")[0]   # "Today", "Tomorrow" or "Sat 26 Dec"
+    days = (r["net"].date() - at.date()).days
+    day = "Today" if days == 0 else "Tomorrow" if days == 1 else f"{r['net']:%a} {r['net'].day} {r['net']:%b}"
     return f"{day}, {'time not set' if r['precision'] == 'DAY' else time_words(r)}"
 
 
 def mission_words(r):
     return r["mission"] or "Payload not announced"
-
-
-NO_MONTH = "Month not set yet"
-
-
-def month_groups(rest):
-    """[(heading, launches)] for After that: one group a month, in order, a launch with a day before one without; then the
-    launches LL2 places only in a quarter, half or year, soonest end first."""
-    months, vague = {}, []
-    for r in rest:
-        if r["precision"] in PERIOD:
-            vague.append(r)
-        else:
-            months.setdefault((r["net"].year, r["net"].month), []).append(r)
-    out = [(f"{MON[m - 1]} {y}", sorted(rs, key=lambda r: (r["precision"] == "M", r["net"])))
-           for (y, m), rs in sorted(months.items())]
-    if vague:
-        out.append((NO_MONTH, sorted(vague, key=lambda r: (period_end(r), r["precision"]))))
-    return out
 
 
 # --- one launch in words (D-130) --------------------------------------------------------------------------------------
@@ -205,22 +162,16 @@ def site_words(r):
     return (r["site"] or r["country"] or "Launch site").split(",")[0]
 
 
-def day_said(t, at):
-    """"today", "tomorrow", "on Sat 2 January"."""
-    days = (t.date() - at.date()).days
-    return "today" if days == 0 else "tomorrow" if days == 1 else f"on {t:%a} {t.day} {t:%B}"
+# --- the list (D-135; owner's yes to round 4, 29 Dec 2026) --------------------------------------------------------------
 
-
-def heading(r, at):
-    """"Vega-C lifts off tomorrow at 09:44 UTC"; without a time, "... on Fri 29 January, time not set"."""
-    timed = r["precision"] in TIMED
-    return f"{r['rocket']} lifts off {day_said(r['net'], at)}" + (f" at {time_words(r)}" if timed else ", time not set")
-
-
-HIGH = "the high ring where TV and weather satellites sit, **35,786 km** up"
-ORBIT_SAID = {"MEO": "medium Earth orbit, where navigation satellites fly",
-              "SSO": "an orbit over the poles that crosses each place at the same local time",
-              "PO": "an orbit over the poles"}   # by LL2's orbit code; any other orbit is said by LL2's own name
+# Launch Library 2's kinds of mission, in the words a visitor would look for; one it adds later keeps its own name
+PURPOSES = (("Human spaceflight", "Human Exploration", "Tourism"), ("Moon and planets", "Lunar Exploration", "Planetary Science"),
+            ("Robotic exploration", "Robotic Exploration"), ("Space station supplies", "Resupply"),
+            ("Space science", "Astrophysics", "Heliophysics"), ("Watching the Earth", "Earth Science"),
+            ("Communications", "Communications"), ("Navigation", "Navigation"), ("Government or secret", "Government/Top Secret"),
+            ("Shared rides for small satellites", "Dedicated Rideshare"), ("Watching objects in space", "Space Situational Awareness"),
+            ("Trying new technology", "Technology"), ("Servicing a satellite", "Mission Extension"), ("Test flights", "Test Flight"))
+SECRET = "Government/Top Secret"
 _KEEP = {"earth": "Earth", "sun": "Sun", "moon": "Moon"}
 
 
@@ -228,40 +179,158 @@ def _plain(words):
     return re.sub(r"[A-Za-z]+", lambda m: _KEEP.get(m[0].lower(), m[0].lower()) if len(m[0]) > 2 else m[0], words)
 
 
-def orbit_words(r):
-    """Where the launch is heading: the estimate when there is one, else the orbit LL2 gives. **Figures** in bold."""
-    e = r["estimate"]
+def purpose(r):
+    """What a launch is for, as the filter lists it."""
+    return next((p[0] for p in PURPOSES if r["purpose"] in p[1:]), r["purpose"] or "Not given")
+
+
+def day_set(r):
+    return r["precision"] in TIMED + ("DAY", None)
+
+
+def period_words(r):
+    """A launch without a day: "January 2027", "January to March 2027", "Some time in 2027"."""
+    net, p = r["net"], r["precision"]
+    if p in PERIOD and p != "FY":
+        last = PERIOD[p][1]
+        return f"{MON[last - (3 if p[0] == 'Q' else 6)]} to {MON[last - 1]} {net.year}"
+    return f"{MON[net.month - 1]} {net.year}" if p == "M" or day_set(r) else f"Some time in {net.year}"
+
+
+def in_order(launches):
+    """Soonest first by the end of the time each is known to, so a launch with a day comes before one with only its month."""
+    def start(r):
+        p, net = r["precision"], r["net"]
+        if day_set(r):
+            return net
+        if p == "M":
+            return datetime(net.year, net.month, 1)
+        first = {"Q": 2, "H": 5}.get((p or "")[:1], 11)
+        return datetime(net.year, PERIOD[p][1] - first, 1) if p in PERIOD else net
+    return sorted(launches, key=lambda r: (period_end(r), period_end(r) - start(r), r["net"], r["rocket"], r["id"]))
+
+
+def firm_label(r):
+    """How firm a launch's date is, in two or three words for its row."""
+    if day_set(r):
+        return {"Go": "Confirmed", "TBC": "Likely", "Hold": "On hold"}.get(r["status"], "Not confirmed")
+    p = r["precision"]
+    return "Month only" if p == "M" else "Three-month period" if p[0] == "Q" else "Half-year only" if p[0] == "H" else "Year only"
+
+
+def firm_words(r):
+    """The same in a sentence, with the launch window where Launch Library 2 gives one. **Figures** in bold."""
+    if not day_set(r):
+        return "No day has been named yet."
+    said = {"Go": "The date is confirmed.", "TBC": "The date is likely, not certain.", "Hold": "It’s on hold."}.get(r["status"], "The date isn’t confirmed.")
+    if r["precision"] == "HR":
+        return said + " The hour is approximate."
+    if r["precision"] not in TIMED or not r["window"]:
+        return said
+    start, end = r["window"]
+    if (end - start).total_seconds() < 120:
+        return said + f" It goes at **{r['net']:%H:%M}** or waits for another day."
+    return said + f" It can go any time until **{end:%H:%M}**" + (" the next day." if end.date() != r["net"].date() else ".")
+
+
+def rocket_groups(launches, records=None):
+    """{launch id: the rocket's name in the filter}: the start that Launch Library 2's names for one rocket share (H3-22 and
+    H3-30 are H3), where our record of past launches says they are the same rocket."""
+    by = {}
+    for r in launches:
+        found = records.rocket_of(r["rocket"]) if records else None
+        by.setdefault(("gcat", found["rank"]) if found else ("own", r["rocket"]), []).append(r)
+    out = {}
+    for rows in by.values():
+        names = sorted({re.sub(r"\s+Block\s+\w+$", "", re.sub(r"\s*\([^)]*\)", "", r["rocket"])) for r in rows})
+        same = names[0]
+        for n in names:
+            while not n.startswith(same):
+                same = same[:-1]
+        if any(re.match(r"[A-Za-z]", same[-1:]) and re.match(r"[A-Za-z0-9]", n[len(same):]) for n in names):
+            same = re.sub(r"[A-Za-z]+$", "", same)   # the names part ways inside a word: Starship V2 and V3 are Starship
+        same = re.sub(r"[\s\-.]+$", "", same)
+        name = same if len(same) > 1 else names[0]
+        for r in rows:
+            out[r["id"]] = name
+    return out
+
+
+def path_words(r):
+    """Under the globe: what its line is, or why there is none (owner, 28 Dec 2026). (bold start, the rest)."""
+    e, code = r["estimate"], r["orbit_code"]
+    if r["lat"] is None or r["lon"] is None:
+        return "Not on the globe.", "Our source doesn’t give this launch pad’s position."
+    if e and e["kind"] == "ring":
+        return "The gold ring is where it’s headed.", "It’s 35,786 km up, where satellites keep pace with the ground."
     if e and e["kind"] == "station":
-        return f"It’s bound for {e['station']}, about **{e['height']} km** up."
+        return "The line is its likely path.", f"It’s bound for {e['station']}, about **{e['height']} km** up."
     if e and e["kind"] == "one":
         who = f"the last {e['n']} {e['fleet']} flights" if e["fleet"] else "similar flights"
-        return f"It’s likely heading about **{round(e['height'], -1)} km** up, where {who} from here went."
-    if e and e["kind"] == "ring":
-        return f"It’s heading for {HIGH}. The gold ring shows it."
+        return "The line is its likely path.", f"Likely about **{round(e['height'], -1)} km** up, where {who} from here went."
     if e and e["kind"] == "typical":
-        return f"It’s heading for {ORBIT_SAID[r['orbit_code']]}. Its height isn’t known, so the path shown is a typical one."
+        return "The line is a typical path.", "It’s going into an orbit over the poles. Its height isn’t given."
     if e:
-        return f"Similar flights from here went different ways, **{round(e['low'], -1)} to {round(e['high'], -1)} km** up."
-    if not r["orbit"]:
-        return "Its orbit hasn’t been announced, so no path is drawn."
-    return f"It’s heading for {ORBIT_SAID.get(r['orbit_code']) or _plain(r['orbit'])}. {launch_orbits.why_none(r['purpose'], r['orbit_code'])}"
+        return "The lines are likely paths.", (f"Somewhere from **{round(e['low'], -1)} to {round(e['high'], -1)} km** up. Similar flights from "
+                                               "here went different ways.")
+    why = ("This test isn’t meant to reach orbit." if code == "Sub" else "It’s headed for the Moon, far beyond this picture." if code == "LO"
+           else "It’s headed 1.5 million km away, far beyond this picture." if code == "L2"
+           else "It’s going to a medium-height orbit, and we only estimate low ones." if code == "MEO"
+           else ("The orbit of this government mission hasn’t been made public." if r["purpose"] == SECRET else "Its orbit hasn’t been announced.")
+           if not r["orbit"] or code in (None, "N/A")
+           else f"Its orbit is listed as {_plain(r['orbit'])}, and we only estimate low ones." if code not in launch_orbits.LOW
+           else "Past flights don’t tell us where a crewed one will go." if r["purpose"] in launch_orbits.CREWED
+           else "Past flights don’t tell us where a test flight will go." if r["purpose"] == "Test Flight"
+           else "It may stop in low orbit first, but that isn’t where it’s going." if r["purpose"] in launch_orbits.NEVER
+           else "The schedule only says low Earth orbit, and too few similar rockets have flown from here in the past year for us to estimate the path.")
+    return "No path drawn.", why
 
 
-def sure_words(r):
-    """How sure the date is, said only when it isn't confirmed."""
-    return {"TBC": " The date is likely, not certain.", "TBD": " The date isn’t confirmed yet.",
-            "Hold": " The launch is on hold."}.get(r["status"], "")
+def what_words(r, batch):
+    """What a launch is for, in a sentence."""
+    if r["purpose"] == SECRET:
+        return "A government mission. Its purpose is **listed as secret**."
+    if batch:
+        return f"More satellites for **{batch['fleet']}**" + (f", which has **{batch['working']:,}** working today." if batch["working"] else ".")
+    name = r["mission"] or "Payload not announced"
+    return f"**{name}**{'' if name[-1] in '.?!' else '.'}" + (f" Purpose: {_plain(purpose(r))}." if r["purpose"] else "")
 
 
-def says(r):
-    """The launch in one or two sentences."""
-    what = f"Carrying **{r['mission']}**" if r["mission"] else "Its payload hasn’t been announced. It leaves"
-    return f"{what} from {r['site'] or 'a site not yet named'}. {orbit_words(r)}{sure_words(r)}"
+def aboard_words(r, batch):
+    """How many satellites it carries: an estimate for regular batches, since the schedule never says."""
+    if batch:
+        span = f"{batch['low']} each" if batch["low"] == batch["high"] else f"{batch['low']} to {batch['high']}"
+        return f"**About {batch['usual']}**, an estimate. The last {batch['flights']} {batch['fleet']} flights from here carried {span}."
+    if purpose(r) in ("Human spaceflight", "Space station supplies"):
+        return "A spacecraft, not a batch of satellites."
+    return "Our schedule source doesn’t say how many satellites."
 
 
-def purpose_words(r):
-    """LL2's kind of mission in a small line, or None: "Purpose: communications" (owner, 27 Dec 2026)."""
-    return f"Purpose: {_plain(r['purpose'].replace('/', ' or '))}" if r["purpose"] else None
+def record_words(r, rocket):
+    """The rocket's record so far, or that we hold none."""
+    if rocket is None:
+        return "No rocket of this name has flown in the past two years."
+    n, f = rocket["flights"], rocket["failures"]
+    return (f"{f'{f:,} failure' + ('' if f == 1 else 's') if f else 'No failures'} in {n:,} flight{'' if n == 1 else 's'}"
+            + ("" if rocket["rocket"] in r["rocket"] else f" ({rocket['rocket']})") + ".")
+
+
+def headline_words(r, at):
+    """"Vega-C, tomorrow at 09:44 UTC": what goes up next, for the introduction."""
+    days = (r["net"].date() - at.date()).days
+    day = "today" if days == 0 else "tomorrow" if days == 1 else f"on {r['net'].day} {r['net']:%B}"
+    return f"**{r['rocket']}**, {day}" + (f" at **{r['net']:%H:%M} UTC**" if r["precision"] in ("SEC", "MIN") else f" at {time_words(r)}" if r["precision"] in TIMED else "")
+
+
+def briefing(r, launches, rocket, batch, newest):
+    """One launch as text to paste elsewhere, with its sources."""
+    said = [f"{r['rocket']} with {mission_words(r)}: {r['net'].day} {r['net']:%B} {r['net'].year}, {time_words(r)}, from {r['site'] or 'a site not yet named'}.",
+            what_words(r, batch) + (f" Satellites aboard: {aboard_words(r, batch)}" if batch else ""), firm_words(r), " ".join(path_words(r))]
+    if rocket:
+        said.append(f"Rocket record ({rocket['rocket']}): {rocket['failures']:,} failures in {rocket['flights']:,} flights, to {newest.day} {newest:%b} {newest.year}.")
+    said.append(f"Source: SatTrack. Schedule: Launch Library 2 (The Space Devs), {as_of_words(launches)}."
+                + (" Record: GCAT (J. McDowell), CC BY 4.0." if rocket else "") + " Orbits: estimates from USSPACECOM data via Space-Track.org.")
+    return "\n".join(said).replace("**", "")
 
 
 # --- the calendar file ------------------------------------------------------------------------------------------------

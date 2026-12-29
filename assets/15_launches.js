@@ -1,5 +1,5 @@
-// The Upcoming launches page's loader (D-130). Dash loads every assets/ script on every page; this one only acts when the
-// router has put the page's globes (#launches-page with data-config, app/layouts/layout_events.py) in it.
+// The Upcoming launches page's loader (D-130, D-135). Dash loads every assets/ script on every page; this one only acts when the
+// router has put the page's globes (#launches-page with data-config, app/layouts/layout_launches.py) in it.
 (function () {
   "use strict";
   var mounted = null, pressed = null;
