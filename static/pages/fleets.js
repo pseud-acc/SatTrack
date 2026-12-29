@@ -454,7 +454,7 @@
   // ---- source bubbles (owner, 23 Dec 2026: "a clickable hovertext info bubble at most") ------------------------
   // Each ⓘ opens its source: a click or tap pins it open (again to close), hovering shows it on a desktop, Escape or a
   // click elsewhere closes it. The bubble is placed under the ⓘ, inside the window.
-  var pinned = null;
+  var pinned = null, openedAt = 0;
   function bubble(button) { return document.getElementById(button.getAttribute("aria-controls")); }
   function openInfo(button) {
     var pop = bubble(button);
@@ -464,6 +464,7 @@
     pop.style.left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2)) + "px";
     pop.style.top = (r.bottom + 6) + "px";
     state.info = button.id;
+    openedAt = window.scrollY;
   }
   function closeInfo(button) {
     bubble(button).hidden = true;
@@ -500,7 +501,8 @@
     if (e.key !== "Escape") return;
     infos.forEach(function (b) { if (b.getAttribute("aria-expanded") === "true") { closeInfo(b); b.focus(); } });
   });
-  window.addEventListener("scroll", function () { infos.forEach(function (b) { if (b.getAttribute("aria-expanded") === "true") closeInfo(b); }); }, { passive: true });
+  // Only a page that has moved since: the browser can report the scroll that brought the ⓘ into view after the click
+  window.addEventListener("scroll", function () { if (Math.abs(window.scrollY - openedAt) < 2) return; infos.forEach(function (b) { if (b.getAttribute("aria-expanded") === "true") closeInfo(b); }); }, { passive: true });
 
   // ---- the Data pages: the counts that narrow a dataset's table start folded on a phone (open with no script) ------
   if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {

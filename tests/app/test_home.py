@@ -181,7 +181,8 @@ def test_every_story_link_lands_on_its_own_page(client, callbacks):
     hrefs = {n["props"]["href"] for n in walk(home) if "st-gs-go" in cls(n)}
     for href in sorted(hrefs - {"/sat_visualisation", "/passes"}):   # those two draw their own pages (tests/e2e)
         if href in SERVED:
-            assert "x-ptitle" in client.get(href).get_data(as_text=True), href
+            html = client.get(href).get_data(as_text=True)
+            assert ('id="page-fleets"' if href == "/fleets" else "x-ptitle") in html, href   # Fleets opens on its finding
         else:
             assert LANDS[href] in landing_heading(client, callbacks, href), href
 

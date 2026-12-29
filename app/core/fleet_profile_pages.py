@@ -86,6 +86,7 @@ class Profiles:
         if doc.get("dataset") != "fleet_profiles" or doc.get("schema") != SCHEMA:
             raise ValueError("not a fleet_profiles dataset this app reads")
         self._records, self.peers, self._members = {}, {}, {}
+        self.as_of_text = day(max(r["as_of"] for r in doc["records"]))   # the day its counts are for
         self.operators = {o["operator_name"]: o for o in doc.get("operators", [])}   # the largest, and how each one's page is made
         for r in doc["records"]:
             key = (r["fleet_kind"], r["fleet_name"])

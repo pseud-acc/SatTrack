@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.46.0] - 2026-12-29
+
+### Added
+
+- A new way into Fleets. One globe lights up the satellites of the group you're looking at, and pointing at any fleet in the list lights up that fleet alone, at once.
+- Short answers at the top of the Fleets page: why fleets matter, what a constellation, a satellite system and an operator are, how we group them, and what each fleet's page holds.
+- A search across every constellation, satellite system and large operator, by name, country, company or job.
+- Filters by what a fleet does, such as internet, navigation or weather, and by whether an operator is a company, a space agency or government, or a military. The operator filter appears after the next data update.
+
+### Changed
+
+- Each fleet on the Fleets page now says what it's for and who runs it. The sortable tables are still there, under each list.
+- The globe on every fleet's page appears sooner.
+
 ## [2.45.1] - 2026-12-29
 
 ### Fixed
