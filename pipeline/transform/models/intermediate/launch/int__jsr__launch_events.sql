@@ -15,6 +15,8 @@ with cte_stg__jsr__launchlog as (
         , launch_datetime_raw
         , cospar_id
         , sat_type
+        , gcat_name
+        , pre_launch_name
         , site_code_raw
         , launch_pad
         , ascent_site_code
@@ -47,6 +49,8 @@ with cte_stg__jsr__launchlog as (
         , launch_datetime_raw
         , cospar_id
         , sat_type
+        , gcat_name
+        , pre_launch_name
         , site_code_raw
         , launch_pad
         , ascent_site_code
@@ -72,6 +76,8 @@ with cte_stg__jsr__launchlog as (
         , launch_tag
         , {{ helper__parse_vague_date_columns('launch_datetime_raw', 'launch_datetime') }}
         , cospar_id
+        , gcat_name
+        , pre_launch_name
         -- GCAT llog.html: a '?' in SatType position 9 marks an arbitrary match to the launch's catalog slots
         , cast(coalesce(substr(sat_type, 9, 1) = '?', false) as integer) as flag_catalog_match_uncertain
         , rtrim(site_code_raw, '?') as site_code

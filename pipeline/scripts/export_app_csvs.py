@@ -31,7 +31,7 @@ reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_coho
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz},
 fleet_yearly.json.{br,gz}, fleet_daily.json.{br,gz}, fleet_names.json.{br,gz}, debris_breakups.json.{br,gz}, satellite_lifecycle.json.{br,gz} and
 satellite_lifecycle.csv.zip (the same records as a CSV with their definitions), zones.json.{br,gz}, places.json.{br,gz},
-wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
+wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), launches_past.json.{br,gz} (D-133, D-135; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), close_pass_history_index.json.{br,gz} (D-111: one record per close-pass history day, from
 screen.close_pass_history_day; optional until the first day exists, then published by every run, as the app refuses
 a reload that drops it), manifest.json. The history's day files themselves are written before the swap by
@@ -139,6 +139,9 @@ DEBRIS_ATTRIBUTION = ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC
 # Upcoming launches (D-118): Launch Library 2's list, the third recorded exception to "take data only from its original
 # publishers", credited wherever shown. No Space-Track field, so no caution (null).
 LAUNCHES_ATTRIBUTION = ["Upcoming launches: Launch Library 2 (The Space Devs)"]
+# Past launches (D-133, D-135): GCAT's launch list, with CelesTrak's constellation names; no Space-Track field.
+PAST_LAUNCHES_ATTRIBUTION = ["Past launches: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                             "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
 
 # Radio (D-126, D-128): three datasets, one per licence. transmitters holds SatNOGS DB's data alone and keeps its CC BY-SA
 # 4.0; amateur_reports is AMSAT's (CC BY 4.0, its own credit wording); amateur_names takes names from AMSAT and CelesTrak.
@@ -221,6 +224,11 @@ DATASETS = {
     # dataset out, and the app then shows no launches.
     "launches_upcoming": {"schema": 1, "key": "ll2_launch_id", "min_records": 0, "attribution": LAUNCHES_ATTRIBUTION,
                           "caution": None, "run": "details", "optional": True},
+    # Every orbital launch attempt since 1957 with its rocket, outcome, cause and payloads (D-133, D-135, the Launches
+    # page). Optional: a missing mart or a failed check leaves only this dataset out. 7,481 records on GCAT's list of
+    # 21 Dec 2026: fewer than 5,000 means a break.
+    "launches_past": {"schema": 1, "key": "launch_tag", "min_records": 5_000, "attribution": PAST_LAUNCHES_ATTRIBUTION,
+                      "caution": None, "run": "details", "optional": True},
     # Radio (D-126, D-128): SatNOGS DB's active signals, AMSAT's report counts and the names operators use, built by the
     # enrichment unit. Optional, no floor (a first run may get nothing): a missing mart or a failed check leaves only that
     # dataset out. 2,624 signals, 47 listings and 37 names on the 26 Dec 2026 data.

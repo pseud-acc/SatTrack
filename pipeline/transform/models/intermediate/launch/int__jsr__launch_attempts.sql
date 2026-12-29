@@ -5,6 +5,9 @@
 -- Failure code: S2P2* reads "stage 2, propulsion (P), burn 2, later stages still fired (*)". A '?' marks doubt. Of two
 -- causes (AD/S1S) the first is explained. The code is matched to GCAT's own list with its numbers put back to n and m:
 -- first with the burn (SnPm), then without it (SnU for S2U2, which GCAT uses but does not list).
+-- Rocket: size, stages, family and generic name come from GCAT's row for this name AND variant (the 68.4 m Falcon 9 of
+-- today, not the 54.9 m one of 2010); int__jsr__launch_vehicles keeps one variant per name. Without that row, the name's
+-- row with no variant, else its first.
 with cte_stg__jsr__launch as (
     select
         launch_tag
@@ -47,6 +50,49 @@ with cte_stg__jsr__launch as (
         launch_vehicle_name
         , launch_vehicle_brand
     from {{ ref('int__jsr__launch_vehicles') }}
+)
+
+, cte_stg__jsr__lv as (
+    select
+        launch_vehicle_name
+        , launch_vehicle_variant
+        , launch_vehicle_generic_name
+        , launch_vehicle_family
+        , launch_vehicle_length_m
+        , launch_vehicle_diameter_m
+        , launch_vehicle_min_stage
+        , launch_vehicle_max_stage
+        , _source_row_number
+    from {{ ref('stg__jsr__lv') }}
+    where launch_vehicle_name is not null
+)
+
+, cte_vehicle_by_name as ( -- one row per name: no-variant row first, then the first variant
+    select
+        launch_vehicle_name
+        , launch_vehicle_generic_name
+        , launch_vehicle_family
+        , launch_vehicle_length_m
+        , launch_vehicle_diameter_m
+        , launch_vehicle_min_stage
+        , launch_vehicle_max_stage
+    from cte_stg__jsr__lv
+    qualify row_number() over (partition by launch_vehicle_name order by launch_vehicle_variant nulls first, _source_row_number) = 1
+)
+
+, cte_vehicle_by_variant as ( -- one row per name and variant
+    select
+        launch_vehicle_name
+        , launch_vehicle_variant
+        , launch_vehicle_generic_name
+        , launch_vehicle_family
+        , launch_vehicle_length_m
+        , launch_vehicle_diameter_m
+        , launch_vehicle_min_stage
+        , launch_vehicle_max_stage
+    from cte_stg__jsr__lv
+    where launch_vehicle_variant is not null
+    qualify row_number() over (partition by launch_vehicle_name, launch_vehicle_variant order by _source_row_number) = 1
 )
 
 , cte_orbital as ( -- the launches that tried to reach orbit, almost reach it or go beyond it
@@ -145,6 +191,12 @@ with cte_stg__jsr__launch as (
         , o.launch_vehicle_type
         , o.launch_vehicle_variant
         , coalesce(lv.launch_vehicle_brand, {{ helper__derive_lv_brand('o.launch_vehicle_type') }}) as launch_vehicle_brand
+        , coalesce(vv.launch_vehicle_generic_name, vn.launch_vehicle_generic_name) as launch_vehicle_generic_name
+        , coalesce(vv.launch_vehicle_family, vn.launch_vehicle_family) as launch_vehicle_family
+        , coalesce(vv.launch_vehicle_length_m, vn.launch_vehicle_length_m) as launch_vehicle_length_m
+        , coalesce(vv.launch_vehicle_diameter_m, vn.launch_vehicle_diameter_m) as launch_vehicle_diameter_m
+        , try_cast(coalesce(vv.launch_vehicle_min_stage, vn.launch_vehicle_min_stage) as integer) as launch_vehicle_min_stage
+        , try_cast(coalesce(vv.launch_vehicle_max_stage, vn.launch_vehicle_max_stage) as integer) as launch_vehicle_max_stage
         , cast(n.launch_vehicle_flight_number as integer) as launch_vehicle_flight_number
         , o.flight_id
         , o.launch_flight_name
@@ -181,6 +233,11 @@ with cte_stg__jsr__launch as (
         on o.launch_tag = n.launch_tag
     left join cte_int__jsr__launch_vehicles as lv
         on o.launch_vehicle_type = lv.launch_vehicle_name
+    left join cte_vehicle_by_variant as vv
+        on o.launch_vehicle_type = vv.launch_vehicle_name
+        and o.launch_vehicle_variant = vv.launch_vehicle_variant
+    left join cte_vehicle_by_name as vn
+        on o.launch_vehicle_type = vn.launch_vehicle_name
     left join cte_stg__jsr__gcat_launch_failure_codes as b
         on o.failure_type_with_burn = b.launch_failure_type
     left join cte_stg__jsr__gcat_launch_failure_codes as c

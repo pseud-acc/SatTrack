@@ -55,6 +55,41 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.47.0] - 2026-12-29
+
+### Added
+- Upcoming launches: a start that says why launches matter, what a launch has to do and how firm the dates are.
+- Upcoming launches: filter by what a launch is for, such as human spaceflight, and by rocket. The two work together and show counts.
+- Upcoming launches: press a launch site on the globe to open its next launch, then step through the rest from there.
+- Upcoming launches: what is on board, with an estimate of how many satellites where past flights allow one, and why no path is drawn when there isn't one.
+- Which rockets are most reliable: the record of every rocket that flew in the past two years, drawn to scale, with its flights, failures and versions.
+- Every failed launch since 1957: how high each got and what went wrong, in the words of GCAT, Jonathan McDowell's catalogue. Step
+  through them, search them or copy them as a table.
+
+### Changed
+- Upcoming launches: one list in date order beside a larger globe, in place of one launch at a time and then month by month.
+
+## [2.46.0] - 2026-12-29
+
+### Added
+
+- A new way into Fleets. One globe lights up the satellites of the group you're looking at, and pointing at any fleet in the list lights up that fleet alone, at once.
+- Short answers at the top of the Fleets page: why fleets matter, what a constellation, a satellite system and an operator are, how we group them, and what each fleet's page holds.
+- A search across every constellation, satellite system and large operator, by name, country, company or job.
+- Filters by what a fleet does, such as internet, navigation or weather, and by whether an operator is a company, a space agency or government, or a military. The operator filter appears after the next data update.
+
+### Changed
+
+- Each fleet on the Fleets page now says what it's for and who runs it. The sortable tables are still there, under each list.
+- The globe on every fleet's page appears sooner.
+
+## [2.45.1] - 2026-12-29
+
+### Fixed
+- Coming down soon: the page counts only the forecasts still open, and "the next" is always one still ahead. Objects past their
+  forecast time without a confirmed re-entry have a list of their own, which says when one was seen still in orbit. The front page,
+  Events and History use the same count.
+
 ## [2.45.0] - 2026-12-28
 
 ### Added

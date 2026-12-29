@@ -354,15 +354,66 @@ LAUNCHES = [launch_row("1998-067", datetime(1998, 11, 20), site="TTMTR", brand="
 
 def add_launch_marts(con, launches: list[dict]) -> None:
     con.execute("""create table marts.fct__launch_event (launch_tag varchar, launch_datetime timestamp,
-        launch_category varchar, site_code varchar, launch_vehicle_brand varchar)""")
+        launch_category varchar, site_code varchar, launch_vehicle_brand varchar, jcat varchar, gcat_name varchar,
+        pre_launch_name varchar, current_owner_code varchar)""")
     con.execute("""create table marts.dim__launch_site (site_code varchar, site_display_name varchar,
-        site_location_country varchar)""")
+        site_location_country varchar, site_latitude double, site_longitude double)""")
     for r in launches:
         con.execute(f"insert into marts.fct__launch_event ({LAUNCH_COLS}) values (?, ?, ?, ?, ?)",
                     [r[c.strip()] for c in LAUNCH_COLS.split(",")])
     for r in SITES:
-        con.execute("insert into marts.dim__launch_site values (?, ?, ?)",
+        con.execute("insert into marts.dim__launch_site values (?, ?, ?, 28.5, -80.6)",
                     [r["site_code"], r["site_display_name"], r["site_location_country"]])
+
+
+# The launch list's marts (D-133), as the launches_past analysis reads them: Proton with Zarya, a success; Falcon 9's
+# Starlink launch of July 2024, whose satellites reached an orbit too low to stay in; and Vulcan's of November 2026.
+PAST_TYPES = {"launch_tag": "varchar", "launch_datetime": "timestamp", "launch_datetime_precision": "varchar",
+              "launch_vehicle_type": "varchar", "launch_vehicle_variant": "varchar", "launch_vehicle_generic_name": "varchar",
+              "launch_vehicle_family": "varchar", "launch_vehicle_length_m": "double", "launch_vehicle_diameter_m": "double",
+              "launch_vehicle_min_stage": "integer", "launch_vehicle_max_stage": "integer", "launch_flight_name": "varchar",
+              "launch_mission_name": "varchar", "site_code": "varchar", "launch_agency_code": "varchar",
+              "launch_category": "varchar", "launch_outcome": "varchar", "launch_success_fraction": "double",
+              "launch_failure_type": "varchar", "launch_failure_meaning": "varchar", "launch_failure_stage": "integer",
+              "launch_failure_burn": "integer", "flag_failure_cause_uncertain": "integer", "insertion_apogee_km": "double",
+              "insertion_apogee_flag": "varchar", "launch_notes": "varchar"}
+
+
+def past_row(tag, when, rocket="Falcon 9", **kw):
+    row = dict.fromkeys(PAST_TYPES)
+    row.update(launch_tag=tag, launch_datetime=when, launch_datetime_precision="second", launch_vehicle_type=rocket,
+               launch_vehicle_generic_name=rocket, launch_vehicle_family=rocket, launch_vehicle_length_m=68.4,
+               launch_vehicle_diameter_m=3.65, launch_vehicle_min_stage=1, launch_vehicle_max_stage=2, site_code="AFETR",
+               launch_agency_code="SPX", launch_category="O", launch_outcome="Success", launch_success_fraction=1.0,
+               flag_failure_cause_uncertain=0)
+    row.update(kw)
+    return row
+
+
+PAST = {"launches": [past_row("1998-067", datetime(1998, 11, 20, 6, 40), rocket="Proton-K", site_code="TTMTR")],
+        "payloads": [("1998-067", "S25544", "Zarya", None, "NASA")], "failed": [], "orgs": [("NASA", "NASA"), ("SPX", "SpaceX")]}
+
+
+def add_past_marts(con, past: dict) -> None:
+    con.execute("create table marts.fct__launch (" + ", ".join(f"{c} {t}" for c, t in PAST_TYPES.items()) + ")")
+    for r in past["launches"]:
+        con.execute(f"insert into marts.fct__launch values ({', '.join('?' * len(PAST_TYPES))})", [r[c] for c in PAST_TYPES])
+    con.execute("""create table marts.fct__launch_failed_payload (launch_tag varchar, jcat varchar, sat_type varchar,
+        gcat_name varchar, pre_launch_name varchar, owner_code varchar)""")
+    for r in past["failed"]:
+        con.execute("insert into marts.fct__launch_failed_payload values (?, ?, ?, ?, ?, ?)", list(r))
+    con.execute("create table marts.dim__org (org_code varchar, org_display_name varchar)")
+    for r in past["orgs"]:
+        con.execute("insert into marts.dim__org values (?, ?)", list(r))
+    # the launch log's payloads: a launch event row of the launch where there is one, else a row of its own, with no
+    # launch category, so history_yearly's counts stay as they are
+    for tag, *payload in past["payloads"]:
+        if con.execute("select 1 from marts.fct__launch_event where launch_tag = ? and jcat is null", [tag]).fetchone():
+            con.execute("""update marts.fct__launch_event set jcat = ?, gcat_name = ?, pre_launch_name = ?, current_owner_code = ?
+                where launch_tag = ? and jcat is null""", [*payload, tag])
+        else:
+            con.execute("""insert into marts.fct__launch_event (launch_tag, jcat, gcat_name, pre_launch_name, current_owner_code)
+                values (?, ?, ?, ?, ?)""", [tag, *payload])
 
 
 # The upcoming-launches mart (D-118), as the launches_upcoming analysis reads it: Launch Library 2's Starlink Group 15-21
@@ -454,7 +505,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
              predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
              lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES,
              upcoming: list[dict] | None = (upcoming_row(),), fleet_names: list[dict] | None = FLEET_NAMES,
-             radio: dict[str, list[dict]] = RADIO) -> Path:
+             radio: dict[str, list[dict]] = RADIO, past: dict | None = PAST) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
     there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
@@ -463,7 +514,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
     leaves the mart out. launches: rows of the launch event fact, with the two sites above (one launch by default;
     history_yearly reads them); None leaves both launch marts out. upcoming: rows of the upcoming-launches mart (one
     by default, D-118); None leaves it out. fleet_names: rows of the fleet names mart (three by default); None leaves it
-    out. radio: rows of each radio mart (D-126); a mart not named is left out."""
+    out. radio: rows of each radio mart (D-126); a mart not named is left out. past: the launch list's
+    marts (D-133); None leaves them out, as does launches=None."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -497,6 +549,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         add_lifecycle_mart(con, list(lifecycle))
     if launches is not None:
         add_launch_marts(con, list(launches))
+        if past is not None:
+            add_past_marts(con, past)
     if upcoming is not None:
         add_upcoming_mart(con, list(upcoming))
     if fleet_names is not None:
@@ -524,13 +578,13 @@ def run_export(tmp_path, monkeypatch):
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
            lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),), fleet_names=FLEET_NAMES,
-           copy_run_id=None, radio=RADIO):
+           copy_run_id=None, radio=RADIO, past=PAST):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them.
         close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
         close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
-                      groupings, lifecycle, launches, upcoming, fleet_names, radio)
+                      groupings, lifecycle, launches, upcoming, fleet_names, radio, past)
         monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
         if close_passes is not None:
             close_passes(db)
@@ -593,6 +647,7 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           "fleet_yearly.json.br": 1, "fleet_yearly.json.gz": 1,
                                                           "fleet_daily.json.br": 1, "fleet_daily.json.gz": 1,
                                                           "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1,
+                                                          "launches_past.json.br": 1, "launches_past.json.gz": 1,
                                                           "fleet_names.json.br": 3, "fleet_names.json.gz": 3,
                                                           # radio (D-126): only what is on a tracked satellite
                                                           "transmitters.json.br": 1, "transmitters.json.gz": 1,
@@ -681,7 +736,7 @@ def test_analyses_follow_the_export_rules():
                                                     "object_detail", "reentries_recent", "reentry_summary",
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
                                                     "history_summary", "history_yearly", "satellite_lifecycle",
-                                                    "fleet_yearly", "fleet_daily", "launches_upcoming", "fleet_names",
+                                                    "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names",
                                                     "debris_breakups", "transmitters", "amateur_reports",
                                                     "amateur_names"}
 
@@ -1072,6 +1127,7 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "satellite_lifecycle.json.br", "satellite_lifecycle.json.gz", "satellite_lifecycle.csv.zip",
                           "fleet_yearly.json.br", "fleet_yearly.json.gz", "fleet_daily.json.br", "fleet_daily.json.gz",
                           "launches_upcoming.json.br", "launches_upcoming.json.gz",   # nor these (D-118)
+                          "launches_past.json.br", "launches_past.json.gz",           # nor these (D-133)
                           "fleet_names.json.br", "fleet_names.json.gz",               # nor these (D-120)
                           "transmitters.json.br", "transmitters.json.gz",             # nor these (D-126)
                           "amateur_reports.json.br", "amateur_reports.json.gz",
@@ -1102,7 +1158,7 @@ def test_a_core_dataset_is_never_optional():
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
         *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly",
-        "satellite_lifecycle", "fleet_yearly", "fleet_daily", "launches_upcoming", "fleet_names", "debris_breakups",
+        "satellite_lifecycle", "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names", "debris_breakups",
         "transmitters", "amateur_reports", "amateur_names"}
 
 
@@ -1554,6 +1610,7 @@ def test_without_the_lifecycle_mart_only_the_history_datasets_are_left_out(run_e
                                                                ("fleet_yearly", "marts not built yet"),
                                                                ("history_summary", "marts not built yet"),
                                                                ("history_yearly", "marts not built yet"),
+                                                               ("launches_past", "marts not built yet"),
                                                                ("satellite_lifecycle", "marts not built yet")]
     assert "history_summary left out (marts not built yet)" in capsys.readouterr().err
 
@@ -1723,11 +1780,12 @@ def test_history_yearly_envelope_and_key(run_export):
     assert all(r["object_count"] > 0 for r in doc["records"])               # zero counts left out
 
 
-def test_without_the_launch_marts_only_history_yearly_is_left_out(run_export):
+def test_without_the_launch_marts_only_the_datasets_that_read_them_are_left_out(run_export):
     files = run_export(*ISS, reentries=[reentry_row("S70001")], launches=None)
     assert "history_yearly.json.br" not in files and "history_summary.json.br" in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
-    assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_yearly", "marts not built yet")]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_yearly", "marts not built yet"),
+                                                               ("launches_past", "marts not built yet")]
 
 
 def test_upcoming_launches_are_published_with_launch_library_2s_credit(run_export):
@@ -1755,6 +1813,57 @@ def test_an_upcoming_launch_that_breaks_the_contract_leaves_only_that_dataset_ou
     assert "launches_upcoming.json.br" not in files and "objects.json.br" in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [s["dataset"] for s in skipped] == ["launches_upcoming"]
+
+
+def past_with_failures():
+    return {"launches": [*PAST["launches"],
+                         past_row("2024-129", datetime(2024, 7, 12, 2, 35), launch_vehicle_variant="FT5", launch_mission_name="Starlink Group 9-3",
+                                  launch_outcome="Failure", launch_success_fraction=0.4, launch_failure_type="SnR",
+                                  launch_failure_meaning="Failure of stage n to restart for burn 2 or later",
+                                  launch_failure_stage=2, launch_notes="Stage 2 no restart"),
+                         past_row("2026-F07", datetime(2026, 11, 3, 12, 0), rocket="Vulcan", launch_agency_code="ULAX",
+                                  launch_outcome="Failure", launch_success_fraction=0.0, insertion_apogee_km=120.0, insertion_apogee_flag="?"),
+                         past_row("2026-N01", datetime(2026, 11, 4), launch_category="N")],
+            "payloads": [*PAST["payloads"], ("2024-129", "S60235", "Starlink 11253", None, "SPX"), ("2024-129", "S60236", "Starlink 11254", "?", "SPX"),
+                         ("2024-129", "A11255", "Starlink 11255", None, "SPX")],
+            # no launch log entry for Vulcan's: the failed payloads stand in, without the rocket's own parts
+            "failed": [("2026-F07", "F01901", "P", "Kuiper KA-05", "KA05", "KUIP"), ("2026-F07", "F01902", "R2", "Centaur", None, "ULAX")],
+            "orgs": [*PAST["orgs"], ("KUIP", "Kuiper Systems")]}
+
+
+def test_past_launches_say_how_each_ended_and_what_was_lost(run_export):
+    """D-133, D-135: one record per launch meant to reach orbit, sorted by tag. A failed one lists its payloads: those that
+    reached a wrong orbit with what became of them, and those that reached none; a success gives only their number."""
+    life = [*LIFECYCLE, lifecycle_row("S60235", name="Starlink", end="came_down_to_earth", earth=0, descent=datetime(2024, 7, 20)),
+            lifecycle_row("S60236", name="Starlink")]
+    doc = read_dataset(run_export(*ISS, past=past_with_failures(), lifecycle=life), "launches_past")
+    assert doc["key"] == "launch_tag" and doc["caution"] is None and doc["attribution"][0].startswith("Past launches: GCAT")
+    rows = {r["launch_tag"]: r for r in doc["records"]}
+    assert list(rows) == ["1998-067", "2024-129", "2026-F07"]      # no near-orbital test (N)
+    zarya, starlink, vulcan = rows.values()
+    assert (zarya["launch_site_name"], zarya["payload_count"], zarya["payload_owner_name"], zarya["payloads"]) == ("Baikonur", 1, "NASA", None)
+    assert (starlink["payload_count"], starlink["payload_constellation_name"], starlink["launch_agency_name"]) == (3, "Starlink", "SpaceX")
+    assert [(p["payload_name"], p["flag_reached_orbit"], p["flag_in_orbit"], p["descent_date"]) for p in starlink["payloads"]] == [
+        ("Starlink 11255", 1, None, None), ("Starlink 11253", 1, 0, "2024-07-20"), ("Starlink 11254", 1, 1, None)]
+    assert vulcan["payloads"] == [{"payload_name": "KA05", "owner_name": "Kuiper Systems", "flag_reached_orbit": 0, "flag_in_orbit": None,
+                                   "descent_date": None}]
+    assert (vulcan["payload_count"], vulcan["launch_agency_name"], vulcan["insertion_apogee_flag"]) == (1, "ULAX", "?")
+
+
+def test_without_the_launch_list_only_launches_past_is_left_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], past=None)
+    assert "launches_past.json.br" not in files and "launches_upcoming.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("launches_past", "marts not built yet")]
+
+
+def test_a_past_launch_that_breaks_the_contract_leaves_only_that_dataset_out(run_export):
+    past = {**PAST, "launches": [past_row("1998-067", datetime(1998, 11, 20), launch_outcome="Lost")]}
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], past=past)
+    assert "launches_past.json.br" not in files and "objects.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("launches_past", "failed its checks")]
+    assert export_app_csvs.DATASETS["launches_past"]["optional"]
 
 
 def test_the_history_yearly_floor_is_set():

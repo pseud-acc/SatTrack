@@ -135,16 +135,45 @@ def home_globe_config(manifest):
             "earth": "/static/home/earth.jpg", "lights": HOME_LIGHTS, "sky": "/static/sky/"}
 
 
+def launches_module_url():
+    """The Upcoming launches page's script (static/viewer/launches_page.js, D-135)."""
+    name = "launches_page.js"
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
 def launches_globe_config(manifest):
-    """The Upcoming launches page's globes (static/viewer/launches_globe.js): the front page's, with its own script."""
-    name = "launches_globe.js"
-    return {**home_globe_config(manifest), "module": f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"}
+    """What the Upcoming launches page's globe loads: the front page's files, drawn by its own script."""
+    return {k: v for k, v in home_globe_config(manifest).items() if k != "module"}
+
+
+def launch_records_url():
+    """Past launches worked out for that page (app/core/launch_records.py), on a URL that moves with its content."""
+    from app.core.state import get_app_data
+    version = get_app_data()["data"].get("dataset_versions", {}).get("launch_records")
+    return f"/data/launch_records.json?v={version}" if version else None
 
 
 def profile_script_url():
     """The full fleet pages' script (static/viewer/fleet_profile.js, D-134)."""
     name = "fleet_profile.js"
     return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
+def entry_script_url():
+    """/fleets' script (static/viewer/fleets_entry.js)."""
+    name = "fleets_entry.js"
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
+def fleet_preload_header(script):
+    """{"Link": ...} for a fleet page with a globe: its script and the globe's module, dataset, worker and first pictures,
+    asked for with the page instead of one after another once the page has loaded. {} when the globe can't run here."""
+    state = viewer_state()
+    if not state["available"]:
+        return {}
+    page = f"/static/viewer/{script}?v={_sha256(VIEWER_DIR / script)[:12]}"
+    links = [f"<{url}>; rel=modulepreload" for url in (page, *(f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS))]
+    return {"Link": ", ".join(links + _globe_preloads(state["manifest"]))}
 
 
 def profile_globe_config():
@@ -215,13 +244,16 @@ def home_preload_header(manifest):
     (the tracker's, not fetched here); the first frame's pictures (home_picture_preload_urls). All the fetch hints
     are fetchpriority=low, so the page's own code and headline go first (measured 20 Dec 2026 on a slowed phone: at
     default priority the headline came ~0.8 s later and the globe ~0.9 s later)."""
-    links = [f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)]
-    data = home_globe_data_url()
+    return ", ".join([f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)] + _globe_preloads(manifest))
+
+
+def _globe_preloads(manifest):
+    links, data = [], home_globe_data_url()
     if data:
         links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low")
     links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_worker_preload_urls(manifest)]
     links += [f"<{url}>; rel=preload; as=image; fetchpriority=low" for url in home_picture_preload_urls(manifest)]
-    return ", ".join(links)
+    return links
 
 
 def home_picture_preload_urls(manifest):

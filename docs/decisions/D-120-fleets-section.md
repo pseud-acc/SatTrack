@@ -334,3 +334,18 @@ clash slug with a hash suffix belongs to a live page, so it is never an alias. A
 (`/fleets/<old slug>/satellites.json|csv`) redirects to the current page's list too.
 
 **27 Dec 2026:** the Over time chart is by day once `fleet_daily` is published: D-131.
+
+## As built: the way in (2.46.0, 29 December 2026)
+
+The owner picked version A of the entry page (28 December 2026), asking for a globe that answers at once, the three kinds
+back with what the words mean, and a fuller introduction; round 2 was approved on 29 December 2026.
+
+- **One page, two states.** `app/core/fleet_entry.py` writes every row, link and answer; `static/viewer/fleets_entry.js`
+  adds the globe, filters and search. Without the script, WebGL or `fleet_profiles` the page still lists and links everything.
+- **One count per fleet.** A row, the table and the fleet's own page give the same figure (`FleetStore.figures`).
+- **An operator's filter is GCAT's organisation class** (`organisation_class`, added to `fleet_profiles`' operators), not
+  its satellites' ownership labels, which would call the Italian Space Agency a company. The filter waits for the first
+  pipeline run with the field.
+- **Kept:** the `#pane-fleet-...` addresses, the sortable tables with their trend lines (folded under each list), the
+  History comparisons, the space stations card, every operator's list, and the definitions' sources.
+- **The globe starts with the page** (`fleet_preload_header`; the worker no longer waits for the fleet's record).

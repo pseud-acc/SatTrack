@@ -91,11 +91,11 @@ def test_without_the_launch_marts_only_rockets_sites_and_models_are_given(con):
 def test_the_organisations_come_with_their_names(con, tmp_path):
     con.execute("detach live")
     with duckdb.connect(str(tmp_path / "wh.duckdb")) as c:
-        c.execute("""create table marts.dim__org as select * from (values ('SPX', 'SpaceX', 'US'), ('NON', null, 'US'), ('ESA', 'European Space Agency', 'I-ESA'))
-            t(org_code, org_display_full_name, org_state_code)""")
+        c.execute("""create table marts.dim__org as select * from (values ('SPX', 'SpaceX', 'US', 'B'), ('NON', null, 'US', null), ('ESA', 'European Space Agency', 'I-ESA', 'C'))
+            t(org_code, org_display_full_name, org_state_code, org_class)""")
     con.execute(f"attach '{(tmp_path / 'wh.duckdb').as_posix()}' as live (read_only)")
-    assert fps.gcat_records(con)["organisations"] == [{"org_code": "ESA", "name": "European Space Agency", "country_code": "I-ESA"},
-                                                      {"org_code": "SPX", "name": "SpaceX", "country_code": "US"}]
+    assert fps.gcat_records(con)["organisations"] == [{"org_code": "ESA", "name": "European Space Agency", "country_code": "I-ESA", "org_class": "C"},
+                                                      {"org_code": "SPX", "name": "SpaceX", "country_code": "US", "org_class": "B"}]
 
 
 def test_the_launch_marts_give_failures_with_gcats_cause(con, tmp_path):

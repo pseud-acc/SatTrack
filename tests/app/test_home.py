@@ -155,7 +155,7 @@ def test_every_story_is_short_and_no_mark_up_shows(callbacks):
 
 
 LANDS = {"/explore": "Everything put in orbit since 1957", "/events/reentries/soon": "forecasts",
-         "/events/close-passes": "close passes in", "/events/launches": "Upcoming launches"}
+         "/events/close-passes": "close passes in", "/events/launches": "A rocket sets off for orbit"}
 SERVED = ("/fleets", "/radio")   # server-written pages, not the router's
 PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)
 
@@ -181,7 +181,8 @@ def test_every_story_link_lands_on_its_own_page(client, callbacks):
     hrefs = {n["props"]["href"] for n in walk(home) if "st-gs-go" in cls(n)}
     for href in sorted(hrefs - {"/sat_visualisation", "/passes"}):   # those two draw their own pages (tests/e2e)
         if href in SERVED:
-            assert "x-ptitle" in client.get(href).get_data(as_text=True), href
+            html = client.get(href).get_data(as_text=True)
+            assert ('id="page-fleets"' if href == "/fleets" else "x-ptitle") in html, href   # Fleets opens on its finding
         else:
             assert LANDS[href] in landing_heading(client, callbacks, href), href
 

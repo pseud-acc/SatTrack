@@ -218,6 +218,12 @@ models:
       - name: cospar_id
         data_type: varchar
         description: '{{ doc("col__cospar_id") }}'
+      - name: gcat_name
+        data_type: varchar
+        description: '{{ doc("col__gcat_name") }}'
+      - name: pre_launch_name
+        data_type: varchar
+        description: '{{ doc("col__pre_launch_name") }}'
       - name: flag_catalog_match_uncertain
         data_type: integer
         description: '{{ doc("col__flag_catalog_match_uncertain") }}'
@@ -447,6 +453,24 @@ models:
       - name: launch_vehicle_brand
         data_type: varchar
         description: '{{ doc("col__launch_vehicle_brand") }}'
+      - name: launch_vehicle_generic_name
+        data_type: varchar
+        description: '{{ doc("col__launch_vehicle_generic_name") }}'
+      - name: launch_vehicle_family
+        data_type: varchar
+        description: '{{ doc("col__launch_vehicle_family") }}'
+      - name: launch_vehicle_length_m
+        data_type: double
+        description: '{{ doc("col__launch_vehicle_length_m") }}'
+      - name: launch_vehicle_diameter_m
+        data_type: double
+        description: '{{ doc("col__launch_vehicle_diameter_m") }}'
+      - name: launch_vehicle_min_stage
+        data_type: integer
+        description: '{{ doc("col__launch_vehicle_min_stage") }}'
+      - name: launch_vehicle_max_stage
+        data_type: integer
+        description: '{{ doc("col__launch_vehicle_max_stage") }}'
       - name: launch_vehicle_flight_number
         data_type: integer
         description: '{{ doc("col__launch_vehicle_flight_number") }}'

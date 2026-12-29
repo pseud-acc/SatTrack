@@ -34,7 +34,8 @@ export function mount(root, config) {
   const phone = () => root.clientWidth < 620, font = getComputedStyle(root).fontFamily;
   const status = { ready: false, error: null, drawn: {}, pass: null, launch: null };   // read by the browser checks
   window.sattrackFleet = status;
-  let R = null, land = null, sky = null, row = null, members = null, worker = null, hero = null;
+  let R = null, land = null, sky = null, row = null, members = null, worker = null, hero = null, first = null, placed;
+  const satellitesIn = new Promise((done) => { placed = done; });
 
   // ---- drawing tools ----
   function paper(canvas, ratio) {   // a canvas at the width it has, `ratio` as tall
@@ -555,9 +556,10 @@ export function mount(root, config) {
   }
   function topGlobe() {
     const box = one("#fp-globe");
-    if (!box || !config.globe || !box.clientWidth) return;
+    if (hero || !box || !config.globe || !box.clientWidth) return;
     const [canvas, layer2] = all("canvas", box), h = [...S().height_km].sort((a, b) => a - b), far = 1 + h[Math.floor((h.length - 1) * 0.97)] / RE, n = h.length;
-    hero = new StoryGlobe(canvas, layer2, { earth: config.globe.earth, lights: config.globe.lights, sky: config.globe.sky, font, frame: (W, H) => ({ x: W / 2, y: H / 2, r: Math.min(W, H) * (far > 2 ? 0.44 : 0.45) / far, grow: 0.5, small: 0.8 }) });
+    if (far >= 3 && !sky) return;   // which side it faces depends on where these satellites are now (facing); the rest show the Earth at once
+    hero = new StoryGlobe(canvas, layer2, { earth: config.globe.earth, lights: config.globe.lights, sky: config.globe.sky, starsAfter: satellitesIn, font, frame: (W, H) => ({ x: W / 2, y: H / 2, r: Math.min(W, H) * (far > 2 ? 0.44 : 0.45) / far, grow: 0.5, small: 0.8 }) });
     hero.show({ mode: 2, flag: "fleet", size: n > 4000 ? 1.7 : n > 400 ? 2.6 : n > 60 ? 3.6 : 5.5, hot: CYAN, view: { lat: 22, lon: facing(far), zoom: 1 }, spin: false });
     hero.cam = { ...hero.cam, ...hero.to }; hero.spin = false; hero.pictures.catch(off);
     window.sattrackFleet.globe = hero;
@@ -607,22 +609,31 @@ export function mount(root, config) {
 
   // ---- start ----
   const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); });
+  // The worker starts with the page and works while the fleet's record loads and the sections are drawn; whichever comes
+  // second draws the satellites (29 Dec 2026: it used to start last, about a second later)
   function startWorker() {
-    if (!config.globe) { off("no globe here"); return; }
+    if (!config.globe) return;
     worker = new Worker(config.globe.worker, { type: "module" });
     worker.onmessage = ({ data: m }) => {
       if (m.type === "error") { off(m.error); return; }
       if (m.type !== "ready" && m.type !== "states") return;
       sky = { ...(sky || {}), when: m.when, states: m.states, gmst: m.gmst };
-      if (m.type === "ready") { row = new Map(Array.from(m.ids, (id, i) => [id, i])); try { topGlobe(); } catch (e) { off(e); } if (hero) hero.set({ ...m, flags: flags(m) }); status.ready = true; draw(); } else if (hero) hero.set(m);
+      if (m.type === "ready") { row = new Map(Array.from(m.ids, (id, i) => [id, i])); first = m; satellites(); } else if (hero) hero.set(m);
     };
     worker.onerror = (e) => off(e.message || "worker");
     const full = (u) => new URL(u, location.href).href; worker.postMessage({ type: "init", satellite: full(config.globe.satellite), data: full(config.globe.data), when: Date.now() });
     setInterval(() => { if (!document.hidden && status.ready) worker.postMessage({ type: "compute", when: Date.now() }); }, REFRESH_MS);
     setInterval(() => { if (document.hidden || !status.ready || open() !== "above") return; const b = one("#fp-sky").getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) aboveYou(); }, 1000);
   }
+  const showHero = () => { try { topGlobe(); } catch (e) { off(e); } };
+  function satellites() {
+    if (!first || !R) return;
+    showHero(); if (hero) hero.set({ ...first, flags: flags(first) });
+    first = null; status.ready = true; placed(); draw();
+  }
+  startWorker();
   Promise.all([json(config.profile), json(config.land)]).then(([r, l]) => {
-    R = r; land = l; L = [...R.launches].reverse(); chosen = L.length - 1; while (chosen > 0 && L[chosen].in_orbit && !L[chosen].satcat_ids_in_orbit.length) chosen--; chosen = Math.max(0, chosen); root.classList.add("is-live"); wire(); moved(); launchList(); passRows(); draw(); startWorker();
+    R = r; land = l; L = [...R.launches].reverse(); chosen = L.length - 1; while (chosen > 0 && L[chosen].in_orbit && !L[chosen].satcat_ids_in_orbit.length) chosen--; chosen = Math.max(0, chosen); root.classList.add("is-live"); wire(); moved(); launchList(); passRows(); if (config.globe) showHero(); else off("no globe here"); satellites(); if (!status.ready) draw();
     if (config.members) json(config.members).then((m) => { members = m; draw(); }).catch(off);
     if (document.fonts) document.fonts.ready.then(draw);
   }).catch(off);

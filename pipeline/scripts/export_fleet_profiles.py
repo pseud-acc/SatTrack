@@ -523,6 +523,7 @@ class Run:
             codes = [c.split("/")[0].rstrip("?") for c in codes]
             org = next((self.organisations[c] for c in codes if c in self.organisations), None)
             out.append({"operator_name": name, "organisation_name": org["name"] if org else None, "country_code": org["country_code"] if org else None,
+                        "organisation_class": org.get("org_class") if org else None,
                         "working": latest.get(name, len(rows)), "working_with_public_orbit": len(rows),
                         "main_fleet_kind": fleet[0] if fleet else None, "main_fleet_name": fleet[1] if fleet else None, "main_fleet_working": most,
                         "has_record": name in described or (fleet is None and len(rows) >= MIN_ORBITS)})

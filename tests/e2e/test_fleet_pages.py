@@ -42,6 +42,11 @@ CONTROLS = {
     r"fleet-sats-src-info": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"tab-fleet-(constellations|systems|operators)": "test_the_tabs_show_one_pane_and_follow_the_address",
     r"fleet-table-(constellation|system|operator)-sort-(name|working|change|inactive)": "test_the_league_table_sorts",
+    # /fleets, the way in (tests/e2e/test_fleets_entry.py)
+    r"fleet-row-.+|fleet-found-.+": "test_a_row_lights_its_fleet_and_opens_its_page",
+    r"fleet-about-(why|words|how|inside)": "test_the_answers_show_one_at_a_time_and_lead_on",
+    r"fleet-(why|words|how)-.+": "test_the_answers_show_one_at_a_time_and_lead_on",
+    r"fleet-use-.+": "test_a_filter_narrows_the_list_and_the_globe_at_once",
     r"fleet-table-operator-all-sort-(name|working|change|inactive|launch)": "test_every_operators_list_sorts_and_opens_pages",
     r"fleet-all-operators": "test_every_operators_list_sorts_and_opens_pages",
     r"fleet-launch-data": "test_the_operator_at_launch_note_leads_to_both_counts",
@@ -85,6 +90,10 @@ def test_the_pages_read_in_full_without_javascript(browser, base_url):
         assert pg.goto(f"{base_url}/fleets").status == 200
         for pane in ("#pane-fleet-constellations", "#pane-fleet-systems", "#pane-fleet-operators"):
             expect(pg.locator(pane)).to_be_visible()
+        for part in ("#fleet-find", "#fleet-globe", "#fleet-about-why", "#fleet-words-system"):   # they need the script
+            expect(pg.locator(part)).to_be_hidden()
+        for about in pg.locator(".fe-pane").all():
+            expect(about).to_be_visible()
     finally:
         context.close()
 
@@ -130,7 +139,7 @@ def test_the_tabs_show_one_pane_and_follow_the_address(page, base_url):
     page.goto(f"{base_url}/fleets/gps", wait_until="load")
     page.locator("#fleet-crumb-index").click()
     page.wait_for_url("**/fleets")
-    expect(page.locator("h1")).to_have_text("Fleets")
+    expect(page.locator("h1")).to_contain_text("satellites")
     # the credits sit behind a ⓘ (owner, 24 Dec 2026: "visible citation blocks are clunky"): only the caution shows
     expect(page.locator("#fleet-src-pop")).to_be_hidden()
     expect(page.locator("#fleet-sources")).to_contain_text("must not be used for conjunction")
@@ -151,6 +160,7 @@ def rows(page, table):
 def test_the_league_table_sorts(page, base_url):
     page.goto(f"{base_url}/fleets#pane-fleet-systems", wait_until="load")
     table = "fleet-table-system"
+    page.locator("#fleet-compare-systems summary").click()
     start = rows(page, table)
     assert [r["name"] for r in start] == [r["name"] for r in sorted(start, key=lambda r: (-int(r["working"]), r["name"]))]
     num = lambda v: float("-inf") if v == "" else float(v)
@@ -249,7 +259,7 @@ OVERFLOW_JS = """() => {
   const bad = [], main = document.querySelector('main').getBoundingClientRect();
   if (document.documentElement.scrollWidth > window.innerWidth) bad.push('page scrolls sideways: ' + document.documentElement.scrollWidth);
   for (const e of document.querySelectorAll('main *')) {
-    if (e.closest('[hidden]') || e.closest('svg') || e.closest('.fl-scroll')) continue;
+    if (e.closest('[hidden]') || e.closest('svg') || e.closest('.fl-scroll') || e.closest('.fe-tabs')) continue;   // .fe-tabs: a line of choices that scrolls sideways by itself
     const r = e.getBoundingClientRect();
     if (!r.width) continue;
     if (r.right > main.right + 1 || r.left < main.left - 1) bad.push('outside main: ' + (e.id || e.className || e.tagName) + ' ' + Math.round(r.left) + '-' + Math.round(r.right));
@@ -304,6 +314,8 @@ def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
                 assert result["bad"] == [], (path, width, result["bad"])
             for pane in panes:
                 pg.locator(f"#tab-fleet-{pane}").click()
+                if path == "/fleets":   # with its table unfolded
+                    pg.evaluate("p => { document.getElementById('fleet-compare-' + p).open = true }", pane)
                 if pane == "sats":   # the whole list, loaded when the tab opens
                     pg.wait_for_function("() => window.sattrackPage.sats || window.sattrackPage.satsError")
                 if pane == "over":
@@ -333,7 +345,7 @@ def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url
     page.goto(f"{base_url}/fleets#pane-fleet-operators", wait_until="load")
     expect(page.locator("#fleet-what-operator")).to_be_visible()
     assert page.locator("#fleet-what-operator-src").get_attribute("href").startswith("https://")   # behind its ⓘ
-    row = page.locator("#fleet-table-operator tbody tr").first.locator("a")
+    row = page.locator("#pane-fleet-operators .fe-list a").first
     href = row.get_attribute("href")
     assert href.startswith("/fleets/operator/")
     row.click()
@@ -366,7 +378,7 @@ def test_the_fleets_label_opens_the_section_and_its_links_lead_on(page, base_url
     page.wait_for_load_state("networkidle")   # nothing of the page's own still loading when it is left
     page.locator("#nav-fleets").click()
     page.wait_for_url("**/fleets")
-    expect(page.locator("#page-fleets h1")).to_have_text("Fleets")
+    expect(page.locator("#page-fleets h1")).to_contain_text("satellites")
     expect(page.locator("#nav-fleets")).to_have_attribute("aria-current", "page")
     # each tab's heading carries its History comparison (owner, 24 Dec 2026), the Operators tab none
     for ident, heading, pane in (("fleet-more-constellations", "Satellite constellations", "constellations"),
@@ -390,6 +402,131 @@ def test_the_fleets_label_opens_the_section_and_its_links_lead_on(page, base_url
     expect(page).to_have_url(re.compile(r"/sat_visualisation\?stations=1$"), timeout=TIMEOUT)
     expect(page.locator("#stations-only-switch")).to_be_checked(timeout=TIMEOUT)
     assert page.errors == []
+
+
+# ---- /fleets, the way in (app/core/fleet_entry.py, static/viewer/fleets_entry.js) --------------------------------------
+
+def open_index(page, base, where=""):
+    page.goto(f"{base}/fleets{where}", wait_until="load")
+    page.wait_for_function("() => window.sattrackFleets && (window.sattrackFleets.ready || window.sattrackFleets.error)", timeout=30_000)
+    assert page.evaluate("window.sattrackFleets.error") is None
+
+
+def caption(page):
+    return page.locator("#fleet-caption").inner_text()
+
+
+def lit(page):
+    return page.evaluate("window.sattrackFleets.lit")
+
+
+def in_sight(page, selector):
+    return page.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight }", selector)
+
+
+def test_a_row_lights_its_fleet_and_opens_its_page(page, base_url):
+    open_index(page, base_url)
+    whole = lit(page)
+    assert whole > 0 and "constellations" in caption(page)
+    row = page.locator("#fleet-row-oneweb")
+    row.hover()
+    assert caption(page).startswith("OneWeb: ") and 0 < lit(page) < whole
+    assert row.evaluate("e => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'")
+    assert page.evaluate("window.sattrackFleets.ms") < 100   # at once (owner, 28 Dec 2026: "much more responsive")
+    assert page.evaluate("window.sattrackFleets.globe.since") == float("-inf")   # with no fade
+    assert in_sight(page, "#fleet-caption")
+    page.mouse.move(2, 2)
+    page.locator("#fleet-row-starlink").focus()   # the keyboard does the same
+    assert caption(page).startswith("Starlink: ")
+    row.click()
+    page.wait_for_url("**/fleets/oneweb")
+    # one whose orbits nobody publishes says so
+    open_index(page, base_url, "#pane-fleet-operators")
+    dark = page.locator("#fleet-row-operator-nro")
+    if dark.count():
+        dark.hover()
+        assert "nobody publishes" in caption(page) and lit(page) == 0
+    assert page.errors == []
+    check_security(page)
+
+
+def test_the_kinds_share_one_globe_and_the_search_covers_them_all(page, base_url):
+    open_index(page, base_url)
+    counts = {}
+    for kind in ("constellations", "systems", "operators"):
+        page.locator(f"#tab-fleet-{kind}").click()
+        assert page.locator(f"#pane-fleet-{kind} #fleet-globe").count() == 1 and page.locator("#fleet-globe").is_visible()
+        counts[kind] = lit(page)
+    assert len(set(counts.values())) == 3
+    box = page.locator("#fleet-find")
+    box.fill("starlink")
+    expect(page.locator("#fleet-found-rows .fe-list a").first).to_be_visible()
+    assert page.locator("#fleet-found #fleet-globe").count() == 1 and "match" in page.locator("#fleet-found-count").inner_text()
+    assert not page.locator("#pane-fleet-operators").is_visible()
+    box.fill("zzzz")
+    expect(page.locator("#fleet-found-count")).to_contain_text("Nothing matches")
+    page.locator("#tab-fleet-systems").click()   # a kind ends the search
+    assert box.input_value() == "" and page.locator("#pane-fleet-systems").is_visible() and lit(page) == counts["systems"]
+    box.fill("oneweb")
+    box.press("Enter")
+    page.wait_for_url("**/fleets/oneweb")
+    assert page.errors == []
+
+
+def test_the_answers_show_one_at_a_time_and_lead_on(page, base_url):
+    open_index(page, base_url)
+    for about in ("words", "how", "inside", "why"):
+        page.locator(f"#fleet-about-{about}").click()
+        assert page.locator(".fe-pane").evaluate_all("p => p.filter(e => e.offsetWidth).map(e => e.dataset.about)") == [about]
+        assert page.locator(f"#fleet-about-{about}").get_attribute("aria-pressed") == "true"
+    page.locator("#fleet-about-words").click()
+    page.wait_for_function("""() => { const c = document.querySelector('.fe-words canvas'); if (c.width < 60) return false;
+      return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v) }""", timeout=TIMEOUT)
+    for kind in ("system", "operator", "constellation"):
+        page.locator(f"#fleet-words-{kind}").click()
+        expect(page.locator(f"#pane-fleet-{kind}s")).to_be_visible()
+        assert in_sight(page, f"#tab-fleet-{kind}s")
+    page.locator("#fleet-about-how").click()
+    for ident in ("celestrak", "gcat"):
+        assert page.locator(f"#fleet-how-{ident}").get_attribute("href").startswith("https://")
+    page.locator("#fleet-about-why").click()
+    page.locator("#fleet-why-starlink").click()
+    page.wait_for_url("**/fleets/starlink")
+    assert page.errors == []
+
+
+def test_a_filter_narrows_the_list_and_the_globe_at_once(page, fleets_url):
+    """The filters come with the fleet_profiles dataset, so on its sample."""
+    open_index(page, fleets_url)
+    page.locator("#fleet-why-navigation").click()
+    pane = page.locator("#pane-fleet-systems")
+    expect(pane).to_be_visible()
+    uses = pane.locator(".fe-list a").evaluate_all("a => a.filter(e => e.offsetWidth).map(e => e.dataset.use)")
+    assert uses and set(uses) == {"navigation"} and page.locator("#fleet-use-system-navigation").get_attribute("aria-pressed") == "true"
+    some = lit(page)
+    assert "tell phones" in caption(page)
+    page.locator("#fleet-use-system-all").click()
+    assert lit(page) > some and pane.locator(".fe-list a").evaluate_all("a => a.every(e => e.offsetWidth)")
+    assert page.errors == []
+
+
+def test_without_webgl_the_list_takes_the_whole_width(browser, base_url):
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
+    try:
+        pg = context.new_page()
+        pg.add_init_script("const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a) }")
+        pg.goto(f"{base_url}/fleets", wait_until="load")
+        pg.wait_for_function("() => window.sattrackFleets && window.sattrackFleets.error")
+        expect(pg.locator("#fleet-globe")).to_be_hidden()
+        assert pg.locator("#pane-fleet-constellations .fe-list").bounding_box()["width"] > 1000
+        pg.locator("#tab-fleet-operators").click()
+        pg.locator("#fleet-find").fill("iridium")
+        expect(pg.locator("#fleet-found-rows .fe-list a").first).to_be_visible()
+        pg.locator("#fleet-found-rows .fe-list a").first.click()
+        pg.wait_for_url(re.compile(r"/fleets/.*iridium"))
+    finally:
+        context.close()
 
 
 # ---- hover cards (owner, 23 Dec 2026: "plots ... should have hovertext annotations") -----------------------------------
@@ -482,7 +619,9 @@ def test_the_chart_has_a_hover_card_for_every_day(browser, base_url, width, path
 
 def test_the_league_tables_trend_lines_have_hover_cards(page, base_url):
     page.goto(f"{base_url}/fleets", wait_until="load")
+    page.locator("#fleet-compare-constellations summary").click()
     spark = page.locator("#fleet-table-constellation svg.fl-spark").first
+    spark.scroll_into_view_if_needed()
     vals = [int(v) for v in spark.get_attribute("data-w").split(",")]
     first, name = int(spark.get_attribute("data-first")), spark.get_attribute("data-name")
     box = spark.bounding_box()
