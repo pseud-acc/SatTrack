@@ -1418,7 +1418,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
-- 2026-12-29: The fleets' facts and two measured tables (prediction error, manoeuvre precision by year) move from the repository to the private bucket, pinned by version and SHA-256 in `pipeline/reference/files.json`; the pipeline checks them, keeps the last good copy and publishes the facts as the `fleet_facts` dataset (D-136) (#PR)
+- 2026-12-29: The fleets' facts and two measured tables (prediction error, manoeuvre precision by year) move from the repository to the private bucket, pinned by version and SHA-256 in `pipeline/reference/files.json`; the pipeline checks them, keeps the last good copy and publishes the facts as the `fleet_facts` dataset (D-136) (#285)
 - 2026-12-28: Pipeline: GCAT's full launch list, with why each failed launch failed, and the payloads that never reached orbit (D-133)
 - 2026-12-26: Decision record D-126: amateur radio frequencies from SatNOGS DB (fourth source exception) and "last heard" from AMSAT's reports (#267)
 - 2026-12-25: CI: browser tests run in 4 groups instead of 3, with refreshed timings, so a slow runner no longer cancels a deploy at the 20-minute limit (#263)

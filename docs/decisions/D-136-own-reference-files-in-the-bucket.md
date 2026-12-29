@@ -1,6 +1,6 @@
 # D-136 SatTrack's own reference files are kept in the bucket, not in the repository
 
-**Status:** Proposed (the owner approved the move; the upload and the merge wait for their yes) · **Date:** 2026-12-29 · **PRs:** see the changelog
+**Status:** Proposed (the owner approved the move; the upload and the merge wait for their yes) · **Date:** 2026-12-29 · **PRs:** #285
 **Component:** `pipeline/reference/files.json`, `warehouse/reference/`, `fleet_facts` · **Tier:** full
 
 ## Context
