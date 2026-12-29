@@ -30,6 +30,10 @@ models:
         description: '{{ doc("col__launch_datetime_precision") }}'
       - name: cospar_id
         description: '{{ doc("col__cospar_id") }}'
+      - name: gcat_name
+        description: '{{ doc("col__gcat_name") }}'
+      - name: pre_launch_name
+        description: '{{ doc("col__pre_launch_name") }}'
       - name: flag_catalog_match_uncertain
         description: '{{ doc("col__flag_catalog_match_uncertain") }}'
       - name: site_code
@@ -445,6 +449,18 @@ models:
         description: '{{ doc("col__launch_vehicle_variant") }}'
       - name: launch_vehicle_brand
         description: '{{ doc("col__launch_vehicle_brand") }}'
+      - name: launch_vehicle_generic_name
+        description: '{{ doc("col__launch_vehicle_generic_name") }}'
+      - name: launch_vehicle_family
+        description: '{{ doc("col__launch_vehicle_family") }}'
+      - name: launch_vehicle_length_m
+        description: '{{ doc("col__launch_vehicle_length_m") }}'
+      - name: launch_vehicle_diameter_m
+        description: '{{ doc("col__launch_vehicle_diameter_m") }}'
+      - name: launch_vehicle_min_stage
+        description: '{{ doc("col__launch_vehicle_min_stage") }}'
+      - name: launch_vehicle_max_stage
+        description: '{{ doc("col__launch_vehicle_max_stage") }}'
       - name: launch_vehicle_flight_number
         description: '{{ doc("col__launch_vehicle_flight_number") }}'
       - name: flight_id
@@ -580,6 +596,34 @@ unit_tests:
       rows:
         - {jcat: S00005, launch_tag: 1958 BET}
         - {jcat: F01824, launch_tag: 2026-F07}
+  - name: ut__int__jsr__launch_attempts__rocket_size_is_the_variants
+    description: >-
+      The rocket's size is GCAT's for the variant that flew: Falcon 9's lv.tsv has 54.9 m without a variant and 68.4 m for
+      FT5. A variant lv.tsv does not list (written G2? on one launch) takes the row without a variant, and a rocket it does not
+      list at all has no size. Strap-on boosters are stage 0.
+    model: int__jsr__launch_attempts
+    given:
+      - input: ref('stg__jsr__launch')
+        rows:
+          - {launch_tag: 2010-023, launch_vehicle_type: Falcon 9, launch_vehicle_variant: null, launch_code: OS, launch_julian_date: 2455352.3}
+          - {launch_tag: 2026-268, launch_vehicle_type: Falcon 9, launch_vehicle_variant: FT5, launch_code: OS, launch_julian_date: 2461391.3}
+          - {launch_tag: 2026-100, launch_vehicle_type: Chang Zheng 3B, launch_vehicle_variant: G2?, launch_code: OS, launch_julian_date: 2461200.5}
+          - {launch_tag: 2026-101, launch_vehicle_type: New Rocket, launch_vehicle_variant: null, launch_code: OF, launch_julian_date: 2461201.5}
+      - input: ref('stg__jsr__gcat_launch_failure_codes')
+        rows: []
+      - input: ref('int__jsr__launch_vehicles')
+        rows: []
+      - input: ref('stg__jsr__lv')
+        rows:
+          - {launch_vehicle_name: Falcon 9, launch_vehicle_variant: FT5, launch_vehicle_generic_name: Falcon 9, launch_vehicle_length_m: 68.4, launch_vehicle_min_stage: '1', launch_vehicle_max_stage: '2', _source_row_number: 1}
+          - {launch_vehicle_name: Falcon 9, launch_vehicle_variant: null, launch_vehicle_generic_name: Falcon 9, launch_vehicle_length_m: 54.9, launch_vehicle_min_stage: '1', launch_vehicle_max_stage: '2', _source_row_number: 2}
+          - {launch_vehicle_name: Chang Zheng 3B, launch_vehicle_variant: null, launch_vehicle_generic_name: CZ-3, launch_vehicle_length_m: 54.8, launch_vehicle_min_stage: '0', launch_vehicle_max_stage: '3', _source_row_number: 3}
+    expect:
+      rows:
+        - {launch_tag: 2010-023, launch_vehicle_length_m: 54.9, launch_vehicle_generic_name: Falcon 9, launch_vehicle_min_stage: 1, launch_vehicle_max_stage: 2}
+        - {launch_tag: 2026-268, launch_vehicle_length_m: 68.4, launch_vehicle_generic_name: Falcon 9, launch_vehicle_min_stage: 1, launch_vehicle_max_stage: 2}
+        - {launch_tag: 2026-100, launch_vehicle_length_m: 54.8, launch_vehicle_generic_name: CZ-3, launch_vehicle_min_stage: 0, launch_vehicle_max_stage: 3}
+        - {launch_tag: 2026-101, launch_vehicle_length_m: null, launch_vehicle_generic_name: null, launch_vehicle_min_stage: null, launch_vehicle_max_stage: null}
   - name: ut__int__jsr__launch_site_states__operator_state_then_site_state
     description: >-
       Rows shaped like GCAT sites.tsv and orgs.tsv (29 Nov 2026). KLA, Sea Launch's Kiritimati area (StateCode KI,

@@ -29,6 +29,7 @@ to the same envelope.
 | `close_passes` | Feature | Pairs of low-orbit objects predicted to pass within 1 km of each other in the next 24 hours, from SatTrack's own SGP4 screen of the `objects` dataset (every pair, debris included): time, distance, speed, the distance range from SatTrack's measured prediction errors (D-099), each object's facts (orbit class included), place, direction, measured error and Earth-fixed motion at the closest moment | Whole file, with Events > Close passes | **Published, provisional** (D-097 Proposed, D-098): screened in each pipeline run (`pipeline/scripts/screen_close_passes.py --stage`), stored in the warehouse, the last good screen kept when a run's screen fails; read by Events > Close passes (#185); contract `app/contracts/close_passes.schema.json`. Each record is labelled `record_kind: "prediction"` and the envelope gives `element_pull_utc` (D-111, optional) |
 | `close_pass_history_index` | Feature | One record per close-pass history day: status (open, then frozen), event counts by group, hours predicted, re-screened and in gaps, and the SHA-256 of the day's two files | Whole file (a few KB) | **Published** (D-111) once the first history day exists, then in every run (never drops a day); contract `app/contracts/close_pass_history_index.schema.json`. The day files themselves (`app/close_passes/history/YYYY-MM-DD.json.br/.gz`, contract `close_pass_history_day.schema.json`) are served one at a time at `/data/close_passes/history/YYYY-MM-DD.json` |
 | `launches_upcoming` | Feature | Upcoming launches from The Space Devs' Launch Library 2 (the third recorded exception, D-118): NET and its precision, window, status, provider, rocket, mission, target orbit, pad, site and country, and when SatTrack fetched the list | Whole file, read by the server for the Events page's Coming up strip and Events > Upcoming launches | **Published** (D-118); contract `app/contracts/launches_upcoming.schema.json` |
+| `launches_past` | Feature | Every launch attempt since 1957 meant to reach orbit: the rocket and its size, site, outcome, cause of failure in GCAT's words, height reached, and what was aboard (GCAT; constellation names: CelesTrak) | Whole file, read by the server for Events > Launches: each rocket's record, the failed launches and how many satellites regular flights carry | **Published** (D-133, D-135); contract `app/contracts/launches_past.schema.json` |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Every active radio signal SatNOGS DB records on a tracked satellite, in two groups, amateur and other (SatNOGS DB, CC BY-SA 4.0, so its own file; D-126, D-128) | Whole file; the radio pages will read it | **Published** (D-128) |
 | `amateur_reports` | Feature | AMSAT's status reports of the last 30 days: counts and latest times per satellite and mode (AMSAT, CC BY 4.0; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
@@ -306,6 +307,16 @@ when the pipeline fetched the list, the same in every record: the app hides the 
 whose time has passed are kept in the file; the app decides what is still to come from its own clock.
 `ll2_pad_latitude` and `ll2_pad_longitude` (degrees, null when LL2 gives none) were added on 27 Dec 2026 for the globes;
 the schema stays 1 (additive), and files written before then lack them.
+
+## `launches_past` (published, D-133, D-135)
+
+One record per launch attempt since 1957 that was meant to reach orbit (GCAT's category O) or go beyond it (D), from
+`fct__launch`. Key `launch_tag`, schema 1, optional. Tests meant to fall short of orbit (N) are left out. Query:
+`analyses/app_export/app__launches_past.sql`; contract: `app/contracts/launches_past.schema.json`. `run_id` is the
+enrichment unit's run. Names are GCAT's own, so Long March rockets are Chang Zheng here. `launch_outcome` follows GCAT's
+score: below 0.75 is a failure. `launch_failure_meaning` is GCAT's sentence with its letters n and m, which
+`launch_failure_stage` and `launch_failure_burn` fill. `payloads` is filled for a failed launch or a pad explosion only,
+and is null for the rest; `payload_count` is given for every launch. A GCAT height marked `?` is an estimate.
 
 ## `reentry_predictions` (published, plan 7.5, D-076)
 
