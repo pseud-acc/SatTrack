@@ -40,7 +40,10 @@ forward rows still have method 1's hash (D-119).
 - **Upload before the merge.** Without the files the first run finds no last good copy: close passes lose their distance ranges, and
   the Fleets pages stay as last published.
 - **From the deploy to the first good run** the Fleets pages lack plans, licences, sources and some names. Start a run as soon as the
-  pull request is merged: it takes about 13 minutes and the deploy more than 20.
+  pull request is merged. The run and the deploy each take about 14 minutes (28 and 29 Dec 2026), and the app looks for new data every
+  five minutes, so the gap should be a few minutes at most. If the run fails, it lasts until one succeeds.
+- If the run finishes first, the version still live refuses its data, because it has no contract for `fleet_facts`. It keeps what
+  it has until the deploy, minutes later.
 - The old copies stay in the repository's history.
 
 ## Revisit when
