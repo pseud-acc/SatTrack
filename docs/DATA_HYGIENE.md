@@ -18,6 +18,19 @@ either made part of the pipeline or watched, so that nothing on the site quietly
 
 A site that refuses automated reads is never worked around. It is listed as not watched, or a source that allows it is used.
 
+## Where the data is kept
+
+Never in the repository, whatever its size (owner, 29 Dec 2026: "S3 should be the gold standard for any data storage/access"). An
+exception needs the owner's yes first. The fleets' facts were once kept in the repository without it; D-136 closed that.
+
+- Data a publisher offers is loaded by the pipeline.
+- Data of our own, kept by hand or measured by a script run by hand, is a file in the bucket under `warehouse/reference/`, pinned in
+  `pipeline/reference/files.json`. To change one:
+  1. Edit a copy outside the repository and take its SHA-256.
+  2. Open a pull request that changes `version` and `sha256` in the pin, and list every changed fact with its source in the description.
+  3. Once it is approved, the admin uploads the file to its new address, then merges. Never overwrite an uploaded version.
+- Small samples for the tests may stay in the repository.
+
 ## What a program may write, and what it may not
 
 - Figures from the pipeline are worked out by code from the publishers' own files. No language model is used in the pipeline or the app.
@@ -28,5 +41,5 @@ A site that refuses automated reads is never worked around. It is listed as not 
 ## Tools
 
 - `pipeline/scripts/watch_fleet_sources.py`, weekly by `.github/workflows/fleet-sources-watch.yml`: new FCC rulings that name an operator
-  we follow, new company filings, and whether the words quoted in `app/config/fleet_facts.json` still stand. It changes no fact; what is new
+  we follow, new company filings, and whether the words quoted in the `fleet_facts` dataset still stand. It changes no fact; what is new
   goes to the GitHub issue labelled `fleet-sources`.

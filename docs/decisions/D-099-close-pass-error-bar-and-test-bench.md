@@ -5,6 +5,9 @@
 (its table), `pipeline/scripts/close_pass_error.py` (lookup and range), `pipeline/scripts/screen_close_passes.py`,
 `app/contracts/close_passes.schema.json` · **Tier:** light (a table and fields beside the screen, easy to change)
 
+*Since D-136 (29 Dec 2026) `prediction_error.csv` is kept in the private bucket and pinned in `pipeline/reference/files.json`, not in
+the repository.*
+
 ## Context
 The close-pass page (#185, D-097) showed one "typical error" per kind of object, from a one-off measurement on 2025
 element sets kept only in a review page (15 Dec 2026). The owner, 16 Dec 2026, ruled collision probability out: "I'm

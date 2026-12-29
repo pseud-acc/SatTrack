@@ -114,6 +114,7 @@ def tables(tmp_path, monkeypatch):
     (d / "manoeuvre_thresholds.csv").write_bytes(REAL_THRESHOLDS.read_bytes())
     (d / ohp.PRECISION_BY_YEAR_CSV).write_text(PRECISION_ROWS, encoding="utf-8")
     monkeypatch.setattr(ohp, "THRESHOLDS_CSV", d / "manoeuvre_thresholds.csv")
+    monkeypatch.setattr(ohp, "PRECISION_BY_YEAR_PATH", d / ohp.PRECISION_BY_YEAR_CSV)
     return d
 
 
@@ -202,32 +203,21 @@ def test_recent_manoeuvres_state_the_measured_rate_of_the_year(store, tables):
     assert bands["LEO < 650 km"].k == 200   # k unchanged: the rate is stated, not re-tuned
 
 
-def test_real_reference_tables_follow_d092():
-    """The committed per-year table (measured by the bootstrap) exists, and HEO is shown exactly in its years at 90%."""
+def test_the_measured_table_in_use_shows_heo_in_its_years_at_90_percent():
+    """The real thresholds with the measured table's form. Its values are checked before it is stored
+    (reference_data.manoeuvre_precision_by_year); the one in use was read when it moved to the bucket (29 Dec 2026)."""
     bands, _ = ohp.load_thresholds(REAL_THRESHOLDS)
     heo = bands["HEO"]
-    assert heo.years, "pipeline/reference/manoeuvre_precision_by_year.csv has no HEO rows"
-    for b in bands.values():
-        if b.show == "never":
-            continue
-        assert {y for y, *_ in b.years if b.shown_in(y) and y < b.calibrated_from} == \
-            {y for y, _, _, p, n in b.years if p >= 0.90 and n >= 100 and y < b.calibrated_from}
-    import csv   # precision = 1 - false / payload, recomputed from the raw counts (independent of the module)
-    for r in csv.DictReader(REAL_THRESHOLDS.with_name(ohp.PRECISION_BY_YEAR_CSV).read_text(encoding="utf-8").splitlines()):
-        false = int(float(r["heldout_events"])) / int(r["heldout_objects"])
-        payload = int(float(r["payload_events"])) / int(r["payload_objects"])
-        assert float(r["precision"]) == pytest.approx(1 - false / payload, abs=6e-5), r   # 4-decimal rounding
-    assert {y for y, *_ in heo.years if heo.shown_in(y)} == {y for y, _, _, p, n in heo.years if p >= 0.90 and n >= 100}
-    # the figures the page states for LEO < 650 km in 2026 (owner, 18 Dec 2026)
-    assert bands["LEO < 650 km"].figures_for(2026) == (0.1201, 2.1706, 0.9447, 2026)
+    assert {y for y, *_ in heo.years if heo.shown_in(y)} == {y for y, _, _, p, n in heo.years if p >= 0.90 and n >= 100} == {2025}
 
 
-def test_no_manoeuvre_before_2004_is_published():
-    """The committed tables (owner, 19 Dec 2026: earlier years deferred to #200): no band has a measured year before
-    2004, so no manoeuvre before 2004 passes the condition the frozen and recent-manoeuvres files are written with;
-    2004 onwards is as before (LEO always; HEO in its 90% years; MEO and GEO never)."""
+def test_no_manoeuvre_before_2004_is_published(tables):
+    """Owner, 19 Dec 2026: earlier years are deferred to #200. The measured table may hold none (reference_data refuses
+    it), so no manoeuvre before 2004 passes the condition the frozen and recent-manoeuvres files are written with; 2004
+    onwards is as before (LEO always; HEO in its 90% years; MEO and GEO never)."""
+    (tables / ohp.PRECISION_BY_YEAR_CSV).write_text("\n".join(
+        r for r in PRECISION_ROWS.splitlines() if ",199" not in r) + "\nHEO,2015,100,50,200,8,0.0400,0.5000,0.9200\n", encoding="utf-8")
     bands, _ = ohp.load_thresholds(REAL_THRESHOLDS)
-    assert all(y >= 2004 for b in bands.values() for y, *_ in b.years)
     assert not any(b.shown_in(y) for b in bands.values() for y in range(1957, 2004))
     con = duckdb.connect()
     rows = [(c, y) for c in ohp.CLASSES for y in (1959, 1990, 2003, 2004, 2015, 2026)]

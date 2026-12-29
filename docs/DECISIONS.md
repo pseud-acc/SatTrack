@@ -3140,3 +3140,12 @@ D-062's reasons against drawing a page twice still hold for whole pages; this is
 sourced facts (plans, licences, dates) sit in one file, each with its address, words and date, and every run checks that file
 against our own data. The step runs last and never fails the run: on a problem the last published dataset stays. The server writes every section
 in words and tables and a script draws the pictures. A fleet without a record keeps the shorter page.
+
+## D-136 SatTrack's own reference files are kept in the bucket, not in the repository
+**Status:** Proposed, 2026-12-29 (the owner approved the move; the upload and the merge wait for their yes). Amends D-099, D-106, D-119 and D-134.
+**Component:** `pipeline/reference/files.json`, `warehouse/reference/`, dataset `fleet_facts`. Record: [D-136](decisions/D-136-own-reference-files-in-the-bucket.md).
+
+**Decision.** The fleets' facts and two measured tables move from the repository to the private bucket. The repository keeps a pin for
+each: its version and SHA-256. A run fetches the pinned version, checks it and keeps it in the warehouse; when one can't be used, the
+last good copy stays and the run warns. The facts reach the site as a dataset. Keeping them in the repository (D-134) was an exception
+to "no data in the repo" that the owner had not been asked about; it is closed.

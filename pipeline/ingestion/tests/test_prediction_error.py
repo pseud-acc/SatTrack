@@ -26,11 +26,12 @@ PIPELINE = Path(__file__).resolve().parents[2]
 REPO = PIPELINE.parent
 SAMPLE = REPO / "tests" / "app_data" / "objects.json.gz"
 CONTRACT = REPO / "app" / "contracts" / "close_passes.schema.json"
-TABLE = PIPELINE / "reference" / "prediction_error.csv"
+sys.path.insert(0, str(PIPELINE / "ingestion"))
 sys.path.insert(0, str(PIPELINE / "scripts"))
 sys.path.insert(0, str(PIPELINE / "scripts" / "analysis"))
 
 import close_pass_error as cpe  # noqa: E402
+from _reference_files import ERROR_AGES, ERROR_BANDS, ERROR_CLASSES, prediction_error_file  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("prediction_error", PIPELINE / "scripts" / "analysis" / "prediction_error.py")
 bench = importlib.util.module_from_spec(_spec)
@@ -265,49 +266,40 @@ def test_sampling_is_a_fixed_hash_draw():
     assert bench.sample_objects(recs, 3) == bench.sample_objects(list(reversed(recs)), 3)
 
 
-# ---- the committed table ------------------------------------------------------------------------------------------
+# ---- the table in use -----------------------------------------------------------------------------------------------
 
-# The method-1 table's forward numbers (D-099, 17 Dec 2026): sha256 of its columns from object_class on (header
-# included, LF line ends), as `git show 0e6738a:pipeline/reference/prediction_error.csv | cut -d, -f6- | sha256sum`. D-119 keeps them as they were, so the live
-# forward screen's ranges do not move.
-M1_FORWARD_SHA256 = "625cf2ef4e36ec95dcfb5b774bf1f1a4fec25fd55ce5da909d144d370a703696"
+# The table is kept in the bucket (D-136), so what is pinned here is its hash. This whole file was read when it moved
+# there, 29 Dec 2026: its forward rows are method 1's, unchanged (D-099, D-119: sha256 625cf2ef... of the columns from
+# object_class on), and its version is TABLE_VERSION. A new table moves the live distance ranges: check it the same way,
+# then change both lines. reference_data.prediction_error checks every version's form before it is used.
+PINNED = "6fabc2cb4aa277fd3846a81c81562c75d4814a738d5a63b8040e8543c37dcda6"
 TABLE_VERSION = "m2-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60"
 
 
-def test_the_committed_tables_forward_rows_are_method_1s_unchanged():
-    import hashlib
-    lines = TABLE.read_text(encoding="utf-8").splitlines()     # line ends as checked out do not matter
-    i = lines[0].split(",").index("object_class")
-    kept = [lines[0]] + [ln for ln in lines[1:] if not ln.split(",")[i + 2].startswith("after_")]
-    text = "".join(",".join(ln.split(",")[i:]) + "\n" for ln in kept)
-    assert hashlib.sha256(text.encode("utf-8")).hexdigest() == M1_FORWARD_SHA256
-
-
-def test_the_committed_table_names_its_version_and_has_backward_cells():
-    rows = list(csv.DictReader(open(TABLE, encoding="utf-8")))
-    assert {r["table_version"] for r in rows} == {TABLE_VERSION}
-    assert {r["method_version"] for r in rows} == {"2"}
+def test_the_live_ranges_only_move_when_a_checked_table_replaces_this_one():
+    from sattrack_ingest.config import OWN_REFERENCE_FILES
+    assert next(p.sha256 for p in OWN_REFERENCE_FILES if p.dataset == "prediction_error") == PINNED
     assert TABLE_VERSION == bench.table_version(2, "spacetrack_gp", "spacetrack_gp_at_epoch", 2025, 250, 60)
-    cells, version = cpe.load_table(str(TABLE))
-    assert version == TABLE_VERSION
-    back = {k for k in cells if k[2].startswith("after_")}
-    assert {k[2] for k in back} == {"after_0_6", "after_6_12", "after_12_24", "after_24_48", "after_48_72"}
-    # every class measured forwards in a band is measured backwards there too
-    assert {k[:2] for k in back} == {k[:2] for k in cells if not k[2].startswith("after_")}
 
 
-def test_the_committed_table_is_well_formed():
-    rows = list(csv.DictReader(open(TABLE, encoding="utf-8")))
-    assert len({r["table_version"] for r in rows}) == 1
-    keys = [(r["object_class"], r["height_band"], r["age_bucket"]) for r in rows]
-    assert len(keys) == len(set(keys))
-    for r in rows:
-        assert r["age_bucket"] in {"0_6", "6_12", "12_24", "24_48", "48_72", "72_120", "120_264", "after_0_6",
-                                   "after_6_12", "after_12_24", "after_24_48", "after_48_72"}
-        for axis in ("total", "radial", "intrack", "crosstrack"):
-            assert 0 <= float(r[f"{axis}_p50_km"]) <= float(r[f"{axis}_p68_km"]) <= float(r[f"{axis}_p95_km"])
-    cells, version = cpe.load_table(str(TABLE))
-    assert version == rows[0]["table_version"] and cells
+@pytest.fixture(scope="module", autouse=True)
+def table(tmp_path_factory):
+    """A made-up table where the pipeline puts the real one."""
+    path = tmp_path_factory.mktemp("reference") / "prediction_error.csv"
+    path.write_bytes(prediction_error_file())
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(cpe, "TABLE_PATH", str(path))
+        m.setattr(screen_mod, "_ERROR_TABLE", None)
+        yield path
+
+
+def test_the_table_is_read_from_the_data_folder(table):
+    cells, version = cpe.load_table()
+    assert version == "made-up" and len(cells) == len(ERROR_CLASSES) * len(ERROR_BANDS) * len(ERROR_AGES)
+    assert {k[2] for k in cells} == set(cpe.FORWARD_BUCKETS) | set(cpe.BACKWARD_BUCKETS)
+    thin = table.with_name("thin.csv")
+    thin.write_bytes(prediction_error_file().replace(b",500,50,", b",49,50,", 1))
+    assert len(cpe.load_table(str(thin))[0]) == len(cells) - 1      # too few comparisons: no figure
 
 
 # ---- the encounter-plane range, against geometry worked out by hand ------------------------------------------------

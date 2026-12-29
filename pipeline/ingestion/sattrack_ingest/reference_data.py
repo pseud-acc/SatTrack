@@ -18,9 +18,17 @@ Transforms (the publisher's file in, records out; field names are the app's, doc
   zones   tz_zones: zone1970.tab and zone.tab (zone.tab's one-country rows win), then 'backward' links
   places  naturalearth_places: name, iso_a2, the point's coordinates, pop_max
   wmm     wmm_cof: WMM.COF's epoch and model name, then the 90 coefficients of a degree-12 model
+
+SatTrack's own files (D-136; pins in pipeline/reference/files.json) go through the same checks and the same table. Their
+bytes come from REFERENCE_DIR, where `sattrack_state.py pull` puts them, and afterwards that folder is rewritten from the
+table, so the steps that read a file there always find the last good copy. Their transforms are also their checks:
+  fleet_facts                  published as an app dataset, like the three above
+  prediction_error             read by scripts/close_pass_error.py; not published
+  manoeuvre_precision_by_year  read by orbit_history_products.py; not published
 """
 from __future__ import annotations
 
+import csv
 import hashlib
 import io
 import json
@@ -31,15 +39,20 @@ import urllib.parse
 import urllib.request
 import zipfile
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import audit
-from .config import REFERENCE_FILES, REFERENCE_HOSTS, REFERENCE_MAX_BYTES, RunContext, ReferenceFile
+from .config import (OWN_PREFIX, OWN_REFERENCE_FILES, REFERENCE_DIR, REFERENCE_FILES, REFERENCE_HOSTS, REFERENCE_MAX_BYTES,
+                     ReferenceFile, RunContext)
 
 SCHEMA = "reference_data"
 TABLE = f"{SCHEMA}.source_file"
 USER_AGENT = "SatTrack-pipeline/0.1 (+https://github.com/pseud-acc/SatTrack)"
 MIN_ZONES = 300      # a time zone table with fewer names than this was not read properly
 MIN_PLACES = 5000    # a place list with fewer than this was not read properly (Natural Earth 5.1.2: 7,342)
+
+
+CONTRACTS_DIR = Path(__file__).resolve().parents[3] / "app" / "contracts"
 
 
 class ReferenceError(Exception):
@@ -50,10 +63,17 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def is_own(pin: ReferenceFile) -> bool:
+    return pin.url.startswith(OWN_PREFIX)
+
+
 def check_pin(pin: ReferenceFile) -> None:
-    """A pin must name its version in an HTTPS address on a listed host, with a 64-digit SHA-256."""
+    """A pin must name its version in an HTTPS address on a listed host, or in the bucket for our own files, with a
+    64-digit SHA-256."""
     parts = urllib.parse.urlparse(pin.url)
-    if parts.scheme != "https" or parts.hostname not in REFERENCE_HOSTS:
+    if is_own(pin):
+        pass
+    elif parts.scheme != "https" or parts.hostname not in REFERENCE_HOSTS:
         raise ReferenceError(f"{pin.dataset}: refusing {pin.url}: only https://{'|'.join(sorted(REFERENCE_HOSTS))}")
     if pin.version not in pin.url:
         raise ReferenceError(f"{pin.dataset}: the address must name the version, so it never serves different bytes")
@@ -63,9 +83,19 @@ def check_pin(pin: ReferenceFile) -> None:
         raise ReferenceError(f"{pin.dataset}: no transform")
 
 
+def own_path(pin: ReferenceFile) -> Path:
+    return REFERENCE_DIR / f"{pin.dataset}{Path(pin.url).suffix}"
+
+
 def download(pin: ReferenceFile) -> bytes:
-    """The pinned file's bytes (not yet verified). One request, no retries: the next run tries again."""
+    """The pinned file's bytes (not yet verified). One request, no retries: the next run tries again. Our own files were
+    fetched before the run, while the bucket could be read."""
     check_pin(pin)
+    if is_own(pin):
+        path = own_path(pin)
+        if not path.exists():
+            raise ReferenceError(f"{pin.dataset}: {path.name} was not fetched from the bucket")
+        return path.read_bytes()
     req = urllib.request.Request(pin.url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=120) as resp:
         data = resp.read(REFERENCE_MAX_BYTES + 1)
@@ -174,9 +204,87 @@ def wmm_cof(data: bytes) -> tuple[list[dict], dict]:
                             "degree": degree}}
 
 
-TRANSFORMS = {"zones": tz_zones, "places": naturalearth_places, "wmm": wmm_cof}
+SOURCED_FACTS = 100     # a facts file with fewer sourced facts than this was cut short
+NOT_A_SOURCE = ("wikipedia", "orbitalradar", "satellitemap")   # owner, 23 Dec 2026: verified space sources only
+
+
+def fleet_facts(data: bytes) -> tuple[list[dict], dict]:
+    """The facts about fleets no catalogue holds, one record per fleet. Every fact that names a page must also give that
+    page's own words, and no page may be Wikipedia's or a rival tracker's. The fields are in the contract."""
+    doc, sourced = json.loads(data.decode("utf-8")), 0
+
+    def walk(node, path):
+        nonlocal sourced
+        if isinstance(node, dict):
+            if "url" in node:
+                sourced += 1
+                url = str(node["url"])
+                if not url.startswith(("https://", "http://")) or any(w in url for w in NOT_A_SOURCE):   # some official sites have no https
+                    raise ReferenceError(f"fleet_facts: {path}: not a source we use: {url[:100]}")
+                if not (node.get("quote") or "").strip():
+                    raise ReferenceError(f"fleet_facts: {path}: no quote")
+            for k, v in node.items():
+                walk(v, f"{path}/{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{path}/{i}")
+    walk(doc, "")
+    if sourced < SOURCED_FACTS:
+        raise ReferenceError(f"fleet_facts: only {sourced} sourced facts")
+    return ([{"fleet_name": name, **doc["fleets"][name]} for name in sorted(doc["fleets"])],
+            {"checked_on": doc["checked_on"], "services": doc["services"], "night_sky": doc["night_sky"]})
+
+
+def _table(name: str, data: bytes, key: tuple) -> list[dict]:
+    rows = list(csv.DictReader(io.StringIO(data.decode("utf-8"))))
+    keys = [tuple(r[k] for k in key) for r in rows]
+    if not rows or len(set(keys)) != len(keys):
+        raise ReferenceError(f"{name}: empty, or a repeated {'/'.join(key)}")
+    return rows
+
+
+def prediction_error(data: bytes) -> tuple[list[dict], dict]:
+    """The measured prediction error (D-099, D-119): one row per object class, height band and age, each axis's
+    percentiles in order, all from one measurement."""
+    rows = _table("prediction_error", data, ("object_class", "height_band", "age_bucket"))
+    if len({r["table_version"] for r in rows}) != 1:
+        raise ReferenceError("prediction_error: more than one table_version")
+    for r in rows:
+        for axis in ("total", "radial", "intrack", "crosstrack"):
+            if not 0 <= float(r[f"{axis}_p50_km"]) <= float(r[f"{axis}_p68_km"]) <= float(r[f"{axis}_p95_km"]):
+                raise ReferenceError(f"prediction_error: {axis} percentiles out of order")
+    # a class and band with a usable forward cell has a usable backward one too, or a re-screened pass would lose its
+    # range (usable: close_pass_error.py MIN_PAIRS and MIN_OBJECTS)
+    cells = {(r["object_class"], r["height_band"], r["age_bucket"].startswith("after_")) for r in rows
+             if int(r["n_pairs"]) >= 50 and int(r["n_objects"]) >= 5}
+    if {c[:2] for c in cells if c[2]} != {c[:2] for c in cells if not c[2]}:
+        raise ReferenceError("prediction_error: classes measured in one direction only")
+    return rows, {}
+
+
+FIRST_PRECISION_YEAR = 2004   # owner, 19 Dec 2026: earlier years wait for #200, so none may be shown
+
+
+def manoeuvre_precision_by_year(data: bytes) -> tuple[list[dict], dict]:
+    """The manoeuvre detection's measured precision (D-092): precision = 1 - false rate / payload rate, from the counts
+    in the same row. HEO is shown by year, so it must have rows."""
+    rows = _table("manoeuvre_precision_by_year", data, ("orbit_class", "year"))
+    for r in rows:
+        false = float(r["heldout_events"]) / int(r["heldout_objects"])
+        payload = float(r["payload_events"]) / int(r["payload_objects"])
+        if abs(float(r["precision"]) - (1 - false / payload)) > 6e-5:   # written to four decimals
+            raise ReferenceError(f"manoeuvre_precision_by_year: {r['orbit_class']} {r['year']}: precision doesn't follow from its counts")
+        if int(r["year"]) < FIRST_PRECISION_YEAR:
+            raise ReferenceError(f"manoeuvre_precision_by_year: {r['year']} is before {FIRST_PRECISION_YEAR}")
+    if "HEO" not in {r["orbit_class"] for r in rows}:
+        raise ReferenceError("manoeuvre_precision_by_year: no rows for HEO")
+    return rows, {}
+
+
+TRANSFORMS = {"zones": tz_zones, "places": naturalearth_places, "wmm": wmm_cof, "fleet_facts": fleet_facts,
+              "prediction_error": prediction_error, "manoeuvre_precision_by_year": manoeuvre_precision_by_year}
 # Each dataset's key (unique and sorted in the published file) and credit line
-KEYS = {"zones": "zone", "places": "ne_id", "wmm": ["n", "m"]}
+KEYS = {"zones": "zone", "places": "ne_id", "wmm": ["n", "m"], "fleet_facts": "fleet_name"}
 
 
 def records(dataset: str, body: bytes) -> tuple[list[dict], dict]:
@@ -184,8 +292,22 @@ def records(dataset: str, body: bytes) -> tuple[list[dict], dict]:
     return TRANSFORMS[dataset](body)
 
 
+def check_contract(dataset: str, rows: list[dict], extra: dict) -> None:
+    """Facts kept by hand can break their contract, which the export would only find once they had replaced the last good
+    copy: check the records and their extra fields before storing them."""
+    if dataset != "fleet_facts":
+        return
+    from jsonschema import Draft202012Validator
+    contract = json.loads((CONTRACTS_DIR / f"{dataset}.schema.json").read_text(encoding="utf-8"))
+    part = {"$defs": contract["$defs"], "type": "object",
+            "properties": {k: contract["properties"][k] for k in ("records", *extra)}}
+    error = next(Draft202012Validator(part).iter_errors({"records": rows, **extra}), None)
+    if error:
+        raise ReferenceError(f"{dataset}: {'/'.join(map(str, error.absolute_path))}: {error.message[:150]}")
+
+
 def pin_for(dataset: str) -> ReferenceFile:
-    (pin,) = [p for p in REFERENCE_FILES if p.dataset == dataset]
+    (pin,) = [p for p in REFERENCE_FILES + OWN_REFERENCE_FILES if p.dataset == dataset]
     return pin
 
 
@@ -210,12 +332,25 @@ def stored(con, dataset: str) -> dict | None:
     return dict(zip([d[0] for d in cur.description], row)) if row else None
 
 
+def write_own_files(con, pins) -> None:
+    """Put the warehouse's copy of each of our own files in REFERENCE_DIR, where the later steps read it. A file that
+    was fetched but failed its checks is replaced by the last good one, or removed when there is none."""
+    for pin in filter(is_own, pins):
+        have, path = stored(con, pin.dataset), own_path(pin)
+        if have:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(have["body"])
+        else:
+            path.unlink(missing_ok=True)
+
+
 def ingest_reference_data(con, ops, ctx: RunContext, pins=None, fetch=download) -> dict:
     """Bring each pinned file into the warehouse (see the module docstring). Returns the stage's rows:
     {dataset: "unchanged" | "downloaded" | "failed: ..."}, with stage_status "warn" and a reason when any failed."""
     ensure_table(con)
     out, failed = {}, []
-    for pin in (REFERENCE_FILES if pins is None else pins):
+    pins = REFERENCE_FILES + OWN_REFERENCE_FILES if pins is None else pins
+    for pin in pins:
         have = stored(con, pin.dataset)
         if have and (have["version"], have["sha256"], have["url"]) == (pin.version, pin.sha256, pin.url):
             out[pin.dataset] = "unchanged"
@@ -227,7 +362,9 @@ def ingest_reference_data(con, ops, ctx: RunContext, pins=None, fetch=download) 
             if sha256(data) != pin.sha256:
                 raise ReferenceError(f"{pin.dataset} {pin.version}: SHA-256 mismatch: expected {pin.sha256}, "
                                      f"got {sha256(data)}")
-            n = len(records(pin.dataset, data)[0])   # the file must also read: never store one that can't publish
+            rows, extra = records(pin.dataset, data)   # the file must also read: never store one that can't publish
+            check_contract(pin.dataset, rows, extra)
+            n = len(rows)
             con.execute(f"delete from {TABLE} where dataset = ?", [pin.dataset])
             con.execute(f"insert into {TABLE} values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         [pin.dataset, pin.publisher, pin.title, pin.version, pin.url, pin.sha256, pin.licence,
@@ -245,6 +382,7 @@ def ingest_reference_data(con, ops, ctx: RunContext, pins=None, fetch=download) 
                               url=pin.url, started_at=datetime.fromtimestamp(t0, timezone.utc),
                               duration_s=time.time() - t0, http_status=None, bytes=len(data), rows=n, retries=0,
                               flag_skipped_fresh=0, error=error)
+    write_own_files(con, pins)
     if failed:
         out["stage_status"] = "warn"
         out["reason"] = f"reference data not updated: {', '.join(failed)} (the last good copy stays)"

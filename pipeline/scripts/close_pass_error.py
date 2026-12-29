@@ -1,7 +1,7 @@
 """Prediction error for close passes: the measured table, each object's error at a pass, and the pass's distance range.
 
-D-099. The table (pipeline/reference/prediction_error.csv) is written by scripts/analysis/prediction_error.py, the
-test bench: SGP4 on Space-Track GP element sets measured against later GP sets ("pairwise differencing", Osweiler
+D-099. The table (prediction_error.csv, kept in the bucket and put in DATA_DIR/reference before the run: D-136) is
+written by scripts/analysis/prediction_error.py, the test bench: SGP4 on Space-Track GP element sets measured against later GP sets ("pairwise differencing", Osweiler
 2006; the method CelesTrak's SOCRATES describes, Kelso & Alfano 2005). Each row is one object class x height band x
 element-set age, with the spread of the error along the three axes of the object's own orbit:
 radial (up), in-track (along the path) and cross-track (sideways).
@@ -31,7 +31,8 @@ import os
 
 import numpy as np
 
-TABLE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "reference", "prediction_error.csv")
+DATA_DIR = os.environ.get("SATTRACK_DATA_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+TABLE_PATH = os.path.join(DATA_DIR, "reference", "prediction_error.csv")
 LEVELS = ("p68", "p95")
 MIN_PAIRS = 50          # a cell measured on fewer comparisons gives no figure
 MIN_OBJECTS = 5         # ... or on fewer objects
@@ -103,9 +104,10 @@ def object_class(object_type, operational_status, constellation):
     return "unknown"
 
 
-def load_table(path=TABLE_PATH):
+def load_table(path=None):
     """{(class, band, age_bucket): row} from the measured table, keeping only cells with enough comparisons; and the
     table's version string. ({}, None) when the file is missing: every object is then 'not measured'."""
+    path = path or TABLE_PATH
     if not os.path.exists(path):
         return {}, None
     cells, version = {}, None

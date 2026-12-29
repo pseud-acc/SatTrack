@@ -42,8 +42,8 @@ def test_a_changed_quote_and_a_refused_page_are_both_named(pages):
 def test_a_run_leaves_out_known_rulings_and_remembers_where_it_got_to(pages, monkeypatch, tmp_path):
     facts = tmp_path / "facts.json"
     year = watch.date.today().year % 100
-    facts.write_text(json.dumps({"fleets": {"Starlink": {"decisions": [{"url": watch.RULING.format(series="DA", year=year, number=1)}]}}}))
-    monkeypatch.setattr(watch, "FACTS", facts)
+    facts.write_text(json.dumps({"dataset": "fleet_facts", "records": [{"fleet_name": "Starlink", "decisions": [{"url": watch.RULING.format(series="DA", year=year, number=1)}]}]}))
+    monkeypatch.setattr(watch, "FACTS", str(facts))
     for n in (1, 2):
         pages[watch.RULING.format(series="DA", year=year, number=n)] = (GRANT, None)
     before = facts.read_bytes()
@@ -78,3 +78,12 @@ def test_a_page_that_stays_down_is_reported_once():
     assert watch.new_page_problems([down, changed], now)[1] == []
     now, report = watch.new_page_problems([down, changed], None)            # the first run: what is down is the starting point
     assert report == [changed] and watch.new_page_problems([down], now)[1] == []
+
+
+@pytest.mark.parametrize("answer", [(None, "HTTP 404"), ("<html>", None), ('{"dataset": "fleet_facts", "records": []}', None)])
+def test_the_watch_fails_loudly_when_the_site_cannot_give_the_facts(tmp_path, monkeypatch, answer):
+    asked = []
+    monkeypatch.setattr(watch, "read", lambda url: asked.append(url) or answer)
+    with pytest.raises(SystemExit, match="nothing was checked"):
+        watch.main(["--state", str(tmp_path / "s.json"), "--report", str(tmp_path / "r.md")])
+    assert asked == ["https://www.sattrackapp.com/data/fleet_facts.json"] and not (tmp_path / "s.json").exists()

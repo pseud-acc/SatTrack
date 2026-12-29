@@ -301,3 +301,27 @@ def test_the_globe_is_asked_for_with_the_page(get, client):
             assert part in link, (path, part)
         assert f'{link.split("<")[1].split(">")[0]}' in get(path).get_data(as_text=True)   # the very file the page runs
     assert "Link" not in get("/fleets/operator").headers
+
+
+def test_the_pages_read_the_published_facts_and_stand_without_them(client, get, stores, sample, monkeypatch):
+    """The facts are a published dataset (D-136). Until it is published each page keeps its own figures."""
+    from app.core import fleet_profile_pages as fpp, state
+    facts = read("fleet_facts.json.gz")
+    star = next(r for r in facts["records"] if r["fleet_name"] == "Starlink")
+    page = get("/fleets/starlink").get_data(as_text=True)
+    assert star["decisions"][0]["url"] in html.unescape(page)
+    assert client.get("/data/fleet_facts.json").get_json(force=True)["records"] == facts["records"]
+    monkeypatch.setattr(fpp, "_facts", fpp.facts())       # put back afterwards
+    fpp.use_facts(None)
+    monkeypatch.setitem(state.get_app_data()["data"], "fleet_pages", stores(sample))
+    for slug, name in SLUGS.items():
+        r = client.get(f"/fleets/{slug}")
+        text = text_of(r.get_data(as_text=True))
+        assert r.status_code == 200 and "working satellites" in text and not re.search(r"\bNone(,|\)|\.|$)", text), slug
+    assert client.get("/fleets").status_code == 200
+
+
+def test_the_facts_sample_follows_the_contract():
+    from jsonschema import Draft202012Validator
+    schema = json.loads((REPO_ROOT / "app" / "contracts" / "fleet_facts.schema.json").read_text(encoding="utf-8"))
+    assert list(Draft202012Validator(schema).iter_errors(read("fleet_facts.json.gz"))) == []

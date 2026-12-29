@@ -286,6 +286,51 @@ def test_pull_downloads_committed_versions_and_records_the_pull(env):
     assert marker["prior_run_id"] == PRIOR and marker["manifest"] == env.manifest
 
 
+def put_own_files(env, monkeypatch, tmp_path, **bodies):
+    """Pins for made-up files, uploaded where the pins say."""
+    pins = [{"dataset": n, "version": "v1", "file": f"{n}.csv", "sha256": hashlib.sha256(b).hexdigest()} for n, b in bodies.items()]
+    path = tmp_path / "files.json"
+    path.write_text(json.dumps(pins))
+    monkeypatch.setattr(state, "OWN_PINS_PATH", path)
+    for pin in state.own_files():
+        env.s3.put_object(Bucket=BUCKET, Key=pin["key"], Body=bodies[pin["dataset"]])
+    return {p["dataset"]: p["key"] for p in state.own_files()}
+
+
+def test_pull_fetches_the_pinned_reference_files(env, monkeypatch, tmp_path):
+    keys = put_own_files(env, monkeypatch, tmp_path, table=b"a,b\n1,2\n")
+    assert keys["table"].startswith("warehouse/reference/table/v1_") and pull() == 0
+    assert (env.data / "reference" / "table.csv").read_bytes() == b"a,b\n1,2\n"
+
+
+@pytest.mark.parametrize("problem", ["missing", "changed"])
+@pytest.mark.parametrize("earlier", [True, False])
+def test_a_reference_file_that_cannot_be_used_never_stops_the_pull(env, monkeypatch, tmp_path, capsys, problem, earlier):
+    key = put_own_files(env, monkeypatch, tmp_path, table=b"new")["table"]
+    if problem == "missing":
+        del env.s3.objects[key]
+    else:
+        env.s3.put_object(Bucket=BUCKET, Key=key, Body=b"other")
+    if earlier:   # the warehouse holds the last good copy
+        db = tmp_path / "with_copy.duckdb"
+        make_live(db)
+        with duckdb.connect(str(db)) as con:
+            con.execute("create schema reference_data; create table reference_data.source_file (dataset varchar, version varchar, body blob)")
+            con.execute("insert into reference_data.source_file values ('table', 'v0', ?)", [b"old"])
+        manifest = dict(env.manifest, live=state.put_file(env.s3, state.LIVE_KEY, db))
+        env.s3.put_object(Bucket=BUCKET, Key=state.MANIFEST_KEY, Body=json.dumps(manifest).encode())
+    assert pull() == 0
+    path = env.data / "reference" / "table.csv"
+    assert path.read_bytes() == b"old" if earlier else not path.exists()
+    assert ("kept v0" if earlier else "no earlier copy") in capsys.readouterr().out
+
+
+def test_the_pins_give_the_same_addresses_as_the_pipelines(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "pipeline" / "ingestion"))
+    from sattrack_ingest.config import OWN_REFERENCE_FILES
+    assert [p["key"] for p in state.own_files()] == [p.url for p in OWN_REFERENCE_FILES]
+
+
 def test_pull_refuses_a_download_that_fails_its_checksum(env):
     manifest = dict(env.manifest, live=dict(env.manifest["live"], sha256="0" * 64))
     env.s3.put_object(Bucket=BUCKET, Key=state.MANIFEST_KEY, Body=json.dumps(manifest).encode())

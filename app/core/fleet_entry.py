@@ -5,7 +5,7 @@ that lights the group, or the row under the pointer, at once.
 The server writes all of it, so it reads and links in full with no script and no WebGL. static/viewer/fleets_entry.js adds
 the globe, the filters, the search and the small pictures; static/pages/fleets.js the kinds' tabs (#pane-fleet-...) and the
 tables' sorting. Every figure is the one on the fleet's own page (figures()); what each fleet is for and who runs it come
-from the fleets' facts file and the fleet_profiles dataset. Without that dataset the page is the same, less the filters."""
+from the fleet_facts dataset and the fleet_profiles dataset. Without that dataset the page is the same, less the filters."""
 import json
 import re
 

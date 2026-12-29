@@ -4,6 +4,7 @@ Every raw table is landed unchanged (all VARCHAR, original column names) plus me
 """
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -159,6 +160,26 @@ REFERENCE_FILES = [
 # The only hosts the reference step contacts (HTTPS only): the publishers' own
 REFERENCE_HOSTS = {"data.iana.org", "raw.githubusercontent.com", "www.ncei.noaa.gov"}
 REFERENCE_MAX_BYTES = 20_000_000   # refuse anything absurdly large (Natural Earth's places are 4.9 MB)
+
+# SatTrack's own reference files (D-136): facts and measured tables no publisher offers as a file. They are kept in the
+# private bucket at warehouse/reference/<dataset>/<version>_<first 12 digits of the SHA-256>.<ext>, never in the
+# repository, which holds only their pins. `sattrack_state.py pull` puts them in REFERENCE_DIR before the run.
+# A new version: upload it under its new address, then change version and sha256 in the pin (docs/DATA_HYGIENE.md).
+REFERENCE_DIR = DATA_DIR / "reference"
+OWN_PINS_PATH = REPO_ROOT / "reference" / "files.json"
+OWN_PREFIX = "warehouse/reference/"
+
+
+def own_reference_files(path: Path = OWN_PINS_PATH) -> list[ReferenceFile]:
+    """The pins as ReferenceFile, whose `url` is the file's address in the bucket. sattrack_state.py own_files()
+    builds the same address (infra/state/tests/test_sattrack_state.py checks)."""
+    return [ReferenceFile(p["dataset"], "SatTrack", p["title"], p["version"],
+                          f"{OWN_PREFIX}{p['dataset']}/{p['version']}_{p['sha256'][:12]}{Path(p['file']).suffix}",
+                          p["sha256"], "sources named in each record", "https://www.sattrackapp.com")
+            for p in json.loads(path.read_text(encoding="utf-8"))]
+
+
+OWN_REFERENCE_FILES = own_reference_files()
 
 
 @dataclass
