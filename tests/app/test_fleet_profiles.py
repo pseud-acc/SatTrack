@@ -224,3 +224,80 @@ def test_the_scripts_places_are_the_exporters():
     block = block[:block.index("};")]
     here = {(n.strip('"'), float(a), float(b), z) for n, a, b, z in re.findall(r'("[^"]+"|\w+): \[(-?[\d.]+), (-?[\d.]+), "([^"]+)"\]', block)}
     assert len(there) == 12 and here == there
+
+
+# ---- /fleets, the way in (app/core/fleet_entry.py) ---------------------------------------------------------------------
+
+def index_rows(text):
+    """{address: (use, count)} of the list's rows, in order."""
+    return {a: (u, int(n.replace(",", ""))) for a, u, n in re.findall(
+        r'<li><a id="fleet-row-[^"]*" href="/fleets/([^"]*)"[^>]*data-use="([^"]*)".*?<span class="fe-n">([\d,]+)</span>', text)}
+
+
+def test_every_row_of_the_index_opens_a_page_with_the_same_count(get, records):
+    text = get("/fleets").get_data(as_text=True)
+    rows = index_rows(text)
+    assert len(rows) == text.count('id="fleet-row-') > 50
+    for slug, name in SLUGS.items():   # a full page's figure and its row's are one figure
+        use, count = rows[slug]
+        assert count == records[name]["working"] and use == records[name]["service"]
+        assert f'>{count:,}</dd>' in get(f"/fleets/{slug}").get_data(as_text=True)
+    assert all(get(f"/fleets/{slug}").status_code == 200 for slug in list(rows)[:6] + list(rows)[-6:])
+    table = re.search(r'id="fleet-table-constellation">(.*?)</table>', text, re.S).group(1)
+    assert dict(re.findall(r'<tr data-name="([^"]*)" data-working="(\d+)"', table))["starlink"] == str(records["Starlink"]["working"])
+
+
+def test_the_globes_file_lights_the_working_satellites_with_a_public_orbit(get):
+    rows = index_rows(get("/fleets").get_data(as_text=True))
+    got = json.loads(get("/fleets/index.json").get_data())
+    assert set(got) == set(rows)
+    want = {"starlink": set(), "gps": set()}
+    for r in read("objects.json.gz")["records"]:
+        if r["object_type"] == "PAYLOAD" and r["operational_status"] == "Active":
+            if r["satellite_constellation_name"] == "Starlink":
+                want["starlink"].add(r["satcat_id"])
+            if "GPS" in (r["satellite_system_names"] or []):
+                want["gps"].add(r["satcat_id"])
+    for slug, ids in want.items():
+        total, out = 0, []
+        for step in got[slug]:
+            total += step
+            out.append(total)
+        assert set(out) == ids and len(out) == len(ids) > 0
+    assert json.loads(get("/fleets/land.json").get_data())
+
+
+def test_the_index_is_whole_without_the_profiles(client):
+    """Before fleet_profiles is published: every row, link and count, only no filters."""
+    text = client.get("/fleets").get_data(as_text=True)
+    assert len(index_rows(text)) == text.count('id="fleet-row-') > 50
+    assert 'id="fleet-use-' not in text and 'id="fleet-why-navigation"' not in text and 'id="fleet-find"' in text
+    assert set(json.loads(client.get("/fleets/index.json").get_data())) == set(index_rows(text))
+
+
+def test_operators_are_filtered_by_gcats_class_once_the_data_has_it(stores, sample, monkeypatch, client):
+    from app.core import state
+    from app.core.fleet_pages import build_store  # noqa: F401  (the store under test is built by it)
+    names = ("SpaceX", "ESA", "NRO", "Spire")
+    entry = sample["operators"][0]
+    listed = [entry | {"operator_name": n, "main_fleet_kind": None, "main_fleet_name": None, "organisation_class": c}
+              for n, c in zip(names, ("B", "C", "D", None))]
+    monkeypatch.setitem(state.get_app_data()["data"], "fleet_pages", stores(sample | {"operators": listed}))
+    text = client.get("/fleets").get_data(as_text=True)
+    rows = index_rows(text)
+    assert [rows[f"operator/{n.lower()}"][0] for n in names] == ["B", "C", "D", ""]
+    for key, label in (("all", "All"), ("B", "Companies"), ("C", "Space agencies and governments"), ("D", "Militaries")):
+        assert re.search(rf'id="fleet-use-operator-{key}"[^>]*>{label}</button>', text)
+
+
+def test_the_globe_is_asked_for_with_the_page(get, client):
+    """Its script, data and worker come as preload links, not one after another once the page has loaded (29 Dec 2026)."""
+    from app.core.viewer import viewer_state
+    if not viewer_state()["available"]:
+        pytest.skip("no viewer files here")
+    for path, script in (("/fleets", "fleets_entry.js"), ("/fleets/starlink", "fleet_profile.js")):
+        link = get(path).headers["Link"]
+        for part in (f"/static/viewer/{script}?v=", "/static/viewer/story_globe.js>; rel=modulepreload", "/data/home_globe.json", "home_worker.js", "earth.jpg"):
+            assert part in link, (path, part)
+        assert f'{link.split("<")[1].split(">")[0]}' in get(path).get_data(as_text=True)   # the very file the page runs
+    assert "Link" not in get("/fleets/operator").headers

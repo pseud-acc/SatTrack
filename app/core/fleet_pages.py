@@ -66,10 +66,11 @@ from app.core.fleet_profile_pages import organisation, Page as ProfilePage, Prof
 from app.core import explore_over_time, fleet_redirects
 from app.core.explore_data import kind
 from app.core.explore_ui import and_list, owner_label, share_of
+from app.core.fleet_entry import Entry
 from app.core.fleet_menu import fleet_slug, hosted_systems, slugify
 from app.core.page_shell import SITE, TRACKER, Shell, html_response
 from app.core.state import get_app_data
-from app.core.viewer import profile_globe_config, profile_script_url
+from app.core.viewer import fleet_preload_header, profile_globe_config, profile_script_url
 
 esc = html.escape
 ROUTE = "/fleets"
@@ -243,6 +244,8 @@ class Fleet:
         self.launch: dict[str, list[int]] = {}             # an operator's series by operator at launch (fleet_yearly)
         self.daily = self.launch_daily = None              # running totals by day (fleet_daily), when published
         self.fleets = Counter()                            # an operator's fleets: {(kind, name): working today}
+        self.lit = array("i")                              # the working ones among them, for /fleets' globe
+        self.commercial = False                            # a constellation or system most of whose satellites GCAT calls commercial
         self.members = array("i")                          # its payloads in the objects dataset (SATCAT numbers)
         self.launch_only = False                           # an operator with satellites by operator at launch only
 
@@ -395,6 +398,8 @@ class FleetStore:
             f.hosted = kind_ == "system" and name in hosted
             f.facts = _facts(rows, self.op_field)
             f.members = _members(rows)
+            f.lit = _members([r for r in rows if kind(r) == "w"])
+            f.commercial = 2 * sum(1 for r in rows if "Business (commercial)" in (r.get("ownership_class_labels") or [])) > len(rows)
             f.grouping = groupings.get(kind_, name) if groupings else None
             self._attach_history(f)
             self.fleets.append(f)
@@ -439,6 +444,7 @@ class FleetStore:
                 if op.has_history and op.working + op.inactive > 0:
                     self._add_operator(op, by_operator.get(name, []), attached=True)
         self.total_working = self._total_working(records, history)
+        self.working_public = sum(1 for r in records if kind(r) == "w")   # the tracker's: those with a public orbit
         self._by_slug = {f.slug: f for f in self.fleets + self.operators}
         # renamed fleets (fleet_names, D-120 as built): each former name's slug answers with a redirect to the current
         # page, unless a live page has it. A former operator name's slug follows operator_slugs (with "-uncertain" for
@@ -464,6 +470,7 @@ class FleetStore:
         op.working_now, op.inactive_now = counts["w"], counts["i"]
         op.facts = _facts(rows, "operator_group_name" if op.launch_only else self.op_field) if rows else {}
         op.members = _members(rows)
+        op.lit = _members([r for r in rows if kind(r) == "w"])
         op.fleets = Counter((f.kind, f.name) for r in rows if kind(r) == "w" for f in self._fleets_of(r))
         self.operators.append(op)
 
@@ -1189,25 +1196,28 @@ class FleetStore:
                 f'Use the arrow keys to step through the years.">'
                 f'<polyline points="{pts}"/><line class="fl-spark-at" x1="0" x2="0" y1="0" y2="{h}" visibility="hidden"/></svg>')
 
-    def _table(self, kind_, fleets, table_id=None, spark=True, launch=False):
+    def _table(self, kind_, fleets, table_id=None, spark=True, launch=False, figures=None):
         """A league table, largest first. spark: the small yearly line (the index); launch: a column with the count by
-        operator at launch (every operator's list)."""
+        operator at launch (every operator's list). figures: (working, change) of a fleet, when not GCAT's yearly
+        count: the index's, by the names people use."""
         head = ('<thead><tr><th data-sort="name">Name</th><th class="fl-n" data-sort="working">Working</th>'
                 f'<th class="fl-n" data-sort="change">Change in {self._last_year()}</th>'
                 '<th class="fl-n fl-wide" data-sort="inactive">In orbit, not working</th>'
                 + ('<th class="fl-n fl-wide" data-sort="launch">Working, by operator at launch</th>' if launch else "")
                 + (f'<th class="fl-wide">{self._trend_label()}</th>' if spark else "") + '</tr></thead>')
         rows = []
-        for f in sorted(fleets, key=lambda f: (-f.working, f.name.lower(), f.name)):
-            name = f'<a id="fleet-link-{f.key}" href="{ROUTE}/{f.slug}">{esc(f.name)}</a>'
-            mark = "" if f.has_history else '<sup class="fl-mark" title="Tracker count: satellites with public orbits">†</sup>'
+        get = figures or (lambda f: (f.working, f.change))
+        for f in sorted(fleets, key=lambda f: (-get(f)[0], f.name.lower(), f.name)):
+            working, ch = get(f)
+            label = profile_title(f.name) if figures else f.name
+            name = f'<a id="fleet-link-{f.key}" href="{ROUTE}/{f.slug}">{esc(label)}</a>'
+            mark = "" if f.has_history or (figures and self.has_profile(f)) else '<sup class="fl-mark" title="Tracker count: satellites with public orbits">†</sup>'
             hosted = ' <span class="fl-none">hosted</span>' if f.hosted else ""
-            ch = f.change
             lw = f.launch_working or 0
-            rows.append(f'<tr data-name="{esc(f.name.lower())}" data-working="{f.working}" data-change="{ch if ch is not None else ""}" '
+            rows.append(f'<tr data-name="{esc(f.name.lower())}" data-working="{working}" data-change="{ch if ch is not None else ""}" '
                         f'data-inactive="{f.inactive}"' + (f' data-launch="{lw}"' if launch else "")
                         + f'><td class="fl-name">{name}{mark}{hosted}</td>'
-                        f'<td class="fl-n">{n(f.working)}</td>'
+                        f'<td class="fl-n">{n(working)}</td>'
                         f'<td class="fl-n">{esc(signed(ch)) if ch is not None else "<span class=fl-none>–</span>"}</td>'
                         f'<td class="fl-n fl-wide">{n(f.inactive)}</td>'
                         + (f'<td class="fl-n fl-wide">{n(lw)}</td>' if launch else "")
@@ -1231,21 +1241,35 @@ class FleetStore:
             return "Trend"
         return f"{self.as_of.year - TREND_YEARS + 1} to {self.as_of.year}"
 
+    def figures(self, f):
+        """(working satellites, change since New Year or None) as the fleet's own page gives them: the full page's, else
+        GCAT's yearly count, else the tracker's."""
+        if self.has_profile(f):
+            p = self.profiles.peers[(f.kind, f.name)]
+            return p["working"], p["working_change_this_year"]
+        return f.working, f.change
+
+    def index_operators(self):
+        """The operators the index lists: the largest by today's operator, else (older data) every one with a page."""
+        rows = sorted(self.operators, key=lambda f: (-f.working, f.name.lower(), f.name))[:INDEX_OPERATORS if self.current else None]
+        return sorted(rows, key=lambda f: (-self.figures(f)[0], f.name.lower(), f.name))
+
+    def definition(self, kind_):
+        return DEFINITIONS[kind_]
+
+    def plural(self, kind_):
+        return KIND_PLURAL[kind_]
+
+    def heading(self, kind_, count):
+        return self._heading(kind_, count)
+
+    def league(self, kind_, rows):
+        return self._table(kind_, rows, figures=self.figures)
+
+    def entry(self):
+        return Entry(self, info)
+
     def render_index(self):
-        groups = [("constellation", self.of_kind("constellation")), ("system", self.of_kind("system")),
-                  ("operator", self.operators)]
-        groups = [(k, g) for k, g in groups if g]
-        biggest = max(self.fleets, key=lambda f: (f.working, f.name), default=None)
-        finding = ""
-        if biggest:
-            share = share_of(biggest.working, self.total_working, "working satellites")
-            finding = (f"SatTrack follows {len(self.of_kind('constellation'))} constellations and "
-                       f"{len(self.of_kind('system'))} satellite systems. The largest, {esc(biggest.name)}, has "
-                       f"{n(biggest.working)} working satellites, {esc(share)} in orbit.")
-        tabs = ('<div class="x-tabrow"><div class="x-xtabs fl-tabs" role="tablist" aria-label="Kinds of fleet">'
-                + "".join(f'<a class="x-xtab{" x-on" if i == 0 else ""}" role="tab" id="tab-fleet-{k}s" href="#pane-fleet-{k}s" '
-                          f'aria-controls="pane-fleet-{k}s" aria-selected="{"true" if i == 0 else "false"}">{KIND_PLURAL[k]}</a>'
-                          for i, (k, _) in enumerate(groups)) + "</div></div>")
         notes = {
             "constellation": "Groups from CelesTrak, completed from GCAT.",
             "system": "Groups from CelesTrak, completed from GCAT. A hosted system is a payload carried on other "
@@ -1253,23 +1277,15 @@ class FleetStore:
             "operator": (f"The {min(INDEX_OPERATORS, len(self.operators))} operators with the most working satellites. "
                          if self.current else "The 30 operators with the most satellites ever. ") + self.operator_note(),
         }
-        shown = {k: g for k, g in groups}
-        if self.current and "operator" in shown:
-            shown["operator"] = sorted(self.operators, key=lambda f: (-f.working, f.name.lower(), f.name))[:INDEX_OPERATORS]
-        more = (f'<div class="x-sat-actions"><a class="x-chip" id="fleet-all-operators" href="{ROUTE}/{OPERATOR_LIST}">'
-                f'All {n(len(self.operators))} operators</a></div>' if self.current else "")
-        panes = "".join(f'<div class="x-tabpane fl-pane" id="pane-fleet-{k}s" role="tabpanel" aria-labelledby="tab-fleet-{k}s">'
-                        f'{self._heading(k, len(shown[k]))}{self.what(k, f"fleet-what-{k}")}'
-                        f'<p class="x-cap">{esc(notes[k])}</p>{self._table(k, shown[k])}{more if k == "operator" else ""}</div>'
-                        for k, g in groups)
-        foot = (f'<p class="x-cap" id="fleet-count-note">Working at the end of {esc(self._last_year())} {esc(self.part)}, '
-                'change against the year before. † The tracker\'s count (public orbits only).</p>')
-        credits = sources_line(f'Working status, history and operators: {GCAT_CREDIT}. '
-                               f'{CELESTRAK_CREDIT}, completed from GCAT. Orbits: {SPACE_TRACK_CREDIT}.')
-        return ('<div class="x-frame"><main class="x-page x-sat fl-page fl-index" id="page-fleets">'
-                '<h1 class="x-ptitle">Fleets</h1>'
-                f'<p class="x-finding" id="fleet-finding">{finding}</p>{self._stations()}{tabs}{panes}{foot}'
-                f'{credits}</main></div>')
+        more = (f'<p class="x-sat-actions"><a class="x-chip" id="fleet-all-operators" href="{ROUTE}/{OPERATOR_LIST}">'
+                f'All {n(len(self.operators))} operators</a></p>' if self.current else "")
+        when = f"Working at the end of {esc(self._last_year())} {esc(self.part)}, change against the year before."
+        if self.profiles is not None:
+            when = f"Working satellites on {esc(self.profiles.as_of_text)}, change since New Year."
+        foot = (f'<p class="x-cap" id="fleet-count-note">{when} † The tracker\'s count (public orbits only).</p>'
+                + sources_line(f'Working status, history and operators: {GCAT_CREDIT}. '
+                               f'{CELESTRAK_CREDIT}, completed from GCAT. Orbits: {SPACE_TRACK_CREDIT}.'))
+        return self.entry().render(self._stations(), more, notes, foot)
 
     def _stations(self):
         """Space stations, pinned above the fleets (owner, 24 Dec 2026: "Space stations is far too hidden"): always
@@ -1325,7 +1341,11 @@ def fleet_response(store, shell, slug, if_none_match=None):
     if store is None:
         return html_response(shell.document("Fleets · SatTrack", render_missing(slug), index=False, script=SCRIPT), status=404)
     if slug == "":
-        return html_response(store.index_page(shell), if_none_match)
+        return html_response(store.index_page(shell), if_none_match, extra_headers=fleet_preload_header("fleets_entry.js"))
+    if slug == "index.json":   # which satellites each row of the index lights
+        return html_response(store._fixed_page("index.json", lambda: store.entry().members()), if_none_match, mimetype="application/json")
+    if slug == "land.json":
+        return html_response(land_json(), if_none_match, mimetype="application/json")
     if slug in (OPERATOR_LIST, OPERATOR_LIST + "/") and store.current:
         return html_response(store.operator_list_page(shell), if_none_match)
     m = re.fullmatch(r"(.+)/satellites\.(json|csv)", slug)
@@ -1340,8 +1360,6 @@ def fleet_response(store, shell, slug, if_none_match=None):
             return html_response(store.sats_csv(f), if_none_match, mimetype="text/csv", extra_headers={
                 "Content-Disposition": f'attachment; filename="sattrack-{f.key}-satellites.csv"'})
     if store.profiles is not None:   # the full pages' data (D-134)
-        if slug == "land.json":
-            return html_response(land_json(), if_none_match, mimetype="application/json")
         m = re.fullmatch(r"members/([a-z]+)\.json", slug)
         if m and store.profiles.alike(m.group(1)):
             return html_response(store.profiles.members_json(m.group(1), store.slug_of), if_none_match, mimetype="application/json")
@@ -1368,7 +1386,8 @@ def fleet_response(store, shell, slug, if_none_match=None):
         return html_response(store.csv(f), if_none_match, mimetype="text/csv",
                              extra_headers={"Content-Disposition": f'attachment; filename="sattrack-{f.key}-yearly.csv"'})
     if f is not None and not csv:
-        return html_response(store.page(f, shell), if_none_match)
+        globe = store.has_profile(f) or (store.short_page(f) or {}).get("main_fleet_name")
+        return html_response(store.page(f, shell), if_none_match, extra_headers=fleet_preload_header("fleet_profile.js") if globe else None)
     return html_response(shell.document("No such fleet · SatTrack", render_missing(slug), index=False, script=SCRIPT,
                                         current="nav-fleets"), status=404)
 
