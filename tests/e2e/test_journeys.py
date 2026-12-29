@@ -126,7 +126,7 @@ def test_history_leads_to_each_view_and_back(page, base_url):
 
 def test_fleets_and_events_lead_where_the_old_menus_did(page, base_url):
     """What the Fleets, Events and Tools menus held (owner's menu B, 12 Dec 2026), one click from a label since D-121, so
-    none is a dead end: the Fleets label opens the league table, whose first row opens its fleet's page (D-120), whose
+    none is a dead end: the Fleets label opens the entry page, whose first row opens its fleet's page (D-120), whose
     globe button opens the tracker filtered to it (the Filter tab's badge counts the change); the Events label opens
     the Events page, whose rows and Also line open both re-entry pages and whose Passes over me link opens Passes (also
     the Tools menu's entry). "All constellations" and "All satellite systems": tests/e2e/test_fleet_pages.py."""
@@ -137,7 +137,7 @@ def test_fleets_and_events_lead_where_the_old_menus_did(page, base_url):
     page.wait_for_load_state("networkidle")
     page.locator("#nav-fleets").click()
     page.wait_for_url("**/fleets")
-    first = page.locator("#pane-fleet-constellations a[id^='fleet-link-']").first
+    first = page.locator("#pane-fleet-constellations a[id^='fleet-row-']").first
     expect(first).to_be_visible(timeout=TIMEOUT)
     href = first.get_attribute("href")
     assert re.fullmatch(r"/fleets/[a-z0-9-]+", href), href   # the fleet's page (D-120; owner, 23 Dec 2026)
