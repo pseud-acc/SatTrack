@@ -21,6 +21,7 @@ Todo:
 ## Packages
 
 import pandas as pd
+from flask import Flask
 from dash import Dash
 from dash import Dash, html, dcc, page_registry, page_container
 import dash_bootstrap_components as dbc
@@ -38,34 +39,58 @@ from app.callbacks.callback_registry import register_all_callbacks
 from app.layouts.layout_navbar import create_navbar
 from app.layouts.layout_home import create_dash_layout as create_dash_layout_home
 from app.layouts.layout_sat_visualisations import create_dash_layout as create_dash_layout_sat_visualisations
-from app.layouts.layout_sat_visualisations import lazy_tab_contents
-from app.layouts.layout_pages import create_about_layout, create_explore_layout, create_faq_layout, create_sources_layout
+from app.layouts.layout_pages import (create_about_layout, create_events_layout, create_explore_layout, create_faq_layout,
+                                      create_sources_layout)
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
-from app.callbacks.callback_navbar import page_for
+from app.callbacks.callback_navbar import moved_to, page_for, page_title, view_key
 
 ## >>>>>>>> Initialize App <<<<<<<<<<<<
 
 # Instantiate Dash App
-# No external stylesheets: Bootstrap 5.3.8, the Source Sans 3 font and SatTrack's design tokens are committed under
+# No external stylesheets: Bootstrap 5.3.8, the IBM Plex Sans font and SatTrack's design tokens are committed under
 # assets/ and served by the app (D-044, roadmap 3.12); Dash loads them in filename order on every page.
-app = Dash(__name__, compress=True)  # gzip/brotli (flask-compress)
+# Compression (flask-compress, Dash's compress=True) adds the encoding to a file's ETag ("…:zstd"), so the browser's
+# If-None-Match never matches the file's own ETag and the view sends the whole file again. flask-compress then checks
+# the request against the new ETag itself, but for streamed responses (every file sent from disk) only on the
+# endpoints listed here; its default is Flask's /static alone, which left /assets/ answering 200 to every repeat.
+# The check runs before the compressed body is generated, so a 304 costs no compression. Read when Dash creates
+# flask-compress, so it is set on the server before the Dash app is made (tests/app/test_app.py checks the names).
+COMPRESS_CONDITIONAL_ENDPOINTS = [
+    "static",                # /static/<path>: the viewer, Passes and page scripts, the sky and night-lights pictures
+    "_dash_assets.static",   # /assets/<path>: the stylesheets and scripts every page loads
+    "serve_vendor",          # /static/vendor/<path>: Cesium, when the client takes none of its pre-compressed copies
+]
+server = Flask(__name__)
+server.config["COMPRESS_STREAMING_ENDPOINT_CONDITIONAL"] = COMPRESS_CONDITIONAL_ENDPOINTS
+app = Dash(__name__, server=server, compress=True)  # zstd/brotli/gzip (flask-compress)
 
-# Reference the underlying flask app (Used by gunicorn webserver in Heroku production deployment)
-server = app.server
+# `server` is the underlying flask app (used by gunicorn in the Heroku production deployment)
 
-# Google Analytics
+# Google Analytics: the same commands as Google's snippet, queued at once so the page view is counted, but the tag
+# (gtag.js) itself is added only after the page's load event, when the browser is next idle (at most 2 s later), so it
+# never competes with the page's own files or the globe's start-up. gtag.js sends what is queued when it arrives.
+# One inline script, allowed by its hash (app/core/viewer.py); the tag's host is in the CSP's script-src.
 app.index_string = """<!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
     <head>
-        <!-- Google tag (gtag.js) -->
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-LF4EP2J2F8"></script>
+        <!-- Google tag (gtag.js), loaded after the page -->
         <script>
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());
 
           gtag('config', 'G-LF4EP2J2F8');
+
+          window.addEventListener('load', function () {
+            var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 1); };
+            idle(function () {
+              var tag = document.createElement('script');
+              tag.async = true;
+              tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-LF4EP2J2F8';
+              document.head.appendChild(tag);
+            }, {timeout: 2000});
+          });
         </script>
         {%metas%}
         <title>{%title%}</title>
@@ -94,6 +119,7 @@ def serve_layout():
     return html.Div([
         dcc.Location(id='url', refresh=False),  # URL router component
         create_navbar(),  # Persistent navigation bar
+        page_title(),  # the browser tab's title as pages change without a reload (D-132)
         html.Div(id='navbar-content'),  # Container for navbar state updates
         html.Div(id='page-content'),  # Main content area (dynamically updated)
         create_footer(),  # Version and build, on every page (D-066)
@@ -112,7 +138,6 @@ app.validation_layout = html.Div([
     create_explore_layout(), create_sources_layout(), create_faq_layout(), create_about_layout(),
     create_passes_layout(),
     create_dash_layout_sat_visualisations(app),
-    lazy_tab_contents(),   # the list tab's contents, built when opened (callback_table)
 ])
 
 ## >>>>>>>> Register Callbacks <<<<<<<<<<<<
@@ -124,6 +149,16 @@ register_all_callbacks(app)
 # Browser data files (docs/app-data-contract.md): GET /data/<dataset>.json, pre-compressed, with an ETag
 from app.core.data_files import register_data_routes  # noqa: E402
 register_data_routes(server)
+from app.core.data_api import register_api_routes  # noqa: E402
+register_api_routes(server)   # D-122: the open JSON API under /data/v1 (latest, dated copies, indexes)
+from app.core.data_select import register_select_routes  # noqa: E402
+register_select_routes(server)   # D-124: one satellite, named groups and filtered groups, as URLs
+from app.core.orbit_history import register_history_routes  # noqa: E402
+register_history_routes(server)   # 404 unless SATTRACK_ORBIT_CHANGES=1 (D-106)
+from app.core.close_pass_history import register_close_pass_history_routes  # noqa: E402
+register_close_pass_history_routes(server)   # D-111: day files listed in the close_pass_history_index dataset
+from app.core.close_pass_query import register_close_pass_query_route  # noqa: E402
+register_close_pass_query_route(server)   # long history ranges: counts and one page of passes (app/core/close_pass_query.py)
 
 # Newly published data without a restart (roadmap 4.1, D-069): a cheap check of the pointer before requests, at most
 # once per SATTRACK_DATA_CHECK_SECONDS per worker, in the background
@@ -138,11 +173,38 @@ register_download_route(server, get_app_data)
 # After every callback is registered: the CSP hashes cover the clientside callbacks' inline scripts.
 from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
+from app.core.lazy_grid import install as load_grid_on_demand  # noqa: E402
+load_grid_on_demand(app)   # the List tab's grid script only when the tab opens (D-105)
+
+# The Events pages moved from /explore/ to /events/ (D-108): the old addresses answer with a permanent redirect
+# before Dash renders, keeping the sub-path and the query string (the browser keeps the #hash). Registered after the
+# HTTPS redirect (register_viewer), so plain HTTP goes to HTTPS first. 301 for GET and HEAD; 308 (also permanent,
+# keeps the method) for anything else, as D-074 does.
+@server.before_request
+def redirect_moved_pages():
+    from flask import redirect, request
+    new = moved_to(request.path, request.query_string.decode("latin-1"))
+    return redirect(new, code=301 if request.method in ("GET", "HEAD") else 308) if new else None
+
 
 # A page per object (roadmap 5.4, D-062): GET /satellite/<SATCAT number>, written in full by the server so search
 # engines and link previews can read it; plus /sitemap.xml and /robots.txt
 from app.core.satellite_page import register_satellite_routes  # noqa: E402
 register_satellite_routes(app)
+# The Fleets section (D-120): /fleets and a page per constellation and satellite system, written by the server like
+# the page per object
+from app.core.fleet_pages import register_fleet_routes  # noqa: E402
+register_fleet_routes(app)
+# Satellite radio (D-128): /radio, the amateur satellites' frequencies and every signal overhead
+from app.core.radio import register_radio_routes  # noqa: E402
+register_radio_routes(app)
+from app.core.launches import register_launch_routes  # noqa: E402
+register_launch_routes(server)   # D-130: one launch as a calendar file
+# The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads
+from app.core.data_pages import register_data_pages  # noqa: E402
+register_data_pages(app)
+from app.core.page_intro import install as install_page_intros  # noqa: E402
+install_page_intros(app)   # each page's own title, description and first words before any script runs; 404s, after the redirects above (D-132)
 
 ## >>>>>>>> Define Page Routing + Layouts <<<<<<<<<<<<
 
@@ -154,11 +216,29 @@ def explore_fragment(view):
     fragment = data.get("explore_html", {}).get(view)
     if fragment is None:
         abort(404)
+    if view in ("close-passes", "orbit-changes"):   # Events > Close passes, Orbit changes: the tracker's self-hosted Cesium
+        from app.core.close_passes import SLOT
+        from app.core.viewer import viewer_state, VENDOR_URL
+        manifest = viewer_state()["manifest"]
+        cesium = next((f"{VENDOR_URL}{p['dest']}/" for p in (manifest or {}).get("packages", []) if p["name"] == "cesium"), "")
+        fragment = fragment.replace(SLOT, f'data-cesium="{cesium}"', 1)
+        if view == "orbit-changes":
+            from app.core.orbit_changes import SAT_SLOT
+            satjs = next((f"{VENDOR_URL}{p['dest']}/" for p in (manifest or {}).get("packages", []) if p["name"] == "satellite.js"), "")
+            fragment = fragment.replace(SAT_SLOT, f'data-satjs="{satjs}"', 1)
+    if view == "close-passes" and "orbit-history" in data.get("explore_html", {}):
+        # each object in the close-pass card links to its orbit history, only when that page exists
+        fragment = fragment.replace('id="cp-ev"', 'id="cp-ev" data-oh="1"', 1)
     if view == "summary":   # the Re-entries card's "N coming down soon" line depends on the time (D-077)
         from app.core import explore_forecasts
         count = explore_forecasts.soon_count(data.get("forecasts"))
         fragment = fragment.replace(
             "<!--fx-soon-->", f'<span class="x-fx-soon" id="explore-card-forecasts">{count} coming down soon</span>' if count else "")
+        # Look refresh: the Re-entries row carries the name its page and the menu have, "Re-entries in numbers", when that page
+        # is the one shown (forecasts published)
+        if (data.get("forecasts") is not None
+                and "reentries_numbers" in data.get("explore_html", {})):
+            fragment = fragment.replace('x-lname">Re-entries</strong>', 'x-lname">Re-entries in numbers</strong>', 1)
     return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
 
 
@@ -170,7 +250,9 @@ def reentry_fragment(sub):
     from app.core import explore_forecasts
     data = get_app_data()["data"]
     forecasts, history = data.get("forecasts"), data.get("explore_html", {}).get("reentries")
-    fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"))
+    drawn = data.get("explore_html", {})
+    fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"),
+                                           numbers_html=drawn.get("reentries_numbers"), list_html=drawn.get("reentries_list"))
                 if forecasts is not None and history else None)
     if fragment is None:
         abort(404)
@@ -197,6 +279,10 @@ def display_page(pathname, search=None):
         /sat_visualisation - Live satellite tracking (3D/2D/Table)
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
         /explore, /explore/<view> - the catalogue summary and its views (D-059)
+        /events/reentries/..., /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect; D-123)
+        /events - the Events page: one card per kind of event (D-112)
+        /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
+        /events/launches - Events > Upcoming launches (D-118)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
     """
     page = page_for(pathname)
@@ -204,8 +290,10 @@ def display_page(pathname, search=None):
         return create_dash_layout_sat_visualisations(app, search)
     if page == "passes":
         return create_passes_layout()
-    if page == "explore":   # /explore is the summary; /explore/<view> one view (an unknown view shows the summary)
-        return create_explore_layout((pathname or "").rstrip("/").split("/explore/")[-1] if "/explore/" in pathname else None)
+    if page == "explore":   # /explore is the summary; /explore/<view> one view, /events/<view> an Events page (D-108)
+        return create_explore_layout(view_key(pathname))   # an unknown view shows the summary
+    if page == "events":    # /events: the Events page (D-112); /events/orbit-changes, /events/orbit-history[/<id>] (D-107)
+        return create_events_layout((pathname or "").rstrip("/")[len("/events"):].lstrip("/"))
     if page == "sources":
         return create_sources_layout()
     if page == "faq":

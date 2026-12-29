@@ -32,11 +32,12 @@ import threading
 sys.path.append("../../")
 # user config
 # helper scripts
-from app.helper.helper__table_display import create_table_mapping
+from app.core.list_view import launch_dates, operator_names
 from app.helper.helper__app_data import create_data_filters, group_options
 from app.helper.helper__satellite_position import OMM_FIELDS_OBJECTS, satrec_sources, satrecs_for
 from app.core import filter_spec
 from app.core.search_index import search_dataset
+from app.core.home_globe_data import home_globe_dataset
 from app.core.catalogue_summary import build_summary
 from app.core.explore_data import build_explore
 from app.core.explore_render import render as render_explore
@@ -51,13 +52,14 @@ _app_data_lock = threading.Lock()
 _reloader = None   # app/core/data_reload.Reloader, set up with the first load
 
 # Browser datasets (docs/app-data-contract.md, D-010): each is published pre-compressed twice. The app keeps the
-# compressed bytes as they are and serves them (app/core/data_files.py).
-DATASET_ENCODINGS = {"br": ".json.br", "gzip": ".json.gz"}
+# compressed bytes as they are and serves them (app/core/data_files.py). A dataset may also come as a zipped CSV with its
+# definitions (satellite_lifecycle, "Full history"), kept and served the same way at /data/<name>.csv.zip.
+DATASET_ENCODINGS = {"br": ".json.br", "gzip": ".json.gz", "zip": ".csv.zip"}
 
 # The list view's columns from the objects dataset: what it shows, plus the element set it places objects with
 LIST_COLUMNS = list(dict.fromkeys(["satcat_id", "object_name", "object_id", "object_type", "operational_status",
                                    "orbit_class", "flag_highly_elliptical", "launch_year", "owner_country",
-                                   *OMM_FIELDS_OBJECTS.values()]))
+                                   "satellite_constellation_name", *OMM_FIELDS_OBJECTS.values()]))
 
 
 def _detail_records(dataset, name="object_detail"):
@@ -213,6 +215,18 @@ def import_app_data(raw=None, kind=None):
 
     return satcat, tle_metadata, data_source, datasets
 
+def upgrade_pre_today_operator(records):
+    """Objects files before schema 6 have no current_operator_group_name (today's operator, D-120 as built): until the
+    pipeline's first schema 6 run after the merge, each record takes its operator at launch, as the app counted
+    before. The browser's worker does the same (static/viewer/worker.js). Remove 14 days after schema 6 data, as
+    upgrade_pre_d067 was."""
+    if records and "current_operator_group_name" not in records[0]:
+        for r in records:
+            r["current_operator_group_name"] = r.get("operator_group_name")
+        return True
+    return False
+
+
 def initialise_app_data(raw=None, source=None, origin=None):
     '''
         Run functions to initialise app
@@ -239,6 +253,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     except filter_spec.MissingObjectsDataset as exc:
         print(f" - FATAL: {exc}", flush=True)
         raise
+    today_published = not upgrade_pre_today_operator(objects_doc["records"])
     filter_table = filter_spec.table_from_records(objects_doc["records"])
     options.update(group_options(filter_table))   # constellations and satellite systems (roadmap 3.14)
     # The list view's rows: every object type, with its element set (owner, 27 Nov 2026: debris and rocket bodies in
@@ -253,13 +268,69 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The catalogue at a glance (home page and Explore pages, D-059): counted once, here, from the datasets
     # themselves. object_detail (operators, the records strip) is parsed for the count and dropped again.
     detail_records = _detail_records(datasets.get("object_detail"))
+    # The list's Launch date column (D-105): the day of GCAT's launch_datetime, kept as a category (a few thousand
+    # launches among ~33k objects), so it costs well under a megabyte per worker
+    objects_df["launch_date"] = launch_dates(objects_df["satcat_id"], detail_records)
+    # ... and its Operator column, searched too (owner, 18 Dec 2026): GCAT's operator_name, also a category
+    objects_df["operator_name"] = operator_names(objects_df["satcat_id"], detail_records)
+    # each payload's operator group today and at launch, for the Fleets Satellites tab (D-120 as built)
+    for col in ("current_operator_group_name", "operator_group_name"):
+        objects_df[col] = pd.Series([r.get(col) for r in objects_doc["records"]], dtype="category")
+    objects_df["satellite_constellation_name"] = objects_df["satellite_constellation_name"].astype("category")
     summary = build_summary(objects_doc["records"], detail_records)
+    # where past launches' satellites fly now, for the upcoming launches' orbit estimates (D-130)
+    from app.core import launch_orbits
+    past_launches, station_orbits = launch_orbits.past_launches(objects_doc["records"], detail_records), launch_orbits.stations(objects_doc["records"])
     # The Explore views and the questions under them, drawn once: {view: html}. Empty without object_detail, or if
     # the catalogue is too thin to draw (a cut-down data set): the pages then fall back to their plain tables.
     # The Re-entries view (D-075) reads the three re-entry datasets, each optional (D-064)
     reentry = {name: _detail_records(datasets.get(name), name)
                for name in ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")}
-    explore_html = draw_explore(objects_doc["records"], detail_records, reentry)
+    # The Explore landing and Over time tabs (D-109) read the two history datasets, each optional (#208, #209): counted
+    # once, here
+    history = {name: _dataset_doc(datasets.get(name), name) for name in ("history_yearly", "history_summary")}
+    # ... and Constellations', Satellite systems' and Space junk's Over time tabs read fleet_yearly and debris_breakups
+    # (app/core/explore_panels.py), each optional
+    fleet_doc = _dataset_doc(datasets.get("fleet_yearly"), "fleet_yearly")
+    history["fleet_yearly"] = fleet_doc
+    # the Fleets pages' daily chart (D-131); optional: without it the chart is by year
+    fleet_daily_doc = _dataset_doc(datasets.get("fleet_daily"), "fleet_daily")
+    history["debris_breakups"] = _dataset_doc(datasets.get("debris_breakups"), "debris_breakups")
+    explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history, datasets=set(datasets))
+    # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
+    # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
+    from app.core.fleet_pages import build_store as build_fleet_pages
+    # fleet_yearly (D-086 as built; D-120 as built, current operator): operators by today's operator, every one with a
+    # page; parsed here and dropped once the store has taken its series
+    fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
+                                    objects_doc.get("generated_at"), tle_metadata,
+                                    fleet_doc, objects_df,
+                                    today=today_published, fleet_names_dataset=datasets.get("fleet_names"),
+                                    daily_doc=fleet_daily_doc,
+                                    # the full pages (D-134), optional: without it every fleet has its shorter page
+                                    profiles_doc=_dataset_doc(datasets.get("fleet_profiles"), "fleet_profiles"))
+    if fleet_pages is not None:
+        basis = "today's operator" if fleet_pages.current else "operator at launch"
+        print(f" - Fleets section: {len(fleet_pages)} fleets, {len(fleet_pages.operators)} operators by {basis}; "
+              f"satellites by {'today' if fleet_pages.today else 'launch'}'s operator")
+    del history, fleet_doc, fleet_daily_doc
+    # Events > Close passes (design round 19; PROVISIONAL dataset, pipeline/scripts/screen_close_passes.py): drawn only
+    # when the close_passes dataset is published with passes in it; the browser reads the passes from /data/close_passes.json
+    from app.core import close_passes
+    try:
+        close_doc = _dataset_doc(datasets.get("close_passes"), "close_passes")
+        from app.core.close_pass_history import index_days
+        close_html = close_passes.page(close_doc, history=bool(index_days(datasets)),   # past passes published (D-111)
+                                       wrecks=close_passes.wreck_counts(objects_doc["records"]))
+        if close_html:
+            explore_html["close-passes"] = close_html
+            print(f" - Close passes: {len(close_doc['records']):,} passes from {close_doc.get('window_start')}")
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Close passes not shown ({type(error).__name__}: {error})")
+    # Events > Orbit changes (design rounds 23-24; D-102, D-106): only while SATTRACK_ORBIT_CHANGES is "1". The pages'
+    # data is read by the browser from /data/recent_manoeuvres.json and /data/history/<id>.json (app/core/orbit_history.py)
+    from app.core import orbit_changes
+    explore_html.update(orbit_changes.pages())
     # Re-entry forecasts (D-076, D-077): Space-Track's TIP messages by object, with the element set of each object
     # still tracked. Optional, and only with the Re-entries view they sit beside; drawn per request (they depend on
     # the time). A dataset that cannot be read leaves the Re-entries view as it was.
@@ -275,9 +346,66 @@ def initialise_app_data(raw=None, source=None, origin=None):
         except (KeyError, TypeError, ValueError) as error:
             print(f" - Re-entry forecasts not shown ({type(error).__name__}: {error})")
             forecasts = None
+    # Upcoming launches (D-118): Launch Library 2's list, for the Events page's Coming up strip and Events > Upcoming
+    # launches. Optional; what is still to come, and whether the list is too old to show, is worked out per request
+    from app.core import launches as launch_list
+    try:
+        launches = launch_list.load(_dataset_doc(datasets.get("launches_upcoming"), "launches_upcoming"), past_launches, station_orbits)
+        if launches is not None:
+            print(f" - Upcoming launches: {len(launches):,} launches, fetched {launches.fetched_at}")
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Upcoming launches not shown ({type(error).__name__}: {error})")
+        launches = None
+    # Satellite radio (D-126, D-128): SatNOGS's signals, AMSAT's reports and the names operators use, for /radio and the
+    # Radio section of the satellite pages. Optional: without the signals neither is shown
+    from app.core import radio as radio_pages
+    try:
+        radio = radio_pages.load({name: _dataset_doc(datasets.get(name), name)
+                                  for name in ("transmitters", "amateur_reports", "amateur_names")}, objects_doc["records"])
+        if radio is not None:
+            print(f" - Satellite radio: {len(radio):,} satellites with a signal, {len(radio.amateur):,} amateur")
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Satellite radio not shown ({type(error).__name__}: {error})")
+        radio = None
+    # The front page globe's own dataset (D-103 note, 20 Dec 2026; every drawn object since round 7), from the same
+    # parse; served at /data/home_globe.json?v=<version> and kept by browsers until the version moves
+    home_body, home_version = home_globe_dataset(objects_doc, [s.id for s in radio.amateur] if radio is not None else ())
+    datasets["home_globe"] = _dataset_entry("home_globe", home_body)
+    dataset_versions = {"home_globe": home_version}
+    # Past launches worked out for Events > Upcoming launches (D-135): kept small, and served at
+    # /data/launch_records.json?v=<version>. Optional: without them the page is the list of planned launches
+    from app.core import launch_records as past_records
+    launch_records = None
+    try:
+        launch_records = past_records.load(_dataset_doc(datasets.get("launches_past"), "launches_past"), objects_doc["records"])
+        if launch_records is not None:
+            datasets["launch_records"] = _dataset_entry("launch_records", launch_records.body)
+            dataset_versions["launch_records"] = launch_records.version
+            launch_records.body = None   # held once, with the other datasets
+            print(f" - Past launches: {len(launch_records.rockets):,} rockets flying, {len(launch_records.failures):,} failures")
+    except (KeyError, TypeError, ValueError, IndexError) as error:
+        print(f" - Past launches not shown ({type(error).__name__}: {error})")
+        launch_records = None
+    print(f" - Home globe: {len(datasets['home_globe']['br']['body']):,} bytes (Brotli), version {home_version}")
+    # The home page's Close passes card (front-page refresh): each pass's closest moment and pair type, read once from
+    # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
+    from app.core.home_now import close_pass_summary
+    close_summary = close_pass_summary(_dataset_doc(datasets.get("close_passes"), "close_passes"))
+    # ...and its Orbit changes card: the recent-manoeuvres file, read only while the pages are switched on (D-102)
+    import brotli
+    from app.core import orbit_history
+    from app.core.home_now import orbit_change_summary
+    orbit_summary = None
+    if orbit_history.enabled():
+        try:
+            body = orbit_history.recent_manoeuvres_bytes("br")
+            orbit_summary = orbit_change_summary(json.loads(brotli.decompress(body))) if body else None
+        except (orbit_history.Unavailable, brotli.error, ValueError) as error:
+            print(f" - Orbit changes card not shown ({type(error).__name__}: {error})")
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
+    records = satellite_pages.records   # D-124: the same store answers /data/v1/objects/<id>.json
     print(f" - Satellite pages: {len(satellite_pages):,} objects, {satellite_pages.size():,} bytes compressed")
     # The list download's rows (roadmap 5.5, D-063): every object's CSV row rendered once, from the same two parses
     download = build_download_table(objects_doc, detail_records, tle_metadata)
@@ -289,13 +417,23 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # "Colour by" choices the data can colour by (D-073: Operator needs schema 4's operator_group_name)
     from app.layouts.components.filters.colour_by import offered
     colour_choices = offered(set(objects_doc["records"][0]) if objects_doc["records"] else set())
+    from app.core.fleet_menu import build_fleets   # the top bar's Fleets menu (look refresh)
+    # hosted systems in a group of their own (look refresh round 4)
+    fleets = build_fleets(objects_doc["records"], split_hosted=True)
+    from app.core.fleet_menu import build_stations
+    fleet_stations = build_stations(objects_doc["records"])
+    from app.core.home_now import home_figures   # the home page's Now card (owner's pick W1, 20 Dec 2026)
+    home_figs = home_figures(objects_doc["records"])
+    from app.core import home_stories   # the front page's stories (round 7, 27 Dec 2026)
+    home_closest = home_stories.closest_ahead(_dataset_doc(datasets.get("close_passes"), "close_passes"))
+    home_fleets = home_stories.fleet_figures(objects_doc["records"])
+    home_has_iss = any(r.get("satcat_id") == home_stories.ISS for r in objects_doc["records"])
+    from app.core.home_now import lifecycle_figures   # the History card: the history_summary dataset (D-086), optional
+    lifecycle_figs = lifecycle_figures(_detail_records(datasets.get("history_summary"), "history_summary"))
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
           f"{missing} app CSV satellites not in it (these can't be shown)")
-
-    # Define table column mapping
-    tbl_column_map = create_table_mapping()
 
     # Store app data in dictionary
     app_data = dict()
@@ -306,16 +444,33 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['satcat_df'] = df   # the app CSV: the panel's owner, vehicle, purpose and year options
     app_data['data']['tle_metadata'] = tle_metadata
     app_data['data']['data_source'] = data_source  # 's3' or 'local'; both are the pipeline's Space-Track + GCAT files
-    app_data['data']['tbl_col_map'] = tbl_column_map
     app_data['data']['datasets'] = datasets   # served by app/core/data_files.py
+    app_data['data']['dataset_versions'] = dataset_versions   # ?v= of the datasets served immutable (data_files.py)
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
+    app_data['data']['fleet_stations'] = fleet_stations
+    app_data['data']['fleets'] = fleets   # PREVIEW ONLY: the top bar's Fleets menu (app/core/fleet_menu.py)
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
     # The home page's "New: Re-entries" row (D-075): the last 12 months' count, only when the view was drawn
     app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
+    app_data['data']['close_pass_summary'] = close_summary   # app/core/home_now.py (None: not published)
+    app_data['data']['orbit_change_summary'] = orbit_summary   # app/core/home_now.py (None: off or not published)
+    app_data['data'].update(home_closest=home_closest, home_fleets=home_fleets, home_has_iss=home_has_iss)
+    app_data['data']['home_figures'] = home_figs   # app/core/home_now.py home_figures
+    app_data['data']['lifecycle_figures'] = lifecycle_figs   # None until the history_summary dataset is published
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
+    app_data['data']['launches'] = launches   # app/core/launches.py (None: not published; D-118)
+    app_data['data']['launch_records'] = launch_records   # app/core/launch_records.py (None: launches_past not published; D-135)
+    app_data['data']['radio'] = radio   # app/core/radio.py (None: not published; D-128)
     app_data['data']['reentry_history_figures'] = history_figures
+    # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
+    # numbers adds them up; only while that page is drawn
+    from app.core.events_entry import reentry_totals
+    app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"))
+                                          if "reentries" in explore_html else None)
+    app_data['data']['records'] = records
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
+    app_data['data']['fleet_pages'] = fleet_pages   # app/core/fleet_pages.py, served at /fleets (None: not built)
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
 
@@ -327,13 +482,18 @@ def initialise_app_data(raw=None, source=None, origin=None):
 
     return app_data
 
-def draw_explore(objects, details, reentry=None):
+def draw_explore(objects, details, reentry=None, history=None, datasets=None):
     """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn.
     reentry: {dataset name: records or None} for the Re-entries view (D-075); without reentry_summary there is no
-    such view, and a fault in it leaves the other views drawn."""
+    such view, and a fault in it leaves the other views drawn. history: {dataset name: document or None} for the
+    landing page's lifecycle (D-109; app/core/explore_landing.py); without them, or if they cannot be counted, the
+    landing keeps what the tracked catalogue gives. The Over time tabs (app/core/explore_over_time.py) read
+    history_yearly; without it a page has no such tab. datasets: the names of the datasets the app holds, so a page's
+    "Get this data" button links only to a Data section page that exists (None: not checked)."""
     agg = build_explore(objects, details)
     if not agg:
         return {}
+    agg["datasets"] = None if datasets is None else frozenset(datasets)
     from app.core import explore_reentries
     try:
         r = reentry or {}
@@ -342,6 +502,32 @@ def draw_explore(objects, details, reentry=None):
     except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
         print(f" - Re-entries view not drawn ({type(error).__name__}: {error})")
         agg["reentries"] = None
+    from app.core import explore_over_time   # registers the pages' Over time tabs (explore_ui.OVER_TIME)
+    try:
+        agg["history_yearly"] = explore_over_time.index((history or {}).get("history_yearly"))
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Explore without Over time ({type(error).__name__}: {error})")
+        agg["history_yearly"] = None
+    from app.core import explore_panels   # registers Orbits', Space junk's, Re-entries', Constellations' and Systems'
+    from app.core.fleet_pages import yearly_index
+    try:   # only the constellations and systems: the operators' series stay with the Fleets section
+        doc = (history or {}).get("fleet_yearly")
+        doc = dict(doc, records=[r for r in doc["records"] if r.get("fleet_kind") in ("constellation", "satellite_system")]) \
+            if isinstance(doc, dict) and isinstance(doc.get("records"), list) else None
+        agg["fleet_yearly"] = yearly_index(doc)
+    except (KeyError, TypeError, ValueError) as error:
+        print(f" - Constellations and systems without Over time ({type(error).__name__}: {error})")
+        agg["fleet_yearly"] = None
+    agg["debris_breakups"] = (history or {}).get("debris_breakups")
+    if agg.get("reentries") and agg.get("history_yearly"):
+        agg["reentries"]["part"] = explore_over_time.part_year(agg["history_yearly"])
+    from app.core import explore_landing
+    try:
+        h = history or {}
+        agg["history"] = explore_landing.figures(h.get("history_yearly"), h.get("history_summary"))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as error:
+        print(f" - Explore landing without the history ({type(error).__name__}: {error})")
+        agg["history"] = None
     world = json.loads((Path(__file__).parent / "data" / "world_110m.json").read_text(encoding="utf-8"))
     try:
         return with_questions(agg, render_explore(agg, world))

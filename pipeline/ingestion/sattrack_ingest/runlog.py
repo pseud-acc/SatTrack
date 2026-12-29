@@ -77,7 +77,8 @@ def _detail(stage: dict) -> list[str]:
         return ["; ".join(parts)]
     if name == "raw_history_prune":
         return [f"removed {stage.get('removed', 0)} old raw files"]
-    return [stage.get("detail") or stage.get("reason") or ""]
+    # a stage's own `warnings` (names only: the public run report lists them, as it does a dbt check's)
+    return [stage.get("detail") or stage.get("reason") or ""] + [f"  warn: {w}" for w in stage.get("warnings", [])]
 
 
 def render(*, run_id: str, command: str, trigger: str, git_sha: str | None, versions: dict,

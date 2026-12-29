@@ -39,7 +39,7 @@ Read the records a feature touches before scoping it.
 | [D-024](#d-024-shareable-links-carry-the-core-view-in-the-url-hash) | Shareable links carry the core view in the URL hash | Accepted | 2026-11-22 | [record](decisions/D-024-shareable-links-url-hash.md) |
 | [D-025](#d-025-bottom-sheet-on-phones) | Bottom sheet on phones | Accepted | 2026-11-22 | [record](decisions/D-025-mobile-bottom-sheet.md) |
 | [D-026](#d-026-constellations-from-celestraks-group-lists-credited) | Constellations from CelesTrak's group lists, credited | Accepted; partly superseded by D-043; amended by D-046; `constellation` field and operator groups superseded by D-047 | 2026-11-22 | [record](decisions/D-026-constellations-from-celestrak-groups.md) |
-| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
+| [D-027](#d-027-a-measured-performance-budget-for-the-viewer) | A measured performance budget for the viewer | Accepted; how CI measures the main-thread budget superseded by D-110, the heap budget by D-117 | 2026-11-23 | [record](decisions/D-027-performance-budget.md) |
 | [D-028](#d-028-phase-3-scope-the-core-plus-four-extensions) | Phase 3 scope: the core plus four extensions | Accepted | 2026-11-22 | [record](decisions/D-028-phase-3-scope.md) |
 | [D-029](#d-029-javascript-sgp4-in-the-worker-now-wasm-when-shadow-dimming-lands) | JavaScript SGP4 in the worker now; WASM when shadow dimming lands | Accepted | 2026-11-22 | [record](decisions/D-029-worker-engine-js-then-wasm.md) |
 | [D-030](#d-030-filter-spec-field-names-are-the-objects-datasets-labels-come-from-dbt-meta) | Filter spec field names are the objects dataset's; labels come from dbt `meta` | Accepted | 2026-11-22 | [record](decisions/D-030-filter-spec-field-names-and-labels.md) |
@@ -372,7 +372,7 @@ junk mode" switch turns both on. UNKNOWN stays hidden (D-011).
 first view. It also lightens first render on phones.
 
 ## D-017 Colour by object type, with a "Colour by" menu
-**Status:** Accepted, 2026-11-22 (plan 3.1). **Component:** the viewer.
+**Status:** Accepted, 2026-11-22 (plan 3.1); debris colour superseded by D-100 (17 Dec 2026). **Component:** the viewer.
 
 **Decision.** Points are coloured by type by default, matching the D-016 toggles. A menu switches to orbit class,
 status, owner or constellation (D-026), with a legend that follows it.
@@ -483,7 +483,9 @@ plane labels). Delivered as a pipeline task parallel to 3.2; a manual workflow (
 local testing, because the owner's IP is blocked by CelesTrak.
 
 ## D-027 A measured performance budget for the viewer
-**Status:** Accepted, 2026-11-23 (plan 3.1; provisional on 22 Nov until the real-phone run). **Component:** the viewer;
+**Status:** Accepted, 2026-11-23 (plan 3.1; provisional on 22 Nov until the real-phone run); how CI measures the
+main-thread budget superseded by D-110 (median of at least 120 frames; the 5 ms limit stands), the heap budget by D-117
+(read after a full garbage collection; the 80 MB limit stands). **Component:** the viewer;
 its tests.
 
 **Decision.** Laptop (reference: Intel Iris Xe): 60 fps, main thread ≤ 5 ms a frame, first positions ≤ 1.5 s, heap
@@ -755,7 +757,7 @@ separate PR (a second contract change).
 
 ## D-044 App design direction: deep navy, left filter panel, own design tokens on plain Bootstrap 5
 **Status:** Accepted, 2026-11-24 (owner, from mock-ups of three looks, three filter layouts and three build
-approaches). **Component:** every app page: the Dash shell, the tracker's filter panel and the viewer's chrome.
+approaches). Superseded in part by [D-090](#d-090-the-look-refresh-theme-b-ibm-plex-sans-and-the-nasa-sky-and-city-lights-as-committed-pictures) (colours and font). **Component:** every app page: the Dash shell, the tracker's filter panel and the viewer's chrome.
 
 **Context.** The viewer (3.2) and its filters (3.3) are about to go into the Dash shell. An audit of the live site on
 24 Nov found two Bootstrap versions on every page (Dash auto-loads `assets/bootstrap.css` and `bootstrap.min.css`, an
@@ -1033,7 +1035,7 @@ muted line until the pointer leaves or the camera moves. Phones keep tap-to-sele
 **Status:** Accepted in two steps (owner): the top bar, hero wording and structure on 2026-11-28; the redesign of the
 home page, Explore pages and FAQ on 2026-11-29, over four rounds of mockups and a local preview, then their wording
 and the blue used for working satellites. Builds on D-044, D-047, D-053, D-054, D-056.
-Record: [D-059](decisions/D-059-home-page-and-explore.md).
+Record: [D-059](decisions/D-059-home-page-and-explore.md). The home-page part is superseded by D-103 (17 Dec 2026).
 
 **Decision.** The top bar is Overview, Tracker, an Explore menu, Sources and FAQ. The home page is minimal: "<N>
 tracked objects in Earth orbit." and the agreed sub-line (both numbers read from the data), one button, carded quick
@@ -1145,7 +1147,9 @@ browser (a second implementation; `object_detail` is not loaded there until a se
 per request; notes after the data, in a second file, or as columns.
 
 **Consequences.** ~3.5 MB kept per worker and 1.5 to 2.7 s more start-up on the laptop; the file layout is now a
-public format; a contract field must be added to the column list (a test fails until it is).
+public format; a contract field must be added to the column list (a test fails until it is). **Amended by D-105**
+(17 Dec 2026): the List tab's export sheet adds optional "As filtered" rows and "As shown" columns; the file name
+gains the minute.
 
 **Evidence.** Full 28 Nov 2026 snapshot (32,631 objects): 20.7 MB plain, 3.22 MB gzip, 0.45 to 1.2 s CPU compressed,
 under 2 MB of allocations per request; row counts equal plain pandas counts. Not measured on the dyno; Excel not run.
@@ -1778,8 +1782,8 @@ satellites, every pass for Choose and Filter up to 5,000; Best order first for t
 the Filter starts from the space stations, with quick picks derived from the data.
 
 ## D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
-**Status:** Proposed, 2026-12-10; the owner decided its open points on 2026-12-11 (below), the record as a whole is
-not yet accepted. **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
+**Status:** Accepted, 2026-12-20 (owner, with the nine build choices of PR #172); proposed 2026-12-10, open points
+decided 2026-12-11 (below). **Component:** a new mart `fct__satellite_lifecycle` from the GCAT intermediate models; a new
 per-object app dataset; a planned fleet growth Explore tab. Record: [D-086](decisions/D-086-satellite-lifecycle.md).
 Builds on D-064, D-047, D-061.
 
@@ -1833,8 +1837,9 @@ record's "As built" for the owner.
 **Status:** Accepted (13 Dec 2026, owner). Proposed 2026-12-12; the owner decided choices 1 to 6 and the sequencing
 the same day, and the mart and the backfill choices on 13 Dec 2026 (below). Part (a), the forward capture, is merged
 in PR #160; part (b), the backfill, is PR #161 (run locally on samples; the owner runs the full backfill, and the S3
-upload waits for its summary). The app's history-file design is its own later decision.
-**Component:** pipeline ingestion, a new never-expired S3 prefix, new dbt models in the tracking unit, a per-object
+upload waits for its summary). The app's history-file design is its own later decision. **Superseded in part
+(14 Dec 2026, owner):** the 90-day mart and its 2-day table are removed (below).
+**Component:** pipeline ingestion, a new never-expired S3 prefix, a per-object
 app dataset (`element_history`), the satellite's record card. Record: [D-087](decisions/D-087-orbit-history.md).
 Roadmap 7.3. Answers D-010's trigger (dense time series) and D-086's (which key the history hangs off).
 
@@ -1863,7 +1868,16 @@ Stopgap: raise the `RawHistoryDays` stack parameter so the oldest raw GP copies 
 built (applied 12 Dec 2026, 91 to 400), and lower it again once the store is seeded. The height chart waits for the backfill; snapshot-keeping is still built first.
 
 Mart (owner, 13 Dec 2026): "90 days, full kept columns": `fct__gp_element_history`, one row per kept element set
-(`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`.
+(`GP_ID`) with an epoch in the last 90 days, all 18 fields, `_run_id` and `flag_from_gp_history`. Superseded on
+14 Dec 2026 (next paragraph).
+
+**Superseded in part (14 Dec 2026).** The owner: "Yes, drop the 90 day mart and 2-day table, seems redundant now.
+Keep upload state push." Removed: `fct__gp_element_history`, `int__spacetrack__gp_element_recent`,
+`stg__orbit_history__spacetrack_gp`, the dbt source `orbit_history` (and its freshness check), the table
+`raw_orbit_history.spacetrack_gp` and the var `gp_element_history_days`. The write-once store `orbit_history/` is the
+single historical record; stage 2a and the state script's create-only push are unchanged, and "not kept before"
+still comes from `ingest_state.orbit_history_seen_gp_id` alone. Stage 4b's orphan cleanup drops the old objects
+from the production warehouse on the first run after merge. The tracker reads `fct__gp_elements`, unchanged.
 
 **Part (a) as built (PR #160).** Each run writes the sets not kept before to
 `orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet` (write-once, folders by the run's UTC month, so a
@@ -2001,6 +2015,47 @@ should require the Maintenance line; it does not.
 **Evidence.** `pipeline/ingestion/tests/test_version_check.py`, `test_pr_changes.py`, `tests/app/test_version.py`.
 The workflows have not run: they cannot run locally.
 
+## D-090 The look refresh: theme B, IBM Plex Sans, and the NASA sky and city lights as committed pictures
+**Status:** Proposed (the owner's choices, 13 Dec 2026, from the design preview and the round 10 options page; to be
+accepted with the pull request). **Supersedes in part:** D-044, on the colours (deep navy and teal become black,
+slate and blue) and the font (Source Sans 3 becomes IBM Plex Sans). D-044's plain Bootstrap 5, own tokens, self-hosted
+files and no third-party styles stand. D-050 (grey for inactive objects) is unchanged.
+**Component:** `assets/03_tokens.css`, `assets/02_ibm-plex-sans.css`, `assets/fonts/`, `static/sky/`, `static/lights/`,
+`static/viewer/viewer.js`. Record: [D-090](decisions/D-090-look-refresh.md).
+
+**Context.** The look refresh was tried in a design preview (`SATTRACK_DESIGN_PREVIEW=1`, a Preview control and
+address switches) from 11 to 13 Dec 2026. The owner: "this PR is for deployment not shipping a beta toggle"; "I was
+happy with the B-theme (slate + blue) and IBM plex Sans"; "Sky and city lights are approved"; city lights "On by
+default, no switch".
+
+**Decision.** One look for everyone, the preview and its switches removed. Theme B's colours are the tokens; the blue
+accent `#2563eb` fills buttons and marks the active state and is never a text colour (3.3:1 on the panel), text in
+that hue uses `#7ab0ff`. IBM Plex Sans (npm `@fontsource-variable/ibm-plex-sans` 5.3.1, OFL 1.1) is self-hosted and
+pinned by SHA-256. The sky (NASA/Goddard SVS Deep Star Maps 2020, 2048 px faces and a 1024 px set for narrow screens,
+3.4 MB with the Moon) and the city lights (NASA Earth Observatory Black Marble 2016, 0.8 MB) are committed under
+`static/`, with the scripts that made them in `vendor/`; credited on Sources, in About and in the globe's Sources panel.
+
+**Why.** The owner chose them after comparing three themes, three fonts and eleven skies on the real app. Committed
+pictures are fixed assets like the fonts, not data that changes (D-014 fetches code at build; the pictures need no
+fetch and add about 4.2 MB to the slug).
+
+**Rejected.** Shipping the Preview control as a visitor setting (owner: no beta toggle); loading the font from Google
+Fonts (a third-party host, against D-044); fetching the sky at build from NASA (an extra build dependency for a file
+that never changes).
+
+**Consequences.** The pictures are fetched after the first positions, outside D-042's 5 MB start-up budget. The
+view tabs' row with D-079's map tools floats in the globe's top right corner, on the map, and the time bar floats along
+the bottom; the canvas runs under both.
+
+**Note, 15 Dec 2026 (software drawing).** Owner: "yes build it, detect WARP too - and show before/after screenshots".
+When the unmasked WebGL renderer names a software renderer (SwiftShader, "Microsoft Basic Render Driver" or WARP,
+llvmpipe, softpipe), the globe is drawn at `resolutionScale` 0.74 (main's pixel count on the edge-to-edge canvas) and
+without the Sun's bloom. With a graphics card nothing changes. The reason: on GitHub's GPU-less runners the 1.85 times
+larger canvas slowed start-up against main, and the D-027 frame budget failed on slower runners. Detail in the record.
+
+**Revisit when.** The slug nears Heroku's limit; a light theme is wanted; NASA publishes a newer star map or night
+lights; GitHub's runners get a GPU.
+
 ## D-091 CelesTrak SupGP element sets: land them, choose one set per object, precedence off until the app names the source
 **Status:** Proposed, 2026-12-13; decision 6 decided by the owner on 14 Dec 2026 (analysis only). **Component:** pipeline (`sattrack_ingest/celestrak_supgp.py`, `stg__celestrak__supgp`,
 `int__xsrc__tracking_element_set`, `fct__gp_elements`). Record: [D-091](decisions/D-091-supgp-element-sets.md).
@@ -2030,6 +2085,60 @@ downloads for the shared cool-down.
 **Evidence.** 12,495 real SupGP/GP pairs (13 Dec 2026, fetched on GitHub Actions): the SQL distance was within
 0.25 km of the `sgp4` library's for 99% of them, and gave the same decision at 25 km for 12,492. Tests:
 `pipeline/ingestion/tests/test_celestrak_supgp.py`. Not verified: a build on today's warehouse.
+
+## D-092 Manoeuvre detection: each object's own noise, a multiplier calibrated on objects that cannot manoeuvre, and three later sets that agree
+**Status:** Accepted, 2026-12-17 (owner decided, after the 2026 ISS check); Proposed 2026-12-13; re-run on the full backfill 14 Dec 2026 and with 2026 added 17 Dec 2026. PR #170
+(record and an analysis script only).
+**Component:** a future model over the orbit history store (D-087), the height chart, a recent-manoeuvres list
+under Events, per-fleet activity (7.13). Record: [D-092](decisions/D-092-manoeuvre-detection-thresholds.md).
+Roadmap 7.20.
+
+**Context.** 7.20 asks for orbit changes beyond decay and each object's own noise, persisting across later sets,
+with a stated confidence; the owner's rule is never to show an event its uncertainty swamps. GP sets carry no
+uncertainty, so it was measured on the backfill's 2019 sample (6.0 M sets, 13,943 objects) and its 2001 sample.
+
+**Proposed.** Per object, sigma = 1.4826 x MAD of the detrended consecutive change in semi-major axis; a step is
+flagged when the next 3 sets all sit more than k x sigma beyond the median of the previous 3 (or the inclination
+moves by more than a class value). k and the inclination value are calibrated per orbit class and per year as the
+99.99th percentile on debris and rocket bodies (objects that cannot manoeuvre); a class-year with fewer than 100
+of them publishes nothing. A separate rule catches continuous low-thrust raising in LEO. Flags within 1.5 days are
+one event; the window starts 24 h before the last set showing the old orbit. Shown for payloads only, in classes
+whose estimated precision is at least 90%, with the class's measured false rate as the confidence line.
+
+**Why.** Consecutive-set noise is heavy-tailed: the literature's |z| > 5 gives 5 to 46 false events per
+object-year on debris. The calibrated rule gives 0.03 to 0.05 a year in LEO on held-out debris, and finds all five
+ISS reboost days of 2019 that NASA's PIMS handbook records, with matching sizes (1.75 km against "about 1.8 km";
+4.70 against "about 4.4 km"). Every burn fell before the epoch of the last old set (by 0.3 to about 3.5 h), hence
+the window's lead. Thresholds moved 2.6-fold between 2001 and 2019, so they cannot be constants.
+
+**Rejected (proposed).** Fixed heights per class (misses small manoeuvres of quiet satellites; GEO station keeping
+0.61 against 3.41 events per payload-year); a per-object 99th-percentile scale (blind to busy satellites: 3 of
+the ISS's 9 large reboosts); the 5-sigma rule; deferring until SupGP (D-091) covers some fleets.
+
+**Consequences.** MEO shows nothing (payload rate no higher than the false rate); LEO 650-2000 km needs a higher
+multiplier, set on the full backfill. Sizes are changes in mean height between published sets, not delta-v.
+
+**Evidence.** `pipeline/scripts/analysis/manoeuvre_noise.py` on the `sample_padded` store, 13 Dec 2026; NASA PIMS
+handbook records of the 2019 ISS reboosts; the papers listed in the record. Not verified: any non-ISS manoeuvre.
+
+**Full-backfill re-run (14 Dec 2026).** Every year 1959-2025 of the finished store (164.5 M sets), no sampling. The
+calibration had used an approximate percentile that was wrong by up to 47 times at the 99.99th percentile and not
+repeatable; with exact values the 2019 650-1000 km multiplier is 78 (not 3,598) and that band reaches 93% precision.
+Across 2004-2025 the multiplier is stable at 650-2000 km (43-143) but jumps by orders of magnitude where calibration
+sets are small (LEO below 650 km, GEO, MEO); a multiplier pooled over all years removes those blind years. At 90%:
+LEO below 1000 km from 2015, 1000-2000 km from 2015 only with k of about 500, GEO in almost every year, MEO never.
+LEO below 650 km breaks the 0.1 false-rate trigger in 11 of 22 years. The ISS reboosts are all still found; the
+per-object tail rule (Q3) now finds 8 of 9, weakening its rejection. The low-thrust rule needs a floor (its
+calibrated rate is negative in solar-maximum years). Status stays Proposed; the record lists what the owner decides.
+**With 2026 (17 Dec 2026):** 17.15 M sets, 32,930 objects (D-096 fill plus SatTrack's capture). Pooled
+multipliers over 2004-2026 barely move except LEO < 650 km (54.6 to 66.9). 2026 passes at 97-99% precision in all
+three LEO bands; GEO's held-out false rate is above 0.1 in 2026 (a cluster on 15 Oct, unexplained) and HEO falls to
+83-88%. Owner's choices: satellites only; LEO < 650 km shown with its confidence stated; slow raising stated as a
+known gap.
+**Accepted 17 Dec 2026:** one pooled table (2004 to the latest full year) refreshed when Space-Track's yearly file
+arrives; LEO < 650 km at k = 200 with its confidence stated; GEO hidden until a cluster of false events on 15 Oct 2026
+is explained; MEO hidden. Condition met: all 8 ISS steps found in 2026 match NASA's station-blog reboosts on the day.
+D-102 (#189) uses this table.
 
 ## D-094 Site analytics: a cookieless count served from sattrackapp.com, a server-side baseline, an internal dashboard; Google Analytics kept for a few weeks, then removed
 **Status:** Accepted, 2026-12-14 (owner), decisions 1-6; decision 7 (a privacy-wording review) and where the
@@ -2074,3 +2183,1011 @@ for. The live app is on Heroku Basic (14 Dec 2026), so Eco cold starts do not ap
 **Evidence.** The repo at #171 (snippet, CSP hosts, titles, no privacy text); `heroku ps` and `gh api`, 14 Dec 2026;
 GitHub Docs on Pages visibility; the research note's sources, listed in the record with its verified and unverified
 marks.
+
+## D-095 Fill 2026's orbit history from SatTrack's saved CelesTrak snapshots until Space-Track's 2026 yearly file arrives
+**Status:** Superseded by D-096 (16 Dec 2026) for the CelesTrak fill; the raw-copy seed stands (D-087 choice 4).
+Accepted 2026-12-14 (owner decided). **Component:** the orbit history store (D-087): new prefix
+`orbit_history/celestrak_snapshots/`, seed files in `orbit_history/spacetrack_gp/`, two hand-run scripts
+(`seed_orbit_history_from_raw.py`, `backfill_celestrak_snapshots.py`). Record:
+[D-095](decisions/D-095-celestrak-snapshots-fill-2026.md). Roadmap 7.3.
+
+**Context.** The store holds Space-Track's yearly files for 1959-2025 and the pipeline's capture from 13 Dec 2026, so
+1 Jan to 13 Dec 2026 is empty. The right long-term source is Space-Track's 2026 yearly file, expected after the year
+closes (not verified); Space-Track's guidance rules out its API for this ("1 / lifetime" for `gp_history`; "For
+queries of many objects or large date ranges, download TLEs bundled as zip files by year"). Two sources need no
+request to anyone: the pipeline's 47 raw GP copies (16 Nov to 13 Dec 2026) and the 136 snapshots of
+`dat/clean/satcat_tle.csv` (CelesTrak two-line element sets) the old pipeline committed to this repo in 2026.
+
+**Decision.** Owner, 14 Dec 2026: "Happy to mix - considering this is for analyst data rather than the tracker".
+(1) Seed `spacetrack_gp/` from the raw copies in the capture's schema, one `seed-raw_history-<run_id>.parquet` per
+copy, each `GP_ID` once. (2) Fill 1 Jan to early Nov 2026 from the snapshots, parsed and checked as the backfill
+parses the archive, objects in orbit today, each object's rows ending where its Space-Track rows begin, one row per
+object and epoch, in their own prefix with `source` = `celestrak_snapshot` and the snapshot's commit. A **third
+recorded exception** to "data only from its original publishers" (after the CelesTrak groups, D-026/D-043/D-047;
+D-091 kept SupGP analysis-only): orbit history for 1 Jan to 15 Nov 2026 only, analyst views only (height chart,
+orbit changes), never the tracker's positions; credited "2026 element sets (Jan–Nov): CelesTrak (Dr T.S. Kelso),
+from SatTrack's saved snapshots" wherever shown. Space-Track wins: once its 2026 yearly file is loaded, every
+CelesTrak 2026 row is excluded from all views.
+
+**Why.** It fills the most recent year for analysts with data SatTrack already holds, at no cost to any publisher,
+and is replaced by the original publisher's record as soon as that exists.
+
+**Rejected.** Leaving the gap (a 10-month hole in the year analysts look at first); Space-Track's API (against its
+guidance); fetching CelesTrak's or another tracker's archives (a network call, and republishing compiled data).
+
+**Consequences.** Snapshot spacing is a median 22.5 h Jan–Mar and 62.5 h Apr–Nov (max 27.8 days); per object, one
+set about every 24 h, then every 87 h, so 2026 orbit-change detection is weaker and must say so. Payloads only:
+18,615 of 32,422 objects in scope (94% of payloads). A 2 Nov to mid-Nov seam (median 15.3 days per object). Readers
+take the source from the prefix or `source`, never from `flag_from_gp_history`. After the seed's upload, lower
+`RawHistoryDays` (D-087). No dbt model reads the store yet; a staging model for these rows waits for the app's
+history file.
+
+**Evidence.** Run locally 14 Dec 2026, nothing uploaded: seed 1,081,583 rows, 45 files, 33,154 objects; fill
+1,713,943 rows, 11 files, 115.7 MB, 1 set rejected, 14,888 same-epoch re-renderings collapsed (140 of them refits).
+Tests: `pipeline/ingestion/tests/test_orbit_seed.py`, `test_celestrak_snapshots.py`.
+
+**Superseded, 16 Dec 2026.** Owner: "yes drop the snapshots and supersede D-095". The CelesTrak fill is dropped before
+upload (code, script and tests removed in #177; no `celestrak_snapshots/` file uploaded); the seed stays. Measured
+against D-096's SatChecker fill: only 1,912 of 1,713,943 snapshot rows would still be shown under its precedence; the
+snapshots alone hold 58,886 object-days, 0.7% of SatChecker's 7,975,193, mostly on SatChecker's outage days, left as
+gaps until Space-Track's 2026 yearly file.
+
+## D-096 Fill 2026's orbit history with Space-Track's element sets as kept by the IAU CPS SatChecker
+**Status:** Accepted, 2026-12-14 (owner decided); supersedes D-095's CelesTrak fill (owner, 16 Dec 2026).
+**Component:** the orbit history store (D-087): new prefix `orbit_history/satchecker_spacetrack/` and its reader
+precedence, a hand-run script
+(`backfill_satchecker_2026.py`). Record: [D-096](decisions/D-096-satchecker-spacetrack-fill-2026.md). Roadmap 7.3.
+
+**Context.** When decided, 1 Jan to mid-Nov 2026 had only D-095's fill from SatTrack's saved CelesTrak snapshots: payloads only, one set
+a day per object at best (every 3 to 4 days after March), ending 1 Nov. Space-Track's 2026 yearly file is the right
+source, expected Jan to Mar 2027 (not confirmed); the owner chose not to ask Space-Track for a `gp_history` backfill.
+The IAU CPS SatHub's SatChecker keeps every set it polls from Space-Track with its source label. A 20-object check (late
+Nov to early Dec 2026) matched the store's Space-Track sets on mean motion at TLE precision for 99.2% of 507 shared
+epochs, with valid checksums, Alpha-5 numbers kept and about twice the store's density. COMSPOC Spacebook's terms
+(section 6) forbid copying and distribution to non-licensed users; a Hugging Face mirror is lossy, drops Alpha-5 and is
+gated.
+
+**Decision.** Owner, 14 Dec 2026: "Approve now, credit them"; Spacebook dropped on its terms. Fetch once, by hand, one
+request per object in scope (objects in orbit in the 27 Nov 2026 landing; analyst objects out), at most one request
+starting a second, each response saved untouched with its SHA-256. Keep only `data_source = 'spacetrack'`; check the
+lines as the archive is; each object's rows end where its Space-Track rows in `spacetrack_gp/` begin; one row per
+object and epoch (earliest `date_collected` wins); own prefix with `source` = `satchecker_spacetrack`,
+`date_collected` and `flag_tle_rendered_from_omm` (from 13 Jul 2026 SatChecker returns lines written by sgp4's
+exporter from Space-Track's OMM values). Another recorded exception to "data only from its original publishers":
+analyst views only, never the tracker's positions. Wherever shown, it carries "2026 element sets: USSPACECOM via
+Space-Track.org, retrieved through the IAU CPS SatHub SatChecker" and SatChecker's acknowledgement, copied verbatim
+in the record from https://satchecker.readthedocs.io/en/latest/acknowledgements.html (read 16 Dec 2026); that page
+asks only for the acknowledgement and does not credit upstream sources. Precedence, as a reader rule: Space-Track's
+yearly files, then `spacetrack_gp/`, then SatChecker; once Space-Track's 2026 yearly file is loaded, every SatChecker
+2026 row drops out. **16 Dec 2026**, owner: "yes drop the snapshots and supersede D-095": D-095's CelesTrak rows are
+not uploaded or read; SatChecker's 11 outage days and the 58,886 object-days only the snapshots held are accepted
+gaps until the yearly file.
+
+**Why.** Space-Track's own sets, for every object type, at close to Space-Track's density, with no request to
+Space-Track, replaced by the yearly file when it exists.
+
+**Rejected.** D-095 alone (no 2026 history for debris and rocket bodies; sparse for payloads); asking Space-Track
+(owner's choice; its guidance); Spacebook (terms); the Hugging Face mirror (lossy, no Alpha-5, gated).
+
+**Consequences.** No published data licence: the acknowledgements page asks only for the acknowledgement and states
+no licence, redistribution terms or permission requirement, so no email is planned; the owner chose to proceed. The service may change or vanish: nothing depends on it after the
+fetch, raw responses are kept, files are written once. SatChecker polls about every 8 hours and had outages, so some
+sets are missing; objects decayed before 27 Nov are out of scope.
+
+**Evidence.** Run locally 14 to 16 Dec 2026, nothing uploaded: 32,422 objects fetched in 32,694 calls (272 retries,
+none failed); 16,184,280 `spacetrack`-labelled sets, 39 rejected; **16,119,158 rows**, 11 files, 1.03 GB; 32,319 of
+32,422 objects in scope (99.7%: 19,695 payloads, 2,218 rocket bodies, 10,108 debris); median per-object spacing 11.2 h
+Jan–Mar and 11.1 h Apr–Nov (D-095: 23.9 h and 86.9 h). Against the store's Space-Track rows on 60,622 shared epochs,
+mean motion matched to within 1e-8 in 99.99%. Against D-095's snapshots: only 1,912 of their 1,713,943 rows would
+have stayed visible under a span rule; they alone held 58,886 object-days, 0.7% of SatChecker's 7,975,193, nearly all
+on SatChecker's 11 outage days. Tests:
+`pipeline/ingestion/tests/test_satchecker_fill.py`.
+
+## D-103 The front-page refresh: split hero with the live globe, "Right now" from live data only
+**Status:** Superseded in part by D-129 (27 Dec 2026: the hero layout, Cesium globe and choice of satellites). Design
+accepted on the options page, 17 Dec 2026: B · Balanced, layout L1; supersedes the home-page part of D-059. Record: [D-103](decisions/D-103-front-page-refresh.md).
+
+**Context.** D-059's minimal home page said what SatTrack holds, not what it does. Its triggers have fired (the AGPL
+licence, a site-wide search), and Events now exist.
+
+**Decision.** A split hero (headline, data-built line, the satellite search, "Open the tracker", "See today's events",
+quick links) beside the live globe: the tracker's Earth and worker, the tracker's opening objects where they are now,
+no input and no controls, the whole globe a link to the tracker. "Right now": one card per Events feature whose data
+and page the app has (Re-entries now; Close passes when its dataset and page exist), never a sample figure or dead
+link. Then four doors matching the menu, two audience bands and the credits.
+
+**Why.** Shows the product working first, gives a dated reason to return, and grows by one card per Events feature.
+
+**Rejected.** A · Minimal (says least about Events); C · Maximal (most upkeep, heaviest on phones).
+
+**Consequences.** Each home visit loads Cesium and the objects dataset; leaving stops the worker. The quick-link cards
+fragment is no longer shown on the home page.
+
+**Evidence.** Local preview (17 Dec 2026): 16,583 of 16,615 working satellites placed at 1366, 390 and 360 px on a
+graphics card, no errors. Tests: `tests/app/test_home.py`, `tests/e2e/test_home.py`.
+
+## D-097 Close passes from SatTrack's own SGP4 screen of the objects dataset (PARTLY DECIDED)
+**Status:** Partly decided, 2026-12-17 (owner: publish as screening; 1 km with 200 m and 500 m bands; no probability of collision, ever; every pair, debris x debris included); the rest Proposed (#185). **Component:** `pipeline/scripts/screen_close_passes.py`,
+the `close_passes` dataset, Events > Close passes. Full record: [D-097](decisions/D-097-close-passes-screen.md).
+
+**Context.** Design round 19 picked the close-pass view (K3 crossing ticks, V1 close-up); the close-approach review of
+15 Dec 2026 holds eleven open decisions, decision 1 being whether a list from public element sets is shown at all.
+
+**Proposal.** SGP4 screen of every LEO object every 5 s over 72 h (3D grid, SGP4 refinement), cut-off 1 km (Space-Track's
+own operator-notification distance), at least one working payload, no same-constellation pairs, relative speed at least
+1 km/s, each pass with both objects' facts, place, ground direction and Earth-fixed position and velocity. "Meaningful
+distance" (round 19) is replaced in round 22 by the uncertainty itself: the two measured typical errors combined (e.g.
+±290 m), on the card, in the table and as a filter whose ranges are the thirds of the passes' uncertainties (provisional).
+A preview-only `--scope all` screens every pair for the debris x debris group. Not in the scheduled run; the page exists
+only when the dataset is published.
+
+**Why.** Original publisher's data only, deterministic, and the geometry the chosen view needs.
+
+**Rejected (for now).** SOCRATES (compiled tracker data, no velocities); operator ephemerides only (later tier).
+
+## D-098 The close-pass screen runs in every pipeline run, stored in the warehouse, last good kept (PROPOSED)
+**Status:** Proposed, 2026-12-17 (draft PR). **Component:** `pipeline/run_pipeline.py` stage 4a,
+`pipeline/scripts/screen_close_passes.py`, `screen.close_pass`/`screen.close_pass_run`, the `close_passes` dataset.
+Full record: [D-098](decisions/D-098-close-pass-screen-in-the-pipeline-run.md). Builds on D-097 (#185).
+
+**Context.** The owner chose, 16 Dec 2026: "a - every run" (the next 24 hours each 6-hourly run, each run replacing
+the last) and "Keep every pair, including debris x debris". The app refuses a run whose datasets lack a contract, and
+a reload that drops a dataset it serves.
+
+**Decision.** A stage after the units' publish step and before the swap screens the objects dataset's records (read
+through the export's own analysis, no new download), 24 hours, every pair, in 4 parallel worker processes, and stores
+the passes in the warehouse in one transaction. Any failure, or the 20-minute budget running out, keeps the stored
+screen copied from the live DB (the last good one) and warns. The export publishes the stored screen as the optional
+`close_passes` dataset, even when old, so the app never sees it dropped.
+
+**Why.** The swap's fail-closed rule gives the last good screen for free; one export, one manifest, one publish.
+
+**Rejected.** Screening inside the export or after it (no last good copy, so a failure would drop the dataset and the
+app would refuse the whole run); a dbt unit over the stored table (more models, no extra check).
+
+**Evidence.** Laptop, 4 workers, full catalogue (29,130 objects), 24 hours: 301 s, 1,171 passes, 137 KB Brotli and
+192 KB gzip. Not yet measured on a GitHub runner. Tests: `pipeline/ingestion/tests/test_close_pass_screen.py`.
+
+## D-099 A measured error bar for each close pass, from a re-runnable test bench (PROPOSED)
+**Status:** Proposed, 2026-12-17 (#190, stacked on #186). **Component:** `pipeline/scripts/analysis/prediction_error.py`,
+`pipeline/reference/prediction_error.csv`, `pipeline/scripts/close_pass_error.py`, the `close_passes` dataset.
+Full record: [D-099](decisions/D-099-close-pass-error-bar-and-test-bench.md). Builds on D-097 and D-098.
+
+**Context.** The owner, 16 Dec 2026: no collision probability, "just provide an evaluation of how close two objects will
+potentially get"; approved a per-pass error bar and a test bench, with no new data source.
+
+**Decision.** A deterministic test bench measures SGP4-on-GP prediction error against later GP sets (pairwise
+differencing) by object class x height band x element-set age, from the orbit-history store; its table is committed and
+refreshed by hand (yearly, or when a source is assessed). Each pass gets a distance range at the 68th and 95th
+percentile levels: the two objects' per-axis errors added as covariances and projected onto the encounter plane, then
+the nearest and farthest the closest point can be. The page shows the 68% range, worded as "typical" ("usually
+between A and B"), with a default uncertainty filter of 5 km range width (owner, 17 Dec 2026).
+
+**Why.** Measured, repeatable, and geometry-aware: a head-on pass's along-path errors move the moment, not the distance.
+The bench is the yardstick for every later source (SupGP, operator ephemerides, TraCSS).
+
+**Rejected.** Root-sum-square of total errors (ignores geometry); operator ephemerides as the reference now (terms and
+volume open; next step); running the bench every run (errors change over months, not hours).
+
+**Consequences.** Optional fields in the dataset, null when not measured; short-age errors likely understated (stated);
+one table to refresh yearly.
+
+## D-100 Debris colour: violet across the site, and what re-entered takes instead
+**Status:** Accepted, 2026-12-17 (owner chose option 1, the swap); supersedes D-017's debris colour and D-075's re-entered colour. **Component:** data colours (`assets/03_tokens.css`), tracker, re-entry views, close
+passes. Record: [D-100](decisions/D-100-debris-colour-violet.md).
+
+The owner chose violet `#A78BFA` for debris (17 Dec 2026), which is already re-entered's colour (`--st-how-re`, D-075,
+whose owner rule keeps ways of coming down clear of type colours). Recommended: swap, so debris takes violet and
+re-entered takes pink `#CC79A7`. The owner chose the swap on 17 Dec 2026; this PR makes it.
+
+## D-101 Capture every element set: an hourly GP capture beside the 6-hourly run, and raw history back to 91 days
+**Status:** Accepted, 2026-12-17 (owner: option (a) and `RawHistoryDays` = 91; (b) revisited after the test bench).
+Not implemented or deployed: a separate implementation PR and the owner's go for each AWS step.
+**Component:** the GP fetch and its guard, the orbit history capture (D-087), the scheduler stack, `pipeline.yml`, the
+`raw-history-retention` rule. Record: [D-101](decisions/D-101-capture-every-element-set.md). Roadmap 7.3, 7.20, 7.6.
+
+**Context.** GP returns only the newest set per object, so sets replaced between fetches are lost until Space-Track's
+yearly file. The "misses about 40%" figure came from a window that was mostly the old daily schedule.
+
+**Decision.** (a): a GP-only capture job at :17 of the 20 hours the 6-hourly run does not use, appending
+new sets to `orbit_history/spacetrack_gp/` and the raw copy, with one GP guard shared by both jobs (never two GP
+queries in an hour), failing closed. The 6-hourly run, the close-pass screen and the app are unchanged.
+`RawHistoryDays` back to 91 (the D-087 trigger has fired; nothing in the pipeline reads `raw_history/`).
+
+**Why.** Against Space-Track's complete 2025 archive (October, 1 in 10 objects), 6-hourly polling keeps 77.6–78.8% of
+sets and hourly 87.9–96.0%; the recent orbit-change views cannot wait for the yearly file. About 77 Space-Track
+requests a day, at most 5 in an hour; about $0.30 a month more S3.
+
+**Rejected.** (b) the full pipeline hourly: close passes only about 2.5 h fresher on average, for about 6 times the
+runner time and every other cost (revisit with the test bench). (c) `gp_history` deltas: against "1 / lifetime".
+
+## D-102 Orbit history and manoeuvres reach the app: per-object files on demand, recent manoeuvres in memory
+**Status:** Accepted, 17 to 18 Dec 2026 (owner): frozen files plus recent blocks; full daily detail; re-entered objects included (the store was widened by D-104, #192); an 8 MB cache per worker; manoeuvres only after D-092. **Component:** pipeline export and a manoeuvre step after the capture, `app/history/`,
+the app's data routes. Record: [D-102](decisions/D-102-orbit-history-delivery.md). Roadmap 7.3, 7.20. Settles D-087
+choice 7.
+
+**Context.** The decided Orbit changes designs (options rounds 23 to 25) need a catalogue-wide list of recent
+manoeuvres and each satellite's whole-life height history. The owner's constraint (17 Dec 2026) is to stay within
+Heroku's 512 MB, about 63 MB of headroom (D-069). The store holds 116.6 million object-days for 33,154 objects
+(measured).
+
+**Decision.** Recent manoeuvres become a feature dataset built each run by a pipeline step (D-098 pattern)
+and held in memory: 161 KB Brotli, 1.8 MB in memory. Per-object history is served on demand:
+- a frozen file per object under `app/history/frozen/`, full daily detail, 17.8 KB on average and 48 KB at most,
+  rebuilt monthly;
+- 128 recent blocks under `app/history/recent/`, rewritten every run;
+- a route `/data/history/<id>.json` that joins the two, with an 8 MB per-worker cache.
+
+No infra change, and no DuckDB in the app. The D-096 credit and the Space-Track citation and caution go in every
+envelope.
+
+**Rejected.** Whole-file rewrites every run (about 4 million PUTs a month); blocks with byte ranges (more parts for
+little gain); downloading to dyno disk at boot (slows D-069's restarts); DuckDB over the store at request time
+(excluded from the app, and the reader key covers only `app/*`); a public CDN path (D-012, infra); holding history
+in memory (beyond the headroom).
+
+## D-104 Widen the orbit history store to objects that have come down, and extend D-096's SatChecker fill to the 2026 re-entries
+**Status:** Accepted, 2026-12-17 (owner decided). Extends D-087 (scope) and D-096 (the exception's scope); neither is
+superseded. Record: [D-104](decisions/D-104-orbit-history-reentered-objects.md). Roadmap 7.3; D-102 decision 3.
+
+**Decision.** Owner, 17 Dec 2026: "Yes, PR + local run", "Yes, after I see the summary" (upload), "Second SatChecker
+fetch now". (1) A second backfill run re-reads the stored copy of Space-Track's yearly files with
+`--complement-of` the 27 Nov 2026 landing: every non-analyst object not in orbit then. No download, no Space-Track
+request; same checks, terms and credit as D-087. (2) A second SatChecker fetch, D-096's rules unchanged, for the 1,147
+objects GCAT dates as ending in 2026 that were not in the first fetch. D-096's credit and its "dropped once
+Space-Track's 2026 yearly file is loaded" stand. (3) Upload create-only after the owner sees the summary.
+
+**Why.** Orbit history (D-102) is wanted for re-entered objects at launch; the stored copy already holds them.
+
+**Rejected.** `--all-objects` (would write the 164.5 million rows already kept again); waiting for Space-Track's 2026
+file for the 2026 re-entries (owner's choice).
+
+**Consequences.** The store covers every catalogued, non-analyst object in the yearly files. SatChecker holds only what
+it polled, so early-2026 re-entries may have few sets.
+
+**Evidence.** Run locally 17 Dec 2026, nothing uploaded. Complement backfill: 49,570,992 rows, 36,509 objects, 802
+files, 3.68 GB, none of its objects in the 13 Dec run. SatChecker: 1,147 objects fetched in 1,147 calls (no retries,
+none failed); 318,520 rows for 1,114 objects, 11 files, 23.7 MB, none of its objects in the 16 Dec fill.
+
+## D-105 The List tab on AG Grid Community, with an export sheet and phone cards
+**Status:** Proposed, 2026-12-17 (built in roadmap 2.4 to the owner's 13 Dec 2026 picks: export B "as a sheet", phone
+cards). Amends D-063. **Component:** the tracker's List tab (`viz_table.py`, `callback_table.py`,
+`app/core/list_view.py`, `assets/14_list.js`, `14_list.css`), `app/core/list_download.py`. Record:
+[D-105](decisions/D-105-list-tab-ag-grid.md).
+
+**Context.** `dash_table.DataTable` is deprecated (Dash 3.3), paged in 20s, with no column filters. The CSP is
+enforced without `unsafe-eval` (D-041); 512 MB per dyno (D-069); AGPL-3.0.
+
+**Decision.** AG Grid Community only (`dash-ag-grid` 34.3.0): virtual scroll, sorting, pinned Name; the filters
+("Show (any of)", "Contains", "From / To") and the Columns panel are our own components. Named grid functions and the
+theming API with the site's tokens, so the CSP holds. Search (name, NORAD id, owner, constellation) and column filters
+run in the browser; `list_view` applies the same written rules on the server, so the export's "As filtered" holds
+exactly the rows shown. The export sheet posts the panel's spec, the list's state and the list's position time to
+D-063's route: rows "As filtered" or "Whole list" (D-063's rows), columns "As shown" (contract names; heights and
+positions as shown, at the list's time) or "Every field"; a preview route shows the file's first lines. File name
+`sattrack-objects-YYYY-MM-DD-HHMMutc.csv`. Phones: a card per object, Sort… in the menu. A row opens the object on the
+globe.
+
+**Rejected.** Enterprise (licence); keeping DataTable; a hand-written list; the grid's browser CSV export (a second
+format without the notes).
+
+**Consequences.** D-063's format gains two optional layouts and a new file name; the rules live in Python and
+JavaScript (an E2E test compares the file with the grid); 0.41 MB more per worker; `dash_table` is no longer used.
+**18 Dec 2026, owner:** the operator is searched too; yes to the file name with the time and to "As shown"; "Whole
+list" keeps the objects without a position and the sheet says how many; the grid's script loads only when the List
+tab opens (`app/core/lazy_grid.py`: taken out of every page, added by a clientside callback; rows through a store, so
+no callback names the grid), about 323 KB less script on the home and Events pages, CSP unchanged.
+
+**Evidence.** 17 Dec 2026 snapshot (32,648 objects): 16,583 rows in the grid; headless Chromium at 1366/390/360 px
+with no console or CSP errors; bundle 1,174 KB (315 KB gzip), Enterprise chunk never requested. Not measured on the
+dyno.
+
+## D-106 Orbit history and manoeuvres, as built: monthly derived products, a pipeline stage, held-back routes
+**Status:** Accepted, 2026-12-19 (owner; choice 7 changed, earlier-years calibration and unknown types deferred to
+#200). Builds D-102 (Accepted) with D-092's accepted thresholds; supersedes nothing.
+Record: [D-106](decisions/D-106-orbit-history-data-build.md). Roadmap 7.3, 7.20.
+
+**Decision.** (1) Write-once monthly products under `orbit_history/_derived/`: daily summary, per-object
+noise over the trailing 365 days, the month's payload manoeuvre events. (2) Each 6-hourly run rebuilds the 128
+recent blocks and the recent-manoeuvres file; a separate monthly workflow (`orbit-history-monthly.yml`, owner
+18 Dec 2026; a monthly EventBridge rule approved, applied after merge) builds the closed month's derived files and
+every frozen file. (3) The state script publishes `app/history/` with `index.json` last; the app keys its 8 MB cache
+by the index's build stamps. (4) Recent manoeuvres live beside the history files, not in `app/current.json`. (5) The
+6-hourly stage is on from the merge (owner, 19 Dec 2026; its S3 reads happen before the long run, and it needs
+`s3:GetObject` on `app/history/index.json`), and the routes answer 404 (`SATTRACK_ORBIT_CHANGES`) until the pages
+ship (#196). (6) Which bands show in which years comes from the tables: LEO from 2004, MEO and GEO never, HEO only
+in years whose measured precision reaches 90%; before 2004 a band shows only in a measured year at 90% on at least
+100 held-out objects, and the table has none yet, so no manoeuvre before 2004 is shown (height history is);
+calibrating 1959-2003 and counting unknown types as non-payloads is #200. (7) The page states each shown band's
+measured rate for the year from the committed per-year table: LEO < 650 km keeps k = 200 and states 0.120 false
+alarms per object-year and 94% precision in 2026 (D-092: 0.062, 97%; the difference is re-entered decaying debris now
+in the held-out sample). D-092 is unchanged.
+
+**Why.** D-102's design within 512 MB, without a twelve-month read every 6 hours, and nothing public before the pages.
+
+**Rejected.** Recent manoeuvres in the app pointer (would load held-back data at start-up); per-run noise from two
+months of sets (departs from D-092's 365 days).
+
+**Consequences.** The one-off bootstrap's files (1,110, 3.83 GB) were uploaded create-only on 19 Dec 2026; both
+parts report "skipped" until the monthly workflow has published its first build. Scheduling the monthly workflow is
+an EventBridge change, the index read an IAM change (both proposed in #195), turning the routes on a Heroku config
+change.
+
+**Evidence.** Measured 18 Dec 2026 on the local store: a run's recent products in about 16 s at 466 MB peak; the
+monthly noise table in 138 s at 548 MB. Details in the record.
+
+## D-107 Events > Orbit changes pages: trails from the tracker's element sets, history on demand
+**Status:** Proposed, 2026-12-18. Builds the owner's round 23-24 designs on D-102 and D-106.
+Record: [D-107](decisions/D-107-orbit-changes-pages.md). Roadmap 7.3, 7.20.
+
+**Decision (proposed).** Recent manoeuvres draws each satellite's trail in the browser from the tracker's own element
+sets (`/data/objects.json`, satellite.js): a dot where it is now, a trail behind it whose length shows the size of
+the change and whose opacity shows its age. "How long ago" counts from the file's `generated_at`. Orbit history
+fetches one satellite's history when opened, at `/events/orbit-history/<id>`. The shells' busy heights are computed
+from the current element sets, not typed in, and drawn only inside the drawn range; every line is named (a key
+takes any name the drawing has no room for), with a tooltip on each, and Orbit history adds a date slider over the
+chart's span, its range covering every height the slider can reach; its buttons step through manoeuvres, gradual
+changes and steady spells (within ±2 km for at least 7 days), and the busy heights' names never move (19 Dec 2026). Pages and menu
+entry exist only with `SATTRACK_ORBIT_CHANGES=1`.
+Both height charts shade gradual climbs and descents (owner's pick, 19 Dec 2026, round 3 "E") with faint amber bands,
+details on tap, hover or focus, no text on the chart. The rule runs in the browser on the daily mean heights the
+history route returns, separate from manoeuvre detection: over 3 days the height moves at least 0.5 km a day; such days
+at most 3 days apart join; a stretch of at least 5 days and 10 km net is kept; same-direction stretches less than 8
+days apart merge.
+
+**Why.** No new data or server memory; the same positions as the tracker; nothing unverified on the page.
+
+**Rejected.** Positions in the recent-manoeuvres file (stale between runs, a contract change); trails at the place of
+the manoeuvre (needs old element sets; the owner asked for when and how much).
+
+**Consequences.** A cold visit fetches the objects file (about 2.2 MB). Satellites no longer in the catalogue get no
+trail but stay in the table.
+
+**Evidence.** Local preview on real data, 18 Dec 2026: 790 manoeuvres in the last 7 days, 697 trails drawn, no
+console errors at desktop and phone sizes.
+
+## D-108 The Events pages live under /events/; the old /explore/ addresses redirect permanently
+**Status:** Accepted, 2026-12-19 (owner: "Move to /events/, redirect old"). Moves the addresses of D-075, D-077 and
+the close-pass page (design round 19); nothing else in those decisions changes. Menu bullet for `/events/reentries`
+superseded by D-115 (22 Dec 2026). **Component:** the router
+(`app/callbacks/callback_navbar.py` `EVENT_VIEWS`, `moved_to`, `view_key`, `section_for`; `run_app.py`), the links
+that name these pages. Record: [D-108](decisions/D-108-events-urls.md).
+
+**Context.** Re-entries began as an Explore view (`/explore/reentries`, D-075) and its forecast parts were added under
+it (D-077); Close passes followed the same pattern. The 12 Dec 2026 menu put the dated records in an Events menu, so
+the addresses no longer matched the menus. Orbit changes (#196) is built straight on `/events/`.
+
+**Decision.** `/explore/reentries[/...]` → `/events/reentries[/...]` (overview, `soon`, `soon/<SATCAT number>`,
+`history`) and `/explore/close-passes` → `/events/close-passes`. The old addresses answer, before Dash renders, with a
+permanent redirect: 301 for GET and HEAD, 308 for any other method (as D-074), keeping the rest of the path, a trailing
+slash and the query string as sent; the browser keeps the `#hash`. Plain HTTP goes to HTTPS first. Every in-app link
+(menus, home cards, Explore cards and links, FAQ, sitemap) names the new address. Re-entries in numbers keeps its place
+in the Explore menu (12 Dec 2026) at `/events/reentries`, so that address lights Explore; the others light Events. The
+fragment endpoints (`/explore/fragment/...`) are internal and stay.
+
+**Rejected.** Leave the addresses as they are (menus and addresses disagree, and every new Events page would have to
+choose); only new Events pages under `/events/` (two schemes side by side for the same menu); a client-side redirect
+in Dash (search engines and link previews see a 200 page at the old address, and the page draws twice).
+
+**Consequences.** Old links and search-engine entries keep working through one redirect; a test fails if any rendered
+page, fragment, the sitemap or a shipped source file names an old address. The redirect stays as long as old links
+may be around (no end date). New Events pages go under `/events/` and add their key to `EVENT_VIEWS`.
+
+**Evidence.** 19 Dec 2026, local run on the sample data: each old address 301 to the new one with its sub-path and
+query; each new address 200; headless Chromium lands on the new address with the query and hash
+(`tests/app/test_events_urls.py`, `tests/e2e/test_explore_forecasts.py`, `tests/e2e/test_close_passes.py`).
+
+## D-109 Explore pages get Now and Over time tabs; Now keeps today's pictures, cleaned up
+**Status:** Accepted, 2026-12-22 (owner's picks in the Explore and History mock rounds, 21 and 22 Dec 2026).
+**Component:** the Explore layout and renderers (`app/core/explore_render.py`, `app/core/explore_data.py`), the
+History landing page, the `history_yearly` and `history_summary` datasets (#208, #209).
+Record: [D-109](decisions/D-109-explore-now-and-over-time.md).
+
+**Context.** The site's narrative (20 Dec 2026) is the lifecycle of everything in orbit and the growth of humanity's
+footprint in space since 1957, for casual and specialist readers. The nine Explore pages show only what is up now.
+
+**Decision.** Every Explore view page gets a finding sentence, two tabs (Now, Over time) and a Data button that opens
+the rows behind the page (the tracker list with filters set; later the data workbench). The landing is the lifecycle
+page from History round 3. Amended 22 Dec 2026: the Data button stays hidden until the data workbench ships (owner). Amended 24 Dec 2026
+(v2.35.0, owner's go-ahead): shown again as "Get this data", opening the Data section page of the dataset behind
+the page with its filter chosen (D-122, D-124); on Over time it opens the yearly history.
+Over time uses the History round 6 style, counts countries by owner at launch, and dates
+debris from its break-up. Now keeps today's pictures with a common clean-up (finding titles, one figures strip,
+legend in the panel header, one-line caption plus "How this is counted", normal-case names, hover on every mark), with
+three changes: Countries becomes four small maps (one per kind) above today's owner squares card; Operators becomes a
+dot field with operator-kind counts; Orbits' all-objects card becomes grouped bars. Page-by-page detail in the record.
+
+**Rejected.** A now/all-time toggle on each chart (then and now never side by side); three tabs with the data as the
+third (a tab that leaves the page); new pictures for every Now page (round 2: they lost information today's carry);
+filled-country bands or stripes, spike maps, grids of marks and dot maps for Countries; the round 7 Over time restyles.
+
+**Consequences.** Build in PRs: Now clean-up and tab shell first, then the landing, then Over time one page per PR.
+Finding sentences are computed from the data. E2E covers both tabs and the Data button on every page.
+
+**Evidence.** Mock pages built on the live data of 20 and 21 Dec 2026, checked headless at 1280 and 390 px with no
+script errors; figures checked against `build_explore` on that data (links in the record).
+
+## D-110 CI judges the main-thread frame budget on the median of at least 120 frames
+**Status:** Accepted, 2026-12-22 (owner approved). Supersedes in part D-027 (how CI measures "main thread ≤ 5 ms a
+frame"; the limit and the laptop release checks stand). **Component:** the viewer's CI budget check
+(`tests/e2e/test_viewer.py::test_budget_full_catalogue`). Record:
+[D-110](decisions/D-110-frame-budget-median-of-120-frames.md).
+
+**Context.** The check took the mean main-thread time a frame over a fixed 8 s (payloads) and 5 s (space junk mode).
+In request-render mode (D-052) on CI's software WebGL that is about 38 frames, so one or two slow frames on a shared
+runner pushed the mean past 5 ms now and then, with no change to the viewer.
+
+**Decision.** CI measures each view over at least 120 drawn frames (waiting for them, up to 120 s, instead of a fixed
+wait), keeps the 5 ms limit and judges it on the median frame, and reports the median, the slowest frame and the mean
+with the frame count in the measurement output. The slowest frame is reported, not limited. The test asserts at least
+120 frames were measured (was 10).
+
+**Why.** A median over 120 frames is not moved by a single slow frame, while a real regression moves the typical
+frame and still fails; reporting the slowest frame keeps the tail visible.
+
+**Rejected.** A longer mean (still pulled by outliers); a higher CI limit (weakens D-027); retrying the test (hides
+regressions too); a 90th-percentile limit (12 frames decide it at 120: as noisy as before on software WebGL).
+
+**Consequences.** The test takes about 40–50 s longer on CI (within the 300 s per-test limit). A regression only in
+rare frames shows in the slowest-frame figure, not as a failure. Raising the 5 ms budget still needs a decision.
+
+**Evidence.** CI 22 Dec 2026 (run 50965293697): 38 frames in 8 s, 209 ms a frame. Local, 22 Dec 2026, software
+WebGL: payloads median 1.90 ms, slowest 4.70 ms over 120 frames; space junk mode median 2.30 ms, slowest 5.30 ms.
+
+## D-111 Close-pass history: every prediction kept, the previous day re-screened with newer element sets
+**Status:** Accepted, 2026-12-22 (owner: route B; then "For close passes. Agree with all except 8 - 48 hours recovery
+time instead of 24." and "For predicted vs. rescreened - keep the badge/indicator light as i dont want there to be
+too much visual bloat"). Record only; the build follows in two PRs (pipeline, then the page after a mock round). **Component:** `pipeline/run_pipeline.py` stage 4a and a new re-screen stage, `pipeline/scripts/screen_close_passes.py`,
+warehouse schema `screen`, the `close_passes` dataset, new day files under `app/close_passes/history/` and an index
+dataset, `infra/state/sattrack_state.py`, Events > Close passes. Record: [D-111](decisions/D-111-close-pass-history.md).
+Builds on D-097, D-098, D-099, D-087, D-102, D-106.
+
+**Context.** Each run replaces the stored screen (D-098), so past passes vanish and are never looked at again. The owner
+(22 Dec 2026): "Close pass history - preference is B. So each run does a rescreen of the previous day (or 6 hours from
+last run - i.e. covers the newest "historic" orbital data). Distinction is always - any pass in the future calculated
+as of the last TLE pull should be clearly flagged as a prediction (even if time has now passed). And then any pass
+calculated as part of a rescreen should be flagged as such (however, caveat being TLEs are extracted every 6 hours - so
+there could have been a more precise TLE that shows the actual pass and/or element sets from operators)".
+
+**Decision.** Each run appends its forward passes to `screen.close_pass_prediction`, labelled predicted with the GP
+pull time; the last prediction before a pass is the one shown. A new stage re-screens, once per moment, the span from
+where the last re-screen ended to 18 hours before the run (normally 6 hours; catch-up up to 48 hours (owner), run as
+24-hour sub-windows oldest first, older spans recorded as gaps), with each object's earliest stored element set dated after the span (no new Space-Track request),
+plus a re-check of predicted passes it no longer finds under 1 km; stored append-only, labelled re-screened with the
+epochs used. Prediction and re-screen pair on the same two objects within 600 s; neither is overwritten. Warehouse
+tables kept 92 days (about 110 MB, estimated); published as one file per UTC day (about 0.32 MB Brotli) served on
+demand through a 4 MB per-worker cache, with a small index dataset that is never dropped once published. Own budget:
+20 minutes screen, 25 minutes process (raised from the proposed 10 / 12.5 for the 48-hour catch-up, about 11 minutes);
+about 1.5 to 2 minutes a normal run, worst-case job under about 60 minutes against the 120-minute timeout.
+The page shows Predicted / Re-screened as a light badge or indicator: no extra columns or panels. Fail closed in one transaction; deterministic.
+
+**Why.** At run time no object's newest element set is dated within the last 5.5 hours (22 Dec 2026, 29,958 objects),
+so re-screening the last 6 hours only re-predicts; 18 to 24 hours after a pass, 75 to 83% of objects have a set dated
+after it. One slice per run gets that for a quarter of a full re-screen's cost.
+
+**Rejected.** Re-screening the 6 hours since the last run (no set post-dates those passes); the whole previous
+day every run (4x the cost and rows for the same final data); predictions only (no feedback); re-screening only pairs
+with newer sets (kept as a flag instead); the newest set rather than the earliest after the span (carries later
+manoeuvres back).
+
+**Evidence.** Runner: 24-hour screen at most 314 s (live envelope, run of 22 Dec 15:18 UTC); job median 5.6 min before
+the screen, 9.4 min after (`gh run list`); one screen 1,226 passes, 166,395 B Brotli. Laptop: 301 s (D-098). The owner's
+answers are in the record's decisions log.
+
+**As built (23 Dec 2026, PR 1: pipeline).** As accepted, plus two tables (`screen.close_pass_prediction_run`,
+`screen.close_pass_history_day`, the never-deleted index state), day files built before the swap by their own stage,
+and run rows kept for skipped and budget-failed re-screens (the two-failures rule reads them). Measured on the laptop
+(2 workers, 29,888 objects): 6-hour slice 76 s, 24-hour sub-window 354 s; 92 days about +85 MB; one day 193 KB
+Brotli. A day file that fails its check holds back only the history (the pointer keeps the previous index; the
+next good run republishes what S3 lacks), owner 23 Dec 2026; the route is public from merge. Detail in the
+record's "As built" section.
+
+**Amended (owner, 23 Dec 2026): "backfill from 16 Nov, plus predictions since 18 Dec".** Decision 7 changes from "none"
+to a one-off backfill (`close-pass-backfill.yml`): predictions since 18 Dec recovered from earlier published versions,
+and re-screens labelled "re-screened (backfill)" of every day from 16 Nov to where the scheduled re-screen began.
+Detail in the record's "Backfill (owner, 23 Dec 2026)" section.
+
+## D-112 /events is the Events page: one card per kind of event
+**Status:** Accepted, 2026-12-22 (owner: "events-entry=A", "next-card-button=events"). Fires D-108's `/events`
+revisit trigger; nothing else in D-108 changes. **Component:** the router (`page_for`, `display_page`,
+`create_events_layout`), the Events menu, `app/layouts/layout_events.py`, `app/core/events_entry.py`, the front page's
+Next card, the sitemap. Record: [D-112](decisions/D-112-events-entry-page.md).
+
+**Context.** D-108 left `/events` as the home page. Nothing offered the choice between Re-entries, Close passes and
+Orbit changes; the front page's Next card could only send people to one of them.
+
+**Decision.** `/events` draws a page of story cards (the front page's style), one per kind of event, each only while its
+section is drawn and its data is held; with none, one plain sentence. The Events menu starts with "All events"; the
+menu is lit on `/events`. The front page's Next card button reads "See all events" and opens `/events`.
+
+**Rejected.** Leaving `/events` as the home page; two large panels with lists (option B: duplicates the sections'
+lists); redirecting `/events` to one section.
+
+**Consequences.** A new kind of event adds a card and a menu entry under the same conditions. `/events` is in the
+sitemap.
+
+**Evidence.** 22 Dec 2026: `tests/app/test_events_entry.py`, `tests/e2e/test_events_entry.py` (equal tiles on a laptop,
+text inside tiles and buttons at 1280 to 360 px, every link answers).
+
+## D-113 Sea launch sites take the country of their operator's state
+**Status:** Accepted, 2026-12-22 (owner: "Launches - go with B", 22 Dec 2026).
+**Component:** the launch-site country rule (`int__jsr__launch_site_states`, `int__jsr__launch_sites`; #225), and through it
+`dim__launch_site`, `fct__satellite_master` and the app's launch-site country.
+Record: [D-113](decisions/D-113-sea-launch-site-country.md).
+
+**Context.** The 2026-10-25 rule (dbt migration plan §15.1, not logged here before) names a launch site's country
+from the nearest GeoNames city, and "At sea" for GCAT launch cruises and remote ocean or sea sites. That put Sea
+Launch (36 orbital launches) and the East China Sea zone (2) under "At sea", while Huang Hai (20), 148.8 km from
+Qingdao, counted as China. GCAT's site `StateCode` gives Kiribati for Sea Launch's Kiritimati area.
+
+**Decision.** A sea site (`site_location_method` `launch_cruise` or `at_sea`) takes the country of the state
+responsible for its operator: GCAT sites `Parent`, then that org's `StateCode`. If that doesn't resolve, it takes the
+site's own `StateCode`; if neither resolves, "Unknown". The state resolves to a country through
+`int__xsrc__geo_state_country`. The country is then named and keyed like a land site's: the current pycountry name
+for an ISO 3166-1 code, or the matched name and former-country key for an ISO 3166-3 one. So GCAT "USA" and the
+nearest city's "United States" are one country. Land sites, `site_location_method` and `site_state` are unchanged.
+This supersedes only the "At sea" part of the 2026-10-25 rule.
+
+**Rejected.** A: the site's own `StateCode` (Sea Launch would become Kiribati). C: each launch's agency state (changes
+the column's grain; possible later as a separate field). D: keeping "At sea" and moving Huang Hai into it (no rule
+from source data catches it).
+
+**Consequences.** New model `int__jsr__launch_site_states`, needed for the bouncer's LIN-06 and LIN-07 rules. Tests
+fail if "At sea" returns, if a sea site has no country, or if one country key carries two names. 23 suborbital Soviet
+AANII cruises read "Russian Federation", because GCAT keeps AANII as one RU phase. Sample app data was edited to
+match.
+
+**Evidence.** In the local 14 Dec 2026 build (no pipeline run), orbital launches by launch-site country:
+
+| Site | Before | After |
+|---|---|---|
+| KLA (Sea Launch) | At sea: 36 | United States: 36 |
+| ECS (East China Sea) | At sea: 2 | China: 2 |
+| Country totals | United States 2,305; China 805 | United States 2,341; China 807 |
+
+The 482 land sites are unchanged.
+
+## D-114 Missions and operators on one page: a labelled grid of operators by kind against missions
+**Status:** Accepted, 2026-12-22 (owner's pick "B2" in the Missions and operators mock round 3). Replaces D-109's
+Missions and Operators Now designs; the rest of D-109 stands. **Component:** `app/core/explore_render.py` (the Missions
+page), `app/core/explore_data.py` (`mission_grid`), the router (`app/callbacks/callback_navbar.py` `MERGED_VIEWS`,
+`moved_to`), the Explore menu (`app/layouts/layout_pages.py`). Record: [D-114](decisions/D-114-missions-and-operators.md).
+
+**Context.** Missions and Operators each answered half of one question: who runs the working satellites, what kind of
+operator they are, and what the satellites do. One operator (SpaceX) runs two in three working satellites and hundreds
+run one to five, which defeats area-based pictures.
+
+**Decision.** `/explore/missions` becomes "Missions and operators". Now view: a figures strip (working satellites and
+their operators; the four kinds with satellites, share and operators), then a grid with mission names over the columns
+(ordered by satellites; both meteorology categories as Weather; the eleven largest named, the rest as Other missions),
+rows grouped by kind (6, 3, 4 and 2 named operators, then "N others" with dashed dots) and a totals row; dots of radius
+3 + 17·(v / largest cell)^0.35 px coloured by kind, with figures on hover, tap and keyboard focus. One counting rule:
+each operator counts, with all its working satellites, under the ownership class most of them carry (ties to the first
+of commercial, civil, defence, academic), so the strip adds up to the grid's groups; a satellite with two jobs counts
+in both columns. `/explore/operators` redirects permanently to `/explore/missions` (301, or 308 for other methods, as
+D-108). Amended 23 Dec 2026 (owner, round 4): the summary is the total, one strip split by kind (a 1.2% minimum
+sliver per kind, figures on hover, tap and focus) and four colour-edged cards leading with the share; below 1,008 px
+of page width the same grid is squeezed to fit with no sideways scrolling (upright mission names, smaller dots,
+wrapping names, whole-cell targets); faint grid lines at every width.
+
+**Rejected.** A mosaic (the long tail becomes unlabelled slivers); Parallel Sets (small operators' bands are hairlines,
+labels collide, hard on phones); keeping two pages; on phones, a card per operator listing its jobs (round 4 A) and
+a sideways-scrolling grid (the first build); a hundred-square waffle for the summary (round 4 S1).
+
+**Consequences.** One fewer Explore page; the Operators dot field and list and the Missions lead card and tiles go. Per
+kind counts follow the operator, not each satellite's own class. A browser test fails if any text in the strip or grid
+overflows its box at 1440 to 320 px.
+
+**Evidence.** Live data of 22 Dec 2026: Commercial 434 operators / 14,711 satellites, Civil 102 / 910, Defence 59 / 735,
+Academic and non-profit 160 / 273, adding up to 16,629 working satellites. Tests: `tests/app/test_explore.py`,
+`tests/e2e/test_explore_missions_operators.py`.
+
+## D-115 Every page under /events/ is an Events page; Re-entries on /events opens the dated pages
+**Status:** Accepted, 2026-12-22 (owner: "its odd that clicking on reentries take you to explore", then approved the
+fix). Supersedes D-108's menu bullet ("`/events/reentries` lights Explore"); the rest of D-108 stands. **Component:**
+`section_for`, the Events pages' crumbs, `app/core/explore_ui.py` `page`, the Events page's Re-entries card. Record:
+[D-115](decisions/D-115-events-pages-light-events.md).
+
+**Context.** The Events page's Re-entries button opened Re-entries in numbers, which said "Explore / ..." and lit Explore.
+
+**Decision.** The card's button ("See what's coming down") and figure open Coming down soon, its since-1957 row
+Re-entered objects, its last-year row Re-entries in numbers. Every Events page's crumbs read "Events / ..." with
+"Events" linking to `/events`, and every Events page under `/events/` lights Events, `/events/reentries` included.
+Explore pages keep "Explore". Re-entries in numbers keeps its address and its place in the Explore menu.
+
+**Rejected.** Repointing the card only (the numbers page would still say Explore); moving the numbers page back under
+`/explore/` (undoes D-108).
+
+**Evidence.** 22 Dec 2026: `tests/app/test_events_urls.py`, `tests/app/test_events_entry.py`,
+`tests/e2e/test_events_entry.py`, `tests/e2e/test_journeys.py`.
+
+## D-116 Rocket families: a brand that starts with its GCAT launch-vehicle family takes the family
+**Status:** Accepted, 2026-12-22 (owner: "yes build rule D with Thor Delta as Thor"). Changes the 2026-10-25 brand rule
+(dbt migration plan): its name step stays, a family step follows. **Component:** `launch_vehicle_brand`
+(`helper__derive_lv_brand`, `helper__derive_lv_family_brand`, `int__jsr__launch_vehicles`, `int__jsr__launch_events`),
+so `history_yearly`, `objects`, `satcat_tle.csv` and the Launch vehicle filter. Record:
+[D-116](decisions/D-116-rocket-families-from-gcat-lv-family.md).
+
+**Context.** The name rule kept 9 Thor and 11 Atlas brands apart (Thor Agena, Thor Delta, Atlas Centaur, ...), hiding
+that Thor led the 1960s with 264 orbital launches. GCAT's `LV_Family` is "Launch vehicle family - base stage"
+(https://planet4589.org/space/gcat/web/lvs/lv/index.html); its families page groups "launch vehicles into families based
+on their first stage type".
+
+**Decision.** After the name step, a brand that starts with the vehicle's own GCAT `LV_Family` (plain, case-sensitive
+prefix) becomes the family: Thor Delta, Thor Agena, Thorad SLV-2G Agena → Thor; Atlas Centaur → Atlas; Mu-3S-II → Mu;
+R-36O 8K69 → R-36; Vulcan Centaur → Vulcan. Other brands are kept (Delta, Soyuz, Vostok, Voskhod, Chang Zheng, Falcon).
+138 orbital groups become 113.
+
+**Rejected.** `LV_Family` as is (merges Soyuz with Vostok, Voskhod and Molniya, Delta with Thor, PSLV with GSLV; splits
+Chang Zheng and Falcon; code labels); `GenericName` (undocumented, never forms Thor or Atlas); a whole-word prefix
+(leaves Thorad and R-36O apart); a hand-made mapping (CLAUDE.md: no lists).
+
+**Consequences.** The Launch vehicle filter loses the merged names after the next pipeline run; no field, header or
+breakdown name changes. `tests/app_data` brand values relabelled by the same rule.
+
+**Evidence.** 22 Dec 2026, GCAT lv.tsv and launchlog.tsv (data update 21 Dec): per-decade counts for all four options in
+the record; local dbt build of the launch models on those files with all their tests passing;
+`pipeline/ingestion/tests/test_launch_vehicle_brand.py`.
+
+## D-117 CI reads the heap budget after a full garbage collection
+**Status:** Accepted, 2026-12-23 (owner: "yes make the memory-check fix PR"). Supersedes in part D-027 (how CI measures
+"heap ≤ 80 MB"; the limit and the laptop release checks stand). **Component:** the viewer's CI budget check
+(`tests/e2e/test_viewer.py::test_budget_full_catalogue`, `heap_mb`). Record:
+[D-117](decisions/D-117-heap-budget-after-garbage-collection.md).
+
+**Context.** The check read Chromium's used JS heap straight after load, garbage included, so the figure followed the
+collector's timing: the same code read 51 to 81 MB on CI (main 51.0–55.5 MB; #228, links only, 75.1 and 81.0 MB, failing
+at 81.0 and passing on re-run).
+
+**Decision.** The test asks Chromium for a full garbage collection, then reads the heap; the 80 MB limit is kept.
+
+**Why.** The budget is about the memory the page keeps; uncollected garbage made the check fail at random.
+
+**Rejected.** A median of readings (still reads collector timing); a higher CI limit (weakens D-027); retrying the test
+(hides regressions too).
+
+**Evidence.** 23 Dec 2026: heap readings from the CI logs of main's last five merges and of #213's, #218's and #228's PR
+runs (table in the record); readings after the change in the PR.
+
+## D-118 Upcoming launches come from Launch Library 2, a third recorded exception, credited; past launches stay GCAT and Space-Track
+**Status:** Accepted, 2026-12-23 (owner's picks: "source=B", "exception=yes", "permission=go", "key=free",
+"horizon=30+later", "layout=B", "payload=show", "crosscheck=later"). Fires D-112's "fourth kind of event" trigger, answered
+by layout B. **Component:** a new pipeline ingestion step and dataset, the Events page, a new page `/events/launches`,
+CLAUDE.md "Security and data". Record: [D-118](decisions/D-118-upcoming-launches-source.md).
+
+**Context.** The owner wants upcoming launches as a companion to Events. No original publisher issues a world launch
+schedule: providers publish their own (most as web pages), China and Russia publish none, and the lists that cover every
+launch are compiled by others. CLAUDE.md allows only original publishers unless an exception is recorded.
+
+**Decision.** Upcoming launches from The Space Devs' Launch Library 2 (API 2.3.0, `launches/upcoming`), fetched only by
+the pipeline, one request per run on the free tier, no retry, last good data kept on any failure; upcoming launches only;
+credited "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time wherever shown. `/events` gets a
+full-width Coming up strip above its three cards; `/events/launches` lists the next 30 days by day and later launches
+grouped by month, quarter, half and fiscal year; times only as exact as LL2's `net_precision`; LL2's status in plain words;
+"Unknown Payload" launches listed as "payload not announced".
+
+**Rejected.** A composite of providers' pages and hazard notices (at most 9 of next month's 14 launches, none for China or
+Russia, six or more scrapers); a hybrid with provider cross-checks (kept as a revisit trigger); not doing it.
+
+**Consequences.** CLAUDE.md records the third exception. Permission rests on "The whole database is open to everyone, for
+free" with no published licence; if The Space Devs object, the strip and page are switched off.
+
+**Evidence.** 23 Dec 2026: LL2 listed 14 launches in the next 30 days and 471 upcoming; its 27 November 2026 launches
+matched GCAT's 27 orbital launches one for one; providers' own sites covered at most 9 of the 14 (2 confirmed that day);
+thespacedevs.com/llapi and the LL2 FAQ read for limits and terms.
+
+## D-119 The close-pass error bench measures sets run backwards, so re-screened passes get a measured ±
+**Status:** Accepted, 2026-12-23 (#235; owner, 23 Dec 2026: "Extend the error bench", then (1) "D119 accepted"; (2) "Yes - stay at today's figures" (forward cells kept until the yearly refresh); (3) re-screen ± worded "measured for re-screens" and the new buckets listed in the contract, in the D-111 page PR, "but minimise visual clutter. There should be an indicator but it shouldnt dominate"). Amends D-099; serves D-111. Revisit: the yearly refresh re-measures the forward cells.
+**Component:** `pipeline/scripts/analysis/prediction_error.py`, `pipeline/reference/prediction_error.csv`,
+`pipeline/scripts/close_pass_error.py`. Record: [D-119](decisions/D-119-close-pass-error-backward.md).
+
+**Context.** D-111's re-screens run, per object, the earliest set dated after the slice's end back to the pass: a
+negative age, which D-099's forward-only table did not cover, so re-screened passes had no ±.
+
+**Decision.** Bench method 2: forward unchanged; backward, each sampled set run back to the nearest earlier set in each
+"hours after" bucket (`after_0_6`, `after_6_12`, `after_12_24`, `after_24_48`, `after_48_72`), same classes, bands,
+percentiles and minimum cell. The lookup takes the bucket from the signed age. Table
+`m2-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60`: method 1's 156 forward cells as committed, 110 backward.
+
+**Why.** A measured figure for the re-screen's own case, from the same data and method; forward cells kept so the live
+screen's ± does not move.
+
+**Rejected.** The forward figure at the same hours (1.5-5 times too wide for most objects at 12-24 h); "–" on
+re-screens (owner); the forward 0-6 h figure for every later set (not measured for the case); re-measuring the forward
+cells now (left for the yearly refresh).
+
+**Evidence.** 23 Dec 2026, 2025 store, 5,007 objects sampled: 756,627 backward comparisons, 280 s for both directions.
+95th percentile at 12-24 h, forward / backward: debris 650-1,000 km 2.29 / 0.62 km; rocket bodies 650-1,000 km 0.36 /
+0.25 km; working satellites 450-650 km 5.8 / 1.8 km; Starlink 450-650 km 26 / 14 km; Starlink under 450 km 140 / 93 km.
+
+## D-120 The Fleets section: /fleets and a server-written page per fleet, GCAT's count everywhere
+**Status:** Accepted for the owner's decisions, 2026-12-23 (mock round "Fleet dashboards mocks"; owner, 23 Dec 2026:
+picks `fleet1-layout: A` tabs, `fleet1-index: A` league table, `fleet1-count: B` GCAT's count with the change this year
+small beside one headline figure, `fleet1-cadence: A` yearly now; Q5 own section at /fleets; Q6 every operator once
+the lifecycle dataset lands; Q7 current operator with a note about the operator at launch; Q8 Galileo family Earth
+orbit only (#237); Q9 now-only pages for fleets without history; Q10 server-written. Follow-ups, same day: operators
+"go with (a)", by operator at launch with a note, each with a page; menu entries open the pages, "Yes, but have a see
+on globe button in easy reach"; Dash pages' frame "leave for now and wait for minimalist redesign"; renames "keep old
+addresses and redirect"; the three words defined from published sources). Proposed: the pipeline half of the
+redirects (former names by CelesTrak group code). Revisit: the lifecycle dataset reaches the app.
+**Component:** `app/core/fleet_pages.py`, `app/core/page_shell.py`, `static/pages/fleets.js`, `assets/08_fleets.css`.
+Record: [D-120](decisions/D-120-fleets-section.md).
+
+**Context.** Analysts and journalists want one address per fleet with its figures, yearly history, sources and the
+series behind the chart; roadmap 7.13 and 7.16 describe that page. D-062's trigger "a second kind of server-written
+page" fires.
+
+**Decision.** `/fleets` (sortable league tables of constellations, systems and, by operator at launch, operator groups)
+and `/fleets/<slug>` (slug: the name, lower case, letters and digits joined by hyphens) for each constellation and
+system with a working payload, `/fleets/operator/<slug>` for each operator group; tabs Now / Over time / Data; `/fleets/<slug>.csv` for the yearly series. Headline:
+GCAT's working payloads at the latest year end in `history_yearly`; the tracker's count, marked, where a fleet has no
+history (a now-only page). Server-written like D-062, sharing `Shell` from `app/core/page_shell.py`. Every page names
+GCAT (CC BY), CelesTrak's groups and Space-Track with the conjunction caution. Each page rendered on first request and
+cached per worker. Sitemap lists them; Fleets > All fleets opens the index.
+
+**Why.** Citable figures need one stable address, a stated source and a date; GCAT counts satellites with no public
+orbit (NRO: 345 working by GCAT, 0 in the tracker), so its count is the one to cite.
+
+**Rejected.** Dash pages (not readable by search engines and link previews); one long page (owner picked tabs); cards
+for the index (owner picked a table); the tracker's count everywhere (misses satellites with no public orbit); waiting
+for monthly history (owner: yearly now).
+
+**Evidence.** 22 Dec 2026 live data: 31 fleets (19 with history), 29 operator groups; store 0.40 MB per worker with
+every page cached, build 144 ms, 0.4 ms per page (tracemalloc).
+
+**As built (current operator), 24 Dec 2026** (appended; the entry above is unchanged; the record's section of that
+name has the detail). With `fleet_yearly` (#241) operators count by GCAT's current owner, with the count by operator
+at launch beside it (a line on Now where they differ, a column on Data, both in the CSV); every operator it covers
+(1,374 on the sample) has a page and /fleets/operator lists them all; pages and CSVs sit in a 1.5 MiB least-recently-
+used cache (store at most about 4.8 MB per worker). Operator pages open the tracker through a new Operator filter
+(`operator_group_name`, `?operator=`), which supersedes decision 5's "no globe button"; every fleet and operator page
+has a Satellites tab (first 100 rows written by the server, the rest loaded, sorted and paged by the page script, CSV
+with definitions). Later the same day (owner's answers): operators found only at launch get pages too; the Data tab gave way
+to "Show as table", the chart's CSV and the citation under the chart plus one "All SatTrack data" link
+(recommendation A); and the objects file gained `current_operator_group_name` (schema 6), so operator pages, their
+Satellites tab and the Operator filter all go by today's operator.
+
+**As built (24 Dec 2026, rename redirects; owner: "start the automatic rename redirects").** Decision 11's pipeline
+half, automatic and with no hand list. Each fleet is keyed by the code its publisher keeps when only the name changes:
+CelesTrak's `GROUP` (`celestrak:gps-ops`), GCAT's operator group code (`gcat:ONEWEB`, D-061), a seed grouping's name
+(`seed:QZSS`). State between runs: one dbt incremental model, `int__xsrc__fleet_group_name_history` (delete+insert on
+kind, code and name; `full_refresh: false`; dbt-bouncer MAT-06 allows exactly this model), which adds each new name
+and moves each seen name's last run, never deletes; it lives in the warehouse with the enrichment unit, so a failed
+unit is restored from the live file and a failed run is never promoted (fail closed). Published as a new optional
+dataset `fleet_names` (one record per fleet code and name, with the current name on the record) rather than a list
+inside `groupings`, because operators are not in `groupings`. The app (`app/core/fleet_redirects.py`) answers a former
+name's slug with a 301 to the current page; a live page's slug is never redirected (the fleet that has a name now
+wins), a fleet with no live page has no target (404), and an old slug two fleets once had goes to the most recent
+holder, so every redirect is one hop. Rejected: a Python state table written after dbt (outside dbt's tests and
+lineage); slugs in the history (the slug rule lives in the app, and a second copy could drift). Evidence: two simulated
+runs on a copy of the 7 Dec warehouse with dbt 2.0.8 (a CelesTrak title and a GCAT phase name changed; the old names
+kept as former names; `--full-refresh` left the 3,169 rows as they were); tests in
+`pipeline/ingestion/tests/test_fleet_names.py`, `test_export_app_csvs.py` and `tests/app/test_fleet_pages.py`.
+Full detail: the record's "As built (rename redirects)".
+
+## D-121 Minimalist redesign, direction B: five labels and a Tools menu, one search; home, Events and tracker picks
+**Status:** Accepted, 2026-12-24 (owner's minimalist mocks: round 1 direction B for the bar, home, tracker and Events;
+round 2 min2-fleets=A, min2-stamp=B; on the first preview, 24 Dec: "It should go back to tools > passes (as other tools
+may pop up)", "Space stations is far too hidden"). Supersedes D-059's top-bar option N2, the look refresh's menu (12 Dec
+2026), D-103's home Jump to row and story cards on home, D-112's Events cards. **Component:** the top bar, footer, home,
+Events page, Fleets index's Space stations card, tracker controls. Record: [D-121](decisions/D-121-minimal-top-bar.md).
+
+**Context.** Seven labels, six drop-downs, 39 entries; three taps to any page on a phone. D-081 gave Passes a tab; the
+20 Dec research argued against vague containers; ROADMAP defines a tool (takes the visitor's input, works out an answer).
+
+**Decision.** One definition drawn by the Dash and the server pages: Tracker, Fleets, Events, History (`/explore`), Tools
+(the bar's only drop-down, by ROADMAP's rule: Passes over me) and Data (`/sources`); a search that finds satellites,
+fleets and pages, with ISS, Hubble, Tiangong, Starlink and Space stations as its first suggestions; "Data updated" in
+the bar (hidden in full screen); six tabs on phones. Space stations always shown: pinned on `/fleets`, first in search,
+its switch at the top of the tracker's Filter panel (already in the filter spec). Home: hero with one button and one row of
+four linked figures. Events: one list of equal rows, Upcoming launches first (always shown). Tracker: the rail and key stay top left (the
+first build's Show chip withdrawn, owner 24 Dec), one time chip bottom centre, a slim column top right with More (zoom, reset, Sources). Site info in
+the footer. No address moves.
+
+**Rejected.** Keeping the menus; option A's six plain labels; Passes inside Events (the owner found it buried).
+
+**Evidence.** 24 Dec 2026: `tests/app/test_top_bar.py`, `tests/app/test_callback_navbar.py`, `tests/app/test_fleet_pages.py`,
+`tests/e2e/test_top_bar.py`, `tests/e2e/test_production_controls.py`.
+
+## D-122 Dated data copies and the open JSON API under /data/v1
+**Status:** Accepted, 2026-12-24 (owner's picks, review page round 1: q1 B "hold the whole API until CelesTrak's usage
+policy has been read"; q2 A the file's own dataset names; q3 A cite the run address, 410 to the day copy after 7 days;
+q4 A 30 days' notice for breaking changes; q5 A keep Brotli and gzip; q6 A backfill the 30-day versions once as "before
+v1" day copies, an owner-run admin step, oldest day lost first (25 Nov goes about 25 Dec 2026); q7 A go for the 7-day
+lifecycle rule when the build PR proposes it; with the data workbench answers of 23 Dec 2026). CelesTrak's usage policy
+was read the same day ("by Dr. T.S. Kelso, 2026 May 15, Updated 2026 Nov 16"): an access policy only, silent on
+republishing, attribution and commercial use, so q1's hold is lifted and v1 carries CelesTrak's names with its credit.
+Revisit: the policy changes to address redistribution; Heroku bandwidth over 500 GB a month or the download cap refusing over 1 %
+of requests (move to CloudFront).
+**Component:** `infra/state/sattrack_state.py`, `pipeline/scripts/export_app_csvs.py`, `app/core/data_files.py` and a
+new `/data/v1` route module, `app/contracts/`, `infra/aws/sattrack-core.yaml` (one lifecycle rule).
+Record: [D-122](decisions/D-122-dated-data-copies-and-api.md).
+**Amended 2026-12-24** (owner: "Yes - drop the 7 day rule"): every copy is kept for good, with no lifecycle rule and no 410. This reverses q3's 410 and q7. The index the app holds lists the last 31 days and names one month file per older month. See the record's amendment section.
+
+**Context.** The owner wants citable, downloadable data. The pointer and S3 versions (D-069) keep superseded files only
+30 days (`RollbackDays`, shared with the warehouse) and give them no address, so dated copies must be real objects.
+
+**Decision.** Copies as S3 objects under `app/copies/v1/runs/` (expire after 7 days by a lifecycle rule) and
+`app/copies/v1/kept/` (the day's first run; never expire), both encodings, written create-only by the publish step
+before the pointer; a copy failure holds back only the copies (D-111's pattern). An index dataset in the pointer maps
+`/data/v1/{dataset}/latest|runs|daily|monthly` addresses to keys. The app serves `latest` from memory (same bytes as
+`/data/<name>.json`, which stays) and streams dated copies from S3 with `If-Match` on the recorded ETag, immutable
+caching, a per-worker download cap and `robots.txt`; addresses use each file's own dataset name. Each envelope gains `citation` and `citation_url` (its run address;
+a run past 7 days answers 410 naming the day copy). CloudFront is the agreed path if load triggers fire.
+
+**Why.** No IAM change (the pipeline writes and the app reads `app/*`), the bucket stays private, addresses stay on
+`www.sattrackapp.com` so a later CDN is a redirect, and the copies are the export's own bytes (no extra compression).
+
+**Rejected.** S3 versions as copies (expire, no address); dyno disk or memory; a public bucket; committing data; a
+Lambda or second workflow as writer (a second actor); presigned links (D-012); Object Lock (irreversible settings).
+
+**Evidence.** 24 Dec 2026, live run of 22 Dec: one run's copies 7.6 MB (Brotli + gzip), one day copy 13.5 MB (with Full
+history), 4.9 GB a year kept, about $0.12 a month after a year and $0.60 after five at S3 Standard; publish adds 16 to
+18 PUTs a run (est. 1 to 3 s, not measured on the runner). Heroku soft limit 2 TB a month; uncompressed bodies are the
+risk (33 MB `objects`, 139 MB Full history). CelesTrak's usage policy (`celestrak.org/usage-policy.php`, read 24 Dec 2026)
+asks for compressed CSV requests, one download per update and a stop on any non-200; the pipeline already does all
+three.
+
+## D-124 Data downloads as URLs, organised by intent
+**Status:** Accepted, 2026-12-24 (owner: "Yes - should go in as URLs", on two intents: one satellite, where a specific
+link per satellite "is generally the expectation", and a group of satellites; round 5 picks dw5-sat B, a "Get this
+satellite's data" button under the title, and dw5-group B, "Your link" at the top of the side panel). Filter names
+(the columns' own) are provisional: the owner has not answered that question.
+**Component:** `app/core/data_api.py` (`/data/v1`), `app/core/data_pages.py`, `app/core/list_download.py`,
+`app/core/fleet_pages.py`, the satellite pages.
+Record: [D-124](decisions/D-124-data-downloads-as-urls-by-intent.md).
+
+**Decision.** One satellite at `/data/v1/objects/{satcat_id}.json|csv` (catalogue and detail fields, each
+dataset's record kept whole in JSON), with D-122's dated forms. Fleets and operators at
+`/data/v1/fleets/{slug}/satellites.json|csv` and `/data/v1/fleets/operator/{slug}/satellites.json|csv`. Any other group
+as query filters on the dataset's address by the fields' own names (the tracker's filterable fields), exact match,
+repeat a name for either, unknown names or values answer 400 with a plain message, fixed column order. Pages show
+"Your link" and "Get this satellite's data". Object details stops being a separate dataset in the Data section (its
+`/data/v1` addresses stay). No upcoming-launches dataset (D-118).
+
+**Rejected.** Filters in a POST body (not linkable, citable or cacheable; the tracker's export keeps it for long
+specs); static files per satellite (tens of thousands of files a run); short filter aliases (a second set of names).
+
+**Evidence.** 22 Dec data, one loaded app process: one satellite 6 ms, Starlink 11,136 rows 35 ms, working satellites
+16,629 rows 59 ms, about 1 MB added at most; filtering uses only what the app already holds.
+
+
+## D-125 Debris grouped by break-up, named from GCAT's Parent field
+**Status:** Accepted, 2026-12-25 (owner, 24 Dec 2026: "yes, add the named break-ups in this PR").
+**Component:** new mart `fct__satellite_parent` (`parent_jcat`, `parent_gcat_name`), `app__debris_breakups.sql`,
+`pipeline/scripts/export_app_csvs.py`, `app/contracts/debris_breakups.schema.json`.
+Record: [D-125](decisions/D-125-debris-breakups-export.md).
+
+**Decision.** A new optional dataset `debris_breakups` (schema 1, key `["launch_cospar_id", "separation_year"]`) for
+the Space junk page's break-up notes: GCAT debris (type D; components, parts released on purpose, left out) grouped by
+the launch part of the international designator and the separation year (the later of launch and GCAT `SDate`, as
+`history_yearly`), groups of 50 or more pieces, with pieces catalogued and still in Earth orbit. The name is the
+group's most common GCAT `Parent`, by that object's GCAT satcat `Name`, else the launch's COSPAR id; the parent's
+owner State at launch. A new public mart `fct__satellite_parent` carries GCAT `Parent` and the parent's satcat name
+(not on the lifecycle mart, whose every column Full history publishes).
+
+**Why.** Grouping and names by rule from GCAT alone (no hand-kept list, no general knowledge); the satcat name
+because GCAT's current catalogue renames a broken parent ("FY-1C main debris").
+
+**Rejected.** The parent's current name; the launch's piece A name (wrong for stage break-ups); stripping "main
+debris" from names; a hand-kept list; grouping by parent alone (splits secondary fragments); counting components.
+
+**Evidence.** 27 Nov 2026 GCAT files: 87 groups; Feng Yun 1C 2007 3,572, Kosmos-1408 2021 1,805, Kosmos-2251 2009
+1,722, CZ-6A Y2 2022 800, Pegasus F05 1996 754, CZ-6A Y21 2024 705, Iridium 33 2009 680, matching the owner's counts
+from the 22 Dec lifecycle file; every standard-catalogue debris object has a GCAT Parent.
+
+
+## D-126 Amateur radio: frequencies from SatNOGS DB, a fourth recorded exception; "last heard" from AMSAT's reports
+**Status:** Accepted, 2026-12-26 (owner: yes to all six questions in the record). **Component:** new pipeline ingestion
+for SatNOGS DB and AMSAT, CelesTrak's `amateur` group, new feature datasets, satellite pages, Passes, the Sources page,
+CLAUDE.md "Security and data". Record: [D-126](decisions/D-126-amateur-radio-sources.md).
+
+**Context.** Amateur radio operators are the next audience. They ask which satellites are working and on what
+frequency, and SatTrack publishes neither. SatNOGS DB is a volunteer catalogue, not the original publisher, so it needs
+an exception; AMSAT collects its own reports and does not.
+
+**Decision.** Frequencies from SatNOGS DB for amateur satellites only, in their own CC BY-SA 4.0 dataset, credited, with
+each entry's edit date. "Last heard" from AMSAT's reports, once per pipeline run, as counts and times only. The
+operator's name leads ("SO-50 (SAUDISAT 1C)"), from CelesTrak's `amateur` group and AMSAT. RS-44 stays a rocket body,
+with "carries a working radio payload". No GEO or commercial frequencies. The first release comes before the wider
+search work.
+
+**Rejected.** AMSAT's and IARU's frequency pages (no reuse terms that allow it; linked instead); JE9PEL's list
+(copyright, no reuse terms found); reports without frequencies.
+
+**Evidence.** 26 Dec 2026: 183 amateur satellites in SatTrack have an active frequency entry; 18 of 20 AMSAT listings
+match SatNOGS; matching by catalogue number keeps 89% of AMSAT's 6,591 reports in 30 days; only 11 of 416 active GEO
+satellites have an active entry.
+
+## D-127 Missions and operators: the summary says what for, the grid says who
+**Status:** Accepted, 2026-12-26 (owner's pick "G", round 3, with notes). Replaces D-114's summary (S2) and totals row.
+**Component:** the Missions page's Now view (`app/core/explore_render.py`, `explore_data.mission_grid`,
+`assets/08_explore_more.css`). Record: [D-127](decisions/D-127-missions-summary-what-then-who.md).
+
+**Decision.** The summary's strip and cards split the working satellites by mission: the seven largest, then the rest
+together. The split by kind of operator is only in the grid's group headings, as bands in the kind's colour with its
+share. The grid's totals row is removed. Mission colours never reuse an operator kind's colour. The Over time tab has a
+switch, By mission or By operator type, showing one set of charts at a time.
+
+**Why.** The page gave the operator split twice and buried the mission mix in small grey totals.
+
+**Rejected.** A second strip and cards under the first (duplication, clashing colours); moving the totals row to the
+top of the grid (its dot scale understates how far communications leads); neutral grey blocks (too little colour).
+
+## D-128 Radio: the amateur answer first, every recorded signal underneath
+**Status:** Accepted, 2026-12-26 (owner). Replaces D-126's "amateur satellites only", "no GEO or commercial frequencies" and
+"Doppler follows". **Component:** the radio datasets, satellite pages, the amateur radio page, Passes. Record:
+[D-128](decisions/D-128-radio-scope-every-signal.md).
+
+**Decision.** Publish every active signal SatNOGS DB records for every satellite tracked, in two groups by rule: amateur
+(labelled Amateur, or Unknown inside an allocated amateur-satellite band) and other signals. The amateur answer comes
+first; the rest is one tap down. Flagged entries are shown with a label. Doppler and "overhead now" are in scope.
+
+**Why.** satellitemap already shows every signal and Orbital Radar already gives Doppler. SatTrack wins on accessibility: a
+simple entry point with full depth beneath it, never a smaller scope for ease of deployment.
+
+**Rejected.** Amateur-labelled entries only (SO-50 and FO-29 blank); one mixed list (41 entries on the ISS); other signals
+only on amateur satellites (687 of 2,340 signals).
+
+## D-129 The front page: the live globe tells the stories
+**Status:** Accepted, 2026-12-27 (owner). Replaces D-103's hero layout, Cesium globe and choice of satellites, and D-121's
+story cards on the front page. **Component:** the front page, its dataset, the `launches_upcoming` export. Record:
+[D-129](decisions/D-129-front-page-stories-on-the-globe.md).
+
+**Decision.** The globe turns to one of eight stories in four sections (Right now, Coming up, Near you, So far), by
+scrolling or by choosing; each is a heading, a sentence or two and one link, from the data at the time. The page draws every
+tracked object with a small WebGL globe of its own instead of Cesium. The launches export gains the pad's position.
+
+**Why.** The globe was the page's strongest visual and answered nothing, while the cards under it read like a list.
+
+**Rejected.** Reworked cards (still a list); choosing only (a horizontal list); scrolling only (hides the tools); keeping
+Cesium here (heavy for dots, lines and labels).
+
+## D-130 Upcoming launches: one at a time on a globe, then month by month
+**Status:** Accepted, 2026-12-27 (owner). Its layout is replaced by D-135. Replaces D-118's page layout; its source, credit and 48-hour rule stand.
+**Component:** `/events/launches`. Record: [D-130](decisions/D-130-launches-on-the-globe.md).
+
+**Decision.** The next 30 days' launches one at a time over the front page's globe, then the later ones month by month beside a
+globe of their own, those without a month last. The globes never turn from scrolling. A launch's path is estimated by rule from the
+past year's launches from its site and says so; when there is none the page says why.
+
+## D-131 Fleets: growth by day, as running totals
+**Status:** Proposed, 2026-12-27 (the owner asked for it; awaiting their look). Changes D-120's yearly chart; the rest of D-120 stands.
+**Component:** `/fleets/<slug>` Over time, dataset `fleet_daily`. Record: [D-131](decisions/D-131-fleet-growth-by-day.md).
+
+**Decision.** One chart by day: launched so far above what is in orbit, working and not. A new optional dataset holds a record for
+each day a fleet's counts changed, by `fleet_yearly`'s rules; until it is published the chart stays by year. The table and its
+CSV stay by year end, and every day is in a new CSV. Dates known only to the month or year count on their first day.
+
+## D-133 GCAT's launch list: every launch, and why the failed ones failed
+**Status:** Accepted, 2026-12-28 (owner).
+**Component:** pipeline, marts `fct__launch` and `fct__launch_failed_payload`. Record: [D-133](decisions/D-133-gcat-launch-list.md).
+
+**Decision.** The pipeline also downloads GCAT's launch list, its failed-to-orbit catalog and its page of failure codes. One mart has a
+row per launch with its outcome and cause in GCAT's own words, the other a row per payload lost. No app dataset until the Launches
+page is redesigned.
+
+## D-132 Every page says what it is before any script runs
+**Status:** Accepted, 2026-12-28 (owner, after seeing the preview).
+**Component:** every Dash page's first HTML. Record: [D-132](decisions/D-132-words-before-scripts.md).
+
+**Decision.** The server writes each Dash page's title, description, canonical address, preview tags and a short plain text into
+the shell it already sends. The text is what everyone sees while the page loads, then it goes. Unknown addresses answer 404.
+D-062's reasons against drawing a page twice still hold for whole pages; this is a few sentences beside Dash's element, not in it.
+
+## D-134 Fleets: a full page per fleet, from a dataset of its own
+**Status:** Proposed, 2026-12-28 (the owner chose the design; awaiting their look at the build). Extends D-120 and D-131.
+**Component:** `/fleets/<slug>`, dataset `fleet_profiles`. Record: [D-134](decisions/D-134-fleet-profiles.md).
+
+**Decision.** A new optional dataset holds one record per fleet with everything its page shows, worked out by the pipeline; the
+sourced facts (plans, licences, dates) sit in one file, each with its address, words and date, and every run checks that file
+against our own data. The step runs last and never fails the run: on a problem the last published dataset stays. The server writes every section
+in words and tables and a script draws the pictures. A fleet without a record keeps the shorter page.
+
+## D-135 Upcoming launches: one filtered list beside a globe, with every rocket's record and every failure
+**Status:** Accepted, 2026-12-29 (owner). Replaces D-130's page layout; its path estimates, and D-118's source, credit and 48-hour rule, stand.
+**Component:** `/events/launches`, datasets `launches_past` and `launch_records`. Record: [D-135](decisions/D-135-launches-with-records.md).
+
+**Decision.** One list of planned launches, soonest first, filtered by purpose and rocket, beside a globe whose launch sites can be pressed. Below it,
+every rocket still flying ranked by a cautious failure rate, and every failed launch since 1957 with GCAT's own words for the cause. The
+pipeline publishes one optional dataset of past launches; the app works out the records from it. Without it the page is the list alone.

@@ -21,13 +21,26 @@ to the same envelope.
 | `reentry_launch_cohorts` | Feature | Objects by decade of launch: still in orbit, came down, ended another way (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_predictions` | Feature | Space-Track's re-entry forecasts (TIP messages) for objects forecast in the last 10 days | Whole file | **Published** (plan 7.5, D-076); no page reads it yet |
 | `groupings` | Feature | Every constellation and satellite system: kind, definition and source where its publisher gives one, member and working counts (CelesTrak groups and the ad-hoc seed, D-047) | Whole file | **Published** (plan 3.14b); no page reads it yet (the filter popovers and Explore pages follow the look refresh, #164) |
+| `history_summary` | Feature | Every object catalogued since Sputnik 1, counted by kind of object and how its time in orbit ended (in orbit, lost, came down, other end), with launch date range, CelesTrak constellation counts and the working payloads with and without a public Space-Track orbit by owner (GCAT, D-086) | Whole file, with the home page | **Published** (D-086, home page History card); the app PR that reads it follows |
+| `history_yearly` | Feature | Yearly counts since 1957: objects in Earth orbit at each year end, entering orbit and coming down each year (by type, payloads working or inactive; every object by owner at launch and orbit class; payloads by mission group, CelesTrak constellation, satellite system, ownership class and the 30 biggest operator groups) and orbital launches (by site, site country, vehicle brand) (GCAT, D-086) | Whole file, with the History pages | **Published** (D-086, History "Over time" tabs); the app PR that reads it follows |
 | `zones` | Feature | Each time zone name with its principal place and coordinates (IANA Time Zone Database) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `places` | Feature | Cities and towns with country and population (Natural Earth's populated places) | Whole file, when the Passes page's location screen opens | **Published** (plan 7.1, D-082 amended) |
 | `wmm` | Feature | The World Magnetic Model's coefficients (NOAA NCEI) | Whole file, with the Passes page | **Published** (plan 7.1, D-082 amended, D-083) |
+| `close_passes` | Feature | Pairs of low-orbit objects predicted to pass within 1 km of each other in the next 24 hours, from SatTrack's own SGP4 screen of the `objects` dataset (every pair, debris included): time, distance, speed, the distance range from SatTrack's measured prediction errors (D-099), each object's facts (orbit class included), place, direction, measured error and Earth-fixed motion at the closest moment | Whole file, with Events > Close passes | **Published, provisional** (D-097 Proposed, D-098): screened in each pipeline run (`pipeline/scripts/screen_close_passes.py --stage`), stored in the warehouse, the last good screen kept when a run's screen fails; read by Events > Close passes (#185); contract `app/contracts/close_passes.schema.json`. Each record is labelled `record_kind: "prediction"` and the envelope gives `element_pull_utc` (D-111, optional) |
+| `close_pass_history_index` | Feature | One record per close-pass history day: status (open, then frozen), event counts by group, hours predicted, re-screened and in gaps, and the SHA-256 of the day's two files | Whole file (a few KB) | **Published** (D-111) once the first history day exists, then in every run (never drops a day); contract `app/contracts/close_pass_history_index.schema.json`. The day files themselves (`app/close_passes/history/YYYY-MM-DD.json.br/.gz`, contract `close_pass_history_day.schema.json`) are served one at a time at `/data/close_passes/history/YYYY-MM-DD.json` |
+| `launches_upcoming` | Feature | Upcoming launches from The Space Devs' Launch Library 2 (the third recorded exception, D-118): NET and its precision, window, status, provider, rocket, mission, target orbit, pad, site and country, and when SatTrack fetched the list | Whole file, read by the server for the Events page's Coming up strip and Events > Upcoming launches | **Published** (D-118); contract `app/contracts/launches_upcoming.schema.json` |
+| `launches_past` | Feature | Every launch attempt since 1957 meant to reach orbit: the rocket and its size, site, outcome, cause of failure in GCAT's words, height reached, and what was aboard (GCAT; constellation names: CelesTrak) | Whole file, read by the server for Events > Launches: each rocket's record, the failed launches and how many satellites regular flights carry | **Published** (D-133, D-135); contract `app/contracts/launches_past.schema.json` |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
-| `transmitters` | Feature | Radio frequencies (SatNOGS DB, CC BY-SA, so its own file) | One object or whole file | With plan 7 |
+| `transmitters` | Feature | Every active radio signal SatNOGS DB records on a tracked satellite, in two groups, amateur and other (SatNOGS DB, CC BY-SA 4.0, so its own file; D-126, D-128) | Whole file; the radio pages will read it | **Published** (D-128) |
+| `amateur_reports` | Feature | AMSAT's status reports of the last 30 days: counts and latest times per satellite and mode (AMSAT, CC BY 4.0; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
+| `amateur_names` | Feature | The names radio operators use, e.g. SO-50 for SAUDISAT 1C (AMSAT, CelesTrak; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
-| `catalogue_history` | Feature | Every object ever catalogued, decayed ones included | Whole file | With the replay / statistics |
+| `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded (also as `satellite_lifecycle.csv.zip`); the app serves it and never parses it | **Published** (D-086 decision 4); the Data page that offers it follows |
+| `fleet_yearly` | Feature | Yearly payload counts per CelesTrak constellation, satellite system and operator group (by current owner and by owner at launch): launched, came down, in orbit and working at year end (GCAT, D-086) | Whole file, with the Fleets pages | **Published** (the owner, 23 Dec 2026); the Fleets pages that read it follow |
+| `fleet_daily` | Feature | The same fleets by day: launched and came down so far, in orbit and working, on each day one changed (GCAT, D-131) | Whole file, with the Fleets pages | Published by the first pipeline run after its merge |
+| `fleet_profiles` | Feature | One record per fleet with everything its full page shows: growth, plans, orbits, coverage, launches, close passes, trains, night sky (D-134) | Server at start-up; one fleet's record to its page | Published by the first pipeline run after its merge |
+| `fleet_names` | Feature | Every name each constellation, satellite system and operator group has had, by the code its publisher keeps (CelesTrak's group code, GCAT's operator group code), with the current name; for the Fleets pages' rename redirects (D-120 as built) | Whole file, at start-up (server only) | **Published** (owner, 24 Dec 2026: "start the automatic rename redirects") |
+| `debris_breakups` | Feature | Catalogued debris grouped by the break-up it came from (launch and separation year, groups of 50 or more pieces): the parent object's GCAT ID, name and owner State, pieces catalogued and still in Earth orbit (GCAT, D-125) | Whole file, with the Space junk page | **Published** (owner, 24 Dec 2026: "yes, add the named break-ups in this PR"); the page's break-up notes read it |
 | `launch_sites`, `organisations` | Feature | Reference lists | Whole file | With plan 5.2 |
 | `events` | Feature | Launched this week, newly catalogued, re-entered | Whole file | With event pages |
 
@@ -66,6 +79,7 @@ Every dataset is one JSON document:
 | `run_id` | The pipeline run that built the data (the tracking mart's run, for `objects`) |
 | `key` | The field that identifies a record and joins datasets: `satcat_id`. The re-entry datasets differ (D-064, amending D-010): `jcat` for `reentries_recent`, because an object can come down before Space-Track numbers it; and for an aggregate, the list of fields that identify a record together, e.g. `["launch_decade", "sat_type_class"]` |
 | `attribution`, `caution` | The citation and the Space-Track caution every public output carries; each dataset has its own, so licences never mix. A dataset with no Space-Track field (the re-entry datasets: GCAT only) cites GCAT alone and has `caution` `null` |
+| `citation_url`, `citation` | D-122: the file's own address for citing it and a ready-made "cite as" line, placed just before `records`. A dataset with dated copies names its run's copy, `https://www.sattrackapp.com/data/v1/<dataset>/runs/<YYYY-MM-DDTHHMMZ>.json` (the run that publishes the file; the minute of its run id), the Full history (`satellite_lifecycle`, day copies only) its day, `.../daily/<YYYY-MM-DD>.json`, any other dataset `.../latest.json`. The line is "SatTrack (year). dataset, run [data set]. address." followed by the `attribution` lines and the `caution`, nothing else (`pipeline/ingestion/sattrack_ingest/citation.py`). Envelope fields, not record fields, so the `schema` numbers stay; optional in the contracts, as files published before 24 Dec 2026 lack them |
 | `records` | One record per object (per group, in an aggregate dataset), sorted by the key, which is unique and never null |
 
 **Rules**
@@ -81,7 +95,7 @@ Every dataset is one JSON document:
   before it built them) or its records fail their checks, it alone is left out of that run's files and named, with
   the reason, in the export manifest's `skipped_datasets`. A reader of an optional dataset must cope with a 404.
 
-## `objects` (schema 5)
+## `objects` (schema 6)
 
 Written by `pipeline/transform/analyses/app_export/app__objects.sql` through `scripts/export_app_csvs.py`.
 One record per object in the Space-Track GP feed with a full element set, of every type (D-011). Elements come
@@ -115,6 +129,7 @@ enrichment next succeeds.
 | `flag_highly_elliptical` | integer | no | `fct__satellite_master.flag_highly_elliptical`: 1 when the eccentricity is 0.50 or more (GCAT's boundary for its Highly Elliptical class), at any period, else 0; 0 without a satellite-mart row (D-067) |
 | `owner_country` | string | yes | `fct__satellite_master.owner_country` |
 | `operator_group_name` | string | yes | `fct__satellite_master.operator_group_name`: the operating organisation, one name per organisation across its phases and sites (D-061), e.g. `SpaceX` for every Starlink; null when GCAT lists no owner (D-073) |
+| `current_operator_group_name` | string | yes | `fct__satellite_master.current_operator_group_name` (from `int__jsr__satellite_lifecycle` by `jcat`, through `int__jsr__org_satellite_org_lists`): the organisation that owns the object now (or owned it when it came down), GCAT currentcat `Owner` grouped the same way, e.g. `SpaceX` for Starlink 1465; null when GCAT lists no current owner or does not catalogue the object (schema 6, D-120 as built) |
 | `launch_year` | integer | yes | `fct__satellite_master.launch_year` |
 | `mission_category_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.mission_category_labels` |
 | `ownership_class_labels` | array of strings | no (may be `[]`) | `fct__satellite_master.ownership_class_labels` |
@@ -144,6 +159,11 @@ Schema 5 (D-084, 7 Dec 2026) added GCAT's size (`length_m`, `diameter_m`, `span_
 `estimated_standard_magnitude`, which the Passes page (roadmap 7.1) uses to rank passes by brightness; it is not shown
 to users or in the list download for now (owner: "Rank only, for now"). Nothing else changed. The apparent magnitude during a pass follows from it, the range and the phase angle (formula in D-084). A
 reader of an older file finds the fields absent and must cope (no estimate).
+
+Schema 6 (D-120 as built, 24 Dec 2026; owner: "yes add today's operator") added `current_operator_group_name`, which
+the tracker's Operator filter, the globe's "Colour by operator" and the Fleets operator pages read. Nothing else changed. A reader of a schema 5 file
+uses `operator_group_name` in its place (`app/core/state.py` `upgrade_pre_today_operator`, `static/viewer/worker.js`),
+as the app did before; to be removed 14 days after schema 6 data, as `upgrade_pre_d067` was.
 
 **Using it in the browser.** satellite.js's `json2satrec` takes the OMM keywords in capitals. The element fields'
 names are those keywords in lower case, so the browser builds the OMM record by uppercasing them (`mean_motion` →
@@ -176,7 +196,9 @@ query: `pipeline/transform/analyses/app_export/app__object_detail.sql`. Field gr
 - **Identity:** `satcat_id`, `jcat`, `object_name`, `object_id`, `satellite_program`, `satellite_program_family`,
   `constellation_plane`.
 - **Organisations:** `owner_org_codes` / `owner_org_names`, `operator_name`, `operator_group_name` (schema 2, D-061:
-  one name for every GCAT phase or site of the operator, e.g. "SpaceX" for "SpaceX/Seattle"), `manufacturer_org_codes` /
+  one name for every GCAT phase or site of the operator, e.g. "SpaceX" for "SpaceX/Seattle"),
+  `current_operator_group_name` (today's operator group, as in `objects` schema 6; added in schema 2 as an additive
+  field: readers fall back to `objects`' value, then `operator_group_name`, for files before it), `manufacturer_org_codes` /
   `manufacturer_org_names`, `launch_agency_org_codes` / `launch_agency_org_names` (ordered lists), and
   `owner_country_codes`.
 - **Launch:** `launch_date` with `launch_datetime_precision`, `site_code`, `site_name`, `site_latitude`,
@@ -198,7 +220,8 @@ Also, so every panel section can name its source and date: `apoapsis`, `periapsi
 
 `POST /download/objects.csv` is not a dataset: it is the two core datasets joined on `satcat_id` and written as CSV
 for the objects a filter spec selects. Its columns are these contracts' field names, unchanged: every `objects`
-field, then every `object_detail` field but the key. Its notes repeat the envelope's `attribution` and `caution` in
+field, then every `object_detail` field but the key (`current_operator_group_name`, in both, is given once, in
+`object_detail`'s place, with the `objects` value). Its notes repeat the envelope's `attribution` and `caution` in
 the Sources page's wording. Details: [app/README.md](../app/README.md).
 
 ## The re-entry datasets (published, plan 7.5b, D-064)
@@ -249,6 +272,51 @@ kind of object: `object_count`, `in_orbit_count` (GCAT gives no descent date; in
 and objects lost without a date), `descended_to_earth_count` (attached ones included) and `other_end_count` (another
 world, exploded, lost with a date). The three add up to `object_count`. Behind share still in orbit by decade of
 launch. 31 records, 0.6 kB Brotli.
+
+## `transmitters`, `amateur_reports` and `amateur_names` (published, D-126, D-128)
+
+Three files, because their licences differ. All are schema 1 and optional, may hold no records, cover only satellites in
+`objects`, and have a null `caution`; `run_id` is the enrichment unit's run. Times are UTC, `YYYY-MM-DDTHH:MM:SS`, and
+`fetched_at` is when SatTrack fetched the source.
+
+**`transmitters`** (key `satnogs_transmitter_id`; query `app__transmitters.sql`): one record per active signal in SatNOGS DB,
+the fourth recorded exception. **CC BY-SA 4.0: never add another source's field to this file.** Frequencies are in Hz, before
+Doppler shift. `signal_group` is `amateur` or `other`, and `signal_group_rule` says why. `satcat_id_source` is `followed`
+when SatNOGS files a new launch under a temporary number and has matched it to the satellite, which can change. Always show
+`satnogs_updated_at` beside a frequency. Show `flag_frequency_violation` as "Not coordinated with the IARU" (or "Declined by
+the IARU", from `satnogs_iaru_coordination`). A satellite's SatNOGS page is
+`https://db.satnogs.org/satellite/<satnogs_satellite_id>`. 2,624 records on 1,409 satellites on 26 Dec 2026.
+
+**`amateur_reports`** (key `amsat_listing_name`; query `app__amateur_reports.sql`): one record per AMSAT listing, a satellite
+and mode, with its report counts over 30 days and the latest time of each kind. `latest_signal_time` is the latest of Heard,
+Telemetry Only and Crew Active. Nothing about an operator is ever included. The app hides reports two days old or more.
+
+**`amateur_names`** (key `satcat_id`; query `app__amateur_names.sql`): one record per satellite with a name operators use,
+from AMSAT's listings, else CelesTrak's `amateur` group.
+
+## `launches_upcoming` (published, D-118)
+
+Upcoming launches from The Space Devs' Launch Library 2 (LL2), the third recorded exception to taking data only from
+original publishers (D-118): one record per launch in LL2's upcoming list (the first 100, soonest first) that has not
+happened (`fct__launch_upcoming`). Key `ll2_launch_id`, schema 1, optional; it may hold no records. Query:
+`analyses/app_export/app__launches_upcoming.sql`; contract: `app/contracts/launches_upcoming.schema.json`. `run_id` is
+the enrichment unit's run. The attribution is "Upcoming launches: Launch Library 2 (The Space Devs)", shown wherever a
+launch is shown; `caution` is null. Times are UTC, `YYYY-MM-DDTHH:MM:SS`; `ll2_net` is only as exact as
+`ll2_net_precision` says (LL2's codes `SEC`, `MIN`, `HR`, `DAY`, `M`, `Q1`-`Q4`, `H1`, `H2`, `FY`). `fetched_at` is
+when the pipeline fetched the list, the same in every record: the app hides the list once it is 48 hours old. Launches
+whose time has passed are kept in the file; the app decides what is still to come from its own clock.
+`ll2_pad_latitude` and `ll2_pad_longitude` (degrees, null when LL2 gives none) were added on 27 Dec 2026 for the globes;
+the schema stays 1 (additive), and files written before then lack them.
+
+## `launches_past` (published, D-133, D-135)
+
+One record per launch attempt since 1957 that was meant to reach orbit (GCAT's category O) or go beyond it (D), from
+`fct__launch`. Key `launch_tag`, schema 1, optional. Tests meant to fall short of orbit (N) are left out. Query:
+`analyses/app_export/app__launches_past.sql`; contract: `app/contracts/launches_past.schema.json`. `run_id` is the
+enrichment unit's run. Names are GCAT's own, so Long March rockets are Chang Zheng here. `launch_outcome` follows GCAT's
+score: below 0.75 is a failure. `launch_failure_meaning` is GCAT's sentence with its letters n and m, which
+`launch_failure_stage` and `launch_failure_burn` fill. `payloads` is filled for a failed launch or a pad explosion only,
+and is null for the rest; `payload_count` is given for every launch. A GCAT height marked `?` is an estimate.
 
 ## `reentry_predictions` (published, plan 7.5, D-076)
 
@@ -308,6 +376,219 @@ SatTrack writes no definition of its own (CLAUDE.md; D-047). A dbt test holds th
 | `satellite_count` | integer | no | Objects in the GP feed it names (for a system, primary and hosted together) |
 | `active_satellite_count` | integer | no | How many of those are working (`operational_status` Active, from GCAT) |
 | `flag_hosted_system` | integer | no | 1 for a system carried only as a guest payload (e.g. Search & Rescue (SARSAT), MSAS); 0 for every constellation |
+
+## `history_summary` (published, D-086)
+
+Whole-history counts for the home page's History card: every object of GCAT's standard catalogue (JCAT prefix `S`, the
+Space-Track catalogue) since 4 Oct 1957, from the lifecycle mart `fct__satellite_lifecycle` (D-086; GCAT's Current
+Catalog, one row per object, whatever its end). Key `["sat_type_class", "orbit_end_kind", "flag_earth_orbit",
+"flag_attached"]`, schema 1, optional (rules above). Query: `analyses/app_export/app__history_summary.sql`, reading
+`fct__satellite_lifecycle`, `dim__reentry_status` and `fct__satellite_master`; contract:
+`app/contracts/history_summary.schema.json`. `run_id` is the enrichment unit's run. Attribution: "Catalogue history:
+GCAT (J. McDowell, planet4589.org), CC BY 4.0", "Constellation groups: CelesTrak (Dr T.S. Kelso)" (the constellation
+names) and "Public orbits: USSPACECOM via Space-Track.org" (which objects the GP feed carries); `caution` is `null` (no
+Space-Track field: no element set or orbit, only whether the feed has the object). 21 records, 1.7 kB Brotli on the
+27 Nov 2026 GCAT files.
+
+**What counts.** Every object of the mart except GCAT's 5 spurious entries (type `Z`, no broad type), left out as
+`reentry_summary` leaves them out. Objects that came down attached to or inside another object stay in with
+`flag_attached` 1, so the records add up to the catalogue; `reentry_summary`'s "came down on its own" is
+`orbit_end_kind` `came_down_to_earth` with `flag_attached` 0. "In orbit" is GCAT's rule (it includes objects orbiting
+the Sun, Mars or the Moon); "in Earth orbit now" is `flag_earth_orbit` 1. Objects without a launch date (72 on 27 Nov
+2026) are counted and give no launch date. The home card's figures are sums of `object_count`: all records (in the
+catalogue); `sat_type_class` `P` (payloads launched); `orbit_end_kind` `came_down_to_earth` (came down), `lost`
+(lost); `flag_earth_orbit` 1 (in Earth orbit); `constellation_object_counts` entries named `Starlink` in `P` records
+(Starlink payloads); the earliest `first_launch_date` and latest `last_launch_date` of the `P` records (the years).
+
+**Public orbits.** A working payload in Earth orbit (`P`, `flag_earth_orbit` 1, GCAT still operating: psatcat `TOp`
+`*`) has a public orbit when its JCAT is in `fct__satellite_master`, the mart with one row per object in the Space-Track
+GP feed the pipeline loads (the newest element set of each object not decayed, epoch in the last 10 days), linked to
+GCAT by `jcat_link_method`. The tracker shows only those, so GCAT's "working now" is larger than the tracker's count;
+`working_public_orbit_counts` says by how much and whose: 17,099 working, 598 with no public orbit, 553 of them United
+States (sample build: GCAT 27 Nov, GP feed 7 Dec 2026). Sums: the `breakdown` `all` entries (all working), those with
+`flag_space_track_orbit` 0 (no public orbit); `owner_state` entries per owner at launch. Other records' lists are `[]`.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `sat_type_class` | string | no | `P` payload, `R` rocket stage, `C` component, `D` debris (the first letter of GCAT's `Type`) |
+| `orbit_end_kind` | string | no | How the object's time in orbit ended, if it has, as the mart names it: `in_orbit`, `lost` (GCAT's status "Lost"), `came_down_to_earth`, `other_end` (e.g. "Impacted Luna") |
+| `flag_earth_orbit` | integer 1/0 | no | 1 when GCAT says the object is in Earth orbit now (also docked with or attached to an object that is); only `in_orbit` records can be 1 |
+| `flag_attached` | integer 1/0 | no | 1 when the object came down attached to or inside another object (GCAT externality `External` or `Internal`, e.g. status `AR`); 0 otherwise, including every object that has not come down |
+| `object_count` | integer | no | Number of objects |
+| `first_launch_date`, `last_launch_date` | string | yes | Earliest and latest GCAT launch date (`%Y-%m-%d`, UTC) of the record's objects; null when none has one |
+| `constellation_object_counts` | list | no | `{celestrak_constellation_name, object_count}` for each CelesTrak constellation among the record's objects, sorted by name; `[]` when none. The name is the mart's `satellite_program_display_name` where it comes from CelesTrak (D-086 decisions 1 and 10), so a Starlink that has come down still counts as Starlink |
+| `working_public_orbit_counts` | list | no | `{breakdown, group_name, flag_space_track_orbit, object_count}` for the record's working payloads in Earth orbit: `breakdown` `all` (`group_name` `all`) or `owner_state` (`group_name` the owner at launch, `owner_state_name`, as in `history_yearly`); `flag_space_track_orbit` 1 when the object is in the Space-Track GP feed (public orbit), 0 when not (e.g. USA 37, NORAD 19976); zero counts left out, payloads without an owner State in `all` only; sorted by the first three; `[]` for every record but `P`, `in_orbit`, Earth orbit |
+
+## `history_yearly` (published, D-086)
+
+Yearly counts behind the History pages' Over time tabs, from the lifecycle mart `fct__satellite_lifecycle` and the
+launch marts `fct__launch_event` and `dim__launch_site`. Key `["measure", "breakdown", "group_name", "object_kind", "year"]`, schema 1,
+optional (rules above). Query: `analyses/app_export/app__history_yearly.sql`; contract:
+`app/contracts/history_yearly.schema.json`. `run_id` is the enrichment unit's run. Attribution as `history_summary`;
+`caution` is `null` (no Space-Track field); the CelesTrak credit covers the constellation and satellite system names.
+About 24,200 records (64 kB Brotli) on the 27 Nov 2026 GCAT files.
+
+**What counts.** An object enters orbit in its GCAT launch year, except debris and components with a GCAT separation
+date (`SDate`), which enter at the later of launch and separation: the Fengyun 1C test's debris counts from 2007, not
+from its parent's 1999 launch. It is in orbit at the end of a year from its entry year until the year before it came
+down, or to now when it is in Earth orbit (`flag_earth_orbit` 1). Objects whose time in orbit ended without a date
+(lost, or left Earth orbit) count in no past year; objects without a launch date (72 on 27 Nov 2026) count in no year.
+Every object record names its kind (`object_kind`, from GCAT's type): `rocket_stage`, `component`, `debris`, or
+`payload`; payloads in orbit at a year end are `payload_working` when GCAT says they were still operating on
+31 December (end of operations `TOp` '*', or in a later year) and `payload_inactive` otherwise. `all`, `owner_state`
+(owner at launch, so the USSR stays the USSR) and `orbit_class` (GCAT's `OpOrbit` in SatTrack's five classes, D-067)
+cover every object; `purpose_group`, `constellation`, `satellite_system` (today's CelesTrak or manual system members'
+GCAT programme family, carried back to every payload of that family, so retired GPS satellites count),
+`ownership_class` (each GCAT `Class` label; a payload with two counts in both) and `operator_group` (owner at launch;
+only the 30 groups with the most payloads ever) cover payloads only. Objects with no group are left out of that
+breakdown only, so "others" is `all` minus the named groups. Zero counts are left out: a missing record means 0. `orbital_launches` counts GCAT
+launch-log launches to orbit (category `O`) once per `launch_tag`.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `measure` | string | no | `in_orbit_end_of_year`, `entered_orbit`, `came_down`, `orbital_launches` |
+| `breakdown` | string | no | `all`, `owner_state`, `orbit_class`, `purpose_group`, `constellation`, `satellite_system`, `ownership_class`, `operator_group`, `launch_site`, `launch_site_country`, `launch_vehicle_brand` |
+| `group_name` | string | no | `all`, or the mart's name (owner State, orbit class code, mission group, CelesTrak constellation, system, GCAT Class label, operator group, site, site country, vehicle brand) |
+| `object_kind` | string | no | `payload`, `payload_working`, `payload_inactive` (in orbit at a year end only), `rocket_stage`, `component`, `debris`; `orbital_launch` for launches |
+| `year` | integer | no | Calendar year, 1957 to the latest entry year |
+| `object_count` | integer | no | Objects counted (launches for `orbital_launches`); at least 1 |
+
+## `satellite_lifecycle` (published, D-086): "Full history"
+
+Everything catalogued since 1957: one record per object of GCAT's standard catalogue (the objects of the US SATCAT),
+in orbit or not, from the lifecycle mart `fct__satellite_lifecycle`, one record per mart row (the export checks the
+count against the mart's row count). Key `jcat` (GCAT has not numbered a few hundred objects: `satcat_id` null),
+schema 1, optional (rules above). Query: `analyses/app_export/app__satellite_lifecycle.sql`; contract:
+`app/contracts/satellite_lifecycle.schema.json`. `run_id` is the enrichment unit's run. Attribution as `history_summary`
+without its Space-Track line: GCAT's citation and CelesTrak's credit for the programme display names and satellite
+systems; `caution` is `null` (no Space-Track field).
+
+**Fields.** Every column of the mart but its audit fields, under the mart's names and in its order (their definitions
+are the dbt docs blocks the analysis's YAML names): identity, GCAT's launch, separation, end of operations, end of
+transmissions and descent dates, each with its range (`_start`, `_end`), GCAT's precision and the monthly band
+(D-086 decision 2), the GCAT parent (`parent_jcat`, `parent_gcat_name`: what the object was attached to at the start
+of its phase, by the parent's satcat name, e.g. `S25730` Feng Yun 1C for the 2007 test's debris; added 25 Dec 2026,
+additive, schema 1 kept), `orbit_end_kind` and `flag_earth_orbit` (decisions 9 and 11), status, owner, mass, programme
+(with its CelesTrak display name, decisions 1 and 10), satellite system, ownership classes and orbit category.
+Dates are text: launch dates to the day (`YYYY-MM-DD`; GCAT's launch dates carry no time), every other date to the
+second (`YYYY-MM-DDTHH:MM:SS`); the precision says how much of it GCAT knows.
+
+**Owners.** Two owners per record, both GCAT's, never Space-Track's country code (the mart carries no Space-Track
+field, so objects that came down have none): the owner at launch (`owner_code`, `operator_name`,
+`operator_group_name`, `owner_state_code`, `owner_state_name`; GCAT satcat `Owner` and `State`) and the current owner,
+or the owner when it came down (`current_owner_code`, `current_operator_group_name`, `current_owner_state_code`,
+`current_owner_state_name`; GCAT currentcat `Owner` and `State`). The tracker's `owner_country` (`objects`) is
+Space-Track's country code with two GCAT rules: pages label the two differently.
+
+**Zipped CSV.** The export also writes `satellite_lifecycle.csv.zip` (the owner, 23 Dec 2026), served at
+`/data/satellite_lifecycle.csv.zip` as a download: `satellite_lifecycle.csv` (the same records and fields in the same
+order; a list joined with `; `, null as an empty cell), `satellite_lifecycle_definitions.csv` (`column`, `definition`,
+`source`, from the dbt docs blocks the analysis's YAML names) and `README.txt` (count, run, citation). The manifest
+lists it under the dataset's name; a reload that drops it is refused, and its members' CRCs are checked.
+
+**Size and delivery.** 71,886 records on the 27 Nov 2026 GCAT files: about 139 MB of JSON, 4.1 MB gzip, 1.81 MB
+Brotli (quality 9, the owner's choice of 23 Dec 2026: about 1 s against 67 s for 1.64 MB at 11), 2.3 MB zipped CSV
+(31 MB of CSV). The app keeps the three files as published (8.2 MB per worker) and serves them at
+`/data/satellite_lifecycle.json` and `.csv.zip`; it never parses the file, which would take about 400 MB at its peak in Python against
+512 MB for the dyno's two workers. Its reload check (`app/core/data_reload.py`, `SERVED_ONLY`) reads the gzip copy as a
+stream: the envelope's fields before `records` against the contract, and the records counted by `{"jcat":`, so `jcat`
+stays each record's first field. Pages read `fleet_yearly` instead (below); none parses this file.
+
+## `fleet_daily` (D-131): the Fleets pages' chart by day
+
+`fleet_yearly`'s fleets and counting rules, by day: one record for each day one of a fleet's counts changed, with
+`launched_total` and `came_down_total` (so far), `in_orbit` and `working` at the end of that day. Between two records nothing
+changed, so the latest record on or before a day is that day's figure, and the last of a year equals `fleet_yearly`'s. A
+date GCAT gives only to the month or year counts on its first day. Key `["fleet_kind", "fleet_name", "date"]`, schema 1,
+optional: without it the chart is drawn by year. Query: `analyses/app_export/app__fleet_daily.sql`; contract:
+`app/contracts/fleet_daily.schema.json`. About 45,800 records (198 kB Brotli, 6.6 MB of JSON; 28 MB at its peak to parse,
+about 2 MB held) on the 24 Dec 2026 files.
+
+## `fleet_profiles` (D-134): the fleets' full pages
+
+One record per constellation, satellite system or operator named in `app/config/fleet_facts.json` or in CelesTrak's groups. Key
+`["fleet_kind", "fleet_name"]`, schema 1, optional: a fleet without a record keeps the shorter page. Made by
+the pipeline's last step (`pipeline/scripts/fleet_profiles_stage.py`, which runs `export_fleet_profiles.py`) from that run's
+other app datasets, past element sets from the orbit history store, and GCAT's launch and model tables; contract:
+`app/contracts/fleet_profiles.schema.json`. A field is `null` or empty when its input is absent. When the step fails, the pointer
+keeps naming the last one published, so its `as_of` can be older than the other datasets'. 39 records, 250 kB Brotli, 3.1 MB of JSON on the 28 Dec 2026 files.
+
+## `fleet_yearly` (published, D-086): the Fleets pages' summary
+
+Yearly payload counts per fleet, so the Fleets pages never parse Full history (the owner, 23 Dec 2026). From the
+lifecycle mart; key `["fleet_kind", "fleet_name", "year"]`, schema 1, optional. Query:
+`analyses/app_export/app__fleet_yearly.sql`; contract: `app/contracts/fleet_yearly.schema.json`. Attribution as
+`satellite_lifecycle`; `caution` is `null`. About 33,200 records (94 kB Brotli, 5 MB of JSON; 19 MB at its peak to
+parse in Python, 14 MB held) on the 27 Nov 2026 GCAT files.
+
+`fleet_kind` is `constellation` (the mart's programme display name where CelesTrak gives it, so the groupings
+dataset's constellation names, carried back through each programme), `satellite_system`
+(`lifecycle_satellite_system_name`), `current_operator` (`current_operator_group_name`: GCAT's current owner, or the
+owner when the payload came down; the basis the Fleets pages count operators by) or `launch_operator`
+(`operator_group_name`, the owner at launch), the last two side by side for every operator group. Payloads only, by
+`history_yearly`'s rules: `entered_orbit` by launch year, `came_down` by descent year (came down to Earth), and on
+31 December `in_orbit_end_of_year` (in Earth orbit; lost payloads count in no past year) and `working_end_of_year`
+(GCAT says still operating). A year with all four counts 0 has no record. The export tests check every count against
+the Full history records counted again with plain Python.
+
+## `debris_breakups` (published, D-125): the Space junk page's break-up notes
+
+Catalogued debris grouped by the break-up it came from, worked out by rule from GCAT alone, for the numbered notes on
+the Space junk page ("2007 · Feng Yun 1C: 3,572 pieces, 2,126 still in orbit"). From the lifecycle mart and the parent mart
+`fct__satellite_parent` (GCAT `Parent` per object, with the parent's satcat name); key
+`["launch_cospar_id", "separation_year"]`, schema 1, optional (rules above). Query:
+`analyses/app_export/app__debris_breakups.sql`; contract: `app/contracts/debris_breakups.schema.json`. `run_id` is the
+enrichment unit's run. Attribution: GCAT's citation only (no CelesTrak or Space-Track field); `caution` is `null`.
+87 records (17 kB of JSON, 2 kB Brotli) on the 27 Nov 2026 GCAT files; fewer than 20 means a break.
+
+**What counts.** Objects of GCAT's standard catalogue whose type is debris (`sat_type_class` D). Components (C) are
+left out: GCAT gives that type to parts released on purpose (lens covers, adapters, the West Ford needles of
+1963-014, items set loose from Salyut 7 and Mir), not to fragments of a break-up; the big break-up groups hold at most
+a handful (6 beside 281 debris pieces for 1992-093 in 1992). A piece belongs to the group of its launch, the launch part of its international designator (GCAT `Piece`:
+`1999-025` from `1999-025ABC`; for the old Greek-letter form, the designator without its piece number, `1961 OMI`),
+and its separation year, the later of launch and GCAT's separation date (`SDate`), the entry rule `history_yearly`
+uses. Only groups of at least 50 catalogued pieces are published. A launch with two break-ups in different years has
+two records; two break-ups of one launch in the same year share one, named after the commoner parent.
+
+**The parent.** `parent_jcat` is the most common GCAT `Parent` among the group's pieces (the object each was
+attached to at the start of its phase; ties to the lower ID), and `parent_name` that object's GCAT satcat `Name`
+(`Feng Yun 1C`, not the current catalogue's `FY-1C main debris`). When GCAT gives no usable name, `parent_name` is
+the launch's COSPAR id, so every record has a label. No name comes from anywhere but GCAT; there is no hand-kept list.
+`parent_owner_state` is the parent's owner State at launch (as `history_yearly`'s `owner_state`, so the USSR stays the
+USSR); for a parent outside the standard catalogue, the pieces' most common owner State.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `launch_cospar_id` | string | no | Launch part of the pieces' international designator, e.g. `1999-025` |
+| `separation_year` | integer | no | Later of launch year and GCAT separation year, e.g. 2007 |
+| `parent_jcat` | string | yes | GCAT ID of the most common parent, e.g. `S25730`; null when no piece has a parent |
+| `parent_name` | string | no | GCAT satcat `Name` of the parent, else `launch_cospar_id` |
+| `parent_owner_state` | string | yes | Parent's owner State at launch, e.g. `China`; null when GCAT gives none |
+| `debris_pieces` | integer | no | Catalogued debris pieces in the group; at least 50 |
+| `debris_pieces_in_orbit` | integer | no | Of those, pieces in Earth orbit now (`flag_earth_orbit` 1) |
+
+## `fleet_names` (published, D-120 decision 11 as built): the Fleets pages' rename redirects
+
+Every name each fleet has had since the history started (the first run after this dataset), so an address made from a
+former name keeps working. From the mart `dim__fleet_group_name`, kept from run to run by the incremental model
+`int__xsrc__fleet_group_name_history` and never deleted; key `["fleet_group_kind", "fleet_group_code",
+"fleet_group_name"]`, schema 1, optional. Query: `analyses/app_export/app__fleet_names.sql`; contract:
+`app/contracts/fleet_names.schema.json`; reader: `app/core/fleet_redirects.py` (`load` returns `None` when absent or
+inconsistent, and nothing is redirected). Attribution: CelesTrak's credit and GCAT's citation; `caution` is `null`.
+About 3,200 records (3,136 operator groups and 31 groupings on the 7 Dec 2026 warehouse).
+
+| Field | Meaning |
+|---|---|
+| `fleet_group_kind` | `constellation`, `system` (pages at `/fleets/<slug>`) or `operator` (`/fleets/operator/<slug>`) |
+| `fleet_group_code` | The code kept when only the name changes: `celestrak:<GROUP>` (`celestrak:sbas:<token>` for an SBAS system), `gcat:<UCode>`, `seed:<name>` |
+| `fleet_group_name` | A name the fleet has had, as the app shows it and makes its slug from |
+| `current_fleet_group_name` | The fleet's name in the latest run; `null` when the latest run did not see the fleet |
+| `flag_current_name` | 1 for the current name, 0 for a former one |
+| `first_seen_at`, `last_seen_at` | When the name was first and last seen, UTC (`YYYY-MM-DDTHH:MM:SS`) |
+
+The app answers a former name's slug with a 301 to the current page. A live page's slug is never redirected (the fleet
+that has the name now wins), a fleet with no live page has no target, and an old slug two fleets once had goes to the
+most recent holder (`last_seen_at`, then the smaller code), so every redirect is one hop.
 
 ## The reference datasets: `zones`, `places`, `wmm` (published, plan 7.1, D-082 amended 8 Dec 2026)
 

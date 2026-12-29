@@ -40,7 +40,7 @@ NATURAL_EARTH = ("Natural Earth, 1:10m Populated Places (public domain)",
 
 # Explore view -> the topic whose questions sit under it, and how many
 PAGE_TOPIC = {"orbits": "Orbits", "missions": "What satellites do", "constellations": "What satellites do",
-              "launches": "Launches", "countries": "Ownership", "operators": "Ownership", "junk": "Space junk", "reentries": "Space junk",
+              "launches": "Launches", "countries": "Ownership", "junk": "Space junk", "reentries": "Space junk", "reentries_numbers": "Space junk",
               "systems": "What satellites do"}
 PAGE_LIMIT = 4
 
@@ -248,24 +248,26 @@ def topics(A):
 
     ownership = [
         q("Who owns the satellites in orbit?",
-          ["Each object's owner comes from GCAT. SatTrack shows the owning country, the operator, and whether the "
-           "owner is commercial, civil government, defence or academic."],
+          ["Each object's owning country comes from Space-Track (USSPACECOM), with GCAT filling in where "
+           "Space-Track lists Soviet and Russian objects together (as CIS) or the owner as to be decided (TBD). The "
+           "operator, and whether the owner is commercial, civil government, defence or academic, come from GCAT."],
           ("By country: " + "; ".join(f"{c['name']} ({n(c['t'])} objects)" for c in top_c) + "."
            + (" Working satellites by kind of owner: " + "; ".join(f"{c['name']} {n(c['w'])}" for c in classes) + "."
-              if classes else ""), "See the Countries view", "/explore/countries"), [GCAT]),
+              if classes else ""), "See the Countries view", "/explore/countries"), [SPACETRACK, GCAT]),
         q("Why does an object have more than one owner?",
           ["Some satellites are joint projects between countries or organisations, and the catalogue records every "
            "owner. International law expects this: where two or more states launch an object together, the "
            "Registration Convention has them decide between them which one registers it."],
           (f"{n(A.get('two_countries', 0))} objects have owners in two countries, and {n(A.get('several_orgs', 0))} "
-           "have more than one owning organisation.", "See the Operators view", "/explore/operators"), [UN_REG, GCAT]),
+           "have more than one owning organisation.", "See Missions and operators", "/explore/missions"), [UN_REG, GCAT]),
     ]
     if ussr:
         ownership.append(q(
             "Why does the USSR still own objects?",
-            ["The catalogue records the owner as it was when the object was launched, and SatTrack does not "
-             "reassign it. Objects launched by the Soviet Union stay listed under the USSR, separately from those "
-             "of the Russian Federation."],
+            ["Space-Track lists Soviet and Russian objects together, as CIS. For those, SatTrack takes the owner "
+             "from GCAT, which records it as it was when the object was launched, and does not reassign it. Objects "
+             "launched by the Soviet Union stay listed under the USSR, separately from those of the Russian "
+             "Federation."],
             (f"{n(ussr['t'])} objects are listed under the USSR"
              + (f", {n(ussr['w'])} of them working satellites." if ussr["w"] else "; none is a working satellite."),
              "Show them on the globe", html.unescape(flt(owner="USSR", status="All", types="all"))), [GCAT]))

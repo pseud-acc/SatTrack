@@ -25,9 +25,6 @@ RAW_HISTORY_RETENTION_DAYS = int(os.environ.get("SATTRACK_RAW_HISTORY_DAYS", "90
 # Orbit history (D-087 part (a)): every GP element set once, by GP_ID, as typed Parquet, written once and never pruned.
 # Mirrors the S3 prefix orbit_history/; prune_history() only walks RAW_HISTORY_DIR, so nothing here is ever deleted.
 ORBIT_HISTORY_DIR = DATA_DIR / "orbit_history"
-# How many days of kept rows stay in the warehouse table raw_orbit_history.spacetrack_gp, which feeds the dbt mart
-# fct__gp_element_history. 2 days at 4 runs a day covers up to 7 runs in a row whose tracking unit was held.
-ORBIT_HISTORY_RECENT_DAYS = 2
 SPACETRACK_BASE = "https://www.space-track.org"
 GCAT_BASE = "https://planet4589.org/space/gcat/tsv"
 
@@ -49,6 +46,9 @@ GCAT_FILES = [
     GcatFile("psatcat100k", "cat/psatcat100k.tsv", "https://planet4589.org/space/gcat/web/cat/pcols.html"),
     GcatFile("currentcat", "derived/currentcat.tsv", "https://planet4589.org/space/gcat/web/cat/curcols.html"),
     GcatFile("launchlog", "derived/launchlog.tsv", "https://planet4589.org/space/gcat/web/cat/llog.html"),
+    # Every launch attempt, with why the failed ones failed, and the payloads that never reached orbit (D-133)
+    GcatFile("launch", "launch/launch.tsv", "https://planet4589.org/space/gcat/web/launch/lcols.html"),
+    GcatFile("ftocat", "cat/ftocat.tsv", "https://planet4589.org/space/gcat/web/cat/cols.html"),
     GcatFile("orgs", "tables/orgs.tsv", "https://planet4589.org/space/gcat/web/orgs/index.html"),
     GcatFile("sites", "tables/sites.tsv", "https://planet4589.org/space/gcat/web/sites/index.html"),
     GcatFile("lv", "tables/lv.tsv", "https://planet4589.org/space/gcat/web/lvs/lv/index.html"),
@@ -82,9 +82,12 @@ CELESTRAK_MEMBER_NAME_PREFIX: dict[str, str] = {}
 # The space station group (D-043): downloaded like the groups above, but it sets flag_space_station and never the
 # constellation (the ISS and Tiangong modules plus the spacecraft visiting them are not a constellation).
 CELESTRAK_STATION_GROUPS = ["stations"]
+# The amateur radio group (D-126): a membership and a source of the names operators use (SO-50 for SAUDISAT 1C), never
+# a constellation or a system (D-047 is unchanged).
+CELESTRAK_AMATEUR_GROUPS = ["amateur"]
 CELESTRAK_EXCLUDED_GROUPS = [
     "last-30-days", "visual", "active", "analyst", "fengyun-1c-debris", "iridium-33-debris",
-    "cosmos-2251-debris", "weather", "resource", "sar", "argos", "geo", "amateur", "satnogs", "x-comm",
+    "cosmos-2251-debris", "weather", "resource", "sar", "argos", "geo", "satnogs", "x-comm",
     "other-comm", "science", "geodetic", "engineering", "education", "military", "radar", "cubesat",
     # gnss: "GNSS" is the umbrella term for every navigation system, not a system itself (owner, D-047); it also
     # lists SBAS host satellites. Its systems come from their own groups or the ad-hoc seed (NavIC, QZSS).

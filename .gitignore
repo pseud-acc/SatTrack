@@ -32,3 +32,8 @@ static/vendor.old/
 # Screenshots saved while checking a page must not be committed from the repo root (pr_full_phone.png, #115)
 /*.png
 /*.jpg
+
+# Local working folders of the sky and city-lights builds (vendor/sky_faces.py, vendor/night_lights.py); the sets the
+# app uses are committed under static/sky/ and static/lights/
+static/sky-preview/
+static/lights-preview/

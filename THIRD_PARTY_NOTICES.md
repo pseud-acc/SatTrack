@@ -4,7 +4,7 @@ SatTrack's own code is AGPL-3.0-only (see [NOTICE.md](NOTICE.md) and [LICENSE](L
 fonts, pictures and data below, each under its own licence. Those licences are not changed by SatTrack's. Where a
 licence asks for its text or a notice to travel with the files, the "Licence text" column says where it is.
 
-Checked 13 Dec 2026 against `vendor/cesium.lock`, `vendor/shell/`, `assets/`, `pyproject.toml`,
+Checked 13 Dec 2026 (the data table: 27 Dec 2026) against `vendor/cesium.lock`, `vendor/shell/`, `assets/`, `pyproject.toml`,
 `pipeline/pyproject.toml`, the Sources page (`app/core/sources.py`, `app/layouts/layout_pages.py`) and the ROADMAP's
 "Licensing & attribution checklist". Update this file in any PR that adds, removes or upgrades one of them.
 
@@ -15,15 +15,15 @@ Checked 13 Dec 2026 against `vendor/cesium.lock`, `vendor/shell/`, `assets/`, `p
 | [CesiumJS](https://cesium.com/platform/cesiumjs/) | 1.147.0 | Apache-2.0 | Copyright 2011-2026 CesiumJS Contributors | `LICENSE.md` and `ThirdParty.json`, extracted with the build into `static/vendor/cesium-1.147.0/` by `vendor/fetch.py` and served beside it. Cesium's npm package has no separate NOTICE file; its `LICENSE.md` holds the Apache-2.0 text and the third-party notices. |
 | Libraries bundled inside CesiumJS's `index.js` | as listed in `ThirdParty.json` | MIT: tween.js, Autolinker.js, bitmap-sdf, grapheme-splitter, jsep, Knockout, Knockout ES5 plugin, KTX-Parse, mersenne-twister.js, meshoptimizer, NoSleep.js, pako, rbush, urijs. BSD-3-Clause: zip.js, protobuf.js. ISC: earcut, kdbush, topojson-client. Apache-2.0: basis_universal, draco3d, LERC, DOMPurify (DOMPurify is dual-licensed MPL-2.0 or Apache-2.0) | Each project's authors | Cesium's `LICENSE.md` ("Third-Party Code") and `ThirdParty.json`, shipped as above |
 | Modification to CesiumJS | | Apache-2.0, section 4(b) | SatTrack changes one line of `index.js` at build: Knockout's `(0,eval)("this")` becomes `globalThis` (D-041), recorded in `static/vendor/manifest.json` | This notice is the "prominent notice" of the change |
-| Natural Earth II imagery (shipped with CesiumJS) | as in CesiumJS 1.147.0 | Public domain | Natural Earth, naturalearthdata.com | None needed; credited on the Sources page |
+| Natural Earth II imagery (shipped with CesiumJS; the front page's copy is `static/home/earth.jpg`) | as in CesiumJS 1.147.0 | Public domain | Natural Earth, naturalearthdata.com | None needed; credited on the Sources page |
 | [satellite.js](https://github.com/shashwatak/satellite-js) | 7.1.0 | MIT | Copyright (C) 2013 Shashwat Kandadai, UCSC Jack Baskin School of Engineering | `LICENSE.md`, extracted into `static/vendor/satellite.js-7.1.0/` by `vendor/fetch.py` |
 | [Bootstrap](https://getbootstrap.com/) CSS | 5.3.8 | MIT | Copyright 2011-2025 The Bootstrap Authors | `vendor/shell/LICENSE-bootstrap.txt`; the licence header is kept in `assets/01_bootstrap-5.3.8.min.css` |
-| [Source Sans 3](https://github.com/adobe-fonts/source-sans) font (from `@fontsource-variable/source-sans-3` 5.3.1) | 5.3.1 package | SIL Open Font License 1.1 | Adobe, with Reserved Font Name "Source" (see note 1) | `vendor/shell/LICENSE-source-sans-3.txt` |
-| [IBM Plex Sans](https://github.com/IBM/plex) font (from `@fontsource-variable/ibm-plex-sans` 5.3.1) | 5.3.1 package | SIL Open Font License 1.1 | Copyright 2019 IBM Corp. | `vendor/shell/LICENSE-ibm-plex-sans.txt` (arrives with the look refresh, PR #164) |
-| NASA Deep Star Maps 2020 (the sky, `static/sky/nasa-1k`, `nasa-2k`) | 2020 | Public domain (NASA media, see note 2) | NASA/Goddard Space Flight Center Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4851 | None needed; credit kept on the Sources page (arrives with PR #164) |
-| NASA Black Marble 2016 (city lights, `static/lights/`) | 2016 | Public domain (NASA media, see note 2) | NASA Earth Observatory, Black Marble 2016 (image record 144898) | None needed; credit kept on the Sources page (arrives with PR #164) |
-| Moon texture (`static/sky/moon.jpg`) | from CesiumJS | Apache-2.0 | CesiumJS's `moonSmall.jpg`, CesiumJS Contributors | Covered by Cesium's `LICENSE.md` (arrives with PR #164) |
-| Dash's own front-end bundles (React, React DOM and Dash's components, served by the installed `dash` and `dash-bootstrap-components` packages) | per `uv.lock` | MIT (Dash, React), Apache-2.0 (Dash Bootstrap Components) | Plotly, Inc.; Meta Platforms, Inc. and affiliates; Faculty Science Ltd | Inside each installed package (see note 3) |
+| [IBM Plex Sans](https://github.com/IBM/plex) font (from `@fontsource-variable/ibm-plex-sans` 5.3.1) | 5.3.1 package | SIL Open Font License 1.1 | Copyright 2019 IBM Corp. | `vendor/shell/LICENSE-ibm-plex-sans.txt` |
+| NASA Deep Star Maps 2020 (the sky, `static/sky/nasa-1k`, `nasa-2k`) | 2020 | Public domain (NASA media, see note 1) | NASA/Goddard Space Flight Center Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4851 | None needed; credit kept on the Sources page |
+| NASA Black Marble 2016 (city lights, `static/lights/`) | 2016 | Public domain (NASA media, see note 1) | NASA Earth Observatory, Black Marble 2016 (image record 144898) | None needed; credit kept on the Sources page |
+| Moon texture (`static/sky/moon.jpg`) | from CesiumJS | Apache-2.0 | CesiumJS's `moonSmall.jpg`, CesiumJS Contributors | Covered by Cesium's `LICENSE.md` |
+| [AG Grid Community](https://www.ag-grid.com/) (inside `dash-ag-grid`'s bundles; the Enterprise chunk the package also carries is never loaded, D-105) | 34.3.1 (ag-grid-community, as bundled by dash-ag-grid 34.3.0) | MIT | AG GRID LTD (the dash-ag-grid wrapper: Plotly Technologies Inc.) | Inside the installed `dash-ag-grid` package (see note 2) |
+| Dash's own front-end bundles (React, React DOM and Dash's components, served by the installed `dash` and `dash-bootstrap-components` packages) | per `uv.lock` | MIT (Dash, React), Apache-2.0 (Dash Bootstrap Components) | Plotly, Inc.; Meta Platforms, Inc. and affiliates; Faculty Science Ltd | Inside each installed package (see note 2) |
 
 ## Python packages (installed from PyPI, not vendored)
 
@@ -36,6 +36,7 @@ Installed at build time by `uv sync --locked`; nothing is copied into the repo. 
 | boto3 | Apache-2.0 |
 | brotli | MIT |
 | dash | MIT |
+| dash-ag-grid | MIT |
 | dash-bootstrap-components | Apache-2.0 |
 | flask-compress | MIT |
 | gunicorn | MIT |
@@ -50,7 +51,7 @@ Development and test tools (never deployed): pytest (MIT), black (MIT), flake8 (
 
 **Pipeline** (`pipeline/pyproject.toml`, runs in GitHub Actions, never deployed with the app): boto3 (Apache-2.0),
 brotli (MIT), dbt-oss (Apache-2.0), dbt-core-experimental-parser (Apache-2.0), duckdb (MIT), geonamescache (MIT),
-jsonschema (MIT), pycountry (LGPL-2.1-only, see note 4), requests (Apache-2.0), dbt-charts (Apache-2.0), dbterd (MIT),
+jsonschema (MIT), pycountry (LGPL-2.1-only, see note 3), requests (Apache-2.0), dbt-charts (Apache-2.0), dbterd (MIT),
 pyyaml (MIT), dbt-bouncer (MIT), pytest (MIT).
 
 ## Data (not software; each publisher's terms apply)
@@ -65,17 +66,19 @@ The code's licence does not cover any data. These rules are already in the app a
 | Time zones (Passes page) | IANA Time Zone Database | Public domain |
 | Place names (Passes page) and country outlines (Explore maps) | Natural Earth | Public domain |
 | Magnetic declination (Look now) | NOAA NCEI, World Magnetic Model (WMM.COF) | Public domain (US government work) |
+| Re-entry forecasts (TIP messages) | USSPACECOM via Space-Track.org | As for orbits above. |
+| Orbit history, 1 Jan to mid-Nov 2026 (Orbit changes pages only) | USSPACECOM via Space-Track.org, retrieved through the IAU CPS SatHub SatChecker | D-096: SatChecker's credit and acknowledgement, word for word, wherever shown (`app/core/sources.py`). |
+| Upcoming launches | Launch Library 2 (The Space Devs) | Credit "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time (D-118). |
+| Radio frequencies | SatNOGS DB | CC BY-SA 4.0. Kept in a file of its own (D-126, D-128). |
+| Amateur radio status reports and names | AMSAT, https://status.amsat.org | CC BY 4.0. Counts and times only (D-126). |
+| Country names | ISO 3166, through the pycountry package | LGPL-2.1-only (note 3). |
+| Country name matching, and the country a launch site is in | GeoNames, through the geonamescache package | CC BY 4.0. |
 
 ## Notes
 
-1. **Source Sans 3 copyright line.** The licence file shipped in the fontsource package starts with "Google Inc."
-   rather than Adobe's copyright line. The font's upstream licence (adobe-fonts/source-sans) reads "Copyright
-   2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'". Not yet compared against the font
-   files' own name table. The look refresh (PR #164) replaces Source Sans 3 with IBM Plex Sans and removes its font
-   files; whichever of the two PRs merges second removes this row (and the licence file, once nothing uses it).
-2. **NASA media.** NASA's media usage guidelines say NASA material is generally not subject to copyright in the
+1. **NASA media.** NASA's media usage guidelines say NASA material is generally not subject to copyright in the
    United States and ask for NASA to be credited; NASA's name and logo may not be used to imply endorsement.
-3. **Dash's bundles.** Dash serves React and its component bundles from the installed packages; their licence files
+2. **Dash's bundles.** Dash serves React and its component bundles from the installed packages; their licence files
    are in those packages, not in this repo. Not audited file by file.
-4. **pycountry (LGPL-2.1-only)** runs only in the pipeline, as an unmodified library imported at run time. It is not
+3. **pycountry (LGPL-2.1-only)** runs only in the pipeline, as an unmodified library imported at run time. It is not
    distributed with the app.

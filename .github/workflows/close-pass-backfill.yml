@@ -1,0 +1,182 @@
+# SatTrack close-pass history backfill (D-111 "Backfill (owner, 23 Dec 2026)": "backfill from 16 Nov, plus predictions
+# since 18 Dec"). A ONE-OFF, run by hand (workflow_dispatch) in chunks of days, oldest first; never scheduled. Each run:
+# pull the live warehouse, download the orbit history store's months and the earlier published close_passes versions
+# (read-only), re-screen the chunk's days (scripts/close_pass_backfill.py run, no AWS access), build the day files, then
+# promote and publish through the scheduled run's own path (sattrack_state.py push), leaving the 3-hour run gate as it
+# was (--keep-run-gate), so the next scheduled run is not held back. Resumable: a day already done is skipped, so a
+# chunk that stops early (budget) is simply dispatched again. How to run: the PR that added this file (#242).
+#
+# Public-repo rules this file follows (as pipeline.yml and orbit-history-monthly.yml):
+#   * workflow_dispatch only: code from forks never runs here.
+#   * AWS access only through OIDC into the same pipeline role (trust policy pins this repo AND environment
+#     "production"; the environment only accepts the default branch). No new secrets.
+#   * Every action pinned to the same full commit SHAs as pipeline.yml.
+#   * Output goes to a private log in S3, never to the public Actions log; the only public lines are one-line summaries
+#     (statuses, counts and dates; no row data, object IDs or secrets). No artifacts or caches.
+#   * Never calls Space-Track (no Space-Track secret is passed; run_pipeline.py is not run).
+#   * Shares pipeline.yml's concurrency group, so it never runs at the same time as a pipeline run or the monthly
+#     orbit-history build, and none of them touches the warehouse while it does. Never cancelled mid-run.
+#   * A failed or warned chunk fails the job (GitHub emails the owner); the last good data stays live.
+#
+# Run time: about 5 to 6 minutes per day on the runner (D-111: a 24-hour screen at most 314 s with 4 workers), so a
+# chunk of about 19 days is about 2 hours. The re-screen stops starting new days after `budget_minutes` (default 270),
+# leaving room for the day files, the export and the push inside the job's 320-minute limit (GitHub's is 360).
+
+name: close-pass-backfill
+run-name: "close-pass-backfill (${{ inputs.from || 'plan start' }} to ${{ inputs.to || 'plan end' }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "First UTC day to re-screen (YYYY-MM-DD; empty = the plan's start, 2026-11-16)"
+        type: string
+        default: "2026-11-16"
+      to:
+        description: "Day to stop before (YYYY-MM-DD; empty = where the scheduled re-screen began)"
+        type: string
+        default: ""
+      budget_minutes:
+        description: "No new day starts after this many minutes of re-screening"
+        type: string
+        default: "270"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sattrack-production   # shared with pipeline.yml and orbit-history-monthly.yml
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  backfill:
+    name: backfill chunk
+    if: github.repository == 'pseud-acc/SatTrack'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 320
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      SATTRACK_S3_BUCKET: ${{ secrets.SATTRACK_S3_BUCKET }}
+      SATTRACK_TRIGGER: backfill
+      SATTRACK_GIT_SHA: ${{ github.sha }}
+      SATTRACK_RUNNER: github-actions
+      SATTRACK_CLOSE_PASS_WORKERS: "4"
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12.3"
+
+      - name: Check the inputs
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          BUDGET: ${{ inputs.budget_minutes }}
+        run: |
+          set -euo pipefail
+          for d in "$FROM" "$TO"; do
+            [ -z "$d" ] || [[ "$d" =~ ^20[0-9]{2}-[01][0-9]-[0-3][0-9]$ ]] || { echo "bad date: $d"; exit 1; }
+          done
+          [[ "$BUDGET" =~ ^[0-9]{1,3}$ ]] && [ "$BUDGET" -le 290 ] || { echo "budget_minutes must be 0-290"; exit 1; }
+
+      - name: Prepare private working dirs
+        run: |
+          set -euo pipefail
+          echo "SATTRACK_DATA_DIR=$RUNNER_TEMP/sattrack-data" >> "$GITHUB_ENV"
+          echo "PRIVATE_LOG=$RUNNER_TEMP/private/run.log" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/sattrack-data/warehouse" "$RUNNER_TEMP/private"
+          : > "$RUNNER_TEMP/private/run.log"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.7"
+          enable-cache: false
+
+      - name: Install the pipeline environment
+        working-directory: pipeline
+        run: |
+          set -euo pipefail
+          UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/venv-pipeline" uv sync --quiet --locked --no-build --only-group pipeline --python "$(command -v python)"
+          echo "$RUNNER_TEMP/venv-pipeline/bin" >> "$GITHUB_PATH"
+
+      - name: AWS credentials (pull + fetch, 1 h)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PIPELINE_ROLE_ARN }}
+          role-session-name: sattrack-backfill-fetch-${{ github.run_id }}
+          role-duration-seconds: 3600   # the role's MaxSessionDuration
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Pull the live warehouse and download the inputs (read-only)
+        id: pull
+        run: |
+          set -euo pipefail
+          # --force: the 3-hour run gate is for runs that call Space-Track; this job never does.
+          python infra/state/sattrack_state.py pull --force >> "$PRIVATE_LOG" 2>&1
+          # one public line: store files and months, and whether the published versions could be read
+          python pipeline/scripts/close_pass_backfill.py fetch 2>> "$PRIVATE_LOG" | tail -n 1
+
+      - name: Re-screen the chunk's days (no AWS access)
+        id: run
+        env:
+          AWS_ACCESS_KEY_ID: ""
+          AWS_SECRET_ACCESS_KEY: ""
+          AWS_SESSION_TOKEN: ""
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          BUDGET: ${{ inputs.budget_minutes }}
+        run: |
+          set -uo pipefail
+          args=(run --workers "$SATTRACK_CLOSE_PASS_WORKERS" --budget-min "$BUDGET")
+          [ -z "$FROM" ] || args+=(--from "$FROM")
+          [ -z "$TO" ] || args+=(--to "$TO")
+          code=0
+          python pipeline/scripts/close_pass_backfill.py "${args[@]}" > "$RUNNER_TEMP/private/backfill.out" 2>> "$PRIVATE_LOG" || code=$?
+          cat "$RUNNER_TEMP/private/backfill.out" >> "$PRIVATE_LOG"
+          tail -n 1 "$RUNNER_TEMP/private/backfill.out"   # the public summary line (counts and dates only)
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: AWS credentials (push, fresh 1 h)
+        if: always() && steps.pull.outcome == 'success'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PIPELINE_ROLE_ARN }}
+          role-session-name: sattrack-backfill-push-${{ github.run_id }}
+          role-duration-seconds: 3600
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Commit state and publish (the scheduled run's path; the run gate left as it was)
+        if: always() && steps.pull.outcome == 'success'
+        env:
+          PIPELINE_EXIT: ${{ steps.run.outputs.exit_code || '99' }}
+        run: |
+          set -euo pipefail
+          python infra/state/sattrack_state.py push --pipeline-exit "$PIPELINE_EXIT" --log-file "$PRIVATE_LOG" --keep-run-gate
+
+      - name: Fail on a failed or warned chunk
+        if: always()
+        env:
+          RUN_EXIT: ${{ steps.run.outputs.exit_code || '99' }}
+        run: test "$RUN_EXIT" = "0"
+
+      - name: Remove local data
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/sattrack-data" "$RUNNER_TEMP/private"

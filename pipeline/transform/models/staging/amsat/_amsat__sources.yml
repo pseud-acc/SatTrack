@@ -1,0 +1,49 @@
+version: 2
+
+sources:
+  - name: amsat
+    description: '{{ doc("src__amsat") }}'
+    schema: raw_amsat
+    loader: sattrack_ingest
+    config:
+      meta:
+        owner: "AMSAT (Radio Amateur Satellite Corporation, status.amsat.org)"
+        pipeline_owner: "SatTrack maintainer"
+        origin_type: rest_api
+        endpoint: "https://status.amsat.org/api/v1/summary.php?hours=720 and https://status.amsat.org/api/v1/catalog.php"
+        auth: "none (a User-Agent that names the client is asked for)"
+        format: json
+        update_frequency: "Reports arrive at any time; SatTrack asks once per pipeline run, at most once an hour"
+        licence_terms: "CC BY 4.0; credit 'Satellite status data: AMSAT, https://status.amsat.org'; never to track, profile or contact individual operators"
+        rate_limits: "No more than one poll every 5 minutes; back off on errors (AMSAT usage guidelines); never retried"
+        ingestion_module: "sattrack_ingest.amateur_radio.ingest_amsat"
+        known_quirks:
+          - "The summary has no catalogue number; it joins the catalog on name"
+          - "norad_cat_id is empty until AMSAT's own GP feed carries the satellite"
+      loaded_at_field: "cast(_loaded_at as timestamp)"
+      freshness:
+        # D-126: the last good copy stays on any failure; warn when it is over two days old, never an error
+        warn_after: {count: 48, period: hour}
+    tables:
+      - name: catalog
+        description: '{{ doc("tbl__amsat__catalog") }}'
+        config:
+          tags: ["enrichment"]   # selects the table and its schema-drift guard with its swap unit
+          meta: {natural_key: name}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__amsat__catalog
+              config: {severity: warn}   # D-126: this source never holds a unit; ingestion checks every row first
+              arguments:
+                column_list: [name, display_name, norad_cat_id]
+      - name: report_summary
+        description: '{{ doc("tbl__amsat__report_summary") }}'
+        config:
+          tags: ["enrichment"]   # selects the table and its schema-drift guard with its swap unit
+          meta: {natural_key: [name, report]}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__amsat__report_summary
+              config: {severity: warn}   # D-126: this source never holds a unit; ingestion checks every row first
+              arguments:
+                column_list: [name, report, report_count, latest_observation_time]

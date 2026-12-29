@@ -97,3 +97,19 @@ def test_old_orbit_codes_in_links_open_the_classes_that_replaced_them():
     assert OLD_ORBIT_CODES == OLD
     assert ORBIT_NAMES == NAMES
     assert preset_from("?orbit=HEO&orbit=GEO", {}) == {"orbit": ["GEO", "VHEO"]}   # an old link still opens
+
+
+def test_orbit_names_match_the_filter_panel_and_the_contract():
+    """The panel's full names are the app's (helper__app_data.ORBIT_NAMES), keyed by the five codes the objects
+    contract allows (D-067); its geostationary code is one of them. (static/viewer/selection.js's ORBIT_NAMES, the
+    selection card's; moved from tests/e2e/test_selection.py on 14 Dec 2026, unchanged: it needs no browser.)"""
+    import re
+    from app.helper.helper__app_data import ORBIT_NAMES
+    js = (REPO_ROOT / "static" / "viewer" / "selection.js").read_text(encoding="utf-8")
+    block = js[js.index("export const ORBIT_NAMES"):].split("};", 1)[0]
+    assert dict(re.findall(r'(\w+): "([^"]+)"', block)) == ORBIT_NAMES
+    contract = json.loads((REPO_ROOT / "app" / "contracts" / "objects.schema.json").read_text(encoding="utf-8"))
+    classes = contract["$defs"]["record"]["properties"]["orbit_class"]["anyOf"][0]["enum"]
+    assert list(ORBIT_NAMES) == classes
+    assert re.search(r'export const GEOSTATIONARY = "([^"]+)"', js).group(1) == "GEO"
+    assert "HEO" not in ORBIT_NAMES   # never the bare acronym (owner, 30 Nov 2026)

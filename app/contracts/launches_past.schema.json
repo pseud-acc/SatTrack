@@ -1,0 +1,410 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/launches_past.schema.json",
+  "title": "SatTrack launches_past dataset",
+  "description": "Every launch attempt since 1957 meant to reach orbit or go beyond it, from GCAT's launch list (decisions D-133 and D-135): one record per launch, sorted by launch_tag, with the rocket that flew, how it ended, why it failed in GCAT's own words, how high it got and what was aboard. Tests meant to fall short of orbit are left out. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Additive changes keep the schema number; renaming a field or changing its meaning raises it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "launches_past"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": "launch_tag",
+      "description": "The field that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation, and CelesTrak's for the constellation names."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field, so no caution."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "payload_name",
+        "owner_name",
+        "flag_reached_orbit",
+        "flag_in_orbit",
+        "descent_date"
+      ],
+      "properties": {
+        "payload_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name before launch in GCAT, or its GCAT name."
+        },
+        "owner_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who owned it."
+        },
+        "flag_reached_orbit": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "0 when it is in GCAT's catalogue of payloads that never reached orbit."
+        },
+        "flag_in_orbit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when it is still in orbit; null when GCAT's standard catalogue doesn't list it."
+        },
+        "descent_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "When it came down."
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "launch_tag",
+        "launch_datetime",
+        "launch_datetime_precision",
+        "launch_vehicle_type",
+        "launch_vehicle_variant",
+        "launch_vehicle_generic_name",
+        "launch_vehicle_family",
+        "launch_vehicle_length_m",
+        "launch_vehicle_diameter_m",
+        "launch_vehicle_min_stage",
+        "launch_vehicle_max_stage",
+        "launch_flight_name",
+        "launch_mission_name",
+        "launch_site_name",
+        "launch_site_country",
+        "launch_site_latitude",
+        "launch_site_longitude",
+        "launch_agency_name",
+        "launch_category",
+        "launch_outcome",
+        "launch_success_fraction",
+        "launch_failure_type",
+        "launch_failure_meaning",
+        "launch_failure_stage",
+        "launch_failure_burn",
+        "flag_failure_cause_uncertain",
+        "insertion_apogee_km",
+        "insertion_apogee_flag",
+        "launch_notes",
+        "payload_count",
+        "payload_constellation_name",
+        "payload_owner_name",
+        "payloads"
+      ],
+      "properties": {
+        "launch_tag": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT's name for the launch: the year and number of a launch that reached orbit (2026-129), or its year with F for a failure (2026-F07)."
+        },
+        "launch_datetime": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "Launch time, UTC, as exact as launch_datetime_precision says."
+        },
+        "launch_datetime_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How exact the time is: second, minute, day and so on; a trailing ? is GCAT's own doubt."
+        },
+        "launch_vehicle_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The rocket, as GCAT names it, such as Falcon 9 or Chang Zheng 6A."
+        },
+        "launch_vehicle_variant": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's variant of the rocket, such as FT5; null for most."
+        },
+        "launch_vehicle_generic_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's name for the group of versions this rocket belongs to, such as CZ-6; null when GCAT gives none."
+        },
+        "launch_vehicle_family": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's family of rockets, such as DF5."
+        },
+        "launch_vehicle_length_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Height of the variant that flew, in metres. GCAT: approximate."
+        },
+        "launch_vehicle_diameter_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Diameter of the variant that flew, in metres."
+        },
+        "launch_vehicle_min_stage": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Its lowest stage number: 0 when it has strap-on boosters, else 1."
+        },
+        "launch_vehicle_max_stage": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Its highest stage number."
+        },
+        "launch_flight_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's name for the flight."
+        },
+        "launch_mission_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's name for the mission."
+        },
+        "launch_site_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The launch site."
+        },
+        "launch_site_country": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The country the site is in; a site at sea takes its operator's."
+        },
+        "launch_site_latitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Latitude of the site, degrees."
+        },
+        "launch_site_longitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Longitude of the site, degrees."
+        },
+        "launch_agency_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who launched it."
+        },
+        "launch_category": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "O",
+            "D"
+          ],
+          "description": "GCAT's category: O, meant to reach orbit, or D, meant to go beyond it."
+        },
+        "launch_outcome": {
+          "type": "string",
+          "minLength": 1,
+          "enum": [
+            "Success",
+            "Partial success",
+            "Failure",
+            "Pad explosion",
+            "Pad abort",
+            "Unknown"
+          ],
+          "description": "How it ended, from GCAT's launch code. A score below 0.75 is a failure."
+        },
+        "launch_success_fraction": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "GCAT's score, from 0 (orbit not reached) to 1; null for a pad explosion, an abort or an unknown result."
+        },
+        "launch_failure_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's kind of failure, with n for the stage and m for the burn, such as SnP."
+        },
+        "launch_failure_meaning": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's explanation of that kind of failure, word for word; n and m are launch_failure_stage and launch_failure_burn."
+        },
+        "launch_failure_stage": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The stage that failed; 0 is a strap-on booster."
+        },
+        "launch_failure_burn": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Which burn of that stage failed."
+        },
+        "flag_failure_cause_uncertain": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when GCAT marks the cause with a question mark."
+        },
+        "insertion_apogee_km": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The highest point it reached or was put into, in km."
+        },
+        "insertion_apogee_flag": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's mark on that height: ? for an estimate."
+        },
+        "launch_notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's note, word for word."
+        },
+        "payload_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Payloads aboard, in GCAT's launch log."
+        },
+        "payload_constellation_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The constellation of more than half of them: CelesTrak's name where it groups them, else GCAT's programme family."
+        },
+        "payload_owner_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who owned most of them."
+        },
+        "payloads": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/payload"
+          },
+          "description": "Each payload, for a failed launch or a pad explosion only; null for the rest."
+        }
+      }
+    }
+  }
+}

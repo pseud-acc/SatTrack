@@ -124,6 +124,12 @@ def magnitude(record, lat, lon, ms, standard):
     return standard + 5 * math.log10(float(np.linalg.norm(to_obs)) / 1000) - 2.5 * math.log10(math.sin(b) + (math.pi - b) * math.cos(b))
 
 
+def moving_away(record, lat, lon, ms):
+    """How fast the satellite is moving away from the place, km/s (negative: coming closer): the change in distance
+    over a second centred on the time, both ends on the turning Earth. The Doppler shift the radio page allows for."""
+    return at(record, lat, lon, ms + 500)["range"] - at(record, lat, lon, ms - 500)["range"]
+
+
 def _edge(test, a, b, tol=50.0):
     """The time in (a, b] where `test` first holds (fails at a, holds at b), to tol ms."""
     while b - a > tol:

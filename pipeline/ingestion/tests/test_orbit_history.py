@@ -9,7 +9,9 @@ DuckDB and runs the capture against a store folder under tmp_path. What is check
   * write-once: an existing file is never replaced; a failed write leaves no file and the seen list unchanged, so
     the next run keeps the same sets; a failure after the file is written leaves duplicates, never a gap;
   * rows without a key are left out and values that don't type are counted: both make the stage warn;
-  * the warehouse table dbt reads holds only the last ORBIT_HISTORY_RECENT_DAYS of kept rows;
+  * the store files are the only copy of the kept rows: no other warehouse table is written (the 2-day table
+    raw_orbit_history.spacetrack_gp was removed with the 90-day mart; owner, 14 Dec 2026), and "not kept before"
+    comes from the seen-GP_ID list alone, also across runs;
   * the run log line.
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sattrack_ingest import orbit_history, runlog  # noqa: E402
-from sattrack_ingest.config import ORBIT_HISTORY_RECENT_DAYS, RunContext  # noqa: E402
+from sattrack_ingest.config import RunContext  # noqa: E402
 
 RUN1 = RunContext("run_2026-12-13T031700Z", "2026-12-13T03:17:00+00:00")
 RUN2 = RunContext("run_2026-12-13T091700Z", "2026-12-13T09:17:00+00:00")
@@ -65,6 +67,15 @@ def files(store: Path) -> list[str]:
 
 def seen(con) -> set[int]:
     return {r[0] for r in con.execute("select gp_id from ingest_state.orbit_history_seen_gp_id").fetchall()}
+
+
+def tables(con) -> set[str]:
+    return {f"{s}.{n}" for s, n in con.execute("select schema_name, table_name from duckdb_tables()").fetchall()}
+
+
+def store_gp_ids(store: Path) -> list[int]:
+    glob = (store / "spacetrack_gp").as_posix() + "/**/*.parquet"
+    return [r[0] for r in duckdb.sql(f"select \"GP_ID\" from read_parquet('{glob}') order by 1").fetchall()]
 
 
 @pytest.fixture
@@ -150,7 +161,6 @@ def test_a_failed_write_leaves_no_file_and_the_next_run_keeps_the_same_sets(con,
         orbit_history.keep_new_element_sets(con, RUN1, store_dir=tmp_path)
     assert files(tmp_path) == []          # the temporary file is removed too
     assert seen(con) == set()
-    assert con.execute("select count(*) from raw_orbit_history.spacetrack_gp").fetchone()[0] == 0
     monkeypatch.undo()
     land(con, RUN2, [ISS, VANGUARD])
     assert orbit_history.keep_new_element_sets(con, RUN2, store_dir=tmp_path)["kept"] == 2
@@ -158,13 +168,13 @@ def test_a_failed_write_leaves_no_file_and_the_next_run_keeps_the_same_sets(con,
 
 def test_a_failure_after_the_file_is_written_leaves_duplicates_never_a_gap(con, tmp_path):
     land(con, RUN1, [ISS])
-    # the warehouse table exists with a shape the insert cannot fill: the transaction fails after the file is written
-    con.execute("create schema raw_orbit_history")
-    con.execute("create table raw_orbit_history.spacetrack_gp (only_column integer)")
+    # the seen list exists with a shape the insert cannot fill: the transaction fails after the file is written
+    con.execute("create schema ingest_state")
+    con.execute("create table ingest_state.orbit_history_seen_gp_id (gp_id bigint, _run_id varchar, extra integer)")
     with pytest.raises(duckdb.Error):
         orbit_history.keep_new_element_sets(con, RUN1, store_dir=tmp_path)
-    assert len(files(tmp_path)) == 1 and seen(con) == set()
-    con.execute("drop table raw_orbit_history.spacetrack_gp")
+    assert len(files(tmp_path)) == 1 and seen(con) == set()   # rolled back: the old (empty) list stays
+    con.execute("drop table ingest_state.orbit_history_seen_gp_id")
     land(con, RUN2, [ISS])
     assert orbit_history.keep_new_element_sets(con, RUN2, store_dir=tmp_path)["kept"] == 1
     store = (tmp_path / "spacetrack_gp").as_posix()
@@ -186,11 +196,11 @@ def test_rows_without_a_key_are_left_out_and_untyped_values_counted(con, tmp_pat
     assert con.execute(f"select \"BSTAR\" from read_parquet('{path}')").fetchone()[0] is None
 
 
-def test_no_landing_yet_keeps_nothing_but_creates_the_tables_dbt_reads(con, tmp_path):
+def test_no_landing_yet_keeps_nothing_and_creates_only_the_seen_list(con, tmp_path):
     out = orbit_history.keep_new_element_sets(con, RUN1, store_dir=tmp_path)
     assert out == {"kept": 0, "reason": "no GP landing yet"}
     assert files(tmp_path) == []
-    assert con.execute("select count(*) from raw_orbit_history.spacetrack_gp").fetchone()[0] == 0
+    assert tables(con) == {"ingest_state.orbit_history_seen_gp_id"}
 
 
 def test_a_landing_missing_a_kept_field_fails_loudly(con, tmp_path):
@@ -201,18 +211,22 @@ def test_a_landing_missing_a_kept_field_fails_loudly(con, tmp_path):
     assert files(tmp_path) == []
 
 
-def test_the_warehouse_table_holds_only_the_recent_days_of_kept_rows(con, tmp_path):
-    land(con, RUN1, [ISS])
-    orbit_history.keep_new_element_sets(con, RUN1, store_dir=tmp_path)
-    land(con, RUN2, [dict(ISS, GP_ID="357699999")])
-    orbit_history.keep_new_element_sets(con, RUN2, store_dir=tmp_path)
-    assert con.execute("select count(*) from raw_orbit_history.spacetrack_gp").fetchone()[0] == 2
-    assert ORBIT_HISTORY_RECENT_DAYS == 2   # RUN3 is 3 days after RUN1 and RUN2
-    land(con, RUN3, [dict(ISS, GP_ID="357799999")])
-    orbit_history.keep_new_element_sets(con, RUN3, store_dir=tmp_path)
-    assert con.execute("select \"GP_ID\", _run_id from raw_orbit_history.spacetrack_gp").fetchall() == \
-        [(357799999, RUN3.run_id)]
-    assert len(files(tmp_path)) == 3      # the store itself is never pruned
+def test_the_store_dedupes_across_runs_without_any_other_warehouse_table(con, tmp_path):
+    """Three runs: each writes its own file with only the GP_IDs the previous landing did not hold; the warehouse
+    keeps just the landing and the seen list (no raw_orbit_history table, which fed the removed 90-day mart)."""
+    land(con, RUN1, [ISS, VANGUARD])
+    assert orbit_history.keep_new_element_sets(con, RUN1, store_dir=tmp_path)["kept"] == 2
+    land(con, RUN2, [ISS, dict(VANGUARD, GP_ID="357600002")])          # the ISS set again, a new Vanguard set
+    assert orbit_history.keep_new_element_sets(con, RUN2, store_dir=tmp_path)["kept"] == 1
+    land(con, RUN3, [dict(ISS, GP_ID="357799999"), dict(VANGUARD, GP_ID="357600002")])
+    assert orbit_history.keep_new_element_sets(con, RUN3, store_dir=tmp_path)["kept"] == 1
+    assert files(tmp_path) == ["spacetrack_gp/year=2026/month=12/run_2026-12-13T031700Z.parquet",
+                               "spacetrack_gp/year=2026/month=12/run_2026-12-13T091700Z.parquet",
+                               "spacetrack_gp/year=2026/month=12/run_2026-12-16T031700Z.parquet"]
+    assert store_gp_ids(tmp_path) == [357600001, 357600002, 357614374, 357799999]   # each set once
+    assert seen(con) == {357799999, 357600002}
+    assert tables(con) == {"raw_spacetrack.gp", "ingest_state.orbit_history_seen_gp_id"}
+    assert con.execute("select count(*) from duckdb_schemas() where schema_name = 'raw_orbit_history'").fetchone()[0] == 0
 
 
 def test_store_folder_is_the_runs_utc_month():
@@ -229,16 +243,16 @@ def test_run_log_line():
         "kept 23,410 new element sets of 32,631; spacetrack_gp/year=2026/month=12/run_2026-12-13T031700Z.parquet"]
 
 
-def test_a_warehouse_made_before_flag_without_checksum_gets_the_column(con, tmp_path):
-    """The recent-rows table of an older warehouse lacks flag_without_checksum: it is added, false on old rows."""
+def test_an_older_warehouse_with_the_removed_raw_table_is_left_alone(con, tmp_path):
+    """A warehouse from before 14 Dec 2026 still holds raw_orbit_history.spacetrack_gp: the capture neither reads nor
+    writes it (run_pipeline.drop_orphans drops it, as no dbt source declares it any more)."""
     cols = ", ".join(f'"{n}" {t}' for n, t in orbit_history.KEPT_FIELDS)
     con.execute("create schema raw_orbit_history")
     con.execute(f"create table raw_orbit_history.spacetrack_gp ({cols}, _run_id varchar, flag_from_gp_history boolean, "
                 "_loaded_at varchar)")
     con.execute("insert into raw_orbit_history.spacetrack_gp (\"GP_ID\", _run_id, flag_from_gp_history, _loaded_at) "
-                f"values (1, 'old', false, '{RUN1.loaded_at}')")
+                f"values (357614374, 'old', false, '{RUN1.loaded_at}')")
     land(con, RUN1, [ISS])
-    orbit_history.keep_new_element_sets(con, RUN1, store_dir=tmp_path)
-    got = con.execute("select \"GP_ID\", flag_without_checksum from raw_orbit_history.spacetrack_gp "
-                      "order by 1").fetchall()
-    assert got == [(1, False), (357614374, False)]
+    assert orbit_history.keep_new_element_sets(con, RUN1, store_dir=tmp_path)["kept"] == 1   # not seen by the list
+    assert con.execute("select \"GP_ID\", _run_id from raw_orbit_history.spacetrack_gp").fetchall() == \
+        [(357614374, "old")]

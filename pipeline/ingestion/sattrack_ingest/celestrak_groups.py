@@ -25,7 +25,7 @@ import time
 from datetime import datetime, timezone
 
 from . import audit, celestrak
-from .config import (CELESTRAK_CONSTELLATION_GROUPS, CELESTRAK_EXCLUDED_GROUPS, CELESTRAK_MEMBER_NAME_PREFIX,
+from .config import (CELESTRAK_AMATEUR_GROUPS, CELESTRAK_CONSTELLATION_GROUPS, CELESTRAK_EXCLUDED_GROUPS, CELESTRAK_MEMBER_NAME_PREFIX,
                      CELESTRAK_MIN_HOURS, CELESTRAK_PAUSE_S, CELESTRAK_REFUSAL_COOLDOWN_HOURS, CELESTRAK_STATION_GROUPS,
                      CELESTRAK_SYSTEM_GROUPS, CELESTRAK_SYSTEM_HOSTED_GROUPS,
                      CELESTRAK_SYSTEM_HOSTED_UMBRELLA_GROUPS, RunContext)
@@ -45,12 +45,13 @@ EMPTY_TABLES = {
 
 def included_groups() -> list[tuple[str, str]]:
     """[(group, kind)] in config order: constellations (in precedence order), then system and hosted system groups
-    (D-047), then the space station group (D-043: a flag, never a constellation)."""
+    (D-047), then the space station group (D-043: a flag, never a constellation) and the amateur radio group (D-126)."""
     return ([(g, "constellation") for g in CELESTRAK_CONSTELLATION_GROUPS]
             + [(g, "system") for g in CELESTRAK_SYSTEM_GROUPS]
             + [(g, "system_hosted") for g in CELESTRAK_SYSTEM_HOSTED_GROUPS]
             + [(g, "system_hosted_umbrella") for g in CELESTRAK_SYSTEM_HOSTED_UMBRELLA_GROUPS]
-            + [(g, "station") for g in CELESTRAK_STATION_GROUPS])
+            + [(g, "station") for g in CELESTRAK_STATION_GROUPS]
+            + [(g, "amateur") for g in CELESTRAK_AMATEUR_GROUPS])
 
 
 def config_records() -> list[dict]:

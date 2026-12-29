@@ -549,7 +549,7 @@ RECTS = """(sel) => [...document.querySelectorAll(sel)].map((e) => { const r = e
 @pytest.mark.parametrize("width", [390, 1366])
 def test_quick_picks_keep_their_column_width(visit, width):
     """Owner, 7 Dec 2026: "galileo is stretched across the bottom". The quick picks sit in fixed columns (three on a
-    phone): every button is one column wide, the last ones included, at least 64 px tall, the name in 16 px. Measured
+    phone): every button is one column wide, the last ones included, at least 64 px tall, the name at the body size (15 px since the look refresh) in bold. Measured
     in one step once the page has settled (88dffde)."""
     v = visit(width=width, height=900, flag=stations())
     page = v.open()
@@ -566,5 +566,8 @@ def test_quick_picks_keep_their_column_width(visit, width):
     for left, w, h in boxes:
         assert abs(w - column) <= 1, (w, column)   # never wider than its column
         assert h >= 64
-    assert page.evaluate("getComputedStyle(document.querySelector('.p-quick-name')).fontSize") == "16px"
+    # the name at the app's body size, bold: 16 px until the look refresh's type scale (D-090) made the body 15 px
+    name = page.evaluate("(() => { const s = getComputedStyle(document.querySelector('.p-quick-name')); return [s.fontSize, s.fontWeight]; })()")
+    body = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--st-fs-md').trim()")
+    assert name == [body, "600"] and int(body.rstrip("px")) >= 15, (name, body)
     assert v.errors == []

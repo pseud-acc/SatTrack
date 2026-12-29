@@ -135,6 +135,18 @@ while "Remember on this device" is ticked, and never put in the address (a link 
   and Look now shows its no-compass view. Headless browsers have no sensors, so `tests/e2e/test_look_now.py`
   dispatches the orientation events a phone would send.
 
+### Radio satellites
+
+`/radio` (D-126, D-128; `core/radio.py`) lists the amateur radio satellites, most recently heard first, and every other
+recorded signal one choice away. The list is HTML from the server, so it reads without a script; each row links to the
+satellite's page. `static/pages/radio.js` then fetches `/radio/signals.json` (built once per data copy: each satellite's
+element set and signals) and works out passes, Doppler and what is overhead in the browser with
+`static/passes/passes_core.js`, so the visitor's place stays there, as on Passes. The page shares the place Passes
+remembers. Two separate choices, Amateur or All signals (`#all`) and Above me now (`#now`), keep the same columns and
+filters. The data is three optional datasets (`transmitters`, `amateur_reports`, `amateur_names`); without
+`transmitters` there is no page, menu entry, satellite page section or sitemap line. Figures are checked against
+Python's sgp4 in `tests/e2e/test_radio.py`.
+
 Locally: `python vendor/fetch.py` (add `--out <dir>` and set `SATTRACK_VENDOR_DIR=<dir>` to keep the files out of a
 synced folder), then `SATTRACK_APP_DATA_DIR=tests/app_data uv run python run_app.py`. Without the vendor files the tracker
 still runs, with the "map isn't available" message in place of the globe.
@@ -146,11 +158,13 @@ still runs, with the "map isn't available" message in place of the globe.
 | `../run_app.py` | Production entry point: creates the Dash app (`server` for gunicorn), page template with analytics, URL routing (with a `validation_layout` covering both pages), registers callbacks |
 | `../run_app_dev.py` | Local development server with hot reload |
 | `core/state.py` | Loads the data (S3 or local folder), builds filters and the list's rows, caches them (`get_app_data`) |
-| `layouts/` | Page layouts: `layout_home.py` (landing page, data sources), `layout_sat_visualisations.py` (tracker), `layout_passes.py` (the Passes page's host element), `layout_navbar.py` |
+| `core/list_view.py` | The List tab's columns, rows and its own rules (search, column filters), shared with the download (D-105); the browser half is `assets/14_list.js` |
+| `core/lazy_grid.py` | Takes dash-ag-grid's script out of every page; the List tab loads it when first opened (D-105) |
+| `layouts/` | Page layouts: `layout_home.py` (landing page, data sources), `layout_sat_visualisations.py` (tracker), `layout_passes.py` (the Passes page's host element), `layout_navbar.py` (the top bar's one definition, D-121: five labels, the search's fleets and pages, the footer's links; drawn for Dash and for the server-written pages) |
 | `../static/passes/` | The pass predictor (roadmap 7.1, D-081): `passes.js` (the page), `passes_core.js` (the calculations), `passes_worker.js` (the Web Worker), `passes.css`; `look.js` and `wmm.js` (Look now, D-083); loaded by `../assets/10_passes.js` |
 | `layouts/components/` | Tracker building blocks: `header.py` (title, credits, data age), `filter_sidebar.py` + `filters/`, `visualization_area.py` + `visualizations/` (Globe, Flat map and List tabs) |
 | `callbacks/` | One module per area (`callback_table.py`, `callback_filters.py`, `callback_navbar.py`, `callback_viewer.py`), registered by `callback_registry.py` |
-| `helper/` | `helper__app_data.py` (filter options, the filter spec, the list's objects), `helper__satellite_position.py` (`Satrec`s from OMM with TLE fallback, cached; SGP4; TEME → WGS 84 lat/lon/alt; xyz), `helper__table_display.py`, `helper__filter_display.py`, `helper__constants.py` |
+| `helper/` | `helper__app_data.py` (filter options, the filter spec, the list's objects), `helper__satellite_position.py` (`Satrec`s from OMM with TLE fallback, cached; SGP4; TEME → WGS 84 lat/lon/alt; xyz), `helper__filter_display.py`, `helper__constants.py` |
 | `layouts/Archive/` | Earlier layouts, not used |
 | `../assets/` | CSS (Bootstrap 5, the font, tokens `03_tokens.css`, shell `04_shell.css`, filter panel `05_panel.css`) and the Earth map image, served by Dash |
 
@@ -158,17 +172,20 @@ still runs, with the "map isn't available" message in place of the globe.
 
 | Route | Page |
 |---|---|
-| `/` | Home: what the app does, data sources and their required credits, link to the tracker |
+| `/` | The front page: the live globe turns to each of up to eight stories (D-129), the search, data sources and their required credits |
 | `/sat_visualisation` | Live tracker: filter panel; Globe, Flat map and List tabs |
 | `/passes`, `/passes?sat=<SATCAT number>` | Passes (D-081): when a satellite passes over the visitor's place. One host element; everything else is `static/passes/` in the browser. No callbacks |
-| `/satellite/<SATCAT number>` | One object's page (D-062): the details card's facts with sources and a citation. Not a Dash page: `core/satellite_page.py` writes the whole HTML document on the server, so search engines and link previews can read it; `static/pages/satellite.js` adds the phone menu and the copy buttons |
-| `/sitemap.xml`, `/robots.txt` | The site's pages and every object's page; robots names the sitemap (`core/satellite_page.py`) |
+| `/radio`, `/radio/signals.json` | Radio satellites (D-128): which are being heard, where to tune, when they next pass. Written on the server (`core/radio.py`); `static/pages/radio.js` adds passes, Doppler and the filters. No callbacks |
+| `/satellite/<SATCAT number>` | One object's page (D-062): the details card's facts with sources and a citation. Not a Dash page: `core/satellite_page.py` writes the whole HTML document on the server, so search engines and link previews can read it; `static/pages/satellite.js` adds the copy buttons |
+| `/fleets`, `/fleets/<slug>`, `/fleets/<slug>.csv` | The Fleets section (D-120): league tables of constellations, satellite systems and operators, and a page per fleet with tabs Now, Over time and Data (a CSV of its yearly figures). Written on the server like the object page: `core/fleet_pages.py` (figures kept from the start-up parse of objects, history_yearly and groupings; each page rendered on first request, then cached), `static/pages/fleets.js` (tabs, sorting, the chart, copy buttons), `assets/08_fleets.css`. Both kinds of page share `core/page_shell.py` (head, top bar, ETag responses); the top bar and the footer are drawn from the same definition as the Dash ones (`layouts/layout_navbar.py`, D-121: five labels, no menus) |
+| `/llms.txt` | A plain-text guide to the pages (D-132). `core/page_intro.py` also writes every Dash page's title, description and first words, and the 404 for unknown addresses |
+| `/sitemap.xml`, `/robots.txt` | The site's pages, the Fleets pages and every object's page; robots names the sitemap (`core/satellite_page.py`) |
 
 | Callback module | Inputs | Updates |
 |---|---|---|
-| `callback_table` | the `filter-spec` store, tab | table rows (20 per page, **Export** to CSV) |
+| `callback_table` | the `filter-spec` store, tab | the List tab's rows (a store the browser puts into the AG Grid, D-105), the export sheet's spec, position time, whole-list count and how many of those have no position, the credits line; loads the grid's script and places the grid when the tab first opens |
 | `callback_filters` | every panel control, chip remove buttons, Clear all, junk switch, toggles | the `filter-spec` store; the live count, type counts, hints, chips and "More filters" summaries (D-051); junk mode, chip removal and Clear all |
-| `callback_navbar` | URL, menu toggler | active link, collapsed menu |
+| `callback_navbar` | URL | the lit label (Tracker, Events, History, Data; the brand on the home page) |
 | `callback_viewer` | the `viewer-config` and `filter-spec` stores, the view tab | loads the viewer and hands it the spec; Globe or Flat map (clientside) |
 
 Filters: object type (payloads, rocket bodies, debris; Space junk mode), status (Active / Inactive / All), orbit
@@ -232,8 +249,14 @@ stops with an error naming both.
 
 ## List download
 
-The List View's "Download CSV" button posts the page's filter spec to `POST /download/objects.csv`
-(`app/core/list_download.py`, D-063). The response is a CSV of the objects the spec selects, in SATCAT order:
+The List tab's Export sheet (D-105) posts the page's filter spec to `POST /download/objects.csv`
+(`app/core/list_download.py`, D-063). The response is a CSV of the objects the spec selects, in SATCAT order. The
+sheet also posts the list's state (`list`: its search, column filters, shown columns, and rows "filtered" or "all")
+and the time the list placed its objects at (`position_time`): "As filtered" keeps only the rows the list shows
+(`app/core/list_view.py` applies the browser's rules), and "As shown" writes only the shown columns, under the
+contract's names, heights and positions as the list shows them. `POST /download/objects-preview` returns the file's
+first lines as JSON for the sheet's preview. The file is named `sattrack-objects-YYYY-MM-DD-HHMMutc.csv`. Without a
+`list` field:
 
 - **Notes** first, in lines beginning with `#`: download time (UTC), rows of total, the filters in words, the as-of
   dates of the element sets and of the GCAT details, the credits and licence (the Sources page's wording, from

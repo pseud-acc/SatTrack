@@ -497,6 +497,52 @@ def test_per_unit_then_merge_equals_one_pass_with_mixed_kinds(tmp_path):
     assert summary["padded_layout"]["kept"] == sum(1 for v in best.values() if v[2])
 
 
+def test_complement_keeps_only_objects_outside_the_landing_and_never_repeats_a_row(tmp_path):
+    """Owner, 17 Dec 2026 (D-102): widening to re-entered objects. --complement-of with the landing the first run used
+    keeps every other object; the two runs together hold each object once, and analyst objects stay out."""
+    archive = make_archive(tmp_path / "a", {"tle2006.txt.zip": tle_set(25544, "06010.00000000")
+                                            + tle_set(11111, "06010.00000000") + tle_set(11111, "06011.00000000")
+                                            + tle_set(22222, "06010.00000000") + tle_set(81036, "06010.00000000")})
+    landing = tmp_path / "gp.parquet"
+    duckdb.connect().execute(
+        "copy (select * from (values ('25544', null), ('11111', '2010-01-01'), ('33333', null)) "
+        f"t(NORAD_CAT_ID, DECAY_DATE)) to '{landing.as_posix()}' (format parquet)")
+    first = run(archive, tmp_path / "out", all_objects=False, scope_path=landing)
+    widened = run(archive, tmp_path / "out2", all_objects=False, complement_path=landing)
+    assert [r[0] for r in store_rows(tmp_path / "out")] == [25544]
+    assert [r[0] for r in store_rows(tmp_path / "out2")] == [11111, 11111, 22222]   # 11111 came down in 2010
+    assert widened["scope"]["mode"].endswith("(complement)") and widened["scope"]["objects"] == 2
+    assert widened["scope"]["sha256_of_sorted_ids"] == first["scope"]["sha256_of_sorted_ids"]
+    assert widened["out_of_scope_by_reason"] == {"out_of_scope_analyst_object": 1}
+    assert first["rows_written"] + widened["rows_written"] == 4
+
+
+def test_exactly_one_scope_option_is_required(tmp_path):
+    archive = make_archive(tmp_path / "a", {"tle2006.txt.zip": tle_set(25544, "06010.00000000")})
+    with pytest.raises(ValueError, match="exactly one"):
+        run(archive, tmp_path / "out", complement_path=tmp_path / "gp.parquet")        # with --all-objects too
+
+
+def test_a_restart_with_the_complement_instead_of_the_scope_fails_closed(tmp_path, monkeypatch):
+    archive = make_archive(tmp_path / "a", {"tle2006.txt.zip": tle_set(25544, "06010.00000000"),
+                                            "tle2007.txt.zip": tle_set(25544, "07010.00000000")})
+    landing = tmp_path / "gp.parquet"
+    duckdb.connect().execute(f"copy (select '25544' NORAD_CAT_ID, null DECAY_DATE) to '{landing.as_posix()}' "
+                             "(format parquet)")
+    calls = {"n": 0}
+    real = ob.merge_month
+
+    def stop(*a, **k):
+        calls["n"] += 1
+        raise KeyboardInterrupt
+    monkeypatch.setattr(ob, "merge_month", stop)
+    with pytest.raises(KeyboardInterrupt):
+        run(archive, tmp_path / "out", all_objects=False, scope_path=landing)
+    monkeypatch.setattr(ob, "merge_month", real)
+    with pytest.raises(ob.ResumeError, match="scope"):
+        run(archive, tmp_path / "out", all_objects=False, complement_path=landing)
+
+
 # ---------------------------------------------------------------------------------------------------- analyst objects
 
 def test_analyst_objects_are_out_of_scope_and_counted_apart_from_rejects(tmp_path):

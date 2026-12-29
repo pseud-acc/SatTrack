@@ -93,9 +93,141 @@ models:
       - model_health:
           name: mh__stg__jsr__launchlog__pk_not_null
           arguments: {check: pk_not_null, columns: [jcat]}
+          # a launch logged before its payload is catalogued (JCAT '-'): int__jsr__launch_events leaves it out;
+          # warn, but fail above 10 such rows
+          config: {severity: error, warn_if: ">0", error_if: ">10"}
       - model_health:
           name: mh__stg__jsr__launchlog__row_count_match
           arguments: {check: row_count_match, compare_to: "source('jsr', 'launchlog')", relationship: equal}
+  - name: stg__jsr__launch
+    description: "GCAT launch list, renamed and cast: every launch attempt since 1942, orbital or not."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__launch__pk_unique
+          arguments: {check: pk_unique, columns: [launch_tag]}
+      - model_health:
+          name: mh__stg__jsr__launch__pk_not_null
+          arguments: {check: pk_not_null, columns: [launch_tag]}
+      - model_health:
+          name: mh__stg__jsr__launch__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'launch')", relationship: equal}
+    columns:
+      - name: launch_tag
+        description: '{{ doc("col__launch_tag") }}'
+      - name: launch_julian_date
+        description: '{{ doc("col__launch_julian_date") }}'
+      - name: launch_datetime_raw
+        description: '{{ doc("col__launch_datetime_raw") }}'
+      - name: launch_vehicle_type
+        description: '{{ doc("col__launch_vehicle_type") }}'
+      - name: launch_vehicle_variant
+        description: '{{ doc("col__launch_vehicle_variant") }}'
+      - name: fairing_type
+        description: '{{ doc("col__fairing_type") }}'
+      - name: flight_id
+        description: '{{ doc("col__flight_id") }}'
+      - name: launch_flight_name
+        description: '{{ doc("col__launch_flight_name") }}'
+      - name: launch_mission_name
+        description: '{{ doc("col__launch_mission_name") }}'
+      - name: launch_flight_code
+        description: '{{ doc("col__launch_flight_code") }}'
+      - name: launch_platform
+        description: '{{ doc("col__launch_platform") }}'
+      - name: site_code_raw
+        description: '{{ doc("col__site_code_raw") }}'
+      - name: launch_pad
+        description: '{{ doc("col__launch_pad") }}'
+      - name: ascent_site_code
+        description: '{{ doc("col__ascent_site_code") }}'
+      - name: ascent_pad
+        description: '{{ doc("col__ascent_pad") }}'
+      - name: insertion_perigee_km
+        description: '{{ doc("col__insertion_perigee_km") }}'
+      - name: insertion_apogee_km
+        description: '{{ doc("col__insertion_apogee_km") }}'
+      - name: insertion_apogee_flag
+        description: '{{ doc("col__insertion_apogee_flag") }}'
+      - name: insertion_inclination_deg
+        description: '{{ doc("col__insertion_inclination_deg") }}'
+      - name: launch_azimuth_deg
+        description: '{{ doc("col__launch_azimuth_deg") }}'
+      - name: launch_range_km
+        description: '{{ doc("col__launch_range_km") }}'
+      - name: launch_range_flag
+        description: '{{ doc("col__launch_range_flag") }}'
+      - name: launch_destination
+        description: '{{ doc("col__launch_destination") }}'
+      - name: orbital_mass_t
+        description: '{{ doc("col__orbital_mass_t") }}'
+      - name: orbital_payload_t
+        description: '{{ doc("col__orbital_payload_t") }}'
+      - name: launch_agency_code
+        description: '{{ doc("col__launch_agency_code") }}'
+      - name: launch_code
+        description: '{{ doc("col__launch_code") }}'
+      - name: launch_failure_code
+        description: '{{ doc("col__launch_failure_code") }}'
+      - name: launch_service_code
+        description: '{{ doc("col__launch_service_code") }}'
+      - name: launch_profile_code
+        description: '{{ doc("col__launch_profile_code") }}'
+      - name: launch_time_ref
+        description: '{{ doc("col__launch_time_ref") }}'
+      - name: launch_extra_ref
+        description: '{{ doc("col__launch_extra_ref") }}'
+      - name: launch_notes
+        description: '{{ doc("col__launch_notes") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: _source_row_number
+        description: '{{ doc("col___source_row_number") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
+  - name: stg__jsr__ftocat
+    description: "GCAT failed-to-orbit catalog, same columns as stg__jsr__satcat."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__ftocat__pk_unique
+          arguments: {check: pk_unique, columns: [jcat]}
+          # GCAT key typos (F01824 and F01834, Nov 2026): the intermediate model keeps the first row; fails above 10
+          config: {severity: error, warn_if: ">0", error_if: ">10"}
+      - model_health:
+          name: mh__stg__jsr__ftocat__pk_not_null
+          arguments: {check: pk_not_null, columns: [jcat]}
+          # GCAT key typos (F01824 and F01834, Nov 2026): the intermediate model keeps the first row; fails above 10
+          config: {severity: error, warn_if: ">0", error_if: ">10"}
+      - model_health:
+          name: mh__stg__jsr__ftocat__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'ftocat')", relationship: equal}
+    columns:
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+  - name: stg__jsr__gcat_launch_failure_codes
+    description: "GCAT launch failure codes (success.html), renamed and cast."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__gcat_launch_failure_codes__pk_unique
+          arguments: {check: pk_unique, columns: [launch_failure_type]}
+      - model_health:
+          name: mh__stg__jsr__gcat_launch_failure_codes__pk_not_null
+          arguments: {check: pk_not_null, columns: [launch_failure_type]}
+      - model_health:
+          name: mh__stg__jsr__gcat_launch_failure_codes__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'gcat_launch_failure_codes')", relationship: equal}
+    columns:
+      - name: launch_failure_type
+        description: '{{ doc("col__launch_failure_type") }}'
+      - name: launch_failure_meaning
+        description: '{{ doc("col__launch_failure_meaning") }}'
+      - name: _source_url
+        description: '{{ doc("col___source_url") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
   - name: stg__jsr__orgs
     description: "GCAT orgs, renamed and cast."
     data_tests:

@@ -3,53 +3,85 @@
    (static/viewer/viewer.css) read these. Signed off by the owner on 24 Nov 2026 from the token sheet
    (https://claude.ai/artifact/WKZxuixmxgz1tHjWRe2S6D). tests/app/test_design_tokens.py checks the contrast pairs.
 
-   Loaded by Dash from assets/ in filename order: 01_bootstrap (Bootstrap 5.3.8), 02_source-sans-3 (the font),
+   Loaded by Dash from assets/ in filename order: 01_bootstrap (Bootstrap 5.3.8), 02_ibm-plex-sans (the font),
    03_tokens (this file), then the component styles. The page sets <html data-bs-theme="dark"> (run_app.py). */
 
 :root {
+  /* Theme B (look refresh, owner 13 Dec 2026: "I was happy with the B-theme (slate + blue)"): black, slate panels and
+     a blue accent. The blue #2563eb carries white text at 5.2:1 (AA; owner, 12 Dec 2026: "darken the blue", white
+     button text); the lighter blue (--st-accent-hi) is for text, outlines and hover on the dark panels. */
   /* Surfaces, darkest to lightest */
-  --st-bg: #0a1220;          /* page */
-  --st-bar: #0c1526;         /* top bar, footer */
-  --st-panel: #0d1729;       /* filter panel, cards */
-  --st-raised: #111d33;      /* inputs, menus */
-  --st-hover: #16243f;       /* hovered row or option */
-  --st-globe: #050a14;       /* behind the globe */
-  --st-globe-base: #0b1324;  /* the Earth's colour before its imagery loads (D-052) */
+  --st-bg: #05070c;          /* page */
+  --st-bar: #0a0e15;         /* top bar, footer */
+  --st-panel: #161d2b;       /* panels, cards */
+  --st-raised: #1f2937;      /* inputs, menus */
+  --st-hover: #2a3649;       /* hovered row or option */
+  --st-globe: #020305;       /* behind the globe */
+  --st-globe-base: #0b111c;  /* the Earth's colour before its imagery loads (D-052) */
 
   /* Lines */
-  --st-line: #1d2a40;        /* hairlines between surfaces (decorative, 1.2:1) */
-  --st-control: #55688c;     /* input and control borders (3.2:1 on the panel: WCAG 1.4.11) */
+  --st-line: #2b3648;        /* hairlines between surfaces (decorative) */
+  --st-control: #7485a0;     /* input and control borders (3:1 or more on the panel and on inputs: WCAG 1.4.11) */
 
   /* Text (contrast on --st-panel) */
-  --st-fg: #dfe7f2;          /* 14.4:1 */
-  --st-muted: #8b9ab3;       /* 6.3:1: secondary text, labels */
-  --st-faint: #5f6f8a;       /* 3.5:1: disabled only, never body text */
+  --st-fg: #f1f5f9;
+  --st-muted: #94a3b8;       /* secondary text, labels */
+  --st-faint: #64748b;       /* disabled only, never body text */
 
-  /* Accent: teal, kept clear of the data colours */
-  --st-accent: #2bb3a3;      /* selected states, primary buttons (6.9:1) */
-  --st-accent-hi: #3cc9b8;   /* links, focus ring (8.7:1) */
-  --st-on-accent: #04201c;   /* text on teal (6.6:1; white would be 2.6:1) */
-  --st-accent-soft: rgba(43, 179, 163, 0.16);
+  /* Accent: blue, kept clear of the data colours */
+  --st-accent: #2563eb;      /* the primary action and the active state, nothing else */
+  --st-accent-hi: #7ab0ff;   /* links, focus ring */
+  --st-on-accent: #ffffff;   /* text on the blue */
+  --st-accent-soft: rgba(37, 99, 235, 0.24);
+  --st-link-hover: #a9cbff;
 
-  /* Overlays on the globe (the viewer's panel and credits): the panel and bar colours, translucent */
-  --st-overlay: rgba(13, 23, 41, 0.88);      /* --st-panel at 88 % */
-  --st-overlay-bar: rgba(12, 21, 38, 0.8);   /* --st-bar at 80 % */
-  --st-shadow: rgba(0, 0, 0, 0.45);          /* under the phones' filter sheet (D-072) */
+  /* The same colours as R, G, B for Bootstrap's rgba() uses */
+  --st-bg-rgb: 5, 7, 12;
+  --st-fg-rgb: 241, 245, 249;
+  --st-accent-rgb: 37, 99, 235;
+  --st-accent-hi-rgb: 122, 176, 255;
+  --st-control-rgb: 116, 133, 160;
+  --st-link-hover-rgb: 169, 203, 255;
+
+  /* Panels floating on the globe: the panel and bar colours, nearly opaque */
+  --st-overlay: rgba(22, 29, 43, 0.92);      /* --st-panel */
+  /* the home hero's scrims over the full-bleed globe (D-103): the page's own colour, fading, never an edge */
+  --st-fp-scrim-side: linear-gradient(90deg, rgba(var(--st-bg-rgb), 0.82) 0%, rgba(var(--st-bg-rgb), 0.55) 30%, rgba(var(--st-bg-rgb), 0) 58%);
+  --st-fp-scrim-foot: linear-gradient(180deg, rgba(var(--st-bg-rgb), 0) 70%, rgba(var(--st-bg-rgb), 1) 100%);
+  --st-fp-scrim-phone: linear-gradient(180deg, rgba(var(--st-bg-rgb), 0) 38%, rgba(var(--st-bg-rgb), 0.75) 66%, rgba(var(--st-bg-rgb), 1) 100%);
+  --st-overlay-bar: rgba(10, 14, 21, 0.85);  /* --st-bar */
+  --st-shadow: rgba(0, 0, 0, 0.5);           /* under the phones' sheet (D-072) */
+  /* Controls drawn on a globe's frame (Events > Re-entered objects): translucent, so the Earth shows through */
+  --st-glass: rgba(5, 7, 12, 0.66);
+  --st-glass-strong: rgba(5, 7, 12, 0.74);
+  --st-glass-line: rgba(148, 163, 184, 0.22);
+  --st-glass-control: rgba(148, 163, 184, 0.45);
+  --st-glass-hover: rgba(255, 255, 255, 0.08);
+  --st-glass-muted: #a3adbb;
+  --st-text-halo: #000000;                    /* the dark edge round text drawn straight on the globe */
+  --st-swatch-ring: rgba(0, 0, 0, 0.35);      /* the thin ring round a colour key's dot */
+  /* The land or sea map (Re-entries in numbers): sea, land, coastline, and the density glow and its level lines */
+  --st-map-sea: #0b1320;
+  --st-map-land: #1f2734;
+  --st-map-coast: #8d9bb0;
+  --st-glow: #8fdcff;
+  --st-glow-line: #d4f1ff;
 
   /* States */
   --st-ok: #4cc38a;
+  --st-hist: #cbd5e1;       /* the home page's History card (owner's pick W1, 20 Dec 2026): slate, the past */
   --st-warn: #f2c46b;
   --st-error: #ff7a7a;
 
-  /* Data colours (D-017, Okabe-Ito): the same in every theme */
+  /* Data colours (D-017, Okabe-Ito; debris violet since D-100, owner 17 Dec 2026): the same in every theme */
   --st-payload: #56B4E9;
   --st-rocket: #E69F00;
-  --st-debris: #CC79A7;
+  --st-debris: #A78BFA;
 
   /* Status colouring, the globe's default (owner, 24 Nov 2026; roadmap 3.3): soft red / grey, no teal on the globe,
      points drawn without a dark outline */
-  --st-active: #e8564a;      /* 5.0:1 on the panel, 3.2:1 on the darkened globe (owner, 27 Nov 2026: #f07a6e read as pink) */
-  --st-inactive: #7d8aa0;    /* 5.1:1 on the panel */
+  --st-active: #e8564a;
+  --st-inactive: #7d8aa0;
 
   /* "Colour by" (roadmap 3.13, D-072; owner, 4 Dec 2026: the mock-up's colours). Orbit classes and the six largest
      owners or constellations in view take these in order; everything else the grey. Okabe-Ito based, no teal. */
@@ -59,21 +91,34 @@
   --st-cat-4: #E8564A;       /* red */
   --st-cat-5: #B8F2A0;       /* pale green */
   --st-cat-6: #CC79A7;       /* pink */
+  /* Two more for a view that names eight groups (Explore Missions Over time, owner 22 Dec 2026): chosen for 3:1 or more
+     on the panel and to stay apart from 1 to 6 and the grey under deutan, protan and tritan simulation (no teal) */
+  --st-cat-7: #4C6FFF;       /* royal blue */
+  --st-cat-8: #C8A27A;       /* sand */
   --st-cat-other: #5B6B85;   /* the rest */
+  /* Three more for the Satellite systems Over time tab only, where up to eleven systems are named beside the navigation
+     lines (owner's pick, 25 Dec 2026) */
+  --st-cat-9: #7FD6CF;       /* mint */
+  --st-cat-10: #B9A3FF;      /* lilac */
+  --st-cat-11: #E6E6E6;      /* light grey */
+  /* Gradual climbs and descents on the orbit-history height charts (D-107; owner's pick, 19 Dec 2026): a faint band
+     of this amber and its tooltip's first line */
+  --st-gradual: #E6A23C;
   /* How objects came down (Re-entries, D-075): a palette of its own, clear of the type colours (owner, 5 Dec 2026) */
-  --st-how-re: #A78BFA;      /* violet: re-entered */
+  --st-how-re: #CC79A7;      /* pink: re-entered (violet until D-100 gave violet to debris) */
   --st-how-la: #4CC38A;      /* green: landed */
   --st-how-de: #E6D55C;      /* yellow: deorbited */
   --st-how-fl: #E8564A;      /* red: failed landing */
 
-  /* Type: Source Sans 3; 15 px in the app, 16 px for reading text (owner, 24 Nov 2026) */
-  --st-font: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Type (look refresh): IBM Plex Sans; five sizes and two weights. Numbers are tabular everywhere (body, below). */
+  --st-font: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --st-fs-xs: 12px;          /* labels, captions, credits */
-  --st-fs-sm: 14px;          /* secondary text, dense tables */
-  --st-fs-md: 15px;          /* the app's base */
-  --st-fs-lg: 16px;          /* reading text, home page */
-  --st-fs-xl: 20px;          /* section headings */
-  --st-fs-2xl: 28px;         /* page headings, the match count */
+  --st-fs-sm: 14px;          /* secondary text, dense tables, panels on the globe */
+  --st-fs-md: 15px;          /* body */
+  --st-fs-lg: 18px;          /* headings */
+  --st-fs-xl: 26px;          /* page titles and the few big figures */
+  --st-fw: 400;
+  --st-fw-strong: 600;
   --st-lh: 1.45;
 
   /* Space: 4 px steps */
@@ -82,7 +127,22 @@
   /* Shape: 6 px corners, pills for chips, hairlines instead of shadows */
   --st-r: 6px;
   --st-r-pill: 999px;
+  /* Buttons (.st-btn, assets/04_shell.css): one size and shape everywhere; colour says which is the main action */
+  --st-btn-h: 40px;
+  --st-btn-px: 16px;
+  --st-btn-r: var(--st-r);
+  --st-btn-fs: var(--st-fs-sm);
   --st-bar-h: 48px;
+
+  /* The front page's stories (owner, 27 Dec 2026): one quiet accent a section, never a fill; the globe's marks use
+     the same four (static/viewer/home_stories.js) */
+  --st-story-now: #74c9a0; --st-story-next: #e2b765; --st-story-you: #b7a2e3; --st-story-past: #86aeea;
+  --st-story-text: #c3cddb; --st-story-icon: #74839b; --st-story-sky: #05070d; --st-story-on: #ffffff;
+  /* A fleet's full page (D-134): data colours only. Words for good and bad, a failed launch, sunlit satellites, daylight, the
+     satellite models' bar, and what came close (as static/viewer/fleet_profile.js KINDS). */
+  --st-fleet-good: #8fc7a4; --st-fleet-bad: #ef9482; --st-fleet-failed: #e0705c; --st-fleet-lit: #f1d595; --st-fleet-day: #142138; --st-fleet-none: #0a101c;
+  --st-fleet-1: #7fa9ea; --st-fleet-2: #5f7fb0; --st-fleet-3: #8d9bb0; --st-fleet-4: #b08f55; --st-fleet-5: #4a5a75; --st-fleet-6: #39465c;
+  --st-fleet-near-working: #5cb8ea; --st-fleet-near-dead: #5585d6; --st-fleet-near-rocket: #e29a2d; --st-fleet-near-unknown: #8b98ad;
 }
 
 /* ---- Bootstrap 5.3 (dark) onto the tokens ---------------------------------------------------------------------- */
@@ -92,10 +152,10 @@
   --bs-body-font-size: var(--st-fs-md);
   --bs-body-line-height: var(--st-lh);
   --bs-body-bg: var(--st-bg);
-  --bs-body-bg-rgb: 10, 18, 32;
+  --bs-body-bg-rgb: var(--st-bg-rgb);
   --bs-body-color: var(--st-fg);
-  --bs-body-color-rgb: 223, 231, 242;
-  --bs-emphasis-color: #ffffff;
+  --bs-body-color-rgb: var(--st-fg-rgb);
+  --bs-emphasis-color: var(--st-fg);
   --bs-secondary-color: var(--st-muted);
   --bs-secondary-bg: var(--st-raised);
   --bs-tertiary-bg: var(--st-panel);
@@ -109,18 +169,18 @@
   --bs-box-shadow: none;
   --bs-box-shadow-sm: none;
   --bs-link-color: var(--st-accent-hi);
-  --bs-link-color-rgb: 60, 201, 184;
-  --bs-link-hover-color: #6fdccf;
-  --bs-link-hover-color-rgb: 111, 220, 207;
+  --bs-link-color-rgb: var(--st-accent-hi-rgb);
+  --bs-link-hover-color: var(--st-link-hover);
+  --bs-link-hover-color-rgb: var(--st-link-hover-rgb);
   --bs-primary: var(--st-accent);
-  --bs-primary-rgb: 43, 179, 163;
+  --bs-primary-rgb: var(--st-accent-rgb);
   --bs-secondary: var(--st-control);
-  --bs-secondary-rgb: 85, 104, 140;
+  --bs-secondary-rgb: var(--st-control-rgb);
   --bs-success: var(--st-ok);
   --bs-warning: var(--st-warn);
   --bs-danger: var(--st-error);
   --bs-info: var(--st-accent-hi);
-  --bs-focus-ring-color: rgba(60, 201, 184, 0.45);
+  --bs-focus-ring-color: rgba(var(--st-accent-hi-rgb), 0.45);
   --bs-form-valid-color: var(--st-ok);
   --bs-form-invalid-color: var(--st-error);
 }
@@ -155,12 +215,13 @@ body {
   font-variant-numeric: tabular-nums;     /* counts and times don't jump as digits change */
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3, h4, h5, h6 { font-family: var(--st-font); font-weight: 600; letter-spacing: -0.01em; color: var(--st-fg); text-wrap: balance; }
+h1, h2, h3, h4, h5, h6 { font-family: var(--st-font); font-weight: var(--st-fw-strong); letter-spacing: 0; color: var(--st-fg); text-wrap: balance; }
 :focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
 .text-muted, .text-secondary { color: var(--st-muted) !important; }   /* Bootstrap's own rule uses !important */
 .card { --bs-card-bg: var(--st-panel); --bs-card-border-color: var(--st-line); --bs-card-cap-bg: var(--st-panel); box-shadow: none; }
 .shadow-sm, .shadow { box-shadow: none !important; }                   /* hairlines, not shadows (D-044) */
-.btn { font-weight: 600; }
+b, strong { font-weight: var(--st-fw-strong); }
+.btn { font-weight: var(--st-fw-strong); }
 .btn-primary { --bs-btn-color: var(--st-on-accent); --bs-btn-bg: var(--st-accent); --bs-btn-border-color: var(--st-accent);
   --bs-btn-hover-color: var(--st-on-accent); --bs-btn-hover-bg: var(--st-accent-hi); --bs-btn-hover-border-color: var(--st-accent-hi);
   --bs-btn-active-color: var(--st-on-accent); --bs-btn-active-bg: var(--st-accent-hi); --bs-btn-active-border-color: var(--st-accent-hi); }
@@ -168,3 +229,11 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--st-font); font-weight: 600; letter-s
   --bs-btn-hover-color: var(--st-fg); --bs-btn-hover-bg: var(--st-hover); --bs-btn-hover-border-color: var(--st-control);
   --bs-btn-active-color: var(--st-fg); --bs-btn-active-bg: var(--st-hover); --bs-btn-active-border-color: var(--st-control); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* Theme B: with white text on the blue, a primary button's hover goes darker, not to the light blue; and
+   a switched-on map tool is drawn in the light blue, which the darker blue is too dim for on the black bar. */
+.sattrack-select-toggle.is-primary:hover { background: #1d4ed8; }
+.btn-primary { --bs-btn-hover-bg: #1d4ed8; --bs-btn-hover-border-color: #1d4ed8;
+  --bs-btn-active-bg: #1d4ed8; --bs-btn-active-border-color: #1d4ed8; }
+/* Explore's tree and bar cells are a fixed light blue (08_explore.css, --b3): their text stays near-black (as before) */
+.x-frame .x-cell, .x-frame .x-bo:not(.x-oth) { color: #04122b; }

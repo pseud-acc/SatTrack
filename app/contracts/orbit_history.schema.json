@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/orbit_history.schema.json",
+  "title": "SatTrack orbit history of one object (GET /data/history/<satcat_id>.json)",
+  "description": "One object's whole daily history, the frozen file (to the end of the last closed month) joined with its recent block (decisions D-102, D-106). Column arrays under the field names; days in UTC. Source: USSPACECOM via Space-Track.org (and the SatChecker credit for 2026 sets from the fill, D-096).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "satcat_id",
+    "frozen_through",
+    "generated_at",
+    "thresholds_version",
+    "attribution",
+    "caution",
+    "days",
+    "manoeuvres"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "orbit_history"
+    },
+    "schema": {
+      "const": 1
+    },
+    "satcat_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "frozen_through": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "thresholds_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attribution": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "contains": {
+        "const": "Orbital data: USSPACECOM via Space-Track.org"
+      }
+    },
+    "caution": {
+      "const": "Public element sets must not be used for conjunction (collision) assessment."
+    },
+    "days": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "day",
+        "mean_height_km",
+        "min_perigee_km",
+        "max_apogee_km",
+        "mean_inclination_deg",
+        "sets"
+      ],
+      "properties": {
+        "day": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "mean_height_km": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "min_perigee_km": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "max_apogee_km": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "mean_inclination_deg": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "sets": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "manoeuvres": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "window_start",
+          "window_end",
+          "orbit_class",
+          "height_change_km",
+          "size_uncertainty_km",
+          "inclination_change_deg",
+          "height_before_km",
+          "height_after_km",
+          "trigger"
+        ],
+        "properties": {
+          "window_start": {
+            "type": "string",
+            "description": "UTC: 24 hours before the epoch of the last element set still showing the old orbit (D-092 item 6)."
+          },
+          "window_end": {
+            "type": "string",
+            "description": "UTC: the epoch of the first element set showing the new orbit."
+          },
+          "orbit_class": {
+            "enum": [
+              "LEO < 650 km",
+              "LEO 650-1000 km",
+              "LEO 1000-2000 km",
+              "MEO",
+              "GEO",
+              "HEO"
+            ],
+            "description": "D-092's orbit band, from the object's median elements."
+          },
+          "height_change_km": {
+            "type": "number",
+            "description": "Median semi-major axis of the 3 sets after minus the 3 before, decay removed: the change in mean height, km (D-092 item 7)."
+          },
+          "size_uncertainty_km": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Three times the object's own noise (sigma of the detrended change in semi-major axis), km."
+          },
+          "inclination_change_deg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Median inclination of the 3 sets after minus the 3 before, degrees."
+          },
+          "height_before_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Median mean height ((apogee + perigee) / 2) of the 3 sets before, km."
+          },
+          "height_after_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Median mean height of the 3 sets after, km."
+          },
+          "trigger": {
+            "enum": [
+              "height",
+              "inclination",
+              "height and inclination"
+            ],
+            "description": "Which test flagged the change."
+          }
+        }
+      }
+    }
+  }
+}

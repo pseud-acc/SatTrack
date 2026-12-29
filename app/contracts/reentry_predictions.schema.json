@@ -57,6 +57,16 @@
       "minLength": 1,
       "description": "Space-Track's own sentence on the location fields, verbatim: where the object is predicted to arrive at 10 km altitude, not the predicted Earth impact location. Shown wherever the forecasts are shown (D-064)."
     },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
     "records": {
       "type": "array",
       "items": {

@@ -240,6 +240,8 @@ models:
         description: '{{ doc("col__operator_name") }}'
       - name: operator_group_name
         description: '{{ doc("col__operator_group_name") }}'
+      - name: current_operator_group_name
+        description: '{{ doc("col__current_operator_group_name") }}'
       - name: manufacturer_name
         description: '{{ doc("col__manufacturer_name") }}'
       - name: inserted_date_time

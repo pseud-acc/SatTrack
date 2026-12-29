@@ -1,4 +1,5 @@
-"""Re-entry forecasts in the browser (roadmap 7.5, D-077): the section's tabs lead to its three parts; on Coming down
+"""Re-entry forecasts in the browser (roadmap 7.5, D-077; look refresh, 12 Dec 2026): the Events pages' two tabs and
+the link to Re-entries in numbers lead where they say, and the numbers page's link cards lead to both Events pages; on Coming down
 soon every timeline row and every map dot selects its object (band, point and line under the map; no dead controls);
 an object's page leads back; every part fits a phone with no sideways scroll. The sample's forecasts are real TIP
 messages of 5 Dec 2026 and the pages' clock is frozen at that export (tests/e2e/serve.py)."""
@@ -10,35 +11,53 @@ TIMEOUT = 20_000
 ON = re.compile(r"\bx-fx-on\b")
 
 
-def open_part(page, base_url, part=""):
-    page.goto(base_url + "/explore/reentries" + part, wait_until="domcontentloaded")
+def open_part(page, base_url, part="/soon"):
+    page.goto(base_url + "/events/reentries" + part, wait_until="domcontentloaded")
     expect(page.locator(".x-fx-tabs")).to_be_visible(timeout=TIMEOUT)
 
 
 def test_the_tabs_lead_to_each_part(page, base_url):
+    """Events: Coming down soon and Re-entered objects as two tabs, and Re-entries in numbers as a link beside them."""
     open_part(page, base_url)
-    expect(page.locator(".x-fx-tabs a[aria-current=page]")).to_have_text("Overview")
-    expect(page.locator("#fx-ov-soon")).to_contain_text("forecast to come down")
-    page.locator(".x-fx-tabs").get_by_role("link", name="Coming down soon").click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries/soon$"), timeout=TIMEOUT)
-    expect(page.locator(".x-ptitle")).to_contain_text("forecasts", timeout=TIMEOUT)
     expect(page.locator(".x-fx-tabs a[aria-current=page]")).to_have_text("Coming down soon")
-    page.locator(".x-fx-tabs").get_by_role("link", name="History").click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries/history$"), timeout=TIMEOUT)
-    expect(page.locator(".x-ptitle")).to_have_text("Re-entries", timeout=TIMEOUT)
-    expect(page.locator(".x-rx-row").first).to_be_attached()                 # the D-075 view, under the tabs
-    page.locator(".x-fx-tabs").get_by_role("link", name="Overview").click()
-    expect(page.locator("#fx-ov-history")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_contain_text("forecasts", timeout=TIMEOUT)
+    page.locator(".x-fx-tabs").get_by_role("link", name="Re-entered objects").click()
+    expect(page).to_have_url(re.compile(r"/events/reentries/history$"), timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
+    expect(page.locator(".x-fx-tabs a[aria-current=page]")).to_have_text("Re-entered objects")
+    page.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=60_000)
+    page.locator("#fx-to-numbers").click()
+    expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
+    # leaving the globe page cancels what Cesium was still fetching (its worker chunks load lazily): the page fixture
+    # skips those cancellations (conftest.watch_requests), anything else fails
     assert page.errors == []
 
 
-def test_the_overviews_buttons_open_their_parts(page, base_url):
-    open_part(page, base_url)
-    page.locator("#fx-go-soon").click()
+def test_the_numbers_pages_links_open_both_events_pages(page, base_url):
+    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    page.locator("#rx-go-soon").click()
     expect(page.locator("#fx-timeline")).to_be_visible(timeout=TIMEOUT)
-    open_part(page, base_url)
-    page.locator("#fx-go-history").click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries/history$"), timeout=TIMEOUT)
+    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    page.locator("#rx-go-list").click()
+    expect(page).to_have_url(re.compile(r"/events/reentries/history$"), timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
+    assert page.errors == []
+
+
+def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_url):
+    """D-108: the Events pages moved from /explore/ to /events/. A shared old link answers with a permanent redirect
+    (the server keeps the sub-path and the query string; the browser keeps the #hash) and the page draws."""
+    response = page.goto(base_url + "/explore/reentries/history?from=share#top", wait_until="domcontentloaded")
+    assert response.request.redirected_from is not None
+    assert response.request.redirected_from.redirected_to.url.endswith("/events/reentries/history?from=share")
+    assert (response.request.redirected_from.response().status, page.url) == (
+        301, base_url + "/events/reentries/history?from=share#top")
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
+    expect(page.locator("#nav-events.active")).to_have_count(1)
+    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    assert page.url == base_url + "/explore/reentries"
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     assert page.errors == []
 
 
@@ -113,7 +132,7 @@ def test_an_objects_page_opens_from_the_table_and_leads_back(page, base_url):
     link = page.locator("#fx-every a").first
     name = link.inner_text()
     link.click()
-    expect(page).to_have_url(re.compile(r"/explore/reentries/soon/\d+$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/events/reentries/soon/\d+$"), timeout=TIMEOUT)
     expect(page.locator("#fx-name")).to_contain_text(name, timeout=TIMEOUT)
     expect(page.locator("#fx-messages tbody tr").first).to_be_visible()
     expect(page.locator(".x-fx-funnel.x-wide")).to_be_visible()
@@ -128,22 +147,24 @@ def test_explore_and_home_lead_to_the_section(page, base_url):
     line = page.locator("#explore-card-forecasts")
     expect(line).to_contain_text("coming down soon", timeout=TIMEOUT)
     line.click()
-    expect(page.locator("#fx-overview")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     page.goto(base_url + "/", wait_until="domcontentloaded")
-    row = page.locator("#home-reentries")
-    expect(row).to_contain_text("forecast to come down soon", timeout=TIMEOUT)
-    row.click()
-    expect(page.locator("#fx-overview")).to_be_visible(timeout=TIMEOUT)
+    page.locator("#home-pick-down").click(timeout=TIMEOUT)   # the front page's re-entry story (D-129)
+    go = page.locator("#home-story-down-go")
+    expect(go).to_contain_text("re-entry forecast", timeout=TIMEOUT)
+    go.click()
+    expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
+    expect(page.locator("#fx-timeline")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
 
 def test_every_part_fits_a_phone(browser, base_url):
     pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     for part in ("", "/soon", "/history"):
-        pg.goto(base_url + "/explore/reentries" + part, wait_until="domcontentloaded")
-        expect(pg.locator(".x-fx-tabs")).to_be_visible(timeout=TIMEOUT)
+        pg.goto(base_url + "/events/reentries" + part, wait_until="domcontentloaded")
+        expect(pg.locator(".x-ptitle")).to_be_visible(timeout=TIMEOUT)
         assert pg.evaluate("document.documentElement.scrollWidth") <= 390, part
-    pg.goto(base_url + "/explore/reentries/soon", wait_until="domcontentloaded")
+    pg.goto(base_url + "/events/reentries/soon", wait_until="domcontentloaded")
     row = pg.locator("#fx-timeline button.x-fx-row").nth(1)
     expect(row).to_be_visible(timeout=TIMEOUT)
     assert row.bounding_box()["height"] >= 40                 # finger-sized
@@ -163,19 +184,3 @@ def test_every_part_fits_a_phone(browser, base_url):
     expect(pg.locator(".x-fx-funnel.x-narrow")).to_be_visible()
     expect(pg.locator(".x-fx-funnel.x-wide")).to_be_hidden()
     pg.close()
-
-
-def test_the_overviews_two_panels_stand_the_same_height(page, base_url):
-    """Owner, 5 Dec 2026: Coming down soon lists only as many forecasts as keep it level with History; side by side
-    the two panels are the same height with their buttons on one line."""
-    open_part(page, base_url)
-    box = lambda sel: page.locator(sel).bounding_box()
-    soon, history = box("#fx-ov-soon"), box("#fx-ov-history")
-    assert soon["y"] == history["y"] and abs(soon["height"] - history["height"]) < 1
-    go_soon, go_history = box("#fx-go-soon"), box("#fx-go-history")
-    assert abs((go_soon["y"] + go_soon["height"]) - (go_history["y"] + go_history["height"])) < 1
-    # and neither is stretched far beyond what it holds: the gap under the shorter one's text is under a row
-    gap = page.evaluate("""() => Math.max(...['fx-ov-soon', 'fx-ov-history'].map(id => {
-        const p = document.getElementById(id), b = p.querySelector('.x-cta'), prev = b.previousElementSibling;
-        return b.getBoundingClientRect().top - prev.getBoundingClientRect().bottom; }))""")
-    assert gap < 40

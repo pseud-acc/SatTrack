@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 150" preserveAspectRatio="xMidYMid slice">
+  <!-- The Next card's picture (owner's pick W1, 20 Dec 2026): a satellite coming down through the air glow, and two
+       orbits crossing. Colours are the design tokens' (assets/03_tokens.css). Carries no data. -->
+  <defs>
+    <radialGradient id="earth" cx="0.65" cy="0" r="0.8"><stop offset="0" stop-color="#2b6a9e"/><stop offset="0.5" stop-color="#123456"/><stop offset="1" stop-color="#0b111c"/></radialGradient>
+    <linearGradient id="trail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E69F00" stop-opacity="0"/><stop offset="0.6" stop-color="#f2c46b" stop-opacity=".75"/><stop offset="1" stop-color="#fff3cf"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#fff3cf"/><stop offset=".35" stop-color="#f2c46b" stop-opacity=".8"/><stop offset="1" stop-color="#E69F00" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <g fill="#f1f5f9"><circle cx="30" cy="18" r="1"/><circle cx="210" cy="12" r="1.1" opacity=".7"/><circle cx="452" cy="26" r=".9" opacity=".6"/><circle cx="398" cy="12" r="1"/><circle cx="150" cy="40" r=".8" opacity=".5"/></g>
+  <ellipse cx="300" cy="500" rx="430" ry="390" fill="#8fdcff" opacity=".35" filter="url(#soft)"/>
+  <ellipse cx="300" cy="500" rx="424" ry="386" fill="url(#earth)"/>
+  <g stroke="#f1f5f9" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".45"><path d="M18 46 C60 60 100 78 150 104"/><path d="M18 104 C64 86 104 70 150 50"/></g>
+  <circle cx="84" cy="76" r="3.2" fill="#f1f5f9"/>
+  <path d="M190 26 C250 30 300 52 334 92 L330 98 C296 60 248 38 190 34z" fill="url(#trail)" opacity=".9"/>
+  <circle cx="336" cy="96" r="18" fill="url(#glow)" filter="url(#soft)"/>
+  <g transform="translate(338 96) rotate(32)">
+    <rect x="-24" y="-6" width="16" height="12" rx="1" fill="#2f6f96" stroke="#56B4E9" stroke-width="1"/>
+    <path d="M-16 -6 V6 M-24 0 H-8" stroke="#56B4E9" stroke-width=".8"/>
+    <rect x="8" y="-6" width="16" height="12" rx="1" fill="#2f6f96" stroke="#56B4E9" stroke-width="1"/>
+    <path d="M16 -6 V6 M8 0 H24" stroke="#56B4E9" stroke-width=".8"/>
+    <path d="M-8 0 H8" stroke="#cbd5e1" stroke-width="1.4"/>
+    <rect x="-6" y="-7" width="12" height="14" rx="2" fill="#cbd5e1" stroke="#f1f5f9" stroke-width="1"/>
+    <circle cx="0" cy="-2" r="2" fill="#0b111c"/>
+  </g>
+</svg>

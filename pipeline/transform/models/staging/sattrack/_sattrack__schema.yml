@@ -55,3 +55,30 @@ models:
         description: '{{ doc("col__operator_group_name") }}'
       - name: definition_note
         description: '{{ doc("col__definition_note") }}'
+
+  - name: stg__sattrack__manual_amateur_satellite_band
+    description: '{{ doc("tbl__sattrack__manual_amateur_satellite_band") }}'
+    data_tests:
+      - model_health:
+          name: mh__stg__sattrack__manual_amateur_satellite_band__pk_unique
+          arguments: {check: pk_unique, columns: [band_low_khz]}
+      - model_health:
+          name: mh__stg__sattrack__manual_amateur_satellite_band__pk_not_null
+          arguments: {check: pk_not_null, columns: [band_low_khz]}
+    columns:
+      - name: band_low_khz
+        description: '{{ doc("col__band_low_khz") }}'
+      - name: band_high_khz
+        description: '{{ doc("col__band_high_khz") }}'
+      - name: allocation_area
+        description: '{{ doc("col__allocation_area") }}'
+      - name: allocation_status
+        description: '{{ doc("col__allocation_status") }}'
+      - name: flag_space_to_earth
+        description: '{{ doc("col__flag_space_to_earth") }}'
+      - name: band_source_name
+        description: '{{ doc("col__band_source_name") }}'
+      - name: band_source_url
+        description: '{{ doc("col__band_source_url") }}'
+      - name: band_source_quote
+        description: '{{ doc("col__band_source_quote") }}'

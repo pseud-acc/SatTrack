@@ -4,10 +4,10 @@ The data is the `reentry_predictions` dataset (D-076): Space-Track's TIP message
 object forecast in the last 10 days. Forecasts(doc, objects) groups them by object at start-up; the pages are drawn
 per request, because what they say depends on the time ("in 6 h", "due", "came down"):
 
-    /explore/reentries               overview: Coming down soon | History
-    /explore/reentries/soon          every forecast: the map, the timeline, the table, the objects that just came down
-    /explore/reentries/soon/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
-    /explore/reentries/history       the D-075 view (app/core/explore_reentries.py), unchanged
+    /explore/reentries              Re-entries in numbers, under History (D-123; its old Events address redirects there)
+    /events/reentries/soon          every forecast: the map, the timeline, the table, the objects that just came down
+    /events/reentries/soon/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
+    /events/reentries/history       the D-075 view (app/core/explore_reentries.py), unchanged
 
 Rules, each from the first real messages (5 Dec 2026, 157 messages of 42 objects; D-077):
 - Came down: the object's latest message was generated after its own predicted time (Space-Track's example and every
@@ -34,7 +34,10 @@ from app.core.explore_reentries import MH, MW, SOUTH, _land, proj
 
 esc = html.escape
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-BASE = "/explore/reentries"
+BASE = "/events" + "/reentries"   # the Events re-entry pages live under it (no page at BASE itself since D-123)
+# Re-entries in numbers is an aggregate, so it lives under History (owner, 24 Dec 2026: "shouldnt this be in the explore
+# page? Since it's an aggregated view of data?" ... "Yes - move it asap"; D-123); its old Events address redirects there
+NUMBERS = "/explore/reentries"
 TYPE = {"PAYLOAD": "p", "ROCKET BODY": "r", "DEBRIS": "d"}          # Space-Track's object type -> colour class
 TYPE_NAME = {"p": "Payload", "r": "Rocket body", "d": "Debris", "u": "Type not given"}
 NARROW_MINUTES = 45        # under this the window is about half an orbit: the path is drawn at full strength
@@ -80,6 +83,20 @@ def f_rel(t, at):
     if abs(h) < 48:
         return f"in {round(h)} h" if h >= 0 else f"{round(-h)} h ago"
     return f"in {round(h / 24)} days" if h >= 0 else f"{round(-h / 24)} days ago"
+
+
+def f_next(t, at):
+    """The next forecast's time in words: "in 5 h", or "was due 20 min ago" once its predicted time has passed but
+    its window hasn't (the object is still forecast, not yet due)."""
+    return f_rel(t, at) if t >= at else f"was due {f_rel(t, at)}"
+
+
+def f_next_stat(t, at, window):
+    """The "to the next" figure and its label. Before the predicted time: "5 h" / "to the next, ±13 h". After it,
+    inside the window: "20 min ago" / "since the next was due, ±13 h" (never strip "in " out of "20 min ago")."""
+    if t >= at:
+        return f_rel(t, at).removeprefix("in "), f"to the next, {f_window(window)}"
+    return f_rel(t, at), f"since the next was due, {f_window(window)}"
 
 
 def east_west(lon):
@@ -142,9 +159,31 @@ class Forecasts:
         return "narrow" if m["window"] is not None and m["window"] <= NARROW_MINUTES else "wide"
 
     def soon(self, at):
-        """Objects with a forecast still open, or due: soonest first."""
-        return sorted((o for o in self.objects.values() if self.state(o, at) in ("wide", "narrow", "due")),
+        """Objects whose forecast is still open: soonest first. The one list every page counts (late() has the rest)."""
+        return sorted((o for o in self.objects.values() if self.state(o, at) in ("wide", "narrow")),
                       key=lambda o: (o["last"]["due"], o["id"]))
+
+    def late(self, at):
+        """Objects past their forecast window with no final message, still in the element sets (owner, 5 Dec 2026: "Keep
+        them"): newest first. Listed apart from the open forecasts, so none is counted or named as the next one down."""
+        return sorted((o for o in self.objects.values() if self.state(o, at) == "due"),
+                      key=lambda o: (o["last"]["due"], o["id"]), reverse=True)
+
+    @staticmethod
+    def next_down(soon, at):
+        """The next one down: the first whose predicted time is still ahead, else the first still inside its window."""
+        return next((o for o in soon if o["last"]["due"] >= at), soon[0] if soon else None)
+
+    @staticmethod
+    def seen_after(o):
+        """When the object was still tracked after its window closed (its element set's epoch), or None if we hold no
+        orbit that late: then nothing says whether it is still up."""
+        m = o["last"]
+        try:
+            seen = _time((o["elements"] or {}).get("epoch"))
+        except (TypeError, ValueError):
+            return None
+        return seen if seen and seen > m["due"] + timedelta(minutes=m["window"] or 0) else None
 
     def downs(self, at):
         """Objects whose final message says they came down in the last DOWN_DAYS days: newest first."""
@@ -192,7 +231,9 @@ def when_text(o, state, at):
     m = o["last"]
     if state == "down":
         return f"Came down {f_time(m['due'])} UTC"
-    return "Due" if state in ("due", "gone") else f_rel(m["due"], at)
+    if state in ("due", "gone"):
+        return "Due"
+    return "Any time now" if m["due"] < at else f_rel(m["due"], at)   # past the predicted time, inside the window
 
 
 def where_text(o, state, has_path):
@@ -335,10 +376,31 @@ def land_defs():
 
 # ---------------------------------------------------------------- page parts
 def tabs(active):
-    items = (("overview", "Overview", BASE), ("soon", "Coming down soon", BASE + "/soon"), ("history", "History", BASE + "/history"))
-    return ('<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> Re-entries</div><nav class="fx-tabs" aria-label="Re-entries">'
+    """The head of the two Events pages (owner, 12 Dec 2026): the dated records, Coming down soon and Re-entered
+    objects, with a plain link to the aggregate page, Re-entries in numbers. "Events" in the crumbs opens /events (D-115)."""
+    items = (("soon", "Coming down soon", BASE + "/soon"), ("history", "Re-entered objects", BASE + "/history"))
+    # round 5 (owner, 12 Dec 2026: "on the events page - for reentries, there should be a link to reentries in
+    # numbers"): the two event pages as two equal tabs, and the numbers page as a link of its own, with words
+    # that say what it is, at the right of the same line (under the tabs on a phone)
+    return ('<div class="crumbs"><a href="/events">Events</a> <span>/</span> Re-entries</div><div class="fx-head">'
+            '<nav class="fx-tabs fx-tabs2" aria-label="Re-entry events">'
             + "".join(f'<a href="{href}"{" class=\"fx-on\" aria-current=\"page\"" if key == active else ""}>{label}</a>'
-                      for key, label, href in items) + "</nav>")
+                      for key, label, href in items)
+            + f'</nav><a class="fx-numlink" id="fx-to-numbers" href="{NUMBERS}"><span><b>Re-entries in numbers</b>'
+              '<small>Totals, trends, land or sea</small></span><i aria-hidden="true">›</i></a></div>')
+
+
+def events_links(F, history, at):
+    """The numbers page's plain links to the two Events pages, each with its count."""
+    soon = len(F.soon(at))
+    past = f'{history["count"]:,} in the last 12 months' if history else "the last 12 months"
+    # round 5 (owner, 12 Dec 2026: "the links to the events are somewhat hidden, made it easier to select"): two
+    # link cards under the page's opening lines, each the whole width of its column and at least 64 px tall
+    return ('<div class="rx-golinks" id="rx-events"><span class="rx-gohead">The events themselves</span>'
+            f'<a class="rx-golink" id="rx-go-soon" href="{BASE}/soon"><span><b>Coming down soon</b>'
+            f'<small>{soon} forecast{"" if soon == 1 else "s"} open, from Space-Track</small></span><i aria-hidden="true">›</i></a>'
+            f'<a class="rx-golink" id="rx-go-list" href="{BASE}/history"><span><b>Re-entered objects</b>'
+            f'<small>{past}, on a globe and in a list</small></span><i aria-hidden="true">›</i></a></div>')
 
 
 def cite(F):
@@ -366,7 +428,31 @@ def history_figures(recent):
     from collections import Counter
     kinds = Counter("D" if r["sat_type_class"] == "C" else r["sat_type_class"] for r in recent)
     fam = Counter(r.get("satellite_program_family") for r in recent if r.get("satellite_program_family"))
-    return {"count": len(recent), "kinds": dict(kinds), "top": fam.most_common(1)[0] if fam else None}
+    # places (look refresh round 5): GCAT's place for each object that has one, by SATCAT number, for tip_match()
+    places = {r["satcat_id"]: (r["descent_latitude"], r["descent_longitude"]) for r in recent
+              if r.get("satcat_id") and r.get("descent_latitude") is not None and r.get("descent_longitude") is not None}
+    out = {"count": len(recent), "kinds": dict(kinds), "top": fam.most_common(1)[0] if fam else None}
+    out["places"] = places
+    return out
+
+
+def tip_match(F, history):
+    """PREVIEW round 5: one sentence on where GCAT's places come from, measured from the two datasets in use: how many
+    objects are in both GCAT's list and Space-Track's final re-entry messages, how many of those places agree to the
+    degree, and the time windows those messages give. "" when no object is in both."""
+    places = (history or {}).get("places") or {}
+    both = [(o["last"], places[sid]) for sid, o in F.objects.items()
+            if sid in places and o["last"]["issued"] > o["last"]["due"] and o["last"]["lat"] is not None and o["last"]["lon"] is not None]
+    if not both:
+        return ""
+    same = sum(1 for m, (lat, lon) in both if abs(m["lat"] - lat) <= 1 and abs((east_west(m["lon"]) - lon + 180) % 360 - 180) <= 1)
+    windows = sorted(m["window"] for m, _ in both if m["window"] is not None)
+    k = len(both)
+    agree = (("both match" if k == 2 else f"all {k} match") if same == k else f"{same} match") if k > 1 else ("it matches" if same else "it does not match")
+    span = "" if not windows else (f", timed to within {windows[0]} minute{'' if windows[0] == 1 else 's'} either way" if windows[0] == windows[-1]
+                                   else f", timed to within {windows[0]} to {windows[-1]} minutes either way")
+    return (f"For the {k} object{'' if k == 1 else 's'} that {'is' if k == 1 else 'are'} also in the Space-Track re-entry messages SatTrack holds, {agree} "
+            f"the final message's point to the degree: the point above which the object passed 10 km height{span}.")
 
 
 def soon_count(F, at=None):
@@ -381,11 +467,11 @@ def render_overview(F, history, at):
            "forecasts will come down next.</p><div class=\"fx-two\">"]
     left = ['<div class="panel" id="fx-ov-soon"><div class="phead"><h2>Coming down soon</h2></div>']
     if soon:
-        nxt = next((o for o in soon if F.state(o, at) != "due"), None)
+        nxt = F.next_down(soon, at)
         days = max(1, math.ceil(max((o["last"]["due"] - at).total_seconds() for o in soon) / 86400))
         lead = f'<b>{len(soon)} object{"" if len(soon) == 1 else "s"}</b> forecast to come down in the next {days} day{"" if days == 1 else "s"}'
         if nxt:
-            lead += f'; the next {f_rel(nxt["last"]["due"], at)}, {f_window(nxt["last"]["window"])}'
+            lead += f'; the next {f_next(nxt["last"]["due"], at)}, {f_window(nxt["last"]["window"])}'
         left.append(f'<p class="fx-lead">{lead}.</p><ul class="fx-short">')
         for o in soon[:OVERVIEW_ROWS - (1 if downs else 0)]:
             st = F.state(o, at)
@@ -441,21 +527,43 @@ def _timeline(F, soon, at, first=0):
             + "".join(rows) + "</div>"), days
 
 
+def late_panel(late):
+    """The objects past their forecast window with no final message: what was forecast, and whether they are still up."""
+    if not late:
+        return ""
+    rows = []
+    for o in late:
+        m, seen = o["last"], Forecasts.seen_after(o)
+        now_text = f"Still in orbit on {f_time(seen)}" if seen else "No word yet"
+        rows.append(f'<tr><td data-l="Object"><a href="{_link(o)}">{esc(o["name"])}</a>{_hi(o)}</td>'
+                    f'<td data-l="Type"><span>{_chip(o)} {TYPE_NAME[o["type"]]}</span></td>'
+                    f'<td data-l="Was forecast (UTC)" class="rx-nw"><span>{f_time(m["due"])}</span></td>'
+                    f'<td data-l="Window"><span>{f_window(m["window"])}</span></td>'
+                    f'<td data-l="Since then (UTC)" class="rx-nw"><span>{now_text}</span></td></tr>')
+    n = len(late)
+    return ('<div class="panel" id="fx-late"><div class="phead"><h2>Past their forecast time</h2>'
+            f'<span class="lt">{n} object{"" if n == 1 else "s"}, not counted above</span></div>'
+            '<p class="hint">Their forecast window has closed and Space-Track hasn\'t confirmed a re-entry. "Still in orbit" means '
+            'a newer orbit has been published since it closed, so they stayed up longer than forecast.</p>'
+            '<div class="tscroll"><table class="rx-table fx-table"><thead><tr><th>Object</th><th>Type</th><th>Was forecast (UTC)</th>'
+            '<th>Window</th><th>Since then (UTC)</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div></div>")
+
+
 def render_soon(F, at):
-    soon, downs = F.soon(at), F.downs(at)
+    soon, downs, late = F.soon(at), F.downs(at), F.late(at)
     out = ['<div class="frame"><div class="page fx-page" id="fx-soon">', land_defs(), tabs("soon")]
-    if not soon and not downs:
+    if not soon and not downs and not late:
         return "".join(out + ['<h1 class="ptitle">Coming down soon</h1>', empty(F), "</div></div>"])
-    nxt = next((o for o in soon if F.state(o, at) != "due"), None)
+    nxt = F.next_down(soon, at)
     n = len(soon)
-    title = (f'{n} forecast{"" if n == 1 else "s"}' + (f'; the next {f_rel(nxt["last"]["due"], at)}' if nxt else "")) if soon else "Coming down soon"
+    title = (f'{n} open forecast{"" if n == 1 else "s"}' + (f'; the next {f_next(nxt["last"]["due"], at)}' if nxt else "")) if soon else "Coming down soon"
     out.append(f'<h1 class="ptitle">{title}</h1><p class="plede">Objects Space-Track forecasts will re-enter the atmosphere, '
                "from its TIP (Tracking and Impact Prediction) messages.</p>")
     if soon:
         out.append('<div class="stats">'
-                   f'<div class="stat"><div class="sv">{n}</div><div class="sl">object{"" if n == 1 else "s"} with a forecast</div></div>'
+                   f'<div class="stat"><div class="sv">{n}</div><div class="sl">object{"" if n == 1 else "s"} with an open forecast</div></div>'
                    f'<div class="stat"><div class="sv">{sum(1 for o in soon if o["hi"])}</div><div class="sl">marked high interest by Space-Track <span class="fx-hi">●</span></div></div>'
-                   + (f'<div class="stat"><div class="sv">{f_rel(nxt["last"]["due"], at).replace("in ", "")}</div><div class="sl">to the next, {f_window(nxt["last"]["window"])}</div></div>' if nxt else "")
+                   + (('<div class="stat"><div class="sv">{}</div><div class="sl">{}</div></div>'.format(*f_next_stat(nxt["last"]["due"], at, nxt["last"]["window"]))) if nxt else "")
                    + "</div>")
     if downs:
         cards = []
@@ -504,10 +612,10 @@ def render_soon(F, at):
                         f'<td data-l="Window"><span>{f_window(m["window"])}</span></td><td data-l="Message (UTC)" class="rx-nw"><span>{f_time(m["issued"])}</span></td>'
                         f'<td data-l="Next report"><span>{str(m["next"]) + " h" if m["next"] else "—"}</span></td>'
                         f'<td data-l="At 10 km over" class="rx-nw"><span>{f_place(m["lat"], m["lon"])}</span></td></tr>')
-        out.append('<div class="panel" id="fx-every"><div class="phead"><h2>Every forecast</h2></div><div class="tscroll"><table class="rx-table fx-table"><thead><tr>'
+        out.append('<div class="panel" id="fx-every"><div class="phead"><h2>Every open forecast</h2></div><div class="tscroll"><table class="rx-table fx-table"><thead><tr>'
                    "<th>Object</th><th>Type</th><th>Forecast (UTC)</th><th>Window</th><th>Message (UTC)</th><th>Next report</th><th>At 10 km over</th>"
                    "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></div>")
-    out += [caveat(F), cite(F), "</div></div>"]
+    out += [late_panel(late), caveat(F), cite(F), "</div></div>"]
     return "".join(out)
 
 
@@ -601,18 +709,32 @@ def render_unknown(F):
 
 
 # ---------------------------------------------------------------- the fragments and the satellite page's line
-def fragment(F, sub, history_html, history, at=None):
-    """The view for /explore/reentries/<sub>, prefixed; None for an address that is not one. history_html: the D-075
+def fragment(F, sub, history_html, history, at=None, numbers_html=None, list_html=None):
+    """The view for /events/reentries/<sub>, prefixed; None for an address that is not one. history_html: the D-075
     view as drawn at start-up (already prefixed); history: history_figures()."""
     from app.core.explore_reentries import CRUMBS
     from app.core.explore_render import _prefix
     at = at or now()
     sub = (sub or "").strip("/")
+    from app.core.explore_reentries import EVENTS_SLOT, LIST_SLOT
     if sub in ("", "overview"):
+        # Explore: Re-entries in numbers, the aggregate half of the D-075 view (owner, 12 Dec 2026); the old overview
+        # (render_overview) is shown only if that half was not drawn
+        if numbers_html:
+            from app.core.explore_reentries import TIP_SLOT
+            return (numbers_html.replace(EVENTS_SLOT, _prefix(events_links(F, history, at)), 1)
+                    .replace(TIP_SLOT, esc(tip_match(F, history))))
         return _prefix(render_overview(F, history, at))
     if sub == "soon":
         return _prefix(render_soon(F, at))
-    if sub == "history":
+    if sub == "history":   # Events: Re-entered objects, the list half
+        if list_html:
+            from app.core.explore_reentries import GLOBE_SLOT
+            from app.core.viewer import viewer_state, VENDOR_URL
+            manifest = viewer_state()["manifest"]   # the self-hosted Cesium the tracker uses; "" when it is not there
+            cesium = next((f"{VENDOR_URL}{p['dest']}/" for p in (manifest or {}).get("packages", []) if p["name"] == "cesium"), "")
+            return (list_html.replace(LIST_SLOT, _prefix(tabs("history")), 1)
+                    .replace(GLOBE_SLOT, f'data-cesium="{esc(cesium)}"', 1))
         return history_html.replace(_prefix(CRUMBS), _prefix(tabs("history")), 1)
     if sub.startswith("soon/") and sub[5:].isdigit():
         o = F.get(int(sub[5:]))

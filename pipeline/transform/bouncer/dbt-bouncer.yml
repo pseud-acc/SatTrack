@@ -31,8 +31,10 @@ manifest_checks:
       - pycountry
       - geonames
       - celestrak
+      - ll2
+      - satnogs
+      - amsat
       - sattrack
-      - orbit_history   # not a raw_<x> schema by download: raw_orbit_history is filled by SatTrack's own capture (D-087)
 
   - name: check_model_directories
     description: "[NAM-03] Intermediate folders are business domains."
@@ -43,6 +45,7 @@ manifest_checks:
       - geography
       - organisation
       - launch
+      - radio
 
   - name: check_model_directories
     description: "[NAM-03] Mart folders are business domains."
@@ -53,6 +56,7 @@ manifest_checks:
       - geography
       - organisation
       - launch
+      - radio
 
   - name: check_model_names
     description: "[NAM-04] Staging models are stg__<source>__<table>."
@@ -81,13 +85,22 @@ manifest_checks:
 
   - name: check_model_names
     description: "[NAM-04] Staging models are stg__<source>__<table>."
-    include: "^models/staging/sattrack/"
-    model_name_pattern: "^stg__sattrack__[a-z0-9_]+$"
+    include: "^models/staging/satnogs/"
+    model_name_pattern: "^stg__satnogs__[a-z0-9_]+$"
 
   - name: check_model_names
     description: "[NAM-04] Staging models are stg__<source>__<table>."
-    include: "^models/staging/orbit_history/"
-    model_name_pattern: "^stg__orbit_history__[a-z0-9_]+$"
+    include: "^models/staging/amsat/"
+    model_name_pattern: "^stg__amsat__[a-z0-9_]+$"
+
+  - name: check_model_names
+    description: "[NAM-04] Staging models are stg__<source>__<table>."
+    include: "^models/staging/ll2/"
+    model_name_pattern: "^stg__ll2__[a-z0-9_]+$"
+  - name: check_model_names
+    description: "[NAM-04] Staging models are stg__<source>__<table>."
+    include: "^models/staging/sattrack/"
+    model_name_pattern: "^stg__sattrack__[a-z0-9_]+$"
 
   - name: check_model_names
     description: "[NAM-05] Intermediate models are int__<origin>__<topic>_<model>."
@@ -111,21 +124,21 @@ manifest_checks:
       - view
 
   - name: check_model_materialization_permitted
-    description: "[MAT-02] Intermediate models are tables."
-    include: "^models/intermediate/"
+    description: "[MAT-02] Intermediate models and marts are tables."
+    include: "^models/(intermediate|marts)/"
+    exclude: "^models/intermediate/satellite/int__xsrc__fleet_group_name_history\\.sql$"
     permitted_materializations:
       - table
 
   - name: check_model_materialization_permitted
-    description: "[MAT-02] Marts are tables; a mart that accumulates what no source keeps (D-087) may be incremental."
-    include: "^models/marts/"
+    description: "[MAT-06] One named exception to MAT-02: the fleet name history (D-120 as built) keeps every name each fleet has had from run to run, so it is incremental."
+    include: "^models/intermediate/satellite/int__xsrc__fleet_group_name_history\\.sql$"
     permitted_materializations:
-      - table
       - incremental
 
   - name: check_bespoke_model_config_value
-    description: "[MAT-06] An incremental mart is never fully refreshed: its rows exist nowhere else in the warehouse (D-087)."
-    include: "^models/marts/tracking/fct__gp_element_history\\.sql$"
+    description: "[MAT-06] The fleet name history is never rebuilt from scratch: full_refresh is false."
+    include: "^models/intermediate/satellite/int__xsrc__fleet_group_name_history\\.sql$"
     config_path: full_refresh
     expected: false
     required: true

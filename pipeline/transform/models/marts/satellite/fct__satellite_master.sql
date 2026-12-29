@@ -81,6 +81,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         jcat
         , operator_name
         , operator_group_name
+        , current_operator_group_name
         , manufacturer_name
         , owner_org_codes
         , owner_org_names
@@ -178,6 +179,8 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , orgs.operator_name
         -- the operator's grouped name (D-061): one name for every GCAT phase or site of the same organisation
         , orgs.operator_group_name
+        -- the operator group of the object's owner today (GCAT currentcat Owner, same grouping rule; D-120 as built)
+        , orgs.current_operator_group_name
         , orgs.manufacturer_name
         , coalesce(orgs.owner_org_codes, cast([] as varchar[])) as owner_org_codes
         , coalesce(orgs.owner_org_names, cast([] as varchar[])) as owner_org_names
@@ -290,6 +293,7 @@ with cte_int__xsrc__satellite_gcat_matched as (
         , cast(owner_code as varchar) as owner_code
         , cast(operator_name as varchar) as operator_name
         , cast(operator_group_name as varchar) as operator_group_name
+        , cast(current_operator_group_name as varchar) as current_operator_group_name
         , cast(manufacturer_name as varchar) as manufacturer_name
         , cast(owner_org_codes as varchar[]) as owner_org_codes
         , cast(owner_org_names as varchar[]) as owner_org_names

@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/history_summary.schema.json",
+  "title": "SatTrack history_summary dataset",
+  "description": "Every object of GCAT's standard catalogue (the Space-Track catalogue) since Sputnik 1, counted by broad object type and by how its time in orbit ended, as the lifecycle mart fct__satellite_lifecycle names it, with whether it is in Earth orbit now and whether it came down attached to another object (docs/app-data-contract.md, decisions D-010 and D-086). Behind the home page's History card. Each record also says, for its working payloads in Earth orbit now, how many have a public orbit from Space-Track (an object in the Space-Track GP feed the pipeline loads), for all owners and per owner at launch. One record per (sat_type_class, orbit_end_kind, flag_earth_orbit, flag_attached), sorted by them; GCAT's spurious entries (no broad type) are left out. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names where the field is the mart's; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Sources: GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation names: CelesTrak (Dr T.S. Kelso); public orbits: USSPACECOM via Space-Track.org.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "history_summary"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the lifecycle mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": [
+        "sat_type_class",
+        "orbit_end_kind",
+        "flag_earth_orbit",
+        "flag_attached"
+      ],
+      "description": "The field that identifies a record: these fields taken together (an aggregate has no single key field, D-064)."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation (CC BY 4.0), CelesTrak's credit for the constellation names and USSPACECOM via Space-Track.org for which objects have a public orbit."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field (no element set or orbit) is carried, only whether the GP feed has the object, so there is no Space-Track caution."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sat_type_class",
+        "orbit_end_kind",
+        "flag_earth_orbit",
+        "flag_attached",
+        "object_count",
+        "first_launch_date",
+        "last_launch_date",
+        "constellation_object_counts",
+        "working_public_orbit_counts"
+      ],
+      "properties": {
+        "sat_type_class": {
+          "type": "string",
+          "enum": [
+            "P",
+            "R",
+            "C",
+            "D"
+          ],
+          "description": "Broad object type, the first letter of GCAT's Type: P payload, R rocket stage, C component, D debris."
+        },
+        "orbit_end_kind": {
+          "type": "string",
+          "enum": [
+            "in_orbit",
+            "lost",
+            "came_down_to_earth",
+            "other_end"
+          ],
+          "description": "How the object's time in orbit ended, if it has, from GCAT's Current Catalog (the lifecycle mart's rule, D-086): still in orbit, lost (GCAT's status Lost), came down to Earth, or ended another way (e.g. impacted the Moon)."
+        },
+        "flag_earth_orbit": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when GCAT says the object is in Earth orbit now (In Earth orbit, or docked with or attached to an object that is), else 0. Only in_orbit records can be 1."
+        },
+        "flag_attached": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when the object came down to Earth attached to or inside another object (GCAT externality External or Internal), else 0, including every object that has not come down."
+        },
+        "object_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of objects."
+        },
+        "first_launch_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Earliest GCAT launch date (UTC, YYYY-MM-DD) of the record's objects; null when none has a launch date."
+        },
+        "last_launch_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Latest GCAT launch date (UTC, YYYY-MM-DD) of the record's objects; null when none has a launch date."
+        },
+        "constellation_object_counts": {
+          "type": "array",
+          "description": "How many of the record's objects belong to each CelesTrak constellation, sorted by name; empty when none does. Objects outside a CelesTrak constellation are counted only in object_count.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "celestrak_constellation_name",
+              "object_count"
+            ],
+            "properties": {
+              "celestrak_constellation_name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "CelesTrak's constellation name for the object's GCAT programme (the lifecycle mart's satellite_program_display_name where CelesTrak gives it), e.g. Starlink, OneWeb, PlanetScope."
+              },
+              "object_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Number of the record's objects in that constellation."
+              }
+            }
+          }
+        },
+        "working_public_orbit_counts": {
+          "type": "array",
+          "description": "For the record's working payloads in Earth orbit now (sat_type_class P, flag_earth_orbit 1, GCAT still operating: psatcat TOp '*'), how many have a public orbit from Space-Track and how many do not: for all owners (breakdown all) and per owner at launch (breakdown owner_state), sorted by breakdown, group_name and flag_space_track_orbit. Zero counts are left out; payloads without an owner State are counted under all only. Empty for every other record. The record's object_count is not changed by it.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "breakdown",
+              "group_name",
+              "flag_space_track_orbit",
+              "object_count"
+            ],
+            "properties": {
+              "breakdown": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "owner_state"
+                ],
+                "description": "How the count is split: all (every owner) or owner_state (the owner at launch, GCAT satcat State, so the USSR stays the USSR), as in history_yearly."
+              },
+              "group_name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "all for breakdown all; otherwise the owner at launch as the lifecycle mart's owner_state_name names it, e.g. United States, China."
+              },
+              "flag_space_track_orbit": {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1
+                ],
+                "description": "1 when the object is in the Space-Track GP feed the pipeline loads (its newest element set, not decayed, epoch in the last 10 days), so it has a public orbit the tracker can show; 0 when it is not, e.g. USA 37 (NORAD 19976)."
+              },
+              "object_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Number of working payloads."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

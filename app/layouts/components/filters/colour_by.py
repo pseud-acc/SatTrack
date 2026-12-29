@@ -8,7 +8,8 @@ key so something shows before the globe has loaded.
 from dash import dcc, html
 
 # value -> (name, what it shows). Owner is the owner country (owner_country, as the Owner filter); Operator the
-# organisation running it (operator_group_name, D-061; D-073). System is the one the object was built for
+# organisation running it today (current_operator_group_name, as the Operator filter; D-061, D-073, D-120 as built;
+# the operator at launch in files before schema 6). System is the one the object was built for
 # (primary_satellite_system_name, D-047), not every system it serves (the System filter's satellite_system_names).
 COLOUR_BY = {
     "status": ("Status", "Working or not. The usual view."),
@@ -22,7 +23,8 @@ COLOUR_BY = {
 DEFAULT_COLOUR = "status"
 
 
-# Choices that need a field newer data files carry: hidden while the app is served a file without it (D-073)
+# Choices that need a field newer data files carry: hidden while the app is served a file without it (D-073). Operator
+# still needs schema 4's operator_group_name: before schema 6 it stands in for today's operator
 NEEDS = {"operator": "operator_group_name"}
 
 

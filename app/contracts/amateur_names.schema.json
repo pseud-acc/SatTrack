@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/amateur_names.schema.json",
+  "title": "SatTrack amateur_names dataset",
+  "description": "The names radio operators use for the satellites SatTrack tracks (decision D-126), e.g. SO-50 for SAUDISAT 1C: one record per satellite that has one, sorted by satcat_id; there may be none. From AMSAT's listings, else CelesTrak's amateur group. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "amateur_names"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": "satcat_id",
+      "description": "The field that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "AMSAT's and CelesTrak's credits (D-126, D-026)."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field, so no caution."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "satcat_id",
+        "radio_satellite_name",
+        "radio_satellite_name_source"
+      ],
+      "properties": {
+        "satcat_id": {
+          "type": "integer",
+          "description": "The satellite; joins to objects."
+        },
+        "radio_satellite_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name radio operators use, e.g. SO-50."
+        },
+        "radio_satellite_name_source": {
+          "enum": [
+            "amsat",
+            "celestrak_amateur"
+          ],
+          "description": "amsat or celestrak_amateur."
+        }
+      }
+    }
+  }
+}

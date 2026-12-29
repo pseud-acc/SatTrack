@@ -81,6 +81,14 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   features, evidence, revisit triggers); template in `docs/decisions/README.md`. **Before scoping or building a
   feature, read the records for the components it touches** and raise any "Revisit when" trigger that fires.
 
+**Design and UX**
+- Read `docs/UX_RULES.md` before drawing a mock or building any page, and run its checklist before the owner sees
+  anything. Brief every UI subagent with it. When the owner flags a new design issue, add it there as a rule.
+
+**New data sources**
+- A feature that uses a new source follows `docs/DATA_HYGIENE.md`: list every pull, then put it in the pipeline, watch
+  it, or mark it fixed history. The table goes in the PR.
+
 **Dependencies**
 - uv only. App: root `pyproject.toml`; pipeline: `pipeline/pyproject.toml`. Commit `uv.lock` with its
   `pyproject.toml`. Heroku installs `uv sync --locked --no-default-groups`, so test-only packages go in `dev`.
@@ -96,11 +104,42 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   runs on `pull_request_target` to comment on fork PRs and record signatures; it must never check out or run PR code.
 - Public outputs carrying Space-Track fields cite "USSPACECOM via Space-Track.org" and keep the caution that
   public TLEs must not be used for conjunction assessment. GCAT (J. McDowell, planet4589.org) is CC-BY: cite it.
-  Take data only from its original publishers; never republish another tracker's compiled data. One recorded
-  exception (D-026, D-043, D-047): CelesTrak's constellation, satellite system and space station group lists,
+  Take data only from its original publishers; never republish another tracker's compiled data. Recorded
+  exceptions: first (D-026, D-043, D-047): CelesTrak's constellation, satellite system and space station group lists,
   fetched only by the pipeline (D-008) and credited "Constellation groups: CelesTrak (Dr T.S. Kelso)" wherever shown.
+  Second (D-096, widened by D-104 to objects that came down in 2026): orbit history for 1 Jan to mid-Nov 2026 from
+  Space-Track's own element sets as kept by the IAU CPS SatHub's SatChecker (its `spacetrack`-labelled sets only,
+  fetched by hand), analyst views only (never the
+  tracker's positions), dropped once Space-Track's 2026 yearly file is loaded; wherever shown it carries "2026
+  element sets: USSPACECOM via Space-Track.org, retrieved through the IAU CPS SatHub SatChecker" and SatChecker's
+  acknowledgement, verbatim as in D-096.
+  Third (D-118): upcoming orbital launches from The Space Devs' Launch Library 2 (`ll.thespacedevs.com/2.3.0/launches/
+  upcoming/`), fetched only by the pipeline, one request per run on the free tier (15 an hour), never retried, last good
+  data kept on any failure; launches that have not happened only (past launches, objects and orbits stay GCAT and
+  Space-Track); credited "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time wherever shown.
+  Fourth (D-126, widened by D-128 to every satellite): radio frequencies from SatNOGS DB, fetched only by the pipeline, published in their own CC BY-SA 4.0 dataset and never joined into another
+  file; credited to SatNOGS DB with its licence, and each entry's last-edited date, wherever shown.
+  AMSAT's status reports (original publisher, CC BY 4.0, D-126) are published as counts and times only, never callsigns
+  or grid squares, credited "Satellite status data: AMSAT, https://status.amsat.org".
   CelesTrak is the golden source for constellations and systems; a hand-written grouping (the ad-hoc seed
   `manual_satellite_grouping`) is allowed only for one CelesTrak lacks, with a clear quote from its publisher.
+
+**Running tests and reporting progress**
+- Order: show the owner a preview, merge `main` into the branch, run the local tests once, then open the PR when the
+  owner agrees. Merging `main` halfway through a long run wastes the run.
+- Locally, run all of `tests/app` and only the `tests/e2e` files for the pages changed. The full browser suite takes
+  about an hour on the owner's laptop, so leave it to the PR checks, even when a change touches every page. This moves
+  where the tests run; it never removes one.
+- Before a run of more than 10 minutes, say what it covers and how long it should take. If it passes twice that, stop
+  waiting and find out why (the laptop may have slept: compare the clock with the test's own time).
+- A failure that passes when run alone gets one rerun. If it is still unexplained, report it as open, with what was and
+  wasn't ruled out, and watch for it in the PR checks. Don't chase it with repeated long runs.
+- Report without being asked: when the work can be previewed, when the local tests finish, when something fails or
+  blocks, and at least every 30 minutes during long work. A subagent reports to its coordinator, which tells the owner.
+- Each report opens with one status: **building**, **ready to preview**, **PR open, checks running**, **ready to merge**
+  or **blocked**. Then what passed, failed and hasn't run, and what is needed from the owner.
+- "Ready to merge" means the owner has seen the preview, the branch is up to date with `main`, every required check is
+  green and no failure is unexplained. Say so as soon as it is true. Merging still needs the owner's go-ahead.
 
 **Pipeline design**
 - Unattended and deterministic: no hand-maintained lists, manual reviews or rate-limited external lookups.

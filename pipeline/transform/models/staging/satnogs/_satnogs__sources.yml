@@ -1,0 +1,38 @@
+version: 2
+
+sources:
+  - name: satnogs
+    description: '{{ doc("src__satnogs") }}'
+    schema: raw_satnogs
+    loader: sattrack_ingest
+    config:
+      meta:
+        owner: "SatNOGS DB (Libre Space Foundation and contributors, db.satnogs.org)"
+        pipeline_owner: "SatTrack maintainer"
+        origin_type: rest_api
+        endpoint: "https://db.satnogs.org/api/transmitters/?format=json"
+        auth: "none"
+        format: json
+        update_frequency: "Edited by volunteers at any time; SatTrack asks at most once every 20 hours"
+        licence_terms: "CC BY-SA 4.0 ('All API data are freely distributed under the CC BY-SA license.', docs.satnogs.org); fourth recorded exception, D-126 and D-128; kept in its own dataset"
+        rate_limits: "None published; one call at most once every 20 hours, never retried"
+        ingestion_module: "sattrack_ingest.amateur_radio.ingest_satnogs"
+        known_quirks:
+          - "A newly launched satellite is filed under a temporary number, with the catalogued object it follows in norad_follow_id"
+          - "Many amateur transmitters have the service Unknown"
+      loaded_at_field: "cast(_loaded_at as timestamp)"
+      freshness:
+        # D-126: the last good copy stays on any failure; warn when it is over two days old, never an error
+        warn_after: {count: 48, period: hour}
+    tables:
+      - name: transmitter
+        description: '{{ doc("tbl__satnogs__transmitter") }}'
+        config:
+          tags: ["enrichment"]   # selects the table and its schema-drift guard with its swap unit
+          meta: {natural_key: uuid}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__satnogs__transmitter
+              config: {severity: warn}   # D-126: this source never holds a unit; ingestion checks every row first
+              arguments:
+                column_list: [uuid, status, type, downlink_low, service, norad_cat_id]

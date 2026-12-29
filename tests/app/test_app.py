@@ -111,3 +111,80 @@ def test_https_or_no_forwarded_header_is_served(client, headers, path):
     resp = client.get(path, base_url="http://www.sattrackapp.com", headers=headers)
     assert resp.status_code == 200
     assert "Location" not in resp.headers
+
+
+# ---- repeat visits: 304 Not Modified whatever the encoding ----------------------------------------------------------
+
+ENCODINGS = ["zstd", "br", "gzip", "identity", "gzip, deflate, br, zstd"]   # the last: what Chrome sends
+
+
+def _shell_files(client):
+    """One stylesheet and one script from /assets/ (as the page shell links them, with Dash's ?m= stamp), files from
+    Flask's /static/, and a Cesium file from /static/vendor/ (the fake vendor's index.js: big enough to compress)."""
+    text = client.get("/").get_data(as_text=True)
+    css = re.search(r'href="(/assets/01_bootstrap[^"]+\.css[^"]*)"', text).group(1)
+    js = next(u for u in re.findall(r'src="(/assets/[^"]+\.js[^"]*)"', text) if "share_link" in u)
+    return [css, js, "/static/viewer/viewer.js", "/static/pages/satellite.js", "/static/vendor/cesium-1.147.0/index.js"]
+
+
+@pytest.mark.parametrize("accept", ENCODINGS)
+def test_a_repeat_request_for_an_unchanged_file_gets_304_whatever_the_encoding(client, accept):
+    """flask-compress adds the encoding to a compressed file's ETag ("...:zstd"). The browser sends that ETag back in
+    If-None-Match; the answer must be 304 with no body (before this fix /assets/ sent the whole file again, 200,
+    for zstd and br), carrying the same ETag, Cache-Control and Vary: Accept-Encoding as the 200, so no cache can
+    hand one encoding to a client that asked for another."""
+    for url in _shell_files(client):
+        first = client.get(url, headers={"Accept-Encoding": accept})
+        body = first.get_data()   # read now: a streamed body needs its own request's context
+        assert first.status_code == 200 and body, url
+        etag = first.headers["ETag"]
+        if accept in ("zstd", "br") and not url.startswith("/static/vendor/"):
+            # compressed on the way out: the case the fix is for
+            assert first.headers["Content-Encoding"] == accept and etag.endswith(f':{accept}"'), (url, etag)
+        again = client.get(url, headers={"Accept-Encoding": accept, "If-None-Match": etag})
+        assert again.status_code == 304, (url, accept, etag)
+        assert again.get_data() == b"", url
+        assert again.headers["ETag"] == etag, url
+        assert again.headers.get("Cache-Control") == first.headers.get("Cache-Control"), url
+        for resp in (first, again):
+            assert "accept-encoding" in resp.headers.get("Vary", "").lower(), (url, resp.status_code)
+
+
+def test_a_changed_file_is_sent_in_full(client):
+    """An ETag the file no longer has (an old copy) still gets the whole file."""
+    url = _shell_files(client)[0]
+    resp = client.get(url, headers={"Accept-Encoding": "zstd", "If-None-Match": '"0-0-0:zstd"'})
+    assert resp.status_code == 200 and resp.get_data()
+
+
+def test_conditional_endpoints_are_the_file_routes(app_module):
+    """The endpoints run_app.py lists for flask-compress's conditional check are real endpoints (a rename in Dash or
+    Flask would quietly bring back the 200s), they are exactly the routes that send files, and the setting reached
+    flask-compress."""
+    server = app_module.server
+    names = set(app_module.COMPRESS_CONDITIONAL_ENDPOINTS)
+    adapter = server.url_map.bind("localhost")
+    assert {adapter.match(u)[0] for u in ("/static/viewer/viewer.js", "/assets/03_tokens.css",
+                                          "/static/vendor/cesium-1.147.0/index.js")} == names
+    assert server.config["COMPRESS_STREAMING_ENDPOINT_CONDITIONAL"] == app_module.COMPRESS_CONDITIONAL_ENDPOINTS
+
+
+# ---- Google Analytics: loaded after the page ------------------------------------------------------------------------
+
+def test_the_analytics_tag_is_not_in_the_page_and_is_added_after_load(client, app_module):
+    """The page HTML carries no <script src> for Google's tag (it would compete with the page's own files and the
+    globe); the inline snippet queues the same commands as Google's (so the page view is counted when the tag
+    arrives) and adds the tag from a load-event listener, when the browser is next idle."""
+    text = client.get("/").get_data(as_text=True)
+    assert not re.search(r"<script[^>]*\bsrc=[\"']https?://", text), "a third-party script in the page HTML"
+    inline = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", app_module.app.index_string, flags=re.S)
+    assert len(inline) == 1
+    snippet = inline[0]
+    queued = [snippet.index("gtag('js', new Date());"), snippet.index("gtag('config', 'G-LF4EP2J2F8');")]
+    listener = snippet.index("window.addEventListener('load',")
+    assert max(queued) < listener   # queued at once, before and whatever happens to the load event
+    after = snippet[listener:]
+    assert "requestIdleCallback" in after and "{timeout: 2000}" in after
+    assert "tag.async = true;" in after
+    assert "tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-LF4EP2J2F8';" in after
+    assert "consent" not in snippet   # no consent or cookie settings were added or changed

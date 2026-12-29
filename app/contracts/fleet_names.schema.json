@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/fleet_names.schema.json",
+  "title": "SatTrack fleet_names dataset",
+  "description": "Every name each constellation, satellite system and operator group has had since the history started (the first pipeline run after D-120's rename redirects), one record per fleet code and name, with the fleet's current name on the same record and when each name was first and last seen: from the mart dim__fleet_group_name, kept from run to run and never deleted (docs/app-data-contract.md, decisions D-010 and D-120 decision 11, as built). The app answers the address a former name made (/fleets/<slug>, /fleets/operator/<slug>) with a 301 to the current one. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Sources: CelesTrak's group codes and titles (Dr T.S. Kelso); GCAT's operator group codes and names (J. McDowell, planet4589.org), CC BY 4.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "fleet_names"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the enrichment marts (the details run)."
+    },
+    "key": {
+      "const": [
+        "fleet_group_kind",
+        "fleet_group_code",
+        "fleet_group_name"
+      ],
+      "description": "The fields that identify a record, taken together."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "CelesTrak's credit for the constellation and system groups and GCAT's citation for the operator groups."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field is carried, so there is no Space-Track caution."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fleet_group_kind",
+        "fleet_group_code",
+        "fleet_group_name",
+        "current_fleet_group_name",
+        "flag_current_name",
+        "first_seen_at",
+        "last_seen_at"
+      ],
+      "properties": {
+        "fleet_group_kind": {
+          "type": "string",
+          "enum": [
+            "constellation",
+            "system",
+            "operator"
+          ],
+          "description": "Which kind of fleet: a constellation or satellite system (CelesTrak's groups or the ad-hoc seed, D-047), whose pages are at /fleets/<slug>, or an operator group (GCAT, D-061), at /fleets/operator/<slug>."
+        },
+        "fleet_group_code": {
+          "type": "string",
+          "pattern": "^(celestrak|celestrak-title|gcat|seed):.+$",
+          "description": "The code a fleet keeps when only its name changes, prefixed by who sets it: celestrak: and CelesTrak's GROUP value (celestrak:gps-ops; celestrak:sbas:EGNOS for a system named by an SBAS member's token), gcat: and GCAT's operator group code, the UCode (gcat:ONEWEB), seed: and a seed grouping's name (seed:QZSS)."
+        },
+        "fleet_group_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A name the fleet has had, as the app shows it and builds its address from, e.g. GPS, SpaceX."
+        },
+        "current_fleet_group_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The fleet's name in the latest pipeline run; null when the latest run did not see the fleet (a group CelesTrak dropped, an operator group GCAT merged), whose old addresses are then not redirected."
+        },
+        "flag_current_name": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when fleet_group_name is the current name, 0 for a former name."
+        },
+        "first_seen_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When SatTrack first saw the fleet with this name, UTC."
+        },
+        "last_seen_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When SatTrack last saw the fleet with this name, UTC: the latest run for a current name. Of two fleets that once had the same name, the app sends its address to the one that had it most recently."
+        }
+      }
+    }
+  }
+}

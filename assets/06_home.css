@@ -7,26 +7,16 @@
   padding-block: var(--st-8);
   padding-left: max(var(--st-4), env(safe-area-inset-left, 0px));
   padding-right: max(var(--st-4), env(safe-area-inset-right, 0px));
-  font-size: var(--st-fs-lg);
+  font-size: var(--st-fs-md);
   display: grid;
   gap: var(--st-8);
 }
 
-/* Hero: left-aligned, one teal action */
-.st-home-hero { display: grid; justify-items: start; gap: var(--st-4); padding-block: var(--st-6); }
-.st-home-title { margin: 0; font-size: clamp(30px, 5vw, 44px); font-weight: 700; line-height: 1.1; text-wrap: balance; }
-.st-home-lede { margin: 0; max-width: 60ch; color: var(--st-muted); font-size: var(--st-fs-xl); line-height: 1.4; }
-.st-home-cta { margin-top: var(--st-2); }
-
-.st-home-stats { display: flex; flex-wrap: wrap; gap: var(--st-8); margin-top: var(--st-4); }
-.st-home-stat-value { font-size: var(--st-fs-2xl); font-weight: 700; color: var(--st-fg); font-variant-numeric: tabular-nums; }
-.st-home-stat-label {
-  font-size: var(--st-fs-xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--st-muted);
-}
+.st-home-lede { margin: 0; max-width: 60ch; color: var(--st-muted); font-size: var(--st-fs-lg); line-height: 1.4; }
 
 /* Sections */
 .st-home-section { display: grid; gap: var(--st-4); border-top: 1px solid var(--st-line); padding-top: var(--st-6); }
-.st-home-h2 { margin: 0; font-size: var(--st-fs-xl); font-weight: 600; }
+.st-home-h2 { margin: 0; font-size: var(--st-fs-lg); font-weight: 600; }
 .st-home-section p { margin: 0; }
 
 /* Feature cards: panel surface, hairline, no shadow */
@@ -37,33 +27,14 @@
   border: 1px solid var(--st-line);
   border-radius: var(--st-r);
 }
-.st-home-card-title { margin: 0 0 var(--st-2); font-size: var(--st-fs-lg); font-weight: 600; }
+.st-home-card-title { margin: 0 0 var(--st-2); font-size: var(--st-fs-md); font-weight: 600; }
+.st-src-who { margin: 0 0 var(--st-2); font-size: var(--st-fs-sm); overflow-wrap: anywhere; }   /* Sources: the publisher, on its own line */
 .st-home-card-text { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: var(--st-lh); }
 
-.st-home-sources { margin: 0; padding-left: 1.2em; display: grid; gap: var(--st-1); color: var(--st-fg); }
 .st-home-link { color: var(--st-accent-hi); }
 .st-home-link:hover { color: var(--st-fg); }
 
-/* Phones: the three stats stay on one row */
-@media (max-width: 480px) {
-  .st-home-stats { gap: var(--st-4); flex-wrap: nowrap; }
-  .st-home-stat-value { font-size: var(--st-fs-xl); }
-  .st-home-stat-label { letter-spacing: 0.04em; }
-}
-
 /* ---- Home page redesign and the Explore, Sources and FAQ pages (D-059; owner's N2 / S1 choices, 28 Nov 2026) ---- */
-.st-home-title { font-variant-numeric: tabular-nums; max-width: 26ch; }
-.st-home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-4); margin-top: var(--st-2); }
-.st-home-actions .st-home-cta { margin-top: 0; }
-.st-home-second { color: var(--st-accent-hi); font-weight: 600; }
-.st-home-second:hover { color: var(--st-fg); }
-.st-quick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-2); font-size: var(--st-fs-sm); }
-.st-quick-label { color: var(--st-muted); }
-.st-chip-link {
-  padding: var(--st-1) var(--st-3); border: 1px solid var(--st-line); border-radius: var(--st-r-pill);
-  background: var(--st-control); color: var(--st-fg); text-decoration: none;
-}
-.st-chip-link:hover, .st-chip-link:focus-visible { background: var(--st-hover); color: var(--st-fg); }
 
 /* Index tiles: one figure, what it counts, the top entries as plain numbers, one link */
 .st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--st-4); }
@@ -71,7 +42,6 @@
   display: flex; flex-direction: column; gap: var(--st-2); min-width: 0; padding: var(--st-4);
   background: var(--st-panel); border: 1px solid var(--st-line); border-radius: var(--st-r);
 }
-.st-tile-figure { font-size: var(--st-fs-2xl); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .st-tile-label { font-size: var(--st-fs-xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--st-muted); }
 .st-tile-top { list-style: none; margin: var(--st-1) 0 0; padding: 0; display: grid; gap: 2px; font-size: var(--st-fs-sm); }
 .st-tile-top li { display: flex; justify-content: space-between; gap: var(--st-3); border-top: 1px solid var(--st-line); padding-top: 2px; }
@@ -81,14 +51,11 @@
 .st-tile-link { margin-top: auto; padding-top: var(--st-2); color: var(--st-accent-hi); font-size: var(--st-fs-sm); font-weight: 600; }
 .st-tile-link:hover { color: var(--st-fg); }
 
-.st-records { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--st-2) var(--st-6);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); color: var(--st-muted); }
-.st-records strong { color: var(--st-fg); font-variant-numeric: tabular-nums; }
 .st-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--st-4); }
 
 /* Pages under the top bar */
 .st-page-head { display: grid; gap: var(--st-2); }
-.st-page-title { margin: 0; font-size: clamp(26px, 4vw, 36px); font-weight: 700; line-height: 1.15; }
+.st-page-title { margin: 0; font-size: clamp(26px, 4vw, 36px); font-weight: 600; line-height: 1.15; }
 .st-subnav { display: flex; flex-wrap: wrap; gap: var(--st-1) var(--st-4); border-bottom: 1px solid var(--st-line); }
 .st-subnav-link { padding: var(--st-2) 0; color: var(--st-muted); text-decoration: none; border-bottom: 2px solid transparent; font-size: var(--st-fs-md); }
 .st-subnav-link:hover { color: var(--st-fg); }
@@ -110,9 +77,94 @@
 .st-faq-a { padding: 0 0 var(--st-4); color: var(--st-muted); max-width: 70ch; }
 .st-faq-a p, .st-faq-a ul { margin: 0 0 var(--st-2); }
 
-/* The Explore menu in the top bar: each item a name and a line saying what it is */
-.st-nav-menu .dropdown-menu { background: var(--st-panel); border: 1px solid var(--st-line); min-width: 280px; padding: var(--st-1); }
-.st-menu-item { display: grid; gap: 0; padding: var(--st-2) var(--st-3); border-radius: var(--st-r); white-space: normal; color: var(--st-fg); }
+/* The top bar's section menus (Events, Explore, Data; look refresh): names only, so a menu stays short */
+.st-nav-menu .dropdown-menu { background: var(--st-panel); border: 1px solid var(--st-line); min-width: 200px; padding: var(--st-1); }
+.st-menu-item { padding: 6px var(--st-3); border-radius: 4px; color: var(--st-fg); font-size: var(--st-fs-sm); }
 .st-menu-item:hover, .st-menu-item:focus { background: var(--st-hover); color: var(--st-fg); }
-.st-menu-title { font-weight: 600; }
-.st-menu-text { color: var(--st-muted); font-size: var(--st-fs-xs); }
+.st-menu-item.active, .st-menu-item:active { background: var(--st-accent-soft); color: var(--st-fg); font-weight: 600; }
+
+/* ---- Front-page refresh (owner's pick B · Balanced, split hero L1, 17 Dec 2026; D-103) ---- */
+/* Full-bleed hero (owner, 18 Dec 2026: "text and hero overlayed on the globe ... fully across the screen", no colour
+   border between the picture and the page): the globe fills the hero edge to edge behind the text; soft scrims, not
+   edges, keep the text readable and blend the picture into the page below. The rest of the page keeps its 1120 px
+   column. */
+.st-home.st-fp { max-width: none; padding-inline: 0; gap: var(--st-8); padding-block: 0 var(--st-8); }
+.st-fp > * { width: min(1120px, calc(100% - 2 * var(--st-4))); margin-inline: auto; }
+
+/* the hero's search: the top bar's box (assets/13_topsearch.js), full width and always open */
+.st-homesearch.st-topsearch { position: relative; margin: 0; width: min(100%, 440px); order: 0; }
+.st-homesearch .st-topsearch-open { display: none !important; }
+.st-homesearch .st-topsearch-field { display: block !important; position: static; padding: 0; background: none; border: 0; box-shadow: none; }
+.st-homesearch .st-topsearch-input { width: 100%; height: 44px; font-size: 16px; padding-left: 36px; background-position: 11px 50%; }
+.st-homesearch .st-topsearch-list { position: absolute; left: 0; right: 0; width: auto; margin-top: 0; max-height: 50vh; }
+
+
+/* credits */
+.st-fp-credits { border-top: 1px solid var(--st-line); padding-top: var(--st-4); color: var(--st-muted); font-size: var(--st-fs-xs); line-height: var(--st-lh); }
+.st-fp-credits p { margin: 0 0 var(--st-1); }
+
+/* phones and narrow windows: one column, the globe on top and smaller */
+@media (max-width: 760px) {
+  .st-home.st-fp { gap: var(--st-6); }
+}
+.st-fp-tic { align-self: center; width: 16px; height: 16px; background: var(--st-fp-t); -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
+.st-fp-tic-history { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12a8.5 8.5 0 1 0 2.5-6'/%3E%3Cpath d='M3 4v4h4M12 8v4l3 2'/%3E%3C/svg%3E"); }
+.st-fp-tic-now { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3C/svg%3E"); }
+.st-fp-tic-next, .st-fp-arrow { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h12M13 7l5 5-5 5'/%3E%3C/svg%3E"); }
+.st-fp-arrow { flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--st-fp-ic) center / contain no-repeat; mask: var(--st-fp-ic) center / contain no-repeat; }
+.st-fp-tic-reentries { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7c5-3 11-2 15 3'/%3E%3Cpath d='M19 10l-1 7'/%3E%3Cpath d='M15.5 14.5L18 17l2.5-2.5'/%3E%3Cpath d='M3 21h18'/%3E%3C/svg%3E"); }
+.st-fp-tic-orbit { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='13' rx='9' ry='4.5'/%3E%3Cpath d='M12 3v6M9.5 5.5L12 3l2.5 2.5'/%3E%3C/svg%3E"); }
+.st-fp-tic-close { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18L21 6M3 7l18 11'/%3E%3Ccircle cx='12' cy='12.3' r='2.2'/%3E%3C/svg%3E"); }
+.st-fp-tic-numbers { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E"); }
+
+/* ---- The Events page at /events (owner's pick A, 22 Dec 2026; D-112): the story cards above, one per kind of event ---- */
+.st-ev-crumbs { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); }
+/* each kind of event's colour: its icon and the name in its line */
+.st-fp-tense-launch { --st-fp-t: var(--st-accent-hi); }
+.st-fp-tense-reentries { --st-fp-t: var(--st-warn); }
+.st-fp-tense-history { --st-fp-t: var(--st-hist); }
+.st-fp-tense-close { --st-fp-t: var(--st-error); }
+.st-fp-tense-orbit { --st-fp-t: var(--st-ok); }
+.st-fp-tic-launch { --st-fp-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2c3 2.5 4 6 4 10l-1.5 4h-5L8 12c0-4 1-7.5 4-10z'/%3E%3Ccircle cx='12' cy='9' r='1.6'/%3E%3Cpath d='M8.5 14L6 17v3l3.5-2M15.5 14L18 17v3l-3.5-2M12 18v4'/%3E%3C/svg%3E"); }
+.st-ev-lrocket { font-weight: 600; overflow-wrap: anywhere; }
+
+/* the "Schedule as of" line: quiet; amber once the list is more than 12 hours old (two missed fetches) */
+.st-ev-lasof { margin: 0; color: var(--st-muted); font-size: var(--st-fs-xs); overflow-wrap: anywhere; }
+.st-ev-lasof-late { color: var(--st-warn); }
+
+/* Events pick B (minimalist redesign, D-121): one list of rows; each row is the link to its page. The rows sit in three
+   groups (owner, 24 Dec 2026: "the list format was fine, it just needed separators for the different groupings"): one
+   divider above each group, 32 px above it, the group's heading 12 px under it and 12 px over its first row; inside a
+   group the rows keep their separators. */
+.st-ev-rows { margin-top: var(--st-8); }
+.st-ev-group + .st-ev-group { margin-top: var(--st-8); }
+.st-ev-group { border-top: 1px solid var(--st-line); padding-top: var(--st-3); }
+.st-ev-gtitle { margin: 0 0 var(--st-3); color: var(--st-muted); font-size: var(--st-fs-sm); font-weight: 600; }
+.st-ev-gcards > .st-ev-row + .st-ev-row { border-top: 1px solid var(--st-line); }
+.st-ev-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 140px 150px;   /* the figures and "See" links line up row to row */ gap: var(--st-4); align-items: center;
+  min-height: 92px; padding: var(--st-4) var(--st-1); color: var(--st-fg); text-decoration: none; }
+.st-ev-row:hover, .st-ev-row:focus-visible { background: var(--st-hover); color: var(--st-fg); }
+.st-ev-ri { width: 44px; height: 44px; border-radius: 10px; background: var(--st-panel); display: flex; align-items: center; justify-content: center; }
+.st-ev-ri .st-fp-tic { width: 18px; height: 18px; }   /* small line icons, as the home figures (18 px) */
+.st-ev-rtitle { font-size: 18px; font-weight: 600; margin: 0 0 3px; line-height: 1.25; }
+.st-ev-rline { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: 1.4; }
+.st-ev-rline strong { color: var(--st-fp-t); font-weight: 600; }
+.st-ev-rfig { display: flex; flex-direction: column; align-items: flex-end; text-align: right; min-width: 90px; }
+.st-ev-rfig b { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-ev-rfig small { color: var(--st-muted); font-size: var(--st-fs-xs); }
+/* "See ... ->": the row's destination, in words (owner, 24 Dec 2026) */
+.st-ev-rsee { display: inline-flex; align-items: center; justify-self: end; gap: var(--st-1); color: var(--st-accent-hi); font-size: var(--st-fs-sm);
+  font-weight: 600; white-space: nowrap; }
+@media (max-width: 599.98px) {
+  .st-ev-row { grid-template-columns: 40px minmax(0, 1fr); row-gap: 4px; min-height: 0; }
+  .st-ev-rfig { grid-column: 2; grid-row: 2; flex-direction: row; align-items: baseline; gap: 6px; text-align: left; min-width: 0; }
+  .st-ev-rfig b { font-size: 24px; }
+  .st-ev-rsee { grid-column: 2; grid-row: 3; justify-self: start; }
+}
+/* the credits behind a ⓘ (assets/14_home.js opens it) */
+.st-info { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; margin-left: 2px;
+  border: 0; background: transparent; color: var(--st-muted); font-size: 15px; line-height: 1; cursor: pointer; vertical-align: middle; border-radius: var(--st-r); }
+.st-info:hover, .st-info[aria-expanded="true"] { color: var(--st-fg); }
+.st-info-pop { display: block; max-width: min(520px, 100%); margin-top: var(--st-2); padding: var(--st-2) var(--st-3); background: var(--st-bar);
+  border: 1px solid var(--st-line); border-radius: var(--st-r); color: var(--st-fg); }
+.st-info-pop[hidden] { display: none; }

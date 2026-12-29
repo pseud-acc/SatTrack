@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from urllib.parse import urlsplit
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,105 @@ def _free_port():
 def base_url(tmp_path_factory, vendor_dir):
     """The app as production runs it: the Cesium viewer (always on since D-080) with the real vendor files."""
     env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir))
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="session")
+def orbit_url(tmp_path_factory, vendor_dir):
+    """The app with Events > Orbit changes switched on (SATTRACK_ORBIT_CHANGES=1, as it will be once it ships), serving
+    the sample's orbit-history files (tests/app_data/history)."""
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_ORBIT_CHANGES="1")
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="session")
+def no_close_passes_url(tmp_path_factory, vendor_dir):
+    """The app on a copy of the sample without the close_passes dataset: the home page's Next card then has one row
+    (the countdown to the next object down) instead of three, for the row layout checks (tests/e2e/test_home.py)."""
+    import shutil
+    from _support import APP_DATA_DIR
+    data_dir = tmp_path_factory.mktemp("no-close-passes")
+    shutil.copytree(APP_DATA_DIR, data_dir, dirs_exist_ok=True, ignore=shutil.ignore_patterns("close_passes.json.*"))
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir))
+    yield from _serve(tmp_path_factory, env)
+
+
+# The worst case the front page's stories must hold (owner, 22 Dec 2026: text overflowing a tile is "an unacceptable design bug"):
+# the longest object name Space-Track gives (24 characters, no space to break on), a countdown at its longest
+# ("in 59 min"), six-digit figures and a two-digit distance. tests/e2e/test_home.py checks it at every width.
+WORST_NAME = "DB-PRECISIONFLIGHTWORKSP"
+
+
+def write_worst_case_data(data_dir):
+    """Rewrite a copy of the sample (in `data_dir`) to the worst case: History 150,000 objects of which 100,000
+    payloads (all Starlinks) and 100,000 back down ("More than half"); the first forecast still to come named
+    WORST_NAME and due 59 min 10 s after the forecast clock; 10,000 close passes still to come, the closest 12.3 km,
+    within 12.5 km in the 23 hours left of a 24-hour window. The first story's figures come from the objects dataset, which
+    can't reach 100,000 here: tests/e2e/serve.py sets them (SATTRACK_E2E_WORST_CASE)."""
+    import gzip
+    import json
+    from datetime import timedelta
+    from _support import forecast_time
+
+    def rewrite(name, change):
+        path = Path(data_dir) / f"{name}.json.gz"
+        doc = json.loads(gzip.decompress(path.read_bytes()))
+        change(doc)
+        path.write_bytes(gzip.compress(json.dumps(doc).encode()))
+        (Path(data_dir) / f"{name}.json.br").unlink(missing_ok=True)   # the app reads .br first: keep one copy
+
+    def history(doc):
+        star = lambda n: [{"celestrak_constellation_name": "Starlink", "object_count": n}]
+        row = lambda kind, end, n, cons: {"sat_type_class": kind, "orbit_end_kind": end, "flag_earth_orbit": 1,
+                                          "flag_attached": 0, "object_count": n, "first_launch_date": "1957-10-04",
+                                          "last_launch_date": "2026-12-01", "constellation_object_counts": cons}
+        doc["records"] = [row("P", "in_orbit", 50_000, star(50_000)), row("P", "came_down_to_earth", 50_000, star(50_000)),
+                          row("R", "came_down_to_earth", 50_000, [])]
+        doc["count"] = len(doc["records"])
+
+    at = forecast_time()
+
+    def forecasts(doc):
+        latest = [r for r in doc["records"] if r["flag_latest_message"] == 1]
+        ahead = sorted((r for r in latest if r["predicted_decay_epoch"] >= at.isoformat()), key=lambda r: r["predicted_decay_epoch"])
+        first = ahead[0]
+        first["object_name"], first["predicted_decay_epoch"] = WORST_NAME, (at + timedelta(minutes=59, seconds=10)).isoformat()
+
+    def passes(doc):
+        start = at - timedelta(hours=1)
+        template = doc["records"][0]
+        doc.update(window_start=start.strftime("%Y-%m-%dT%H:%M:%SZ"), window_hours=24, threshold_km=12.5)
+        doc["records"] = [{**template, "closest_utc": (at + timedelta(seconds=5 * (i + 1))).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                           "miss_km": 12.3 + (i % 3) * 0.05} for i in range(10_000)]
+        doc["count"] = len(doc["records"])
+
+    rewrite("history_summary", history)
+    rewrite("reentry_predictions", forecasts)
+    rewrite("close_passes", passes)
+
+
+@pytest.fixture(scope="session")
+def worst_case_url(tmp_path_factory, vendor_dir):
+    """The app on the worst case (write_worst_case_data and SATTRACK_E2E_WORST_CASE), with Events > Orbit changes on."""
+    import shutil
+    from _support import APP_DATA_DIR
+    data_dir = tmp_path_factory.mktemp("worst-case")
+    shutil.copytree(APP_DATA_DIR, data_dir, dirs_exist_ok=True)
+    write_worst_case_data(data_dir)
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir),
+               SATTRACK_ORBIT_CHANGES="1", SATTRACK_E2E_WORST_CASE="1")
+    yield from _serve(tmp_path_factory, env)
+
+
+@pytest.fixture(scope="session")
+def fleets_url(tmp_path_factory, vendor_dir):
+    """The app with the fleet_profiles sample (tests/app_data/fleet_profiles): the fleets' full pages (D-134)."""
+    import shutil
+    data_dir = tmp_path_factory.mktemp("fleets-data")
+    shutil.copytree(REPO_ROOT / "tests" / "app_data", data_dir, dirs_exist_ok=True)
+    for f in (data_dir / "fleet_profiles").iterdir():
+        shutil.copy(f, data_dir / f.name)
+    env = dict(os.environ, SATTRACK_VENDOR_DIR=str(vendor_dir), SATTRACK_E2E_DATA_DIR=str(data_dir))
     yield from _serve(tmp_path_factory, env)
 
 
@@ -135,10 +235,42 @@ def _serve(tmp_path_factory, env, root=REPO_ROOT):
         proc.wait(timeout=10)
 
 
+OFFSITE = re.compile(r"^(?!http://127\.0\.0\.1[:/]).*")
+# Every request that isn't to loopback goes to a proxy nothing listens on, so it fails at the network layer: the
+# page's analytics snippet (run_app.py index_string) can never reach Google, whichever page, worker or service worker
+# makes the request and however a test opened its page. Chromium never proxies loopback, so the app is unaffected.
+OFFLINE_PROXY = {"server": "http://127.0.0.1:9", "bypass": "127.0.0.1,localhost"}
+
+
+def launch_offline(browser_type, args):
+    """A browser that can only reach the local test server: the dead proxy above, plus new_context/new_page wrapped
+    so every context also aborts off-site requests at once (the route below). Use this for any browser a test launches."""
+    b = browser_type.launch(args=args, proxy=OFFLINE_PROXY)
+    new_context = b.new_context
+
+    def offline_context(**kwargs):
+        context = new_context(**kwargs)
+        context.route(OFFSITE, _offline)
+        return context
+
+    def offline_page(**kwargs):
+        # A page from Browser.new_page owns its context: closing the page closes it, as Playwright's own does.
+        context = offline_context(**kwargs)
+        pg = context.new_page()
+        pg.on("close", lambda _: context.close())
+        return pg
+
+    b.new_context = offline_context
+    b.new_page = offline_page
+    return b
+
+
 @pytest.fixture(scope="session")
 def browser():
+    """Headless Chromium for every E2E test. Offline whatever the test does with it (launch_offline): tests that call
+    browser.new_page() or browser.new_context() themselves get the same blocking as the page fixture."""
     with sync_playwright() as p:
-        b = p.chromium.launch(args=CHROMIUM_ARGS)
+        b = launch_offline(p.chromium, CHROMIUM_ARGS)
         yield b
         b.close()
 
@@ -159,13 +291,88 @@ def _console_error(pg, msg):
         pg.errors.append(f"console: {msg.text}")
 
 
+# What each browser reports when the page itself cancels a request: Chromium, Firefox, WebKit (only Chromium runs here).
+ABORTED = {"net::ERR_ABORTED", "NS_BINDING_ABORTED", "cancelled"}
+# Files served as they are (images, Cesium's code, tiles and workers, the app's own CSS and JS): nothing on the page
+# depends on one finishing once the view that asked for it is gone.
+STATIC_PATHS = ("/static/", "/assets/", "/_dash-component-suites/")
+# How long after a cancelled data request a main-frame navigation still counts as its cause (see watch_requests).
+ABORT_GRACE_S = 1.0
+
+
+def watch_requests(pg):
+    """Record every failed request to the app on pg.errors: an HTTP status of 400 or more ("HTTP <status>: <url>") or a
+    request that never got an answer ("request failed: <url> (<reason>)").
+
+    One kind of failure is not the app's: a request the browser cancelled because the page moved on. When a test
+    navigates (or the page swaps view) while an image, tile or worker is still loading, Chromium drops it with
+    net::ERR_ABORTED although nothing is broken (seen in CI on PRs that changed no app code, Dec 2026). Such a failure
+    is skipped only when BOTH hold:
+      - the reason is a cancellation (ABORTED), and
+      - the page's main frame navigated (a new document or a same-document view change) after the request started,
+        or the request is for a static file (STATIC_PATHS) rather than the page itself or the app's data and callbacks.
+    Everything else still fails the test: 404s and 500s (they arrive as responses), refused connections, DNS and CORS
+    failures, timeouts, net::ERR_FAILED, and a cancelled data or callback request while the page stayed put
+    (tests/e2e/test_request_recorder.py checks both sides).
+
+    The order of the two events is not fixed: on a slow runner Chromium can report the cancelled request a moment
+    BEFORE it reports the navigation that caused it (seen in CI on the merges of #255 and #256, 24 Dec 2026). So a
+    cancelled data request recorded while no navigation had happened yet is withdrawn again if the main frame
+    navigates within ABORT_GRACE_S of the cancellation. A cancellation with no navigation after it stays an error."""
+    pg.navigations = 0
+    started = {}   # request -> pg.navigations when it was sent
+    pending = []   # (time of the cancellation, its error line) for cancelled data requests not yet explained
+
+    def navigated():
+        pg.navigations += 1
+        now = time.monotonic()
+        for at, line in list(pending):
+            if now - at <= ABORT_GRACE_S and line in pg.errors:
+                pg.errors.remove(line)
+        pending.clear()
+
+    def on_request(req):
+        try:
+            if req.is_navigation_request() and req.frame == pg.main_frame:
+                navigated()
+        except Exception:   # a service-worker request has no frame
+            pass
+        started[req] = pg.navigations
+
+    def on_framenavigated(frame):
+        if frame == pg.main_frame:
+            navigated()
+
+    def on_failed(req):
+        since = started.pop(req, pg.navigations)
+        if not req.url.startswith(LOCAL):
+            return
+        reason = req.failure or ""
+        line = f"request failed: {req.url} ({reason})"
+        if reason in ABORTED:
+            if pg.navigations > since or urlsplit(req.url).path.startswith(STATIC_PATHS):
+                return
+            pending.append((time.monotonic(), line))
+        pg.errors.append(line)
+
+    def on_response(resp):
+        if resp.url.startswith(LOCAL) and resp.status >= 400:
+            pg.errors.append(f"HTTP {resp.status}: {resp.url}")
+
+    pg.on("request", on_request)
+    pg.on("requestfinished", lambda req: started.pop(req, None))
+    pg.on("framenavigated", on_framenavigated)
+    pg.on("requestfailed", on_failed)
+    pg.on("response", on_response)
+    return pg
+
+
 @pytest.fixture
 def page(browser):
     """A desktop-size page that records uncaught JS errors, console errors and failed or 4xx/5xx requests to
     the app. Requests to anything but the local app (analytics, icon fonts, map styles and tiles) are blocked,
     so the tests never depend on the internet and never send analytics hits."""
-    context = browser.new_context(viewport={"width": 1366, "height": 900})
-    context.route(re.compile(r"^(?!http://127\.0\.0\.1[:/]).*"), _offline)
+    context = browser.new_context(viewport={"width": 1366, "height": 900})   # offline: see launch_offline
     # Also kept for the viewer tests: every off-site request (from the page or its workers) and every CSP violation
     # the page reports (window.__cspViolations; the policy is enforced since roadmap 3.6, so each one was blocked).
     context.add_init_script(CSP_RECORDER)
@@ -176,11 +383,56 @@ def page(browser):
     pg.errors = []
     pg.on("pageerror", lambda exc: pg.errors.append(f"JS error: {exc}"))
     pg.on("console", lambda msg: _console_error(pg, msg))
-    pg.on("requestfailed", lambda req: req.url.startswith(LOCAL) and pg.errors.append(f"request failed: {req.url}"))
-    pg.on("response", lambda resp: resp.url.startswith(LOCAL) and resp.status >= 400
-          and pg.errors.append(f"HTTP {resp.status}: {resp.url}"))
+    watch_requests(pg)
     yield pg
     context.close()
+
+
+def _record(pg):
+    """The page fixture's recorders on a page: uncaught JS errors, console errors and failed or 4xx/5xx requests to the
+    app (pg.errors), and an empty pg.offsite for the context's off-site listener to fill."""
+    pg.offsite = []
+    pg.errors = []
+    pg.on("pageerror", lambda exc: pg.errors.append(f"JS error: {exc}"))
+    pg.on("console", lambda msg: _console_error(pg, msg))
+    watch_requests(pg)
+    return pg
+
+
+# What a page can leave behind for the next one in a shared context. The HTTP cache is not in the list: keeping it is
+# the point. localStorage holds the tracker's remembered choices (selection, time bar, home place).
+ORIGIN_STORAGE = "cookies,local_storage,indexeddb,service_workers,cache_storage,websql,file_systems"
+
+
+@pytest.fixture(scope="module")
+def warm_context(browser):
+    """One desktop-size context per test module, so its HTTP cache is kept between tests: Cesium (~4 MB, served
+    immutable) and the data are fetched and compiled once per module, not once per test (14 Dec 2026). Offline and
+    recording like the page fixture's context (launch_offline). Not for tests that measure a cold start or change the
+    context itself (permissions, routes, init scripts, the clock, localStorage they rely on keeping, as Passes'
+    Remember does): those keep a fresh context."""
+    context = browser.new_context(viewport={"width": 1366, "height": 900})   # offline: see launch_offline
+    context.add_init_script(CSP_RECORDER)
+    context.current = None
+    context.on("request", lambda req: context.current is not None and req.url.startswith(("http:", "https:"))
+               and not req.url.startswith(LOCAL) and context.current.offsite.append(req.url))
+    yield context
+    context.close()
+
+
+@pytest.fixture
+def warm_page(warm_context, base_url):
+    """The page fixture on warm_context: a new page per test with its own recorders (errors and off-site requests
+    start empty), after the app origin's storage and the cookies are cleared, so no test sees another's state."""
+    warm_context.clear_cookies()
+    pg = warm_context.new_page()
+    cdp = warm_context.new_cdp_session(pg)
+    cdp.send("Storage.clearDataForOrigin", {"origin": base_url, "storageTypes": ORIGIN_STORAGE})
+    cdp.detach()
+    warm_context.current = _record(pg)
+    yield pg
+    warm_context.current = None
+    pg.close()
 
 
 @pytest.fixture(scope="session")

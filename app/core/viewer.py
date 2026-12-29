@@ -17,6 +17,7 @@ import base64
 import hashlib
 import json
 import os
+import posixpath
 import re
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -110,6 +111,171 @@ def viewer_config(manifest):
             "specRules": filter_spec.browser_rules()}
 
 
+HOME_LIGHTS = "/static/lights/black-marble-2016-home.png"   # 2048 x 1024, made by vendor/night_lights.py
+
+
+def home_globe_data_url():
+    """The home globe's dataset on its versioned URL (app/core/home_globe_data.py): the version moves with each run's
+    data, so the URL can be cached for good. None when the app holds no version (no objects dataset)."""
+    from app.core.state import get_app_data
+    version = get_app_data()["data"].get("dataset_versions", {}).get("home_globe")
+    return f"/data/home_globe.json?v={version}" if version else None
+
+
+def home_globe_config(manifest):
+    """What the front page's globe needs (static/viewer/story_globe.js): same-origin URLs only. It draws with WebGL
+    directly, without Cesium, from its own worker and dataset (app/core/home_globe_data.py)."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+
+    def own(name):
+        return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+    return {"module": own("home_stories.js"), "worker": own("home_worker.js"),
+            "satellite": f"{VENDOR_URL}{dest['satellite.js']}/", "data": home_globe_data_url(),
+            "earth": "/static/home/earth.jpg", "lights": HOME_LIGHTS, "sky": "/static/sky/"}
+
+
+def launches_module_url():
+    """The Upcoming launches page's script (static/viewer/launches_page.js, D-135)."""
+    name = "launches_page.js"
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
+def launches_globe_config(manifest):
+    """What the Upcoming launches page's globe loads: the front page's files, drawn by its own script."""
+    return {k: v for k, v in home_globe_config(manifest).items() if k != "module"}
+
+
+def launch_records_url():
+    """Past launches worked out for that page (app/core/launch_records.py), on a URL that moves with its content."""
+    from app.core.state import get_app_data
+    version = get_app_data()["data"].get("dataset_versions", {}).get("launch_records")
+    return f"/data/launch_records.json?v={version}" if version else None
+
+
+def profile_script_url():
+    """The full fleet pages' script (static/viewer/fleet_profile.js, D-134)."""
+    name = "fleet_profile.js"
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
+def entry_script_url():
+    """/fleets' script (static/viewer/fleets_entry.js)."""
+    name = "fleets_entry.js"
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
+def fleet_preload_header(script):
+    """{"Link": ...} for a fleet page with a globe: its script and the globe's module, dataset, worker and first pictures,
+    asked for with the page instead of one after another once the page has loaded. {} when the globe can't run here."""
+    state = viewer_state()
+    if not state["available"]:
+        return {}
+    page = f"/static/viewer/{script}?v={_sha256(VIEWER_DIR / script)[:12]}"
+    links = [f"<{url}>; rel=modulepreload" for url in (page, *(f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS))]
+    return {"Link": ", ".join(links + _globe_preloads(state["manifest"]))}
+
+
+def profile_globe_config():
+    """What the full fleet pages' globes load, the front page's; None when the globe can't run here."""
+    state = viewer_state()
+    if not state["available"]:
+        return None
+    return {k: v for k, v in home_globe_config(state["manifest"]).items() if k != "module"}
+
+
+HOME_PATH = "/"
+# home_stories.js's static imports. Imported by the relative name, so their URLs carry no ?v= (tests/app/test_home.py
+# checks this list against the file's imports)
+HOME_GLOBE_IMPORTS = ("story_globe.js",)
+
+
+def home_preload_urls(manifest):
+    """What the home page's globe loads first, for the browser to fetch while Dash draws the page (D-103 note,
+    19 Dec 2026): home_stories.js (the URL assets/14_home.js imports) and its static imports. Not /data/objects.json, which
+    this page never needs."""
+    return ([f"/static/viewer/home_stories.js?v={_sha256(VIEWER_DIR / 'home_stories.js')[:12]}"]
+            + [f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS])
+
+
+# what home_worker.js imports from satellite.js (static/viewer/home_worker.js: init)
+HOME_WORKER_SATELLITE = ("dist/io.js", "dist/propagation.js")
+_IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"]*?from\s+['"](\.\.?/[^'"]+\.js)['"]""", re.M)
+
+
+def module_graph(folder, entries):
+    """Every module the entries import statically, and theirs, as paths under `folder`, in the order met (read from
+    the files themselves, so the list follows the vendored version)."""
+    seen = []
+
+    def visit(rel):
+        if rel in seen:
+            return
+        seen.append(rel)
+        path = folder / rel
+        if not path.is_file():
+            return
+        base = Path(rel).parent
+        for found in _IMPORT.findall(path.read_text(encoding="utf-8")):
+            visit(posixpath.normpath((base / found).as_posix()))
+
+    for entry in entries:
+        visit(entry)
+    return seen
+
+
+def home_worker_preload_urls(manifest):
+    """The home globe's worker and the satellite.js modules it imports. A module worker's own imports can't be
+    modulepreloaded into the page, so they are hinted as fetches: the browser downloads them while Dash draws the page
+    and the worker then finds them in its HTTP cache (the vendor files are cached immutable; the worker's own file is
+    revalidated) instead of loading them one level of imports at a time (measured on a 4x-slowed phone, 20 Dec 2026:
+    the worker and its imports took ~3 s after the globe started)."""
+    dest = {p["name"]: p["dest"] for p in manifest["packages"]}
+    folder = vendor_dir() / dest["satellite.js"]
+    return ([f"/static/viewer/home_worker.js?v={_sha256(VIEWER_DIR / 'home_worker.js')[:12]}"]
+            + [f"{VENDOR_URL}{dest['satellite.js']}/{rel}" for rel in module_graph(folder, HOME_WORKER_SATELLITE)])
+
+
+def home_preload_header(manifest):
+    """The `Link` header value: one rel=modulepreload per page module URL (the modules' default CORS mode, which
+    same-origin import() uses too, so the preloaded copy is the one used); the home globe's dataset as rel=preload
+    as=fetch with crossorigin (the mode and credentials of assets/14_home.js's fetch(), so that fetch takes the
+    preloaded response: one download); and the worker's files as fetches for the HTTP cache. Not /data/objects.json
+    (the tracker's, not fetched here); the first frame's pictures (home_picture_preload_urls). All the fetch hints
+    are fetchpriority=low, so the page's own code and headline go first (measured 20 Dec 2026 on a slowed phone: at
+    default priority the headline came ~0.8 s later and the globe ~0.9 s later)."""
+    return ", ".join([f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)] + _globe_preloads(manifest))
+
+
+def _globe_preloads(manifest):
+    links, data = [], home_globe_data_url()
+    if data:
+        links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low")
+    links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_worker_preload_urls(manifest)]
+    links += [f"<{url}>; rel=preload; as=image; fetchpriority=low" for url in home_picture_preload_urls(manifest)]
+    return links
+
+
+def home_picture_preload_urls(manifest):
+    """The pictures the globe's first frame needs: the Earth and the city lights."""
+    return ["/static/home/earth.jpg", HOME_LIGHTS]
+
+
+def register_home_preload(server):
+    """Send the home globe's preload hints with the home page only. Dash serves one index page for every route, so the
+    hints go on by path: another page never fetches the globe's files it won't use. Nothing is sent when the viewer
+    files aren't there (the home page then shows a plain link, D-080)."""
+
+    @server.after_request
+    def add_home_preload(response):
+        if (request.path == HOME_PATH and request.method in ("GET", "HEAD") and response.status_code == 200
+                and response.mimetype == "text/html"):
+            manifest = viewer_state()["manifest"]
+            if manifest:
+                response.headers.add("Link", home_preload_header(manifest))
+        return response
+
+
 def passes_filters(options):
     """The Passes page's Filter screen (D-085; owner, 7 Dec 2026: every filter the tracker has, with the same labels,
     options and matching rules): the tracker panel's choices and defaults, its "More filters" rows' labels (from the
@@ -121,10 +287,10 @@ def passes_filters(options):
     from app.helper.helper__filter_display import ROWS, TYPE_LABELS, default_controls, widened_controls
     options = options or {}
     pick = lambda name: [str(v) for v in options.get(name, [])]
-    defaults = {k: v for k, v in default_controls().items() if k not in ("satname", "satcatid")}
+    defaults = {k: v for k, v in default_controls().items() if k not in ("satname", "satcatid", "stations")}
     # the tracker's "filters nothing out" values, every object type included: the Passes filter's Space stations
     # quick pick starts from these (owner, 7 Dec 2026: the Filter starts from "Space stations")
-    wide = {**{k: v for k, v in widened_controls().items() if k not in ("satname", "satcatid")},
+    wide = {**{k: v for k, v in widened_controls().items() if k not in ("satname", "satcatid", "stations")},
             "types": list(OBJECT_TYPES), "systemprimary": False}
     return {"types": [[t, TYPE_LABELS[t]] for t in OBJECT_TYPES], "junk": list(JUNK_TYPES),
             # status as a list: the page's config is written with sorted keys, which would reorder a dict
@@ -165,6 +331,18 @@ def passes_config(manifest, options=None, datasets=()):
             "filters": passes_filters(options),
             "filterSpec": f"/static/viewer/filter_spec.js?v={_sha256(VIEWER_DIR / 'filter_spec.js')[:12]}",
             "specRules": filter_spec.browser_rules()}
+
+
+def radio_config():
+    """What the Radio satellites page's script needs (D-128): the pass predictor's calculations, satellite.js and the
+    place datasets, same-origin only. {} when the vendor files don't verify: the page then keeps its list and leaves
+    out passes and what is overhead."""
+    state = viewer_state()
+    if not state["available"]:
+        return {}
+    from app.layouts.layout_passes import loaded_datasets
+    full = passes_config(state["manifest"], None, loaded_datasets())
+    return {**{k: full[k] for k in ("core", "satellite", "zones", "places")}, "signals": "/radio/signals.json"}
 
 
 _STATE = {"checked": False, "manifest": None, "reason": None}
@@ -299,3 +477,4 @@ def register_viewer(app):
     register_vendor_routes(app.server)
     register_https_redirect(app.server)
     register_security_headers(app)
+    register_home_preload(app.server)

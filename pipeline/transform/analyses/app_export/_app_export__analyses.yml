@@ -24,6 +24,8 @@ analyses:
       operator; schema 4, D-073) feeds the globe's "Colour by". `length_m`, `diameter_m`, `span_m`, `shape` (GCAT)
       and `estimated_standard_magnitude` (how bright the object looks from 1,000 km, estimated from GCAT's size;
       schema 5, D-084) feed the Passes page's brightness; a size GCAT gives as 0 (no size) is published as null.
+      `current_operator_group_name` (the operator group of GCAT's owner today, the lifecycle intermediate's through the satellite mart;
+      schema 6, D-120 as built) feeds the tracker's Operator filter and the Fleets operator pages.
       scripts/export_app_csvs.py wraps it in the dataset envelope and validates every record against
       app/contracts/objects.schema.json.
   - name: app__object_detail
@@ -31,7 +33,7 @@ analyses:
       The object_detail dataset for the browser (object_detail.json.br / .gz; docs/app-data-contract.md, decisions
       D-010 and D-054): what the globe's selection panel shows beyond the objects dataset (roadmap 3.4), one record
       per object in the objects dataset (same scope, same keys), keyed by satcat_id, with the marts' own column
-      names: organisations with their roles (owners, operator, manufacturers, launch agencies), launch (date with
+      names: organisations with their roles (owners, operator at launch and today's operator group, manufacturers, launch agencies), launch (date with
       its GCAT precision, site, vehicle), status detail (still operating / transmitting, end dates with precision),
       physical facts (mass, dry mass, span (null where GCAT gives 0, D-084), radar size) and where each came from (the *_source columns, uncertainty
       flags, gcat_updated_at). From fct__satellite_master (enrichment, left join), scoped by fct__gp_elements.
@@ -94,8 +96,340 @@ analyses:
       CelesTrak's groups and GCAT (working status) and carries no Space-Track caution (no Space-Track field).
       Validated against app/contracts/groupings.schema.json; optional (left out, not fatal, if its mart is missing
       or a check fails).
+  - name: app__fleet_yearly
+    description: >-
+      The fleet_yearly dataset for the app (fleet_yearly.json.br / .gz; docs/app-data-contract.md, decisions D-010 and
+      D-086): the small summary the Fleets pages read instead of the Full history file. One record per fleet_kind,
+      fleet_name and year: payloads that entered orbit and came down that year, and those in Earth orbit and working
+      on 31 December, by the counting rules of app__history_yearly. Fleets: CelesTrak constellations, satellite
+      systems, and every operator group both by GCAT's current owner (current_operator_group_name, the basis the
+      Fleets pages count by) and by its owner at launch (operator_group_name), side by side. Payloads only; years with
+      all counts 0 left out. The envelope cites GCAT and credits CelesTrak's names; no Space-Track field, so no
+      caution. Validated against app/contracts/fleet_yearly.schema.json; optional.
+    columns:
+      - name: fleet_kind
+        description: '{{ doc("col__fleet_kind") }}'
+      - name: fleet_name
+        description: '{{ doc("col__fleet_name") }}'
+      - name: year
+        description: '{{ doc("col__fleet_year") }}'
+      - name: entered_orbit
+        description: '{{ doc("col__fleet_entered_orbit") }}'
+      - name: came_down
+        description: '{{ doc("col__fleet_came_down") }}'
+      - name: in_orbit_end_of_year
+        description: '{{ doc("col__fleet_in_orbit_end_of_year") }}'
+      - name: working_end_of_year
+        description: '{{ doc("col__fleet_working_end_of_year") }}'
+  - name: app__fleet_daily
+    description: >-
+      The fleet_daily dataset for the app (fleet_daily.json.br / .gz; docs/app-data-contract.md, decisions D-010, D-086
+      and D-131): the Fleets pages' Over time chart by day. One record per fleet_kind, fleet_name and day on which a
+      count changed, each count a running total at the end of that day, by the fleets and counting rules of
+      app__fleet_yearly, so a year's last record equals that year's figures. The envelope cites GCAT and credits
+      CelesTrak's names; no Space-Track field, so no caution. Validated against app/contracts/fleet_daily.schema.json;
+      optional.
+    columns:
+      - name: fleet_kind
+        description: '{{ doc("col__fleet_kind") }}'
+      - name: fleet_name
+        description: '{{ doc("col__fleet_name") }}'
+      - name: date
+        description: '{{ doc("col__fleet_date") }}'
+      - name: launched_total
+        description: '{{ doc("col__fleet_launched_total") }}'
+      - name: came_down_total
+        description: '{{ doc("col__fleet_came_down_total") }}'
+      - name: in_orbit
+        description: '{{ doc("col__fleet_in_orbit") }}'
+      - name: working
+        description: '{{ doc("col__fleet_working") }}'
+  - name: app__fleet_names
+    description: >-
+      The fleet_names dataset for the app (fleet_names.json.br / .gz; docs/app-data-contract.md, decisions D-010 and
+      D-120 decision 11, as built): every name each constellation, satellite system and operator group has had since
+      the history started, one record per fleet key and name, with the fleet's current name and when each name was
+      first and last seen. The key is the one the publisher keeps when only the name changes (CelesTrak's group code,
+      GCAT's operator group code), so the app can answer a former name's address with a 301 to the current one. From
+      dim__fleet_group_name, kept from run to run and never deleted. The envelope credits CelesTrak and cites GCAT; no
+      Space-Track field, so no caution. Validated against app/contracts/fleet_names.schema.json; optional.
+    columns:
+      - name: fleet_group_kind
+        description: '{{ doc("col__fleet_group_kind") }}'
+      - name: fleet_group_code
+        description: '{{ doc("col__fleet_group_code") }}'
+      - name: fleet_group_name
+        description: '{{ doc("col__fleet_group_name") }}'
+      - name: current_fleet_group_name
+        description: '{{ doc("col__current_fleet_group_name") }}'
+      - name: flag_current_name
+        description: '{{ doc("col__flag_current_name") }}'
+      - name: first_seen_at
+        description: '{{ doc("col__fleet_group_name_first_seen_at") }}'
+      - name: last_seen_at
+        description: '{{ doc("col__fleet_group_name_last_seen_at") }}'
+  - name: app__debris_breakups
+    description: >-
+      The debris_breakups dataset for the app (debris_breakups.json.br / .gz; docs/app-data-contract.md, decisions
+      D-010 and D-125): behind the Space junk page's numbered break-up notes. Catalogued debris (GCAT type D;
+      components, parts released on purpose, left out) grouped by the launch part of its international designator and
+      its separation year (the later of launch and GCAT's separation date, first_separation_date, as history_yearly),
+      groups of at least 50 pieces, one record per group, keyed by the two together. The parent is the group's most
+      common GCAT Parent (parent_jcat in fct__satellite_parent), named by its GCAT satcat Name (parent_gcat_name), or
+      by the launch's COSPAR id when GCAT gives none, with its owner State at launch. Counts: catalogued pieces and
+      those in Earth orbit now. From fct__satellite_lifecycle and fct__satellite_parent. The envelope cites GCAT; no Space-Track field, so no
+      caution. Validated against app/contracts/debris_breakups.schema.json; optional (left out, not fatal, if its marts
+      are missing or a check fails).
+    columns:
+      - name: launch_cospar_id
+        description: '{{ doc("col__debris_launch_cospar_id") }}'
+      - name: separation_year
+        description: '{{ doc("col__debris_separation_year") }}'
+      - name: parent_jcat
+        description: '{{ doc("col__debris_parent_jcat") }}'
+      - name: parent_name
+        description: '{{ doc("col__debris_parent_name") }}'
+      - name: parent_owner_state
+        description: '{{ doc("col__debris_parent_owner_state") }}'
+      - name: debris_pieces
+        description: '{{ doc("col__debris_pieces") }}'
+      - name: debris_pieces_in_orbit
+        description: '{{ doc("col__debris_pieces_in_orbit") }}'
+  - name: app__history_summary
+    description: >-
+      The history_summary dataset for the app (history_summary.json.br / .gz; docs/app-data-contract.md, decisions
+      D-010 and D-086): behind the home page's History card. Every object of GCAT's standard catalogue since Sputnik 1
+      (the lifecycle mart's scope; GCAT's spurious entries, which have no broad type, left out), counted in one record
+      per broad object type, orbit_end_kind (in orbit, lost, came down to Earth, other end), flag_earth_orbit and
+      flag_attached, keyed by those four fields together, with the first and last GCAT launch dates and the counts
+      per CelesTrak constellation name (a list, empty when none). Attached objects stay in, flagged, so the records
+      add up to the catalogue. The record of payloads in Earth orbit also lists its working payloads (GCAT still
+      operating) with and without a public orbit (in the Space-Track GP feed, fct__satellite_master, by jcat), for all
+      owners and per owner at launch (working_public_orbit_counts); the other records' lists are empty. From
+      fct__satellite_lifecycle, dim__reentry_status and fct__satellite_master. The envelope cites GCAT, credits
+      CelesTrak's constellation names and USSPACECOM via Space-Track.org for the public orbits; no Space-Track field
+      (no element set), so no caution. Validated against
+      app/contracts/history_summary.schema.json; optional (left out, not fatal, if its marts are missing or a check
+      fails).
+    columns:
+      - name: sat_type_class
+        description: '{{ doc("col__sat_type_class") }}'
+      - name: orbit_end_kind
+        description: '{{ doc("col__orbit_end_kind") }}'
+      - name: flag_earth_orbit
+        description: '{{ doc("col__flag_earth_orbit") }}'
+      - name: flag_attached
+        description: '{{ doc("col__flag_came_down_attached") }}'
+      - name: object_count
+        description: '{{ doc("col__history_object_count") }}'
+      - name: first_launch_date
+        description: '{{ doc("col__first_launch_date") }}'
+      - name: last_launch_date
+        description: '{{ doc("col__last_launch_date") }}'
+      - name: constellation_object_counts
+        description: '{{ doc("col__constellation_object_counts") }}'
+      - name: working_public_orbit_counts
+        description: '{{ doc("col__working_public_orbit_counts") }}'
+  - name: app__history_yearly
+    description: >-
+      The history_yearly dataset for the app (history_yearly.json.br / .gz; docs/app-data-contract.md, decisions
+      D-010 and D-086): behind the History pages' Over time tabs. Yearly counts since 1957, one record per measure,
+      breakdown, group_name, object_kind and year (keyed by the five together, zero counts left out). Measures: objects in Earth
+      orbit at each year end, objects that entered orbit and objects that came down each year (from
+      fct__satellite_lifecycle; debris and components enter orbit at the later of launch and GCAT's separation date,
+      first_separation_date), and orbital launches each year (fct__launch_event, launch_category O, one per
+      launch_tag, with dim__launch_site). Payloads in orbit are split working / inactive by GCAT's end of operations.
+      Breakdowns: all, owner at launch and orbit class for every object; mission group, CelesTrak constellation,
+      satellite system, ownership class and the 30 biggest operator groups for payloads; launch site, site country
+      and vehicle brand for launches. The envelope cites GCAT and credits CelesTrak's constellation and system names; no Space-Track field, so no
+      caution. Validated against app/contracts/history_yearly.schema.json; optional (left out, not fatal, if its
+      marts are missing or a check fails).
+    columns:
+      - name: measure
+        description: '{{ doc("col__history_measure") }}'
+      - name: breakdown
+        description: '{{ doc("col__history_breakdown") }}'
+      - name: group_name
+        description: '{{ doc("col__history_group_name") }}'
+      - name: object_kind
+        description: '{{ doc("col__history_object_kind") }}'
+      - name: year
+        description: '{{ doc("col__history_year") }}'
+      - name: object_count
+        description: '{{ doc("col__history_yearly_object_count") }}'
+  - name: app__satellite_lifecycle
+    description: >-
+      The satellite_lifecycle dataset for the app, "Full history: everything catalogued since 1957"
+      (satellite_lifecycle.json.br / .gz; docs/app-data-contract.md, decisions D-010 and D-086 decision 4). One record
+      per object of GCAT's standard catalogue (the objects of the US SATCAT), in orbit or not, keyed by jcat: every
+      column of fct__satellite_lifecycle but its audit fields, under the mart's names, dates as text (launch dates to
+      the day, the others to the second) with their GCAT precision and month band. The export checks the record count
+      against the mart's row count. Owner fields: owner_*, operator_name and operator_group_name are GCAT's owner at
+      launch (satcat Owner, State); current_owner_* and current_operator_group_name GCAT's current owner (currentcat
+      Owner, State); none is Space-Track's country code. The envelope cites GCAT and credits CelesTrak's constellation
+      and system names; no Space-Track field, so no caution. Validated against
+      app/contracts/satellite_lifecycle.schema.json; optional (left out, not fatal, if its mart is missing or a check
+      fails). The app serves the file at /data/satellite_lifecycle.json and never parses it.
+    columns:
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+      - name: cospar_id
+        description: '{{ doc("col__cospar_id") }}'
+      - name: gcat_name
+        description: '{{ doc("col__gcat_name") }}'
+      - name: sat_type
+        description: '{{ doc("col__sat_type") }}'
+      - name: sat_type_class
+        description: '{{ doc("col__sat_type_class") }}'
+      - name: gcat_launch_date
+        description: '{{ doc("col__gcat_launch_date") }}'
+      - name: gcat_launch_date_start
+        description: '{{ doc("col__gcat_launch_date_start") }}'
+      - name: gcat_launch_date_end
+        description: '{{ doc("col__gcat_launch_date_end") }}'
+      - name: gcat_launch_date_precision
+        description: '{{ doc("col__gcat_launch_date_precision") }}'
+      - name: gcat_launch_date_month_band
+        description: '{{ doc("col__gcat_launch_date_month_band") }}'
+      - name: first_separation_date
+        description: '{{ doc("col__first_separation_date") }}'
+      - name: first_separation_date_precision
+        description: '{{ doc("col__first_separation_date_precision") }}'
+      - name: parent_jcat
+        description: '{{ doc("col__parent_jcat") }}'
+      - name: parent_gcat_name
+        description: '{{ doc("col__parent_gcat_name") }}'
+      - name: flag_still_operating
+        description: '{{ doc("col__flag_still_operating") }}'
+      - name: end_operation_date
+        description: '{{ doc("col__end_operation_date") }}'
+      - name: end_operation_date_start
+        description: '{{ doc("col__end_operation_date_start") }}'
+      - name: end_operation_date_end
+        description: '{{ doc("col__end_operation_date_end") }}'
+      - name: end_operation_date_precision
+        description: '{{ doc("col__end_operation_date_precision") }}'
+      - name: end_operation_date_month_band
+        description: '{{ doc("col__end_operation_date_month_band") }}'
+      - name: flag_still_transmitting
+        description: '{{ doc("col__flag_still_transmitting") }}'
+      - name: end_transmission_date
+        description: '{{ doc("col__end_transmission_date") }}'
+      - name: end_transmission_date_start
+        description: '{{ doc("col__end_transmission_date_start") }}'
+      - name: end_transmission_date_end
+        description: '{{ doc("col__end_transmission_date_end") }}'
+      - name: end_transmission_date_precision
+        description: '{{ doc("col__end_transmission_date_precision") }}'
+      - name: end_transmission_date_month_band
+        description: '{{ doc("col__end_transmission_date_month_band") }}'
+      - name: operational_status
+        description: '{{ doc("col__operational_status") }}'
+      - name: flag_gcat_in_orbit
+        description: '{{ doc("col__flag_gcat_in_orbit") }}'
+      - name: descent_date
+        description: '{{ doc("col__descent_date") }}'
+      - name: descent_date_start
+        description: '{{ doc("col__descent_date_start") }}'
+      - name: descent_date_end
+        description: '{{ doc("col__descent_date_end") }}'
+      - name: descent_date_precision
+        description: '{{ doc("col__descent_date_precision") }}'
+      - name: descent_date_month_band
+        description: '{{ doc("col__descent_date_month_band") }}'
+      - name: orbit_end_kind
+        description: '{{ doc("col__orbit_end_kind") }}'
+      - name: flag_earth_orbit
+        description: '{{ doc("col__flag_earth_orbit") }}'
+      - name: reentry_status_code
+        description: '{{ doc("col__reentry_status_code") }}'
+      - name: current_status
+        description: '{{ doc("col__current_status") }}'
+      - name: owner_code
+        description: '{{ doc("col__owner_code") }}'
+      - name: operator_name
+        description: '{{ doc("col__operator_name") }}'
+      - name: operator_group_name
+        description: '{{ doc("col__operator_group_name") }}'
+      - name: owner_state_code
+        description: '{{ doc("col__owner_state_code") }}'
+      - name: owner_state_name
+        description: '{{ doc("col__owner_state_name") }}'
+      - name: flag_owner_state_is_org
+        description: '{{ doc("col__flag_owner_state_is_org") }}'
+      - name: current_owner_code
+        description: '{{ doc("col__current_owner_code") }}'
+      - name: current_operator_group_name
+        description: '{{ doc("col__current_operator_group_name") }}'
+      - name: current_owner_state_code
+        description: '{{ doc("col__current_owner_state_code") }}'
+      - name: current_owner_state_name
+        description: '{{ doc("col__current_owner_state_name") }}'
+      - name: flag_current_owner_state_is_org
+        description: '{{ doc("col__flag_current_owner_state_is_org") }}'
+      - name: mass_kg
+        description: '{{ doc("col__mass_kg") }}'
+      - name: flag_mass_estimated
+        description: '{{ doc("col__flag_mass_estimated") }}'
+      - name: satellite_program
+        description: '{{ doc("col__satellite_program") }}'
+      - name: purpose_group
+        description: '{{ doc("col__purpose_group") }}'
+      - name: satellite_program_family
+        description: '{{ doc("col__satellite_program_family") }}'
+      - name: satellite_program_display_name
+        description: '{{ doc("col__satellite_program_display_name") }}'
+      - name: satellite_program_display_name_source
+        description: '{{ doc("col__satellite_program_display_name_source") }}'
+      - name: mission_details_source
+        description: '{{ doc("col__mission_details_source") }}'
+      - name: lifecycle_satellite_system_name
+        description: '{{ doc("col__lifecycle_satellite_system_name") }}'
+      - name: ownership_class_labels
+        description: '{{ doc("col__ownership_class_labels") }}'
+      - name: orbit_regime
+        description: '{{ doc("col__orbit_regime") }}'
+      - name: operational_orbit_class
+        description: '{{ doc("col__operational_orbit_class") }}'
+      - name: gcat_updated_at
+        description: '{{ doc("col__gcat_updated_at") }}'
   - name: app__last_data_update
     description: >-
       last_data_update.csv for the app: Source, Last Download, Last Update (dd/mm/YYYY, HH:MM:SS); rows SpaceTrack_GP
       and GCAT. The app shows the SpaceTrack_GP row's Last Update (the Space-Track GP download time). Reads only
       fct__satellite_master.
+  - name: app__launches_upcoming
+    description: >-
+      The launches_upcoming dataset for the app (launches_upcoming.json.br / .gz; docs/app-data-contract.md, decision
+      D-118): one record per upcoming launch from The Space Devs' Launch Library 2 (the third recorded exception to
+      taking data only from original publishers), keyed by ll2_launch_id, with the mart's own column names: the
+      launch's NET and how exact it is, its window, LL2's status, provider, rocket, mission, target orbit, pad and its
+      latitude and longitude, site and country, whether the payload is announced and whether the date is confirmed, and fetched_at, when SatTrack
+      fetched the list. Times are UTC. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
+  - name: app__launches_past
+    description: >-
+      The launches_past dataset for the app (launches_past.json.br / .gz; docs/app-data-contract.md, decisions D-133 and
+      D-135): one record per launch attempt since 1957 meant to reach orbit or go beyond it, keyed by GCAT's launch_tag, with
+      the mart's own column names: the rocket and the size of the variant that flew, the site, the outcome, GCAT's cause and
+      note for a failure, the height reached, how many payloads were aboard and whose, and each payload of a failed launch.
+      Credit: "Past launches: GCAT (J. McDowell, planet4589.org), CC BY 4.0"; constellation names: CelesTrak.
+  - name: app__transmitters
+    description: >-
+      The transmitters dataset for the app (transmitters.json.br / .gz; docs/app-data-contract.md, decisions D-126 and
+      D-128): one record per active radio signal SatNOGS DB records on a satellite SatTrack tracks, keyed by
+      satnogs_transmitter_id, with its group (amateur or other), frequencies in Hz, modes, IARU coordination, and when the
+      entry was last edited. SatNOGS DB data only, so the file stays under CC BY-SA 4.0. Credit: "Radio frequencies: SatNOGS
+      DB (db.satnogs.org), CC BY-SA 4.0".
+  - name: app__amateur_reports
+    description: >-
+      The amateur_reports dataset for the app (amateur_reports.json.br / .gz; docs/app-data-contract.md, decision D-126):
+      one record per AMSAT status listing (a satellite and mode) of a satellite SatTrack tracks, keyed by
+      amsat_listing_name: report counts over 30 days and the latest time of each kind, in UTC, and fetched_at. Counts and
+      times only, nothing about an operator. Credit: "Satellite status data: AMSAT, https://status.amsat.org".
+  - name: app__amateur_names
+    description: >-
+      The amateur_names dataset for the app (amateur_names.json.br / .gz; docs/app-data-contract.md, decision D-126): one
+      record per tracked satellite with a name radio operators use for it, keyed by satcat_id, and where the name comes
+      from (AMSAT's listings, else CelesTrak's amateur group). E.g. SO-50 for SAUDISAT 1C (NORAD 27607).

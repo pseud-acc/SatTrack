@@ -1,0 +1,156 @@
+# SatTrack monthly orbit-history build (D-106). Runs by workflow_dispatch: manually, and (PROPOSED, not deployed)
+# once a month from an AWS EventBridge rule in the scheduler stack, like pipeline.yml (D-078). It rebuilds the
+# orbit-history app files that change only when a month closes: the last closed month's derived products (daily
+# heights, noise, manoeuvre events; write-once, create-only) and every object's frozen history file, then the recent
+# part so the index it writes describes one consistent build. The 6-hourly pipeline run keeps only the recent part.
+#
+# Public-repo rules this file follows (as pipeline.yml):
+#   * No pull_request / pull_request_target / workflow_run triggers: code from forks never runs here.
+#   * AWS access only through OIDC into the same pipeline role (trust policy pins this repo AND environment
+#     "production"; the environment only accepts the default branch).
+#   * Every action pinned to the same full commit SHAs as pipeline.yml.
+#   * Output goes to a private log in S3, never to the public Actions log; the only public lines are the build's
+#     one-line summaries (status and counts, no row data, object IDs or secrets). No artifacts or caches.
+#   * Never calls Space-Track. Shares pipeline.yml's concurrency group, so it never runs at the same time as a
+#     pipeline run (a pipeline run waits for it, and it waits for a pipeline run). Never cancelled mid-run.
+#   * A failed or skipped build fails the job (GitHub emails the owner); the last published files stay.
+#
+# Credentials: AWS is used only in two steps, each with its own 1-hour session (the role's MaxSessionDuration,
+# 3600 s in infra/aws/sattrack-core.yaml): pull the warehouse and download the inputs, then build with no AWS
+# access, then fresh credentials to publish.
+
+name: orbit-history-monthly
+run-name: "orbit-history-monthly (${{ inputs.trigger || 'manual' }})${{ inputs.dry_run && ' dry run' || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      trigger:
+        description: Who started this run
+        type: choice
+        default: manual
+        options:
+          - manual
+          - eventbridge
+      dry_run:
+        description: "Dry run: build, upload only the private log; publish nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sattrack-production   # shared with pipeline.yml
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: monthly build
+    if: github.repository == 'pseud-acc/SatTrack'
+    runs-on: ubuntu-24.04
+    environment: production
+    # Measured locally (D-106): the build took 56 min as first run, about 41 min with the index fix. 180 min is
+    # over four times that, for a slower runner, 3.6 GB of downloads and 69,085 uploads.
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      SATTRACK_S3_BUCKET: ${{ secrets.SATTRACK_S3_BUCKET }}
+      SATTRACK_TRIGGER: ${{ inputs.trigger }}
+      SATTRACK_DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12.3"
+
+      - name: Prepare private working dirs
+        run: |
+          set -euo pipefail
+          echo "SATTRACK_DATA_DIR=$RUNNER_TEMP/sattrack-data" >> "$GITHUB_ENV"
+          echo "PRIVATE_LOG=$RUNNER_TEMP/private/run.log" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/sattrack-data/warehouse" "$RUNNER_TEMP/private"
+          : > "$RUNNER_TEMP/private/run.log"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.7"
+          enable-cache: false
+
+      - name: Install the pipeline environment
+        working-directory: pipeline
+        run: |
+          set -euo pipefail
+          UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/venv-pipeline" uv sync --quiet --locked --no-build --only-group pipeline --python "$(command -v python)"
+          echo "$RUNNER_TEMP/venv-pipeline/bin" >> "$GITHUB_PATH"
+
+      - name: AWS credentials (pull + fetch, 1 h)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PIPELINE_ROLE_ARN }}
+          role-session-name: sattrack-history-fetch-${{ github.run_id }}
+          # 1 h (the role's MaxSessionDuration): the fetch downloads ~3.6 GB of derived files (not yet timed on a runner)
+          role-duration-seconds: 3600
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Pull the live warehouse and download the inputs (read-only)
+        run: |
+          set -euo pipefail
+          # --force: the 3-hour run gate is for pipeline runs; this job only reads the committed warehouse.
+          python infra/state/sattrack_state.py pull --force >> "$PRIVATE_LOG" 2>&1
+          python pipeline/scripts/orbit_history_monthly.py fetch 2>> "$PRIVATE_LOG"
+
+      - name: Build (no AWS access)
+        id: build
+        env:
+          AWS_ACCESS_KEY_ID: ""
+          AWS_SECRET_ACCESS_KEY: ""
+          AWS_SESSION_TOKEN: ""
+        run: |
+          set -uo pipefail
+          code=0
+          python pipeline/scripts/orbit_history_monthly.py build 2>> "$PRIVATE_LOG" || code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: AWS credentials (publish, fresh 1 h)
+        if: always()
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PIPELINE_ROLE_ARN }}
+          role-session-name: sattrack-history-push-${{ github.run_id }}
+          # 1 h (the role's MaxSessionDuration): the first push is ~69,000 frozen files, 1.14 GB (estimated 6-25 min)
+          role-duration-seconds: 3600
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Publish (derived files create-only, app files, index last; dry run = log only)
+        if: always()
+        run: |
+          set -euo pipefail
+          python infra/state/sattrack_state.py push-history --log-file "$PRIVATE_LOG"
+
+      - name: Fail on a failed or skipped build
+        if: always()
+        env:
+          BUILD_EXIT: ${{ steps.build.outputs.exit_code || '99' }}
+        run: test "$BUILD_EXIT" = "0"
+
+      - name: Remove local data
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/sattrack-data" "$RUNNER_TEMP/private"

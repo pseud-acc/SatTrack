@@ -178,8 +178,9 @@ def pull(force=False, min_hours=None):
         force=force, min_hours=state.MIN_HOURS_BETWEEN_RUNS if min_hours is None else min_hours))
 
 
-def push(exit_code=0, log_file=None, dry_run=False):
-    return state.cmd_push(argparse.Namespace(pipeline_exit=exit_code, log_file=log_file, dry_run=dry_run))
+def push(exit_code=0, log_file=None, dry_run=False, keep_run_gate=False):
+    return state.cmd_push(argparse.Namespace(pipeline_exit=exit_code, log_file=log_file, dry_run=dry_run,
+                                             keep_run_gate=keep_run_gate))
 
 
 def run_pipeline(env, status="ok", run_id="run_2026-11-19T031752Z", live_ok=True, export=True, summary=True):
@@ -307,6 +308,19 @@ def test_push_ok_run_promotes_everything_and_moves_the_gate(env):
                              "github_run_id": None, "git_sha": None, "trigger": None}
     assert env.s3.json(state.APP_POINTER_KEY)["run_id"] == run_id
     assert env.s3.body("reports/health/health.html").decode().endswith(run_id)
+
+
+def test_a_backfill_push_promotes_and_publishes_but_leaves_the_run_gate(env):
+    """The close-pass backfill (D-111, close-pass-backfill.yml) never calls Space-Track: its push promotes the warehouse
+    and publishes the app data as usual, but the next scheduled run's 3-hour gate still counts from the last real run."""
+    pull()
+    run_id = run_pipeline(env, status="ok", run_id="backfill_2026-12-24T040000Z")
+    assert push(keep_run_gate=True) == 0
+    m = env.s3.json(state.MANIFEST_KEY)
+    assert m["live"]["run_id"] == run_id and m["last_run"]["promoted_live"] is True
+    assert m.get("last_promoted_at") == env.manifest.get("last_promoted_at")
+    assert m.get("last_ok_at") == env.manifest.get("last_ok_at")
+    assert env.s3.json(state.APP_POINTER_KEY)["run_id"] == run_id
 
 
 def test_push_warn_run_is_promoted_and_moves_the_gate(env):
@@ -546,3 +560,593 @@ def test_seed_refuses_a_build_that_fails_the_integrity_check(env):
     with pytest.raises(SystemExit, match="integrity check"):
         state.cmd_seed(argparse.Namespace())
     assert state.MANIFEST_KEY not in env.s3.objects
+
+
+# ---- orbit history products (D-106) ------------------------------------------------------------------------------
+
+def _history_run(data: Path, *, with_index=True, new_derived=("daily/year=2026/month=11/daily.parquet",)):
+    app = data / "app_history"
+    (app / "frozen").mkdir(parents=True)
+    (app / "recent").mkdir(parents=True)
+    (app / "frozen" / "25544.json.br").write_bytes(b"frozen")
+    (app / "recent" / "0.json.br").write_bytes(b"recent")
+    (app / "recent_manoeuvres.json.br").write_bytes(b"rm")
+    if with_index:
+        (app / "index.json").write_bytes(b'{"frozen_through": "2026-11-30"}')
+    derived = data / "orbit_history_cache" / "_derived"
+    derived.mkdir(parents=True, exist_ok=True)
+    for rel in new_derived:
+        (derived / rel).parent.mkdir(parents=True, exist_ok=True)
+        (derived / rel).write_bytes(b"parquet:" + rel.encode())
+    (derived / "_new_this_run.txt").write_text("\n".join(new_derived) + "\n", encoding="utf-8")
+
+
+def test_history_publish_writes_index_last_and_derived_create_only(env):
+    data = Path(state.data_dir())
+    _history_run(data)
+    s3 = FakeS3()
+    got = state.publish_history(s3, data)
+    assert got == {"derived": 1, "app_files": 3}
+    assert s3.writes[0] == "orbit_history/_derived/daily/year=2026/month=11/daily.parquet"
+    assert s3.writes[-1] == "app/history/index.json"   # last: the app never sees an index ahead of its files
+    assert set(s3.writes[1:-1]) == {"app/history/frozen/25544.json.br", "app/history/recent/0.json.br",
+                                    "app/history/recent_manoeuvres.json.br"}
+
+
+def test_history_publish_keeps_existing_derived_files(env):
+    data = Path(state.data_dir())
+    _history_run(data)
+    s3 = FakeS3()
+    s3.put_object(Bucket=BUCKET, Key="orbit_history/_derived/daily/year=2026/month=11/daily.parquet", Body=b"older")
+    got = state.publish_history(s3, data)
+    assert got["derived"] == 0   # write-once: the existing file is kept, not an error
+    assert s3.body("orbit_history/_derived/daily/year=2026/month=11/daily.parquet") == b"older"
+
+
+def test_history_publish_without_an_index_publishes_no_app_files(env):
+    data = Path(state.data_dir())
+    _history_run(data, with_index=False, new_derived=())
+    s3 = FakeS3()
+    assert state.publish_history(s3, data) == {"derived": 0, "app_files": 0}
+    assert s3.writes == []
+
+
+def test_history_publish_does_nothing_when_the_stage_did_not_run(env):
+    s3 = FakeS3()
+    assert state.publish_history(s3, Path(state.data_dir())) == {"derived": 0, "app_files": 0}
+    assert s3.writes == []
+
+
+def _push_history(env, *, status="ok", dry_run=False, log=True):
+    data = Path(state.data_dir())
+    _history_run(data)
+    if status is not None:
+        (data / "app_history_report.json").write_text(json.dumps({"status": status}), encoding="utf-8")
+    log_file = data / "run.log"
+    log_file.write_text("private", encoding="utf-8")
+    return state.cmd_push_history(argparse.Namespace(log_file=str(log_file) if log else None, dry_run=dry_run))
+
+
+class DenyAppHistory(FakeS3):
+    """The role without write access to app/history/ (a missing IAM change)."""
+
+    def put_object(self, Bucket, Key, Body, **kw):
+        if Key.startswith("app/history/"):
+            raise _err("AccessDenied", "PutObject")
+        return super().put_object(Bucket, Key, Body, **kw)
+
+
+def test_a_failed_history_publish_never_fails_a_committed_run(env, monkeypatch, capsys):
+    """The 6-hourly step is on by default (D-106): a history publish that fails after the commit only warns."""
+    denying = DenyAppHistory()
+    denying.objects, denying._n = env.s3.objects, env.s3._n
+    monkeypatch.setattr(state, "s3", lambda: denying)
+    pull()
+    run_id = run_pipeline(env)
+    _history_run(Path(state.data_dir()), new_derived=())
+    assert push() == 0
+    assert denying.json(state.MANIFEST_KEY)["live"]["run_id"] == run_id
+    assert "app/current.json" in denying.objects and "app/history/index.json" not in denying.objects
+    assert "WARNING: orbit history not published (ClientError)" in capsys.readouterr().out
+
+
+def test_push_history_publishes_index_last_and_never_touches_the_manifest(env):
+    before = env.s3.body(state.MANIFEST_KEY)
+    env.s3.writes.clear()
+    assert _push_history(env) == 0
+    assert env.s3.writes[0].startswith("logs/") and env.s3.writes[0].endswith("_orbit_history_monthly.log")
+    assert env.s3.writes[-1] == "app/history/index.json"
+    assert "orbit_history/_derived/daily/year=2026/month=11/daily.parquet" in env.s3.writes
+    assert env.s3.body(state.MANIFEST_KEY) == before
+    assert not any(w.startswith(("state/", "app/") ) and not w.startswith("app/history/") for w in env.s3.writes)
+
+
+@pytest.mark.parametrize("status", ["warn", None])
+def test_push_history_publishes_nothing_after_a_failed_or_skipped_build(env, status):
+    env.s3.writes.clear()
+    assert _push_history(env, status=status) == 1
+    assert all(w.startswith("logs/") for w in env.s3.writes)   # the private log only
+
+
+def test_push_history_dry_run_uploads_only_the_log(env):
+    env.s3.writes.clear()
+    assert _push_history(env, dry_run=True) == 0
+    assert all(w.startswith("logs/") for w in env.s3.writes) and len(env.s3.writes) == 1
+
+
+# ---- fleet_profiles (D-134): made in its own step; a run without it keeps naming the last one published -----------
+
+def add_fleet_profiles(env, text="one"):
+    app = env.data / "app"
+    m = json.loads((app / "manifest.json").read_text(encoding="utf-8"))
+    for n in state.FLEET_PROFILES_FILES:
+        (app / n).write_bytes(f"{text} {n}".encode())
+        m["files"].append({"file": n, "rows": 39, "sha256": state.sha256_file(app / n), "dataset": "fleet_profiles", "schema": 1})
+    (app / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+
+
+def fleet_entries(env):
+    return {n: e for n, e in env.s3.json(state.APP_POINTER_KEY)["files"].items() if n in state.FLEET_PROFILES_FILES}
+
+
+def test_a_run_without_fleet_profiles_keeps_naming_the_last_one(env, capsys):
+    pull()
+    run_pipeline(env)
+    add_fleet_profiles(env)
+    assert push() == 0
+    first = fleet_entries(env)
+    assert set(first) == set(state.FLEET_PROFILES_FILES) and first["fleet_profiles.json.gz"]["dataset"] == "fleet_profiles"
+    assert env.s3.json(state.FLEET_PROFILES_STATE_KEY)["files"] == first
+    env.s3.writes.clear()
+
+    next_run(env, "run_2026-11-19T091752Z")
+    assert push() == 0
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == "run_2026-11-19T091752Z" and fleet_entries(env) == first
+    assert not any("fleet_profiles" in w for w in env.s3.writes)
+    assert "keeps naming the last one published" in capsys.readouterr().out
+
+    next_run(env, "run_2026-11-19T151752Z")
+    add_fleet_profiles(env, "two")
+    assert push() == 0
+    assert fleet_entries(env) != first and env.s3.json(state.FLEET_PROFILES_STATE_KEY)["files"] == fleet_entries(env)
+
+
+def test_before_the_first_fleet_profiles_the_pointer_names_none(env):
+    pull()
+    run_pipeline(env)
+    assert push() == 0
+    assert not fleet_entries(env) and state.FLEET_PROFILES_STATE_KEY not in env.s3.writes
+
+
+# ---- close-pass history day files (D-111): checked against the run's index, uploaded before the pointer -----------
+
+def add_close_pass_history(env, days=("2026-11-18", "2026-11-19"), tamper=None):
+    """What the pipeline's history step and export leave: day files in DATA_DIR/app_close_pass_history and the
+    close_pass_history_index dataset (with the files' SHA-256s) in the export, listed in its manifest."""
+    import gzip
+    folder = env.data / state.CLOSE_PASS_HISTORY_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for day in days:
+        br, gz = f"br {day}".encode(), f"gz {day}".encode()
+        (folder / f"{day}.json.br").write_bytes(br)
+        (folder / f"{day}.json.gz").write_bytes(gz)
+        rows.append({"day": day, "br_sha256": hashlib.sha256(br).hexdigest(), "gz_sha256": hashlib.sha256(gz).hexdigest()})
+    if tamper:
+        (folder / tamper).write_bytes(b"something else")
+    app = env.data / "app"
+    body = json.dumps({"dataset": "close_pass_history_index", "records": rows}).encode()
+    (app / "close_pass_history_index.json.gz").write_bytes(gzip.compress(body, mtime=0))
+    (app / "close_pass_history_index.json.br").write_bytes(b"br index")
+    m = json.loads((app / "manifest.json").read_text(encoding="utf-8"))
+    m["files"] += [{"file": n, "rows": len(rows), "sha256": state.sha256_file(app / n),
+                    "dataset": "close_pass_history_index", "schema": 1}
+                   for n in ("close_pass_history_index.json.br", "close_pass_history_index.json.gz")]
+    (app / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+
+
+def test_day_files_go_up_before_the_export_and_the_pointer(env):
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env)
+    push()
+    w = env.s3.writes
+    days = [k for k in w if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX)]
+    assert sorted(days) == [f"app/close_passes/history/2026-11-1{d}.json.{e}" for d in (8, 9) for e in ("br", "gz")]
+    assert max(w.index(k) for k in days) < w.index("app/close_pass_history_index.json.gz") < w.index(state.APP_POINTER_KEY)
+    assert env.s3.body("app/close_passes/history/2026-11-18.json.br") == b"br 2026-11-18"
+    assert env.s3.json(state.APP_POINTER_KEY)["files"]["close_pass_history_index.json.gz"]["dataset"] == \
+        "close_pass_history_index"
+
+
+HISTORY_INDEX_FILES = ["app/close_pass_history_index.json.br", "app/close_pass_history_index.json.gz"]
+
+
+def next_run(env, run_id):
+    """A later run in the same data dir: pull again (raw history from the run before is already in S3)."""
+    import shutil
+    pull(force=True)
+    shutil.rmtree(env.data / "raw_history", ignore_errors=True)
+    return run_pipeline(env, run_id=run_id)
+
+
+def _day_keys(s3):
+    return sorted(k for k in s3.writes if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX))
+
+
+def test_a_day_file_that_does_not_match_holds_back_only_the_history(env, capsys):
+    """Owner, 23 Dec 2026: "Hold back history files". Run 1 publishes days 18 and 19; run 2's file for day 19 does
+    not match its index: the rest of run 2 goes live, the pointer still names run 1's index, no day file moves, and
+    the published record is unchanged."""
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env)
+    push()
+    first = env.s3.json(state.APP_POINTER_KEY)["files"]
+    record = env.s3.json(state.CLOSE_PASS_HISTORY_STATE_KEY)
+    assert sorted(record["days"]) == ["2026-11-18", "2026-11-19"]
+    assert record["index_files"]["close_pass_history_index.json.gz"] == first["close_pass_history_index.json.gz"]
+    env.s3.writes.clear()
+
+    next_run(env, "run_2026-11-19T091752Z")
+    add_close_pass_history(env, days=("2026-11-19", "2026-11-20"), tamper="2026-11-19.json.gz")
+    assert push() == 0
+    w = env.s3.writes
+    assert w[-1] == state.APP_POINTER_KEY and "app/objects.json.br" in w and "app/satcat_tle.csv" in w
+    assert not _day_keys(env.s3) and not set(HISTORY_INDEX_FILES) & set(w)
+    assert state.CLOSE_PASS_HISTORY_STATE_KEY not in w
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == "run_2026-11-19T091752Z"
+    for n in ("close_pass_history_index.json.br", "close_pass_history_index.json.gz"):
+        assert p["files"][n] == first[n]            # the previous index (and its exact versions) stays served
+    assert env.s3.body("app/close_passes/history/2026-11-19.json.gz") == b"gz 2026-11-19"
+    assert "close-pass history held back (HistoryMismatch" in capsys.readouterr().out
+
+
+def test_the_next_good_run_catches_up(env):
+    """After a held run, the day step writes out again what the record lacks; the next run then publishes its index
+    and every day file, and the record follows."""
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env, days=("2026-11-18",))
+    push()
+    next_run(env, "run_2026-11-19T091752Z")
+    add_close_pass_history(env, days=("2026-11-18", "2026-11-19"), tamper="2026-11-19.json.br")
+    push()
+    assert env.s3.json(state.CLOSE_PASS_HISTORY_STATE_KEY)["days"].keys() == {"2026-11-18"}
+    # the record pull copies for the day step still lacks 19 Nov, so the day step writes it again
+    pull(force=True)
+    local = json.loads((env.data / state.CLOSE_PASS_HISTORY_STATE_LOCAL).read_text(encoding="utf-8"))
+    assert set(local["days"]) == {"2026-11-18"}
+    env.s3.writes.clear()
+    import shutil
+    shutil.rmtree(env.data / "raw_history", ignore_errors=True)
+    run_pipeline(env, run_id="run_2026-11-19T151752Z")
+    folder = env.data / state.CLOSE_PASS_HISTORY_DIR
+    for f in folder.glob("*"):
+        f.unlink()
+    add_close_pass_history(env, days=("2026-11-18", "2026-11-19"))
+    (folder / "2026-11-18.json.br").unlink()            # 18 Nov unchanged: not written out, already in S3
+    (folder / "2026-11-18.json.gz").unlink()
+    push()
+    w = env.s3.writes
+    assert _day_keys(env.s3) == ["app/close_passes/history/2026-11-19.json.br", "app/close_passes/history/2026-11-19.json.gz"]
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["files"]["close_pass_history_index.json.gz"]["version_id"] == env.s3.versions(HISTORY_INDEX_FILES[1])[-1]
+    assert env.s3.json(state.CLOSE_PASS_HISTORY_STATE_KEY)["days"].keys() == {"2026-11-18", "2026-11-19"}
+    assert w.index(state.APP_POINTER_KEY) < w.index(state.CLOSE_PASS_HISTORY_STATE_KEY)
+
+
+def test_an_index_day_whose_files_are_nowhere_holds_back_the_history(env):
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env, days=("2026-11-18", "2026-11-19"))
+    (env.data / state.CLOSE_PASS_HISTORY_DIR / "2026-11-19.json.gz").unlink()
+    push()
+    assert env.s3.writes[-1] == state.APP_POINTER_KEY
+    assert not _day_keys(env.s3)
+    assert "close_pass_history_index.json.gz" not in env.s3.json(state.APP_POINTER_KEY)["files"]   # none before
+
+
+def test_day_files_without_an_index_publish_the_rest(env):
+    pull()
+    run_pipeline(env)
+    folder = env.data / state.CLOSE_PASS_HISTORY_DIR
+    folder.mkdir(parents=True)
+    (folder / "2026-11-18.json.br").write_bytes(b"x")
+    push()
+    assert env.s3.writes[-1] == state.APP_POINTER_KEY and not _day_keys(env.s3)
+
+
+def test_an_export_without_the_index_keeps_naming_the_previous_one(env):
+    """The app refuses a run that drops a dataset it serves (D-069): a run whose export lost the index (its contract
+    check failed) still names the last published one, so the rest of the run goes live."""
+    pull()
+    run_pipeline(env)
+    add_close_pass_history(env)
+    push()
+    first = env.s3.json(state.APP_POINTER_KEY)["files"]
+    next_run(env, "run_2026-11-19T091752Z")
+    for f in (env.data / state.CLOSE_PASS_HISTORY_DIR).glob("*"):
+        f.unlink()
+    push()
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == "run_2026-11-19T091752Z"
+    assert p["files"]["close_pass_history_index.json.gz"] == first["close_pass_history_index.json.gz"]
+
+
+def test_no_day_files_change_nothing_about_the_app_publish(env):
+    pull()
+    run_pipeline(env)
+    push()
+    assert env.s3.writes[-1] == state.APP_POINTER_KEY
+    assert not [k for k in env.s3.writes if k.startswith(state.CLOSE_PASS_HISTORY_PREFIX)]
+
+
+# ---- D-122: dated data copies ----------------------------------------------------------------------------------
+import gzip as _gzip
+
+API = "https://www.sattrackapp.com/data/v1"
+SMALL = ("objects", "groupings", "satellite_lifecycle")   # a run copy, a second run copy and a day-only dataset
+
+
+def _envelope(ds, run_id, address=None, count=2):
+    stamp = state.copy_stamp(run_id)
+    url = address or (f"{API}/{ds}/daily/{stamp[:10]}.json" if ds in state.DAY_ONLY else f"{API}/{ds}/runs/{stamp}.json")
+    return {"dataset": ds, "schema": 3, "count": count, "generated_at": NOW.isoformat(), "run_id": run_id, "key": "id",
+            "attribution": ["Orbital data: USSPACECOM via Space-Track.org"], "caution": None,
+            "citation_url": url, "citation": f"SatTrack (2026). {ds} [data set]. {url}.",
+            "records": [{"id": i} for i in range(count)]}
+
+
+def add_copies_export(env, run_id, datasets=SMALL, address=None, manoeuvres=False):
+    """The export as D-122 leaves it: real gzip + Brotli envelopes with their citation, and copy_run_id."""
+    import brotli
+    app = env.data / "app"
+    m = json.loads((app / "manifest.json").read_text(encoding="utf-8"))
+    m["copy_run_id"] = run_id
+    for ds in datasets:
+        body = json.dumps(_envelope(ds, run_id, address=address if ds == "objects" else None)).encode()
+        (app / f"{ds}.json.gz").write_bytes(_gzip.compress(body, mtime=0))
+        (app / f"{ds}.json.br").write_bytes(brotli.compress(body))
+        m["files"] = [f for f in m["files"] if f.get("dataset") != ds]
+        m["files"] += [{"file": f"{ds}.json.{e}", "rows": 2, "sha256": state.sha256_file(app / f"{ds}.json.{e}"),
+                        "dataset": ds, "schema": 3} for e in ("br", "gz")]
+    (app / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    if manoeuvres:
+        hist = env.data / "app_history"
+        hist.mkdir(parents=True, exist_ok=True)
+        body = json.dumps(_envelope("recent_manoeuvres", run_id)).encode()
+        (hist / "recent_manoeuvres.json.gz").write_bytes(_gzip.compress(body, mtime=0))
+        (hist / "recent_manoeuvres.json.br").write_bytes(brotli.compress(body))
+
+
+def _index(env):
+    p = env.s3.json(state.APP_POINTER_KEY)["files"]
+    entry = p["data_copies_index.json.gz"]
+    body = next(d for v, d, _ in env.s3.objects["app/data_copies_index.json.gz"] if v == entry["version_id"])
+    return json.loads(_gzip.decompress(body))
+
+
+def _copy_keys(s3):
+    return sorted(k for k in s3.writes if k.startswith(state.COPIES_PREFIX))
+
+
+def test_copied_datasets_match_the_citation_module():
+    spec_c = importlib.util.spec_from_file_location(
+        "citation", SCRIPT.parents[2] / "pipeline" / "ingestion" / "sattrack_ingest" / "citation.py")
+    citation = importlib.util.module_from_spec(spec_c)
+    spec_c.loader.exec_module(citation)
+    assert citation.COPIED == state.COPIED and citation.DAY_ONLY == state.DAY_ONLY
+    assert state.copy_stamp("run_2026-12-22T151829Z") == citation.copy_stamp("run_2026-12-22T151829Z") == \
+        "2026-12-22T1518Z"
+    assert state.copy_stamp("manual") is None
+
+
+def test_the_days_first_run_writes_kept_copies_before_the_pointer_and_the_index(env):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id, manoeuvres=True)
+    push()
+    w = env.s3.writes
+    want = sorted(f"app/copies/v1/kept/{ds}/2026-11-19T0317Z.json.{e}"
+                  for ds in (*SMALL, "recent_manoeuvres") for e in ("br", "gz"))
+    assert _copy_keys(env.s3) == want
+    assert max(w.index(k) for k in want) < w.index("app/data_copies_index.json.gz") < w.index(state.APP_POINTER_KEY)
+    assert w.index(state.APP_POINTER_KEY) < w.index(state.COPIES_STATE_KEY)   # the record after the pointer
+    assert env.s3.body("app/copies/v1/kept/objects/2026-11-19T0317Z.json.gz") == \
+        (env.data / "app" / "objects.json.gz").read_bytes()                   # byte-identical to latest
+    index = _index(env)
+    assert index["dataset"] == "data_copies_index" and index["count"] == 4
+    by = {r["dataset"]: r for r in index["records"]}
+    assert by["objects"]["address"] == f"{API}/objects/runs/2026-11-19T0317Z.json"
+    assert by["satellite_lifecycle"]["address"] == f"{API}/satellite_lifecycle/daily/2026-11-19.json"
+    assert by["objects"]["kind"] == "day" and by["objects"]["store"] == "kept" and not by["objects"]["before_v1"]
+    gz = env.s3.body("app/copies/v1/kept/objects/2026-11-19T0317Z.json.gz")
+    assert by["objects"]["gz_sha256"] == hashlib.sha256(gz).hexdigest() and by["objects"]["gz_bytes"] == len(gz)
+    assert by["objects"]["gz_etag"] == env.s3.objects["app/copies/v1/kept/objects/2026-11-19T0317Z.json.gz"][-1][2]
+    assert by["objects"]["count"] == 2 and by["objects"]["schema"] == 3
+    entry = env.s3.json(state.APP_POINTER_KEY)["files"]["data_copies_index.json.br"]
+    assert entry["dataset"] == "data_copies_index" and entry["rows"] == 4
+    assert env.s3.json(state.COPIES_STATE_KEY)["index_files"]["data_copies_index.json.br"] == entry
+
+
+def test_a_later_run_that_day_writes_run_copies_and_no_full_history(env):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    later = next_run(env, "run_2026-11-19T091702Z")
+    add_copies_export(env, later)
+    env.s3.writes.clear()
+    push()
+    assert _copy_keys(env.s3) == sorted(f"app/copies/v1/runs/{ds}/2026-11-19T0917Z.json.{e}"
+                                        for ds in ("groupings", "objects") for e in ("br", "gz"))
+    index = _index(env)
+    assert [(r["dataset"], r["stamp"], r["kind"]) for r in index["records"]] == [
+        ("groupings", "2026-11-19T0317Z", "day"), ("groupings", "2026-11-19T0917Z", "run"),
+        ("objects", "2026-11-19T0317Z", "day"), ("objects", "2026-11-19T0917Z", "run"),
+        ("satellite_lifecycle", "2026-11-19T0317Z", "day")]
+
+
+def test_a_copy_that_cannot_be_written_holds_back_only_the_copies(env, capsys):
+    """D-122 2A: a taken key (or any upload failure) leaves the previous index; the run's latest data goes live."""
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    first_index = env.s3.json(state.APP_POINTER_KEY)["files"]["data_copies_index.json.gz"]
+    later = next_run(env, "run_2026-11-19T091702Z")
+    add_copies_export(env, later)
+    env.s3.put_object(Bucket=BUCKET, Key="app/copies/v1/runs/objects/2026-11-19T0917Z.json.gz", Body=b"squatter")
+    push()
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == later                                            # the run went live
+    assert p["files"]["data_copies_index.json.gz"] == first_index          # with the previous index
+    assert env.s3.body("app/copies/v1/runs/objects/2026-11-19T0917Z.json.gz") == b"squatter"   # never overwritten
+    assert "data copies held back" in capsys.readouterr().out
+
+
+def test_a_citation_that_names_another_address_holds_back_the_copies(env, capsys):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id, address=f"{API}/objects/runs/2026-11-18T2319Z.json")
+    push()
+    assert _copy_keys(env.s3) == []
+    assert "data_copies_index.json.gz" not in env.s3.json(state.APP_POINTER_KEY)["files"]
+    assert "citation_url is not this run's copy address" in capsys.readouterr().out
+
+
+def test_an_export_without_a_copy_run_publishes_no_copies(env, capsys):
+    pull()
+    run_pipeline(env)
+    push()
+    assert _copy_keys(env.s3) == [] and env.s3.json(state.APP_POINTER_KEY)["files"]["objects.json.gz"]
+    assert "copy_run_id" in capsys.readouterr().out
+
+
+def test_every_copy_is_kept_and_older_ones_move_to_month_files(env, monkeypatch):
+    """Owner, 24 Dec 2026: "Yes - drop the 7 day rule". Every copy stays listed for good: the index the app holds keeps
+    the last 31 days, and a month file (named by version and checksum) lists the older ones."""
+    import jsonschema
+    contracts = SCRIPT.parents[2] / "app" / "contracts"
+    index_contract = json.loads((contracts / "data_copies_index.schema.json").read_text(encoding="utf-8"))
+    month_contract = json.loads((contracts / "data_copies_month.schema.json").read_text(encoding="utf-8"))
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    later = next_run(env, "run_2026-11-19T091702Z")
+    add_copies_export(env, later)
+    push()
+    first = _index(env)
+    jsonschema.Draft202012Validator(index_contract).validate(first)
+    assert first["recent_days"] == 31 and first["months"] == [] and first["count"] == 5
+    weeks_later = NOW + timedelta(days=40)
+    monkeypatch.setattr(state, "utcnow", lambda: weeks_later)
+    newest = next_run(env, "run_2026-12-29T031702Z")
+    add_copies_export(env, newest, datasets=("objects",))
+    push()
+    index = _index(env)
+    jsonschema.Draft202012Validator(index_contract).validate(index)
+    assert [(r["dataset"], r["stamp"]) for r in index["records"]] == [("objects", "2026-12-29T0317Z")]
+    [month] = index["months"]
+    assert month["month"] == "2026-11" and month["count"] == 5
+    body = next(b for v, b, _ in env.s3.objects["app/copies/v1/index/2026-11.json.gz"] if v == month["gz_version_id"])
+    assert hashlib.sha256(body).hexdigest() == month["gz_sha256"] and len(body) == month["gz_bytes"]
+    doc = json.loads(_gzip.decompress(body))
+    jsonschema.Draft202012Validator(month_contract).validate(doc)
+    assert [(r["dataset"], r["stamp"], r["kind"]) for r in doc["records"]] == [
+        r for r in [(r["dataset"], r["stamp"], r["kind"]) for r in first["records"]]]   # nothing dropped, run copies too
+    # an unchanged month is not written again
+    env.s3.writes.clear()
+    again = next_run(env, "run_2026-12-29T091702Z")
+    add_copies_export(env, again, datasets=("objects",))
+    push()
+    assert not [k for k in env.s3.writes if k.startswith(state.MONTHS_PREFIX)]
+    assert _index(env)["months"] == [month]
+    assert env.s3.json(state.COPIES_STATE_KEY)["months"]["2026-11"] == month
+
+
+def test_a_month_file_that_cannot_be_written_holds_back_only_the_copies(env, monkeypatch, capsys):
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    first_index = env.s3.json(state.APP_POINTER_KEY)["files"]["data_copies_index.json.gz"]
+    monkeypatch.setattr(state, "utcnow", lambda: NOW + timedelta(days=40))
+    newest = next_run(env, "run_2026-12-29T031702Z")
+    add_copies_export(env, newest, datasets=("objects",))
+    real = env.s3.put_object
+
+    def refuse(**kw):
+        if kw["Key"].startswith(state.MONTHS_PREFIX):
+            raise RuntimeError("no")
+        return real(**kw)
+    monkeypatch.setattr(env.s3, "put_object", refuse)
+    push()
+    p = env.s3.json(state.APP_POINTER_KEY)
+    assert p["run_id"] == newest and p["files"]["data_copies_index.json.gz"] == first_index
+    assert "a month file could not be written" in capsys.readouterr().out
+
+
+def _stage_backfill(env, days):
+    """The owner's staging (pipeline/scripts/data_copies_backfill.py) for `days`: {day: run_id}."""
+    manifest = {"schema": 1, "before_v1": True, "days": {}}
+    for day, run_id in days.items():
+        files = {}
+        for ds in ("objects", "groupings"):
+            for e in ("br", "gz"):
+                body = f"{ds} {day} {e}".encode()
+                key = f"{state.BACKFILL_PREFIX}{ds}/{day}.json.{e}"
+                env.s3.put_object(Bucket=BUCKET, Key=key, Body=body)
+                files[f"{ds}.json.{e}"] = {"dataset": ds, "schema": 2, "rows": 9, "sha256": hashlib.sha256(body).hexdigest(),
+                                           "staged_key": key, "before_v1": True}
+        manifest["days"][day] = {"run_id": run_id, "before_v1": True, "files": files}
+    env.s3.put_object(Bucket=BUCKET, Key=state.BACKFILL_MANIFEST_KEY, Body=json.dumps(manifest).encode())
+
+
+def test_staged_before_v1_days_become_kept_day_copies(env, monkeypatch):
+    _stage_backfill(env, {"2026-11-16": "run_2026-11-16T031700Z", "2026-11-17": "run_2026-11-17T091700Z",
+                          "2026-11-18": "run_2026-11-18T031700Z", "2026-11-19": "run_2026-11-19T000100Z"})
+    monkeypatch.setattr(state, "BACKFILL_DAYS_PER_RUN", 2)
+    env.s3.put_object(Bucket=BUCKET, Key="app/copies/v1/kept/objects/2026-11-16T0317Z.json.gz",
+                      Body=b"objects 2026-11-16 gz")                       # an earlier attempt stopped part-way
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    before = [r for r in _index(env)["records"] if r["before_v1"]]
+    assert sorted({r["date"] for r in before}) == ["2026-11-16", "2026-11-17"]   # 2 a run, oldest first
+    r = next(r for r in before if r["dataset"] == "objects" and r["date"] == "2026-11-16")
+    assert r["address"] == f"{API}/objects/daily/2026-11-16.json" and r["kind"] == "day" and r["store"] == "kept"
+    assert r["stamp"] == "2026-11-16T0317Z" and r["count"] == 9 and r["schema"] == 2
+    assert r["gz_etag"] is None and r["br_etag"]                            # taken key: only the SHA-256 is known
+    assert env.s3.body("app/copies/v1/kept/groupings/2026-11-17T0917Z.json.br") == b"groupings 2026-11-17 br"
+    next_run(env, "run_2026-11-19T091702Z")
+    add_copies_export(env, "run_2026-11-19T091702Z")
+    push()
+    dates = sorted({r["date"] for r in _index(env)["records"] if r["before_v1"]})
+    assert dates == ["2026-11-16", "2026-11-17", "2026-11-18"]          # never the first v1 day (19 Nov) or after
+
+
+def test_a_staged_file_that_fails_its_checksum_promotes_nothing_and_publishes_the_run(env, capsys):
+    _stage_backfill(env, {"2026-11-16": "run_2026-11-16T031700Z"})
+    env.s3.put_object(Bucket=BUCKET, Key=f"{state.BACKFILL_PREFIX}objects/2026-11-16.json.br", Body=b"changed")
+    pull()
+    run_id = run_pipeline(env)
+    add_copies_export(env, run_id)
+    push()
+    assert not [r for r in _index(env)["records"] if r["before_v1"]]
+    assert {r["dataset"] for r in _index(env)["records"]} == set(SMALL)
+    assert "not promoted this run" in capsys.readouterr().out
+
+
+def test_envelope_head_reads_only_the_header_of_a_large_file(tmp_path):
+    doc = _envelope("satellite_lifecycle", "run_2026-11-19T031752Z", count=200_000)
+    path = tmp_path / "big.json.gz"
+    path.write_bytes(_gzip.compress(json.dumps(doc).encode(), mtime=0))
+    head = state.envelope_head(path)
+    assert head == {"dataset": "satellite_lifecycle", "schema": 3, "count": 200_000,
+                    "citation_url": f"{API}/satellite_lifecycle/daily/2026-11-19.json"}

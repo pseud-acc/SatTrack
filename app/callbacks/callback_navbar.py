@@ -14,95 +14,151 @@ Todo:
 """
 
 ## Packages
-from dash import ctx
+import json
+
+from dash import html
 from dash.dependencies import Input, Output, State
+
+
+# The Events pages (D-108, owner 19 Dec 2026: "Move to /events/, redirect old"). They began as Explore views, so they
+# lived under /explore/; now under /events/. The old addresses answer with a permanent redirect (moved_to, registered
+# on the server in run_app.py before Dash renders), keeping the rest of the path and the query string; the browser
+# keeps the #hash itself. The pages are still drawn by the Explore layout, under the same view keys.
+EVENT_VIEWS = ("reentries", "close-passes")
+ORBIT_VIEWS = ("orbit-changes", "orbit-history")   # Events > Orbit changes (D-107): born at /events/, nothing to redirect
+LAUNCH_VIEWS = ("launches",)   # Events > Upcoming launches (D-118): born at /events/, drawn by app/layouts/layout_events.py
+# Explore pages merged into another (D-114, owner 22 Dec 2026): the Operators page is part of Missions and operators.
+# The old address answers with the same permanent redirect, the query string kept.
+MERGED_VIEWS = {"operators": "missions"}
+
+
+def _first(rest):
+    return rest.split("/", 1)[0]
+
+
+# Re-entries in numbers moved back under History (owner, 24 Dec 2026: "Yes - move it asap"; D-123): its old Events
+# address (that exact page; the /soon and /history pages under it stay under Events) answers with a permanent redirect
+NUMBERS = "/explore/reentries"
+OLD_NUMBERS = "/events" + NUMBERS[len("/explore"):]   # built from its parts, so no source names the old address
+
+
+def moved_to(path, query=""):
+    """The new address for an old /explore/<Events page> address (any sub-path and trailing slash kept, the query
+    string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; Re-entries in numbers'
+    old Events address to its History one; None for any other path."""
+    tail = f"?{query}" if query else ""
+    if (path or "").rstrip("/") == OLD_NUMBERS:
+        return NUMBERS + tail
+    if (path or "").rstrip("/") == NUMBERS:
+        return None   # its home now; only the pages under it moved to /events/reentries/
+    merged = MERGED_VIEWS.get((path or "").rstrip("/")[len("/explore/"):]) if (path or "").startswith("/explore/") else None
+    if merged:
+        return f"/explore/{merged}" + (f"?{query}" if query else "")
+    if not (path or "").startswith("/explore/") or _first(path[len("/explore/"):]) not in EVENT_VIEWS:
+        return None
+    return "/events/" + path[len("/explore/"):] + (f"?{query}" if query else "")
+
+
+def view_key(pathname):
+    """The Explore layout's view key for a path: "reentries/soon" for /events/reentries/soon, "countries" for
+    /explore/countries, None for /explore itself (the summary) or an /events/ address that is no Events page."""
+    path = (pathname or "").rstrip("/")
+    for prefix in ("/events/", "/explore/"):
+        if path.startswith(prefix):
+            rest = path[len(prefix):]
+            return rest if prefix == "/explore/" or _first(rest) in EVENT_VIEWS else None
+    return None
 
 
 # Callback wrapper function
 def page_for(pathname):
-    """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, explore (the summary
-    and its views), sources, faq, about; anything else is the home page."""
+    """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, events (the Events page
+    at /events, Orbit changes and Upcoming launches), explore (the summary, its views and the other Events pages under /events/),
+    sources, faq, about; anything else is the home page."""
     path = (pathname or "/").rstrip("/") or "/"
     if path == "/sat_visualisation":
         return "tracker"
     if path == "/passes":
         return "passes"
-    if path == "/explore" or path.startswith("/explore/"):
+    if path == "/events":
+        return "events"   # the Events page (owner's pick A, 22 Dec 2026; D-112): one card per kind of event
+    if path.startswith("/events/") and _first(path[len("/events/"):]) in ORBIT_VIEWS:
+        return "events"   # Events > Orbit changes (D-107): drawn by create_events_layout, no /explore/ address
+    if path == "/events/launches":
+        return "events"   # Events > Upcoming launches (D-118): drawn by create_events_layout
+    if path == "/explore" or path.startswith("/explore/") or path.startswith("/events/"):
         return "explore"
     if path in ("/sources", "/faq", "/about"):
         return path[1:]
     return "home"
 
 
+def section_for(pathname):
+    """Which of the top bar's labels a path belongs to (D-121): "tracker"; "events" for the Events page, every Events
+    page under /events/ (D-115); "tools" for Passes (Tools > Passes over me); "history" for the Explore summary and its views;
+    "data" for Sources; "home" for the home page; None for FAQ and About (their links are in the footer)."""
+    page = page_for(pathname)
+    if page == "explore":
+        path = (pathname or "").rstrip("/")
+        # every page under /events/ lights Events (D-115); Re-entries in numbers is under History (/explore/reentries,
+        # D-122). An /events/ address that is no Events page shows the Explore summary, so lights History.
+        return "events" if path.startswith("/events/") and view_key(path) else "history"
+    if page == "passes":
+        return "tools"    # Tools > Passes over me (owner, 24 Dec 2026)
+    if page == "events":
+        return "events"
+    if page == "sources":
+        return "data"
+    return None if page in ("faq", "about") else page
+
+
+def page_title():
+    """The page's title for screen readers, which don't notice a page change made without a reload, and where the titles
+    of every page travel to the browser (D-132)."""
+    from app.core.page_intro import titles
+    from app.core.state import get_app_data
+    return html.Div(id="page-title", className="visually-hidden", role="status",
+                    **{"data-titles": json.dumps(titles(get_app_data()["data"]), ensure_ascii=False)})
+
+
+# The server names the tab on a full load. Moving on inside the app, this does; the page opened first keeps the server's
+# title, which for one object holds its name. Nothing is said for the first page: a screen reader has just read it.
+SET_TITLE = """
+function (path, titles) {
+    const at = (path || "/").replace(/\\/+$/, "") || "/";
+    const nc = window.dash_clientside.no_update;
+    if (window.stTitleAt === undefined || window.stTitleAt === at) { window.stTitleAt = at; return nc; }
+    window.stTitleAt = at;
+    const all = JSON.parse(titles || "{}");
+    const title = all[at] || all[at.replace(/\\/[^/]*$/, "")];
+    if (!title) { return nc; }
+    document.title = title;
+    return title;
+}
+"""
+
+
 def register(app):
-    '''
-    Wrapper function that defines navbar callbacks using app instantiation.
-
-    @param app: (dash app object) instantiated app object
-
-    @return:
-    '''
-
-    # >>> Define Callbacks <
-
-    '''
-    ------------------------
-    Navbar collapse toggle 
-    -------------------------
-    Interactive Inputs: navbar-toggler button clicks
-    Outputs: navbar-collapse state (open/closed)
-    '''
-
-    @app.callback(
-        Output("navbar-collapse", "is_open"),
-        [Input("navbar-toggler", "n_clicks"), Input("url", "pathname")],
-        [State("navbar-collapse", "is_open")],
-    )
-    def toggle_navbar_collapse(n_clicks, pathname, is_open):
-        """
-        Toggle the navbar collapse state when toggler is clicked, and close it when a link in it goes to another page
-        (owner, 7 Dec 2026: on a phone the menu stayed open after choosing a page, so it took a third tap).
-
-        @param n_clicks: (int) number of times toggler has been clicked
-        @param pathname: (str) the page's path; a change means a page was chosen
-        @param is_open: (bool) current state of navbar collapse
-
-        @return: (bool) new state of navbar collapse
-        """
-        if ctx.triggered_id == "url":
-            return False
-        if n_clicks:
-            return not is_open
-        return is_open
-
-    '''
-    ------------------------
-    Active page highlighting 
-    -------------------------
-    Interactive Inputs: URL pathname changes
-    Outputs: active state for each nav link
-    '''
+    """The navbar's callback: the label of the page shown is lit (its page's section, section_for). The bar has no
+    menu button any more (D-121: five labels and the Tools menu, tabs on phones)."""
 
     @app.callback(
         [
             Output("nav-home", "active"),
             Output("nav-viz", "active"),
-            Output("nav-explore", "toggleClassName"),
-            Output("nav-sources", "active"),
-            Output("nav-faq", "active"),
-            Output("nav-about", "active"),
-            Output("nav-passes", "active"),
+            Output("nav-events", "active"),
+            Output("nav-history", "active"),
+            Output("nav-data", "active"),
+            Output("nav-tools", "className"),
         ],
         [Input("url", "pathname")],
     )
     def toggle_active_links(pathname):
-        """
-        Highlight the active navigation link based on current pathname.
+        """Light the label of the current page (the Fleets label's pages are the server's, which light it
+        themselves)."""
+        section = section_for(pathname)
+        return (section == "home", section == "tracker", section == "events", section == "history", section == "data",
+                "nav-link st-nav-tools" + (" active" if section == "tools" else ""))
 
-        @param pathname: (str) current URL pathname
-
-        @return: (tuple) active state for each nav link (home, viz)
-        """
-        page = page_for(pathname)
-        return (page == "home", page == "tracker", "active" if page == "explore" else "", page == "sources",
-                page == "faq", page == "about", page == "passes")
+    app.clientside_callback(SET_TITLE, Output("page-title", "children"), Input("url", "pathname"),
+                            State("page-title", "data-titles"))

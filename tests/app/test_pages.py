@@ -1,8 +1,7 @@
 """Page tests: the home page and the Explore, Sources and FAQ pages (D-059), through the router callback
 (/_dash-update-component), on the sample data.
 
-Scope: the hero's figures are the sample's own, worked out here with plain pandas (never with the app's summary
-code), in the agreed wording; the home page is the hero, the quick links and one way into Explore; every link on the
+Scope (the home page itself: tests/app/test_home.py): every link on the
 pages leads to a page the router knows, the tracker, or an external publisher; each Explore page and the FAQ fetches
 its server-drawn view (the views themselves: tests/app/test_explore.py); the credits and the conjunction caution; no
 claim the app can't back ("open source" waits for the licence task, 3.7).
@@ -15,7 +14,7 @@ import pandas as pd
 import pytest
 from plotly.utils import PlotlyJSONEncoder
 
-from _support import APP_DATA_DIR, objects_sample
+from _support import APP_DATA_DIR, REPO_ROOT, objects_sample
 from app.callbacks.callback_navbar import page_for
 from app.core.catalogue_summary import VIEWS
 
@@ -32,7 +31,7 @@ def text(children):
 
 def prose(children):
     """text() as a reader sees it: single spaces, no space before a full stop."""
-    return re.sub(r"\s+", " ", text(children)).replace(" .", ".").strip()
+    return re.sub(r"\s+", " ", text(children)).replace(" .", ".").replace(" ,", ",").strip()
 
 
 def walk(node):
@@ -74,62 +73,31 @@ def working(objects):
     return objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
 
 
-def test_hero_states_the_samples_own_numbers_in_the_agreed_words(callbacks, objects, working):
-    home = page(callbacks, "/")
-    assert text(by_id(home, "home-title")) == f"{len(objects):,} tracked objects in Earth orbit."
-    assert text(by_id(home, "home-lede")) == (
-        f"{len(working):,} working satellites, alongside inactive satellites, rocket bodies and debris. "
-        "Explore them live on one globe, by owner, mission, constellation and orbit.")
-    assert by_id(home, "get-started-button")["props"]["href"] == "/sat_visualisation"
-
-
 @pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq", "/about"] + [f"/explore/{k}" for k in VIEWS])
-def test_every_link_leads_somewhere(callbacks, path):
+def test_every_link_leads_somewhere(client, callbacks, path):
     """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
     or without a selection hash), or a publisher's site."""
     for href in links(page(callbacks, path)):
         if href.startswith("https://"):
             continue
-        target = href.split("#")[0]
+        target = href.split("#")[0].split("?")[0]
+        if target in ("/fleets", "/radio", "/data/api"):   # server-written pages, not the router's
+            assert client.get(target).status_code == 200, href
+            continue
         assert target == "/" or page_for(target) != "home", href
         if target.startswith("/explore/"):
             from app.core.state import get_app_data
             drawn = get_app_data()["data"].get("explore_html", {})
-            assert target.split("/explore/")[1] in set(VIEWS) | set(drawn) - {"quick", "faq"}, href
+            view = target.split("/explore/")[1]
+            if view.startswith("reentries/"):   # the Events pages under Re-entries (D-077): only with the forecasts
+                assert get_app_data()["data"].get("forecasts") is not None and view in ("reentries/soon", "reentries/history"), href
+                view = "reentries"
+            assert view in set(VIEWS) | set(drawn) - {"faq"}, href
         if "#" in href:
             assert re.fullmatch(r"/sat_visualisation#v=1&sat=[1-9][0-9]*", href), href
 
 
-def test_home_is_the_hero_the_quick_links_and_one_way_into_explore(callbacks):
-    """Owner, 29 Nov: a minimal home page. No tiles, records strip or second button; the quick links are drawn by
-    the server (tests/app/test_explore.py) and fetched into #home-quick. While the Re-entries view is new it is
-    flagged on its own row above the way into Explore (owner, 5 Dec 2026; D-075), with the last 12 months' count."""
-    home = page(callbacks, "/")
-    assert by_id(home, "home-quick")["props"]["data-st-fragment"] == "/explore/fragment/quick"
-    assert by_id(home, "home-explore")["props"]["href"] == "/explore"
-    ids = {n.get("props", {}).get("id") for n in walk(home)}
-    assert not {i for i in ids if isinstance(i, str) and (i.startswith("tile-") or i == "home-records")}
-    assert [h for h in links(home) if h.startswith("/")] == ["/sat_visualisation", "/explore/reentries", "/explore", "/sources"]
-    from tests.app.test_explore_reentries import records
-    assert f"{len(records('reentries_recent')):,} objects came down in the last 12 months" in text(by_id(home, "home-reentries"))
-
-
-def test_quick_links_offer_only_what_the_data_holds(client, objects):
-    """A quick link is shown only if its object or group is in the data, so none can lead nowhere."""
-    import html as html_lib
-    text = html_lib.unescape(client.get("/explore/fragment/quick").get_data(as_text=True))
-    ids = set(objects["satcat_id"])
-    for satcat_id in (25544, 48274, 20580, 25867):
-        assert (f"#v=1&sat={satcat_id}" in text) == (satcat_id in ids), satcat_id
-    constellations = set(objects["satellite_constellation_name"].dropna())
-    for name in ("Starlink", "OneWeb"):
-        assert (f"?constellation={name}" in text) == (name in constellations), name
-    systems = {s for v in objects["satellite_system_names"] for s in (v or [])}
-    for name in ("GPS", "Galileo"):
-        assert (f"?system={name}" in text) == (name in systems), name
-
-
-DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "operators", "junk"]
+DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "junk"]
 
 
 @pytest.mark.parametrize("path,view", [("/explore", "summary"), ("/faq", "faq")] + [(f"/explore/{k}", k) for k in DRAWN])
@@ -140,11 +108,20 @@ def test_a_page_fetches_its_view(callbacks, path, view):
     assert hosts == [f"/explore/fragment/{view}"]
 
 
+def test_the_old_operators_page_shows_missions_and_operators_inside_the_app(callbacks):
+    """D-114: the server redirects /explore/operators; reached by a link inside the app, it draws the Missions page."""
+    hosts = [n["props"]["data-st-fragment"] for n in walk({"props": {"children": page(callbacks, "/explore/operators")}})
+             if "data-st-fragment" in n.get("props", {})]
+    assert hosts == ["/explore/fragment/missions"]
+
+
 def test_explore_menu_lists_every_view():
     from app.layouts.layout_pages import explore_links
     assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/explore")] + [
-        (k, f"/explore/{k}") for k in ("constellations", "systems", "operators", "countries", "missions", "orbits",
-                                       "launches", "junk", "reentries")]
+        (k, f"/explore/{k}") for k in ("constellations", "systems", "countries", "missions", "orbits",
+                                       "launches", "junk")] + [("reentries", "/explore/reentries")]   # D-123
+    # Operators share the Missions page (D-114): one item, named for both
+    assert [title for key, title, _, _ in explore_links() if key == "missions"] == ["Missions and operators"]
 
 
 def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
@@ -157,9 +134,60 @@ def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
         "Public element sets must not be used for conjunction (collision) assessment.")
 
 
+def test_sources_names_every_publisher_the_pipeline_downloads_from(callbacks):
+    """A source added to the pipeline without its credit on Sources fails here. Each host the ingestion code names
+    maps to the credit a visitor must be able to read; None is a host whose data no visitor sees, with the reason."""
+    import re
+    from pathlib import Path
+    credit = {
+        "www.space-track.org": "USSPACECOM via Space-Track.org", "planet4589.org": "GCAT (J. McDowell, planet4589.org)",
+        "celestrak.org": "CelesTrak (Dr T.S. Kelso)", "ll.thespacedevs.com": "Launch Library 2 (The Space Devs)",
+        "db.satnogs.org": "SatNOGS DB", "status.amsat.org": "https://status.amsat.org",
+        "satchecker.cps.iau.org": "IAU CPS SatHub SatChecker", "data.iana.org": "IANA Time Zone Database",
+        "www.iana.org": "IANA Time Zone Database", "raw.githubusercontent.com": "Natural Earth",
+        "www.naturalearthdata.com": "Natural Earth", "www.ncei.noaa.gov": "NOAA, World Magnetic Model",
+        "github.com": None, "www.sattrackapp.com": None}   # SatTrack's own addresses, and a documentation link
+    code = Path(__file__).resolve().parents[2] / "pipeline" / "ingestion" / "sattrack_ingest"
+    hosts = {h for p in code.rglob("*.py") for h in re.findall(r"https?://([A-Za-z0-9.-]+[A-Za-z0-9])", p.read_text(encoding="utf-8"))}
+    assert hosts <= set(credit), f"no credit on the Sources page for {sorted(hosts - set(credit))}"
+    whole = text(page(callbacks, "/sources"))
+    for host in hosts:
+        assert credit[host] is None or credit[host] in whole, host
+    for package in ("pycountry", "GeoNames"):   # packaged lists, with no host in the code
+        assert package in whole
+
+
+def test_every_source_is_a_card_and_none_is_in_the_text_above(callbacks):
+    """Owner, 27 Dec 2026: a source named in a paragraph is hard to find, so each has a card that starts with its publisher."""
+    tree = page(callbacks, "/sources")
+    cards = [n for n in walk(tree) if n.get("type") == "Article"]
+    assert len(cards) >= 19
+    for card in cards:
+        title, who = card["props"]["children"][:2]
+        assert title["type"] == "H3" and who["props"]["className"] == "st-src-who", text(card)
+    in_cards = {n["props"]["href"] for c in cards for n in walk(c) if n.get("type") == "A"}
+    outside = [n["props"]["href"] for n in walk(tree) if n.get("type") == "A" and n["props"]["href"] not in in_cards]
+    assert all("pseud-acc.github.io" in h for h in outside), outside   # only our own column definitions
+
+
+def test_sources_carries_satcheckers_two_lines_word_for_word(callbacks):
+    """D-096: the credit and the acknowledgement, the same words the pipeline writes into the data."""
+    import ast
+    from pathlib import Path
+    from app.core import sources
+    tree = ast.parse((Path(__file__).resolve().parents[2] / "pipeline" / "ingestion" / "sattrack_ingest" /
+                      "orbit_history_products.py").read_text(encoding="utf-8"))
+    theirs = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+              and getattr(n.targets[0], "id", "").startswith("SATCHECKER_")}
+    shown = text(by_id(page(callbacks, "/sources"), "sources-orbit-history"))
+    for name in ("SATCHECKER_CREDIT", "SATCHECKER_ACKNOWLEDGEMENT"):
+        assert getattr(sources, name) == theirs[name] and theirs[name] in shown
+
+
 def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_sources(callbacks):
     """D-071 (owner, 1 Dec 2026): the creator's name and role only (no picture, no LinkedIn or email); the repo and
-    its issues; one line pointing to Sources instead of repeating the credits and the caution."""
+    its issues. Look refresh (owner, 12 Dec 2026): a short credits line, the publishers' own attribution lines, that
+    links to Sources for the full credits, licences and the caution (the caution itself stays on Sources)."""
     tree = page(callbacks, "/about")
     assert text(by_id(tree, "about-creator")) == "Francis Nwobu Creator and maintainer"
     assert by_id(tree, "about-repo")["props"]["href"] == "https://github.com/pseud-acc/SatTrack"
@@ -170,8 +198,13 @@ def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_source
                                           "https://github.com/pseud-acc/SatTrack/blob/main/LICENSE",
                                           "https://github.com/pseud-acc/SatTrack"])
     whole = text(tree)
-    for repeated in ("USSPACECOM", "CC BY", "conjunction", "linkedin", "@"):
+    for repeated in ("conjunction", "linkedin", "@"):
         assert repeated.lower() not in whole.lower(), repeated
+    credits = text(by_id(tree, "about-credits"))
+    for credit in ("USSPACECOM via Space-Track.org", "GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                   "CelesTrak (Dr T.S. Kelso)", "NASA/Goddard Space Flight Center Scientific Visualization Studio",
+                   "NASA Earth Observatory, Black Marble 2016"):
+        assert credit in credits, credit
     assert not [n for n in walk(tree) if n.get("type") == "Img"]
 
 
@@ -200,5 +233,9 @@ def test_about_source_link_names_the_deployed_commit():
 @pytest.mark.parametrize("path", ["/", "/sources", "/about"])
 def test_no_claim_the_app_cannot_back(callbacks, path):
     whole = text(page(callbacks, path)).lower()
-    for claim in ("open source", "open-source", "pass overhead", "15,000+"):
+    for claim in ("open-source", "pass overhead", "15,000+"):
         assert claim not in whole
+    # "open source" is backed since the licence task (3.7, D-036: AGPL-3.0, LICENSE): only ever said with the licence
+    if "open source" in whole:
+        assert "agpl-3.0" in whole and (REPO_ROOT / "LICENSE").read_text(encoding="utf-8").lstrip().startswith(
+            "GNU AFFERO GENERAL PUBLIC LICENSE")

@@ -42,7 +42,7 @@ jobs:
           python-version: "3.12.3"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.13.7"
           enable-cache: false
@@ -74,6 +74,9 @@ jobs:
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/venv-bouncer/bin/python" -m pytest bouncer/tests -q -ra -p no:cacheprovider
+
+      - name: Column docs match their sources (build_docs_registry.py --check)
+        run: python pipeline/scripts/build_docs_registry.py --check
 
       - name: dbt parse (empty database)
         working-directory: pipeline/transform

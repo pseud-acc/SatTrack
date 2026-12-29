@@ -14,9 +14,10 @@ padded layout, D-087 part (b)).
 "Not kept before" is known without reading S3: the warehouse table ingest_state.orbit_history_seen_gp_id holds the
 GP_IDs of the last landing whose rows are safely in the store (about 32,600 numbers). GP returns only the newest set
 per object, so a set that is not in the latest landing never comes back; comparing with the previous landing is
-enough. The list is replaced only after the file is written and read back, in the same transaction that adds the
-rows to raw_orbit_history.spacetrack_gp (the recent rows dbt's fct__gp_element_history reads; ORBIT_HISTORY_RECENT_DAYS
-of runs). So:
+enough. The list is replaced only after the file is written and read back (one transaction). It does not depend on
+any other warehouse table: the store files are the only copy of the kept rows (the 2-day table
+raw_orbit_history.spacetrack_gp and the 90-day mart fct__gp_element_history it fed were removed; owner, 14 Dec 2026,
+D-087 "Superseded in part"; the pipeline's orphan cleanup drops them from an older warehouse). So:
   * a failure before or while writing leaves no file (the temporary file is removed) and the list unchanged: the
     next run keeps the same sets again, if GP still returns them;
   * a failure after the file is written leaves the list unchanged: the next run writes some of the same GP_IDs again.
@@ -32,11 +33,10 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from .config import ORBIT_HISTORY_DIR, ORBIT_HISTORY_RECENT_DAYS, RunContext
+from .config import ORBIT_HISTORY_DIR, RunContext
 
 SOURCE_TABLE = "raw_spacetrack.gp"
 STORE_SUBDIR = "spacetrack_gp"
-RECENT_SCHEMA, RECENT_TABLE = "raw_orbit_history", "spacetrack_gp"
 SEEN_SCHEMA, SEEN_TABLE = "ingest_state", "orbit_history_seen_gp_id"
 
 # The fields D-087 keeps (owner's decision 2, 12 Dec 2026), in Space-Track's names, with the types of its gp_history
@@ -76,15 +76,7 @@ def _table_exists(con, schema: str, table: str) -> bool:
 
 
 def ensure_tables(con) -> None:
-    """The recent-rows table (a dbt source, so it must exist before the first capture) and the seen-GP_ID list."""
-    con.execute(f"create schema if not exists {RECENT_SCHEMA}")
-    cols = ", ".join(f"{_q(n)} {t}" for n, t in KEPT_FIELDS)
-    con.execute(f"create table if not exists {RECENT_SCHEMA}.{RECENT_TABLE} "
-                f"({cols}, _run_id varchar, flag_from_gp_history boolean, flag_without_checksum boolean, "
-                "_loaded_at varchar)")
-    # A warehouse made before the column existed: add it, false for the rows already there.
-    con.execute(f"alter table {RECENT_SCHEMA}.{RECENT_TABLE} add column if not exists flag_without_checksum boolean "
-                "default false")
+    """The seen-GP_ID list (the only warehouse table the capture keeps)."""
     con.execute(f"create schema if not exists {SEEN_SCHEMA}")
     con.execute(f"create table if not exists {SEEN_SCHEMA}.{SEEN_TABLE} (gp_id bigint, _run_id varchar)")
 
@@ -150,11 +142,6 @@ def keep_new_element_sets(con, ctx: RunContext, *, store_dir: Path | None = None
 
     con.execute("begin transaction")
     try:
-        if kept:
-            con.execute(f"insert into {RECENT_SCHEMA}.{RECENT_TABLE} ({cols}, _loaded_at) "
-                        f"select {cols}, ? from orbit_capture_new", [ctx.loaded_at])
-        con.execute(f"delete from {RECENT_SCHEMA}.{RECENT_TABLE} where cast(_loaded_at as timestamptz) "
-                    f"< cast(? as timestamptz) - to_days({int(ORBIT_HISTORY_RECENT_DAYS)})", [ctx.loaded_at])
         con.execute(f"delete from {SEEN_SCHEMA}.{SEEN_TABLE}")
         con.execute(f"insert into {SEEN_SCHEMA}.{SEEN_TABLE} select distinct \"GP_ID\", ? from orbit_capture_valid",
                     [ctx.run_id])

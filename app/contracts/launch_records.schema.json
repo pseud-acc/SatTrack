@@ -1,0 +1,439 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/launch_records.schema.json",
+  "title": "SatTrack launch records",
+  "description": "Every rocket still flying and every failed launch since 1957, for Events > Upcoming launches (D-135). Worked out by the app from the launches_past dataset of the same run (app/core/launch_records.py) and served at /data/launch_records.json?v=<version>; the pipeline never publishes it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "derived_from",
+    "generated_at",
+    "run_id",
+    "attribution",
+    "newest_launch",
+    "enough_flights",
+    "first_flown_since",
+    "groups",
+    "years",
+    "experience",
+    "rockets",
+    "failures"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "launch_records"
+    },
+    "derived_from": {
+      "const": "launches_past"
+    },
+    "generated_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attribution": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "newest_launch": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+    },
+    "enough_flights": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "first_flown_since": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "years": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "year",
+          "launches",
+          "failures"
+        ],
+        "properties": {
+          "year": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "launches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "experience": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from_flight",
+          "to_flight",
+          "flights",
+          "failures"
+        ],
+        "properties": {
+          "from_flight": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "to_flight": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "flights": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "description": "How rockets first flown since first_flown_since did, by flight number."
+    },
+    "rockets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rocket",
+          "gcat_name",
+          "gcat_family",
+          "types",
+          "length_m",
+          "diameter_m",
+          "flag_boosters",
+          "stages",
+          "flights",
+          "failures",
+          "flights_10_years",
+          "failures_10_years",
+          "flights_past_year",
+          "first_flight",
+          "last_flight",
+          "failed_flights",
+          "versions",
+          "rank"
+        ],
+        "properties": {
+          "rocket": {
+            "type": "string",
+            "description": "The rocket's name on the page: its own when one version has flown, else GCAT's name for the group."
+          },
+          "gcat_name": {
+            "type": "string",
+            "description": "GCAT's generic name (the rocket's own where GCAT gives none)."
+          },
+          "gcat_family": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every GCAT version name counted."
+          },
+          "length_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Height of the version that flew last, GCAT."
+          },
+          "diameter_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "flag_boosters": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "1 when GCAT gives the version that flew last a stage 0 (strap-on boosters)."
+          },
+          "stages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "flights": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Launches meant to reach orbit; explosions before lift-off aren't flights."
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "flights_10_years": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failures_10_years": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "flights_past_year": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_flight": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+          },
+          "last_flight": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+          },
+          "failed_flights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "flight_number",
+                "launch_tag"
+              ],
+              "properties": {
+                "flight_number": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "launch_tag": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "flights",
+                "failures",
+                "first_year",
+                "last_year"
+              ],
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "flights": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failures": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "first_year": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last_year": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "1 first: those with enough_flights by the top of the 95% range (Wilson) of their failure rate, then the rest by flights."
+          }
+        }
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "launch_tag",
+          "launch_date",
+          "rocket",
+          "ended",
+          "success_fraction",
+          "group",
+          "failure_type",
+          "failure_stage",
+          "cause",
+          "note",
+          "highest_km",
+          "flag_highest_estimated",
+          "site",
+          "country",
+          "lost",
+          "payload_names",
+          "payload_count",
+          "owner",
+          "flight_number",
+          "version_flight_number",
+          "afterwards",
+          "said"
+        ],
+        "properties": {
+          "launch_tag": {
+            "type": "string"
+          },
+          "launch_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+          },
+          "rocket": {
+            "type": "string"
+          },
+          "ended": {
+            "enum": [
+              "never reached orbit",
+              "wrong orbit",
+              "pad"
+            ]
+          },
+          "success_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "description": "GCAT's score, 0 to 1."
+          },
+          "group": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Position in groups."
+          },
+          "failure_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "GCAT's failure code, n for the stage."
+          },
+          "failure_stage": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cause": {
+            "type": "string",
+            "description": "GCAT's own words for the code, with the stage put in."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "GCAT's note, as written."
+          },
+          "highest_km": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "flag_highest_estimated": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "site": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lost": {
+            "type": "string"
+          },
+          "payload_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "payload_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flight_number": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of this rocket."
+          },
+          "version_flight_number": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "afterwards": {
+            "type": "string"
+          },
+          "said": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A sourced sentence GCAT doesn't give."
+          }
+        }
+      }
+    }
+  }
+}

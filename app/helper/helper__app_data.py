@@ -90,15 +90,18 @@ def group_options(filter_table):
     own values, so a grouping the pipeline adds shows up with no code change.
 
     @param filter_table: (DataFrame) the objects dataset's filterable fields
-    @return: (dict) constellation: sorted names; system: sorted names of every system (primary or hosted)
+    @return: (dict) constellation: sorted names; system: sorted names of every system (primary or hosted); operator:
+             the operator groups
     '''
     constellations = sorted({v for v in filter_table["satellite_constellation_name"] if isinstance(v, str)})
     systems = sorted({s for v in filter_table["satellite_system_names"] if isinstance(v, (list, tuple)) for s in v})
-    return {"constellation": constellations, "system": systems}
+    # operator groups (D-061): the Fleets operator pages open the tracker on one (D-120 as built, 24 Dec 2026)
+    operators = sorted({v for v in filter_table["current_operator_group_name"] if isinstance(v, str)}, key=lambda v: (v.lower(), v))
+    return {"constellation": constellations, "system": systems, "operator": operators}
 
 
 def sidebar_filter_spec(status, orbit, satname, satcatid, owner, launchvehicle, purpose, year, types=None,
-                        constellation=None, system=None, systemprimary=False):
+                        constellation=None, system=None, systemprimary=False, stations=False, operator=None):
     '''
     The filter spec (D-031) for the sidebar's values, in the objects dataset's field names (D-030).
 
@@ -113,6 +116,13 @@ def sidebar_filter_spec(status, orbit, satname, satcatid, owner, launchvehicle, 
     of" on `satellite_constellation_name`; system is "any of" on every system the object belongs to
     (`satellite_system_names`, hosted payloads included), or with `systemprimary` only on the system it was built
     for (`primary_satellite_system_name`).
+
+    Operators (D-120 as built, 24 Dec 2026): `operator` is "any of" on `current_operator_group_name` (the operator
+    group of GCAT's owner today; the operator at launch in data published before the field), only when something is
+    selected; the Fleets operator pages open the tracker with it.
+
+    Space stations (preview, 12 Dec 2026): `stations` keeps only the objects CelesTrak lists as space stations
+    (`flag_space_station` = 1).
 
     Object types (roadmap 3.3a): `types` is the panel's type switches, as an `object_type in [...]` clause in display
     order; None leaves type out (the search dropdowns, which list the app CSV's payloads only).
@@ -146,6 +156,10 @@ def sidebar_filter_spec(status, orbit, satname, satcatid, owner, launchvehicle, 
     if system:
         clauses.append({"field": "primary_satellite_system_name", "op": "in", "value": list(system)} if systemprimary
                        else {"field": "satellite_system_names", "op": "contains_any", "value": list(system)})
+    if operator:
+        clauses.append({"field": "current_operator_group_name", "op": "in", "value": list(operator)})
+    if stations:
+        clauses.append({"field": "flag_space_station", "op": "eq", "value": 1})
     return {"version": 1, "clauses": clauses}
 
 
@@ -164,7 +178,7 @@ def type_matches(filter_table, base_spec):
     return {t: int(n) for t, n in hit.value_counts().reindex(OBJECT_TYPES, fill_value=0).items()}
 
 
-def list_objects(objects_df, filter_table, spec):
+def list_objects(objects_df, filter_table, spec, at=None, keep_unplaced=False):
     '''
     The list view's rows (owner, 27 Nov 2026: every object type, not just payloads): the objects the spec selects,
     placed now (pure function). Objects SGP4 can't place are left out, as on the globe.
@@ -172,11 +186,15 @@ def list_objects(objects_df, filter_table, spec):
     @param objects_df: (DataFrame) the objects dataset's list columns (app/core/state.py LIST_COLUMNS)
     @param filter_table: (DataFrame) the objects dataset's filterable fields (app.core.filter_spec)
     @param spec: (dict or None) the filter spec; None selects nothing
+    @param at: (datetime, naive UTC, or None) when to place them; None is now. The list's download places them at
+        the time the list was built (D-105), so its rows are exactly the ones the list showed
+    @param keep_unplaced: (bool) keep the objects SGP4 can't place, with empty positions (the download's whole
+        list is the panel's count, D-063)
     @return: (DataFrame) the selected objects with lat, lon, alt; the time used
     '''
     ids = [] if spec is None else filter_table.loc[filter_spec.apply(spec, filter_table), "satcat_id"].to_numpy()
     dff = objects_df[objects_df["satcat_id"].isin(ids)].copy()
-    time_now = datetime.utcnow()
+    time_now = datetime.utcnow() if at is None else at
     dff[["x", "y", "z", "lat", "lon", "alt"]] = compute_satloc(satrecs_for(dff, OMM_FIELDS_OBJECTS), time_now,
                                                                _radius_earth__c, False)
-    return dff.dropna(subset=["lat", "lon", "alt"]), time_now
+    return (dff if keep_unplaced else dff.dropna(subset=["lat", "lon", "alt"])), time_now

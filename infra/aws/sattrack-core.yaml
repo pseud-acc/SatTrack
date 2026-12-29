@@ -171,6 +171,9 @@ Resources:
             Resource:
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/state/manifest.json"
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/warehouse/*"
+              # D-106: the published orbit-history build's index (frozen_through), read before each run's recent part
+              # and by the monthly job. The one file under app/ the role reads.
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/app/history/index.json"
           - Sid: ReadOrbitHistoryAndItsSource
             # D-087: the kept element sets (orbit_history/, for the export that will build the app's history file)
             # and the untouched copy of Space-Track's gp_history archive (source_archive/spacetrack_gp_history/,

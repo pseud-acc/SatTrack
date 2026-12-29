@@ -14,7 +14,7 @@ import hashlib
 import importlib.util
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import brotli
@@ -61,7 +61,7 @@ MASTER_COLS = ("satcat_id, object_name, object_type, flag_in_orbit, operational_
                "gcat_updated_at, satellite_constellation_name, primary_satellite_system_name, satellite_system_names, "
                "flag_space_station, inserted_by, inserted_date_time, "
                # the object_detail dataset's columns (D-054), ISS-like by default
-               "jcat, jcat_link_method, object_type_source, operational_status_source, flag_still_operating, flag_still_transmitting, end_operation_date, end_operation_date_precision, end_transmission_date, end_transmission_date_precision, end_of_life_code, flag_orbit_conflict, owner_country_codes, owner_country_source, owner_org_codes, owner_org_names, operator_name, operator_group_name, manufacturer_org_codes, manufacturer_org_names, launch_agency_org_codes, launch_agency_org_names, launch_datetime, launch_datetime_precision, launch_details_source, flag_catalog_match_uncertain, site_code, site_name, site_latitude, site_longitude, launch_vehicle_type, launch_vehicle_family, flight_id, satellite_program, satellite_program_family, constellation_plane, mission_details_source, apoapsis, periapsis, rcs_size, flag_mass_estimated, dry_mass_kg, span_m, "
+               "jcat, jcat_link_method, object_type_source, operational_status_source, flag_still_operating, flag_still_transmitting, end_operation_date, end_operation_date_precision, end_transmission_date, end_transmission_date_precision, end_of_life_code, flag_orbit_conflict, owner_country_codes, owner_country_source, owner_org_codes, owner_org_names, operator_name, operator_group_name, current_operator_group_name, manufacturer_org_codes, manufacturer_org_names, launch_agency_org_codes, launch_agency_org_names, launch_datetime, launch_datetime_precision, launch_details_source, flag_catalog_match_uncertain, site_code, site_name, site_latitude, site_longitude, launch_vehicle_type, launch_vehicle_family, flight_id, satellite_program, satellite_program_family, constellation_plane, mission_details_source, apoapsis, periapsis, rcs_size, flag_mass_estimated, dry_mass_kg, span_m, "
                # GCAT's size and the brightness estimated from it (D-084), the ISS Zarya module's by default
                "length_m, diameter_m, shape, estimated_standard_magnitude")
 
@@ -75,7 +75,7 @@ def master_row(satcat_id, **kw):
                tle_line_1=STALE[0], tle_line_2=STALE[1], positions_as_of=datetime(2026, 11, 16, 23, 46, 48),
                gcat_updated_at=GCAT_UPDATED, satellite_constellation_name=None,
                primary_satellite_system_name=None, satellite_system_names=[], flag_space_station=0, inserted_by=ENRICH_RUN,
-               inserted_date_time=ENRICH_BUILT, jcat="S25544", jcat_link_method="s_norad", object_type_source="spacetrack", operational_status_source="gcat_psatcat", flag_still_operating=1, flag_still_transmitting=1, end_operation_date=None, end_operation_date_precision="current", end_transmission_date=None, end_transmission_date_precision="current", end_of_life_code=None, flag_orbit_conflict=0, owner_country_codes=["US", "RU"], owner_country_source="iso_exact", owner_org_codes=["NASA", "RKA"], owner_org_names=["NASA", "Roskosmos"], operator_name="NASA", operator_group_name="NASA", manufacturer_org_codes=["KHRU"], manufacturer_org_names=["Khrunichev"], launch_agency_org_codes=["RVSN"], launch_agency_org_names=["Strategic Rocket Forces"], launch_datetime=datetime(1998, 11, 20, 6, 40), launch_datetime_precision="minute", launch_details_source="own", flag_catalog_match_uncertain=0, site_code="NIIP-5", site_name="Baikonur", site_latitude=45.92, site_longitude=63.342, launch_vehicle_type="Proton-K", launch_vehicle_family="Proton", flight_id="1998-067", satellite_program="ISS", satellite_program_family="ISS", constellation_plane=None, mission_details_source="own", apoapsis=423.8, periapsis=416.1, rcs_size="LARGE", flag_mass_estimated=0, dry_mass_kg=None, span_m=109.0,
+               inserted_date_time=ENRICH_BUILT, jcat="S25544", jcat_link_method="s_norad", object_type_source="spacetrack", operational_status_source="gcat_psatcat", flag_still_operating=1, flag_still_transmitting=1, end_operation_date=None, end_operation_date_precision="current", end_transmission_date=None, end_transmission_date_precision="current", end_of_life_code=None, flag_orbit_conflict=0, owner_country_codes=["US", "RU"], owner_country_source="iso_exact", owner_org_codes=["NASA", "RKA"], owner_org_names=["NASA", "Roskosmos"], operator_name="NASA", operator_group_name="NASA", current_operator_group_name="NASA", manufacturer_org_codes=["KHRU"], manufacturer_org_names=["Khrunichev"], launch_agency_org_codes=["RVSN"], launch_agency_org_names=["Strategic Rocket Forces"], launch_datetime=datetime(1998, 11, 20, 6, 40), launch_datetime_precision="minute", launch_details_source="own", flag_catalog_match_uncertain=0, site_code="NIIP-5", site_name="Baikonur", site_latitude=45.92, site_longitude=63.342, launch_vehicle_type="Proton-K", launch_vehicle_family="Proton", flight_id="1998-067", satellite_program="ISS", satellite_program_family="ISS", constellation_plane=None, mission_details_source="own", apoapsis=423.8, periapsis=416.1, rcs_size="LARGE", flag_mass_estimated=0, dry_mass_kg=None, span_m=109.0,
                length_m=12.6, diameter_m=4.2, shape="Cyl + 2 Pan", estimated_standard_magnitude=3.8)
     row.update(kw)
     return row
@@ -221,12 +221,301 @@ def add_grouping_mart(con, groupings: list[dict]) -> None:
                     [r[c] for c in cols])
 
 
+# The fleet names mart (D-120 decision 11, as built): every name each fleet has had, by the code its publisher keeps.
+# GPS was renamed once (a former name and the current one); SpaceX has had one name.
+FLEET_NAME_COLS = ("fleet_group_kind, fleet_group_code, fleet_group_name, current_fleet_group_name, flag_current_name, "
+                   "first_seen_at, first_seen_run_id, last_seen_at, last_seen_run_id")
+
+
+def fleet_name_row(kind="system", code="celestrak:gps-ops", name="GPS", current="GPS", first=datetime(2026, 12, 24, 1),
+                   last=datetime(2026, 12, 24, 7)):
+    return dict(fleet_group_kind=kind, fleet_group_code=code, fleet_group_name=name, current_fleet_group_name=current,
+                flag_current_name=int(name == current), first_seen_at=first,
+                first_seen_run_id="run_" + first.strftime("%Y-%m-%dT%H%M%SZ"), last_seen_at=last,
+                last_seen_run_id="run_" + last.strftime("%Y-%m-%dT%H%M%SZ"))
+
+
+FLEET_NAMES = [
+    fleet_name_row(name="NAVSTAR GPS", current="GPS", last=datetime(2026, 12, 24, 1)),
+    fleet_name_row(),
+    fleet_name_row("operator", "gcat:SPX", "SpaceX", "SpaceX"),
+]
+
+
+def add_fleet_name_mart(con, rows: list[dict]) -> None:
+    con.execute("""create table marts.dim__fleet_group_name (fleet_group_kind varchar, fleet_group_code varchar,
+        fleet_group_name varchar, current_fleet_group_name varchar, flag_current_name integer, first_seen_at timestamp,
+        first_seen_run_id varchar, last_seen_at timestamp, last_seen_run_id varchar, inserted_date_time timestamp,
+        inserted_by varchar)""")
+    cols = [c.strip() for c in FLEET_NAME_COLS.split(",")]
+    for r in rows:
+        con.execute(f"insert into marts.dim__fleet_group_name ({FLEET_NAME_COLS}) values ({', '.join('?' * len(cols))})",
+                    [r[c] for c in cols])
+
+
+# The lifecycle mart (D-086), every column, as fct__satellite_lifecycle builds it: one row per standard-catalogue
+# object. history_summary and history_yearly read a few columns, satellite_lifecycle all of them.
+LIFECYCLE_TYPES = {
+    "jcat": "varchar", "satcat_id": "integer", "cospar_id": "varchar", "gcat_name": "varchar", "sat_type": "varchar",
+    "sat_type_class": "varchar", "gcat_launch_date": "timestamp", "gcat_launch_date_start": "timestamp",
+    "gcat_launch_date_end": "timestamp", "gcat_launch_date_precision": "varchar",
+    "gcat_launch_date_month_band": "varchar", "first_separation_date": "timestamp",
+    "first_separation_date_precision": "varchar", "parent_jcat": "varchar", "parent_gcat_name": "varchar",
+    "flag_still_operating": "integer", "end_operation_date": "timestamp",
+    "end_operation_date_start": "timestamp", "end_operation_date_end": "timestamp",
+    "end_operation_date_precision": "varchar", "end_operation_date_month_band": "varchar",
+    "flag_still_transmitting": "integer", "end_transmission_date": "timestamp",
+    "end_transmission_date_start": "timestamp", "end_transmission_date_end": "timestamp",
+    "end_transmission_date_precision": "varchar", "end_transmission_date_month_band": "varchar",
+    "operational_status": "varchar", "flag_gcat_in_orbit": "integer", "descent_date": "timestamp",
+    "descent_date_start": "timestamp", "descent_date_end": "timestamp", "descent_date_precision": "varchar",
+    "descent_date_month_band": "varchar", "orbit_end_kind": "varchar", "flag_earth_orbit": "integer",
+    "reentry_status_code": "varchar", "current_status": "varchar", "owner_code": "varchar", "operator_name": "varchar",
+    "operator_group_name": "varchar", "owner_state_code": "varchar", "owner_state_name": "varchar",
+    "flag_owner_state_is_org": "integer", "current_owner_code": "varchar", "current_operator_group_name": "varchar",
+    "current_owner_state_code": "varchar", "current_owner_state_name": "varchar",
+    "flag_current_owner_state_is_org": "integer", "mass_kg": "double", "flag_mass_estimated": "integer",
+    "satellite_program": "varchar", "purpose_group": "varchar", "satellite_program_family": "varchar",
+    "satellite_program_display_name": "varchar", "satellite_program_display_name_source": "varchar",
+    "mission_details_source": "varchar", "lifecycle_satellite_system_name": "varchar",
+    "ownership_class_labels": "varchar[]", "orbit_regime": "varchar", "operational_orbit_class": "varchar",
+    "gcat_updated_at": "timestamp", "inserted_date_time": "timestamp", "inserted_by": "varchar",
+}
+
+
+def lifecycle_row(jcat, sat_type_class="P", launch=datetime(2020, 1, 29), end="in_orbit", earth=1, status=None,
+                  name=None, name_source=None, separation=None, descent=None, owner=None, purpose=None, regime=None,
+                  operating=None, op_end=None, operator=None, classes=None, system=None, **other):
+    """operating: GCAT still operating (TOp '*'); payloads default to 1 unless op_end (end of operations) is given.
+    other: any further mart column by name (the rest are null, or the mart's not-null defaults below)."""
+    if operating is None:
+        operating = 1 if sat_type_class == "P" and op_end is None else 0
+    row = dict.fromkeys(LIFECYCLE_TYPES)
+    row.update(sat_type=sat_type_class or "Z", gcat_launch_date_month_band="month_known" if launch else "no_date",
+               end_operation_date_month_band="no_date", end_transmission_date_month_band="no_date",
+               flag_gcat_in_orbit=1 if end in ("in_orbit", "lost") else 0,
+               descent_date_month_band="month_known" if descent else "no_date",
+               current_status="In Earth orbit" if earth else "Reentered Earth atmosphere",
+               mission_details_source="own", gcat_updated_at=GCAT_UPDATED, inserted_by=ENRICH_RUN,
+               inserted_date_time=ENRICH_BUILT)
+    row.update(jcat=jcat, sat_type_class=sat_type_class, gcat_launch_date=launch, orbit_end_kind=end,
+               flag_earth_orbit=earth, reentry_status_code=status, satellite_program_display_name=name,
+               satellite_program_display_name_source=name_source, first_separation_date=separation,
+               descent_date=descent, owner_state_name=owner, purpose_group=purpose, operational_orbit_class=regime,
+               flag_still_operating=operating, end_operation_date=op_end, operator_group_name=operator,
+               ownership_class_labels=classes or [], lifecycle_satellite_system_name=system)
+    unknown = set(other) - set(LIFECYCLE_TYPES) - set(PARENT_TYPES)
+    assert not unknown, f"not a lifecycle or parent mart column: {unknown}"
+    row.update(other)
+    return row
+
+
+# The parent mart (D-125), every column but the audit fields: one row per GCAT object with its GCAT Parent, built here
+# from the lifecycle rows' parent_jcat / parent_gcat_name (null unless a row gives them), which Full history also
+# carries (the same intermediate feeds both marts).
+PARENT_TYPES = {"parent_ref": "varchar", "parent_jcat": "varchar", "parent_gcat_name": "varchar"}
+
+
+LIFECYCLE = [lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family",
+                           current_operator_group_name="NASA JSC")]
+
+
+def add_lifecycle_mart(con, lifecycle: list[dict]) -> None:
+    con.execute("create table marts.fct__satellite_lifecycle ("
+                + ", ".join(f"{c} {t}" for c, t in LIFECYCLE_TYPES.items()) + ")")
+    cols = list(LIFECYCLE_TYPES)
+    for r in lifecycle:
+        con.execute(f"insert into marts.fct__satellite_lifecycle ({', '.join(cols)}) values ({', '.join('?' * len(cols))})",
+                    [r[c] for c in cols])
+    con.execute("create table marts.fct__satellite_parent (jcat varchar, sat_type_class varchar, "
+                + ", ".join(f"{c} {t}" for c, t in PARENT_TYPES.items()) + ", inserted_date_time timestamp, "
+                "inserted_by varchar)")
+    for r in lifecycle:
+        con.execute("insert into marts.fct__satellite_parent values (?, ?, ?, ?, ?, ?, ?)",
+                    [r["jcat"], r["sat_type_class"], r.get("parent_jcat"), r.get("parent_jcat"),
+                     r.get("parent_gcat_name"), ENRICH_BUILT, ENRICH_RUN])
+
+
+# The launch marts, as the history_yearly analysis reads them: launch events (one per payload of a launch) and sites.
+LAUNCH_COLS = "launch_tag, launch_datetime, launch_category, site_code, launch_vehicle_brand"
+SITES = [dict(site_code="TTMTR", site_display_name="Baikonur", site_location_country="Kazakhstan"),
+         dict(site_code="AFETR", site_display_name="Cape Canaveral", site_location_country="United States"),
+         # A sea site takes the country of its operator's state (D-113): Sea Launch's Kiritimati area, GCAT Parent BOSL.
+         dict(site_code="KLA", site_display_name="Kirimati", site_location_country="United States")]
+
+
+def launch_row(tag, when, category="O", site="AFETR", brand="Falcon"):
+    return dict(launch_tag=tag, launch_datetime=when, launch_category=category, site_code=site,
+                launch_vehicle_brand=brand)
+
+
+LAUNCHES = [launch_row("1998-067", datetime(1998, 11, 20), site="TTMTR", brand="Proton")]
+
+
+def add_launch_marts(con, launches: list[dict]) -> None:
+    con.execute("""create table marts.fct__launch_event (launch_tag varchar, launch_datetime timestamp,
+        launch_category varchar, site_code varchar, launch_vehicle_brand varchar, jcat varchar, gcat_name varchar,
+        pre_launch_name varchar, current_owner_code varchar)""")
+    con.execute("""create table marts.dim__launch_site (site_code varchar, site_display_name varchar,
+        site_location_country varchar, site_latitude double, site_longitude double)""")
+    for r in launches:
+        con.execute(f"insert into marts.fct__launch_event ({LAUNCH_COLS}) values (?, ?, ?, ?, ?)",
+                    [r[c.strip()] for c in LAUNCH_COLS.split(",")])
+    for r in SITES:
+        con.execute("insert into marts.dim__launch_site values (?, ?, ?, 28.5, -80.6)",
+                    [r["site_code"], r["site_display_name"], r["site_location_country"]])
+
+
+# The launch list's marts (D-133), as the launches_past analysis reads them: Proton with Zarya, a success; Falcon 9's
+# Starlink launch of July 2024, whose satellites reached an orbit too low to stay in; and Vulcan's of November 2026.
+PAST_TYPES = {"launch_tag": "varchar", "launch_datetime": "timestamp", "launch_datetime_precision": "varchar",
+              "launch_vehicle_type": "varchar", "launch_vehicle_variant": "varchar", "launch_vehicle_generic_name": "varchar",
+              "launch_vehicle_family": "varchar", "launch_vehicle_length_m": "double", "launch_vehicle_diameter_m": "double",
+              "launch_vehicle_min_stage": "integer", "launch_vehicle_max_stage": "integer", "launch_flight_name": "varchar",
+              "launch_mission_name": "varchar", "site_code": "varchar", "launch_agency_code": "varchar",
+              "launch_category": "varchar", "launch_outcome": "varchar", "launch_success_fraction": "double",
+              "launch_failure_type": "varchar", "launch_failure_meaning": "varchar", "launch_failure_stage": "integer",
+              "launch_failure_burn": "integer", "flag_failure_cause_uncertain": "integer", "insertion_apogee_km": "double",
+              "insertion_apogee_flag": "varchar", "launch_notes": "varchar"}
+
+
+def past_row(tag, when, rocket="Falcon 9", **kw):
+    row = dict.fromkeys(PAST_TYPES)
+    row.update(launch_tag=tag, launch_datetime=when, launch_datetime_precision="second", launch_vehicle_type=rocket,
+               launch_vehicle_generic_name=rocket, launch_vehicle_family=rocket, launch_vehicle_length_m=68.4,
+               launch_vehicle_diameter_m=3.65, launch_vehicle_min_stage=1, launch_vehicle_max_stage=2, site_code="AFETR",
+               launch_agency_code="SPX", launch_category="O", launch_outcome="Success", launch_success_fraction=1.0,
+               flag_failure_cause_uncertain=0)
+    row.update(kw)
+    return row
+
+
+PAST = {"launches": [past_row("1998-067", datetime(1998, 11, 20, 6, 40), rocket="Proton-K", site_code="TTMTR")],
+        "payloads": [("1998-067", "S25544", "Zarya", None, "NASA")], "failed": [], "orgs": [("NASA", "NASA"), ("SPX", "SpaceX")]}
+
+
+def add_past_marts(con, past: dict) -> None:
+    con.execute("create table marts.fct__launch (" + ", ".join(f"{c} {t}" for c, t in PAST_TYPES.items()) + ")")
+    for r in past["launches"]:
+        con.execute(f"insert into marts.fct__launch values ({', '.join('?' * len(PAST_TYPES))})", [r[c] for c in PAST_TYPES])
+    con.execute("""create table marts.fct__launch_failed_payload (launch_tag varchar, jcat varchar, sat_type varchar,
+        gcat_name varchar, pre_launch_name varchar, owner_code varchar)""")
+    for r in past["failed"]:
+        con.execute("insert into marts.fct__launch_failed_payload values (?, ?, ?, ?, ?, ?)", list(r))
+    con.execute("create table marts.dim__org (org_code varchar, org_display_name varchar)")
+    for r in past["orgs"]:
+        con.execute("insert into marts.dim__org values (?, ?)", list(r))
+    # the launch log's payloads: a launch event row of the launch where there is one, else a row of its own, with no
+    # launch category, so history_yearly's counts stay as they are
+    for tag, *payload in past["payloads"]:
+        if con.execute("select 1 from marts.fct__launch_event where launch_tag = ? and jcat is null", [tag]).fetchone():
+            con.execute("""update marts.fct__launch_event set jcat = ?, gcat_name = ?, pre_launch_name = ?, current_owner_code = ?
+                where launch_tag = ? and jcat is null""", [*payload, tag])
+        else:
+            con.execute("""insert into marts.fct__launch_event (launch_tag, jcat, gcat_name, pre_launch_name, current_owner_code)
+                values (?, ?, ?, ?, ?)""", [tag, *payload])
+
+
+# The upcoming-launches mart (D-118), as the launches_upcoming analysis reads it: Launch Library 2's Starlink Group 15-21
+# of 23 Dec 2026, fetched at 17:33 UTC.
+UPCOMING_COLS = ("ll2_launch_id, ll2_launch_name, ll2_net, ll2_net_precision, ll2_window_start, ll2_window_end, "
+                 "ll2_status_code, ll2_status_name, ll2_launch_provider_name, ll2_rocket_full_name, ll2_mission_name, "
+                 "ll2_mission_type, ll2_orbit_name, ll2_orbit_code, ll2_pad_name, "
+                 "ll2_pad_latitude, ll2_pad_longitude, ll2_location_name, ll2_country_name, "
+                 "ll2_country_code, ll2_last_updated, flag_payload_announced, flag_date_confirmed, _loaded_at")
+
+
+def upcoming_row(**kw):
+    row = dict(ll2_launch_id="3cdb9dee-b5cb-406c-bbd1-06a219930fb7", ll2_launch_name="Falcon 9 Block 5 | Starlink Group 15-21",
+               ll2_net=datetime(2026, 12, 23, 22, 49, 25), ll2_net_precision="SEC",
+               ll2_window_start=datetime(2026, 12, 23, 22, 49, 25), ll2_window_end=datetime(2026, 12, 24, 2, 49, 25),
+               ll2_status_code="Go", ll2_status_name="Go for Launch", ll2_launch_provider_name="SpaceX",
+               ll2_rocket_full_name="Falcon 9 Block 5", ll2_mission_name="Starlink Group 15-21",
+               ll2_mission_type="Communications", ll2_orbit_name="Low Earth Orbit", ll2_orbit_code="LEO",
+               ll2_pad_name="Space Launch Complex 4E", ll2_pad_latitude=34.632, ll2_pad_longitude=-120.611,
+               ll2_location_name="Vandenberg SFB, CA, USA",
+               ll2_country_name="United States of America", ll2_country_code="US",
+               ll2_last_updated=datetime(2026, 12, 23, 12, 0), flag_payload_announced=1, flag_date_confirmed=1,
+               _loaded_at=datetime(2026, 12, 23, 17, 33, 11))
+    row.update(kw)
+    return row
+
+
+def add_upcoming_mart(con, rows: list[dict]) -> None:
+    con.execute("""create table marts.fct__launch_upcoming (ll2_launch_id varchar, ll2_launch_name varchar,
+        ll2_net timestamp, ll2_net_precision varchar, ll2_window_start timestamp, ll2_window_end timestamp,
+        ll2_status_code varchar, ll2_status_name varchar, ll2_launch_provider_name varchar, ll2_rocket_full_name varchar,
+        ll2_mission_name varchar, ll2_mission_type varchar, ll2_orbit_name varchar, ll2_orbit_code varchar,
+        ll2_pad_name varchar, ll2_pad_latitude double, ll2_pad_longitude double, ll2_location_name varchar, ll2_country_name varchar, ll2_country_code varchar,
+        ll2_last_updated timestamp, flag_payload_announced integer, flag_date_confirmed integer, _loaded_at timestamp)""")
+    cols = [c.strip() for c in UPCOMING_COLS.split(",")]
+    for r in rows:
+        con.execute(f"insert into marts.fct__launch_upcoming ({UPCOMING_COLS}) values ({', '.join('?' * len(cols))})",
+                    [r[c] for c in cols])
+
+
+# The radio marts (D-126, D-128): SO-50's voice channel and a signal of a satellite outside the GP feed (never published),
+# AMSAT's SO-50 [FM] listing and one without a catalogue number, and SO-50's name. Values of 26 Dec 2026. The ISS stands in
+# for SO-50, as it is the satellite most tests here build.
+RADIO_LOADED = datetime(2026, 12, 26, 18, 0)
+
+
+def signal_row(**kw):
+    row = dict(satnogs_transmitter_id="Y9P45XRJH8yAsbDDe4qHnE", satcat_id=25544, satcat_id_source="own",
+               signal_group="amateur", signal_group_rule="unknown_in_amateur_band",
+               satnogs_description="Mode V/U FM Voice CTCSS 67.0 Hz", satnogs_transmitter_type="Transceiver",
+               satnogs_uplink_low_hz=145850000, satnogs_uplink_high_hz=None, satnogs_downlink_low_hz=436795000,
+               satnogs_downlink_high_hz=None, satnogs_downlink_drift_ppb=-4579, satnogs_downlink_mode="FM",
+               satnogs_uplink_mode="FM", flag_inverted_transponder=0, satnogs_baud=None,
+               satnogs_satellite_id="IRES-5964-9687-1982-0089", satnogs_service="Unknown",
+               satnogs_iaru_coordination="N/A", satnogs_iaru_coordination_url=None, flag_frequency_violation=0,
+               flag_unconfirmed=0, satnogs_citation="https://example.org", satnogs_updated_at=datetime(2019, 6, 15, 17, 55, 11),
+               _loaded_at=RADIO_LOADED)
+    row.update(kw)
+    return row
+
+
+def report_row(**kw):
+    row = dict(amsat_listing_name="SO-50_[FM]", amsat_listing_display_name="SO-50 [FM]", satcat_id=25544,
+               amsat_website=None, heard_report_count=524, telemetry_report_count=0, crew_active_report_count=0,
+               not_heard_report_count=17, latest_heard_time=datetime(2026, 12, 26, 17, 18), latest_telemetry_time=None,
+               latest_crew_active_time=None, latest_not_heard_time=datetime(2026, 12, 25, 4, 0),
+               latest_signal_time=datetime(2026, 12, 26, 17, 18), _loaded_at=RADIO_LOADED)
+    row.update(kw)
+    return row
+
+
+RADIO = {"fct__radio_signal": [signal_row(), signal_row(satnogs_transmitter_id="elsewhere", satcat_id=11)],
+         "fct__radio_report": [report_row(), report_row(amsat_listing_name="CO-128_[TLM]", satcat_id=None)],
+         "dim__radio_satellite_name": [dict(satcat_id=25544, radio_satellite_name="SO-50",
+                                            radio_satellite_name_source="amsat")]}
+RADIO_TYPES = {"satcat_id": "integer", "satnogs_baud": "double", "satnogs_updated_at": "timestamp", "_loaded_at": "timestamp"}
+
+
+def add_radio_marts(con, radio: dict[str, list[dict]]) -> None:
+    for mart, rows in radio.items():
+        kind = {c: RADIO_TYPES.get(c) or ("bigint" if c.endswith("_hz") else "timestamp" if c.endswith("_time") else
+                                          "integer" if c.endswith(("_count", "_ppb")) or c.startswith("flag_") else "varchar")
+                for c in rows[0]}
+        con.execute(f"create table marts.{mart} ({', '.join(f'{c} {t}' for c, t in kind.items())})")
+        con.executemany(f"insert into marts.{mart} values ({', '.join('?' * len(kind))})", [list(r.values()) for r in rows])
+
+
 def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None,
-             predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS) -> Path:
+             predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
+             lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES,
+             upcoming: list[dict] | None = (upcoming_row(),), fleet_names: list[dict] | None = FLEET_NAMES,
+             radio: dict[str, list[dict]] = RADIO, past: dict | None = PAST) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
     there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
-    (a CelesTrak constellation and a manual system by default); None leaves the mart out."""
+    (a CelesTrak constellation and a manual system by default); None leaves the mart out. lifecycle: rows of the
+    lifecycle fact (one object by default; history_summary also needs dim__reentry_status, a re-entry mart); None
+    leaves the mart out. launches: rows of the launch event fact, with the two sites above (one launch by default;
+    history_yearly reads them); None leaves both launch marts out. upcoming: rows of the upcoming-launches mart (one
+    by default, D-118); None leaves it out. fleet_names: rows of the fleet names mart (three by default); None leaves it
+    out. radio: rows of each radio mart (D-126); a mart not named is left out. past: the launch list's
+    marts (D-133); None leaves them out, as does launches=None."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -235,7 +524,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         launch_vehicle_brand varchar, orbit_class varchar, flag_highly_elliptical integer, orbital_period double, inclination double, mass_kg double,
         tle_line_1 varchar, tle_line_2 varchar, positions_as_of timestamp, gcat_updated_at timestamp,
         satellite_constellation_name varchar, primary_satellite_system_name varchar, satellite_system_names varchar[],
-        flag_space_station integer, inserted_by varchar, inserted_date_time timestamp, jcat varchar, jcat_link_method varchar, object_type_source varchar, operational_status_source varchar, flag_still_operating integer, flag_still_transmitting integer, end_operation_date timestamp, end_operation_date_precision varchar, end_transmission_date timestamp, end_transmission_date_precision varchar, end_of_life_code varchar, flag_orbit_conflict integer, owner_country_codes varchar[], owner_country_source varchar, owner_org_codes varchar[], owner_org_names varchar[], operator_name varchar, operator_group_name varchar, manufacturer_org_codes varchar[], manufacturer_org_names varchar[], launch_agency_org_codes varchar[], launch_agency_org_names varchar[], launch_datetime timestamp, launch_datetime_precision varchar, launch_details_source varchar, flag_catalog_match_uncertain integer, site_code varchar, site_name varchar, site_latitude double, site_longitude double, launch_vehicle_type varchar, launch_vehicle_family varchar, flight_id varchar, satellite_program varchar, satellite_program_family varchar, constellation_plane varchar, mission_details_source varchar, apoapsis double, periapsis double, rcs_size varchar, flag_mass_estimated integer, dry_mass_kg double, span_m double,
+        flag_space_station integer, inserted_by varchar, inserted_date_time timestamp, jcat varchar, jcat_link_method varchar, object_type_source varchar, operational_status_source varchar, flag_still_operating integer, flag_still_transmitting integer, end_operation_date timestamp, end_operation_date_precision varchar, end_transmission_date timestamp, end_transmission_date_precision varchar, end_of_life_code varchar, flag_orbit_conflict integer, owner_country_codes varchar[], owner_country_source varchar, owner_org_codes varchar[], owner_org_names varchar[], operator_name varchar, operator_group_name varchar, current_operator_group_name varchar, manufacturer_org_codes varchar[], manufacturer_org_names varchar[], launch_agency_org_codes varchar[], launch_agency_org_names varchar[], launch_datetime timestamp, launch_datetime_precision varchar, launch_details_source varchar, flag_catalog_match_uncertain integer, site_code varchar, site_name varchar, site_latitude double, site_longitude double, launch_vehicle_type varchar, launch_vehicle_family varchar, flight_id varchar, satellite_program varchar, satellite_program_family varchar, constellation_plane varchar, mission_details_source varchar, apoapsis double, periapsis double, rcs_size varchar, flag_mass_estimated integer, dry_mass_kg double, span_m double,
         length_m double, diameter_m double, shape varchar, estimated_standard_magnitude double)""")
     con.execute("""create table marts_tracking.fct__gp_elements (satcat_id integer, object_id varchar,
         object_name varchar, object_type varchar, epoch timestamp,
@@ -256,6 +545,17 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
         add_prediction_mart(con, list(predictions))
     if groupings is not None:
         add_grouping_mart(con, list(groupings))
+    if lifecycle is not None:
+        add_lifecycle_mart(con, list(lifecycle))
+    if launches is not None:
+        add_launch_marts(con, list(launches))
+        if past is not None:
+            add_past_marts(con, past)
+    if upcoming is not None:
+        add_upcoming_mart(con, list(upcoming))
+    if fleet_names is not None:
+        add_fleet_name_mart(con, list(fleet_names))
+    add_radio_marts(con, radio)
     con.close()
     return path
 
@@ -271,12 +571,23 @@ def run_export(tmp_path, monkeypatch):
     for name in export_app_csvs.DATASETS:
         spec = export_app_csvs.DATASETS[name]
         monkeypatch.setitem(export_app_csvs.DATASETS, name, {**spec, "min_records": min(1, spec["min_records"])})
+    # debris_breakups keeps only groups of 50 or more debris pieces (D-125), which most fixtures here don't hold: an
+    # empty file is published, not skipped, so their manifests stay as they are. Its own tests restore a floor.
+    monkeypatch.setitem(export_app_csvs.DATASETS, "debris_breakups",
+                        {**export_app_csvs.DATASETS["debris_breakups"], "min_records": 0})
 
-    def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS):
+    def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
+           lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),), fleet_names=FLEET_NAMES,
+           copy_run_id=None, radio=RADIO, past=PAST):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
-        reference datasets out of the export altogether, as most tests here don't concern them."""
+        reference datasets out of the export altogether, as most tests here don't concern them.
+        close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
+        close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
-                      groupings)
+                      groupings, lifecycle, launches, upcoming, fleet_names, radio, past)
+        monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
+        if close_passes is not None:
+            close_passes(db)
         if reference is None:
             monkeypatch.setattr(export_app_csvs, "REFERENCE_FILES", [])
         else:
@@ -288,7 +599,7 @@ def run_export(tmp_path, monkeypatch):
                 reference_data.ingest_reference_data(con, None, RunContext("run_ref", "x"), pins=pins,
                                                      fetch=lambda pin: reference[pin.dataset])
         out = out or tmp_path / "app"
-        export_app_csvs.export(out, db)
+        export_app_csvs.export(out, db, copy_run_id)
         return {f.name: f for f in out.iterdir()}
     return go
 
@@ -324,7 +635,26 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
     assert {f["file"]: f["rows"] for f in m["files"]} == {"last_data_update.csv": 2, "satcat_tle.csv": 1,
                                                           "objects.json.br": 1, "objects.json.gz": 1,
                                                           "object_detail.json.br": 1, "object_detail.json.gz": 1,
-                                                          "groupings.json.br": 2, "groupings.json.gz": 2}
+                                                          "groupings.json.br": 2, "groupings.json.gz": 2,
+                                                          # the ISS's year (1998): in orbit and entered, each for all
+                                                          # and for payloads; its launch for all, site, country, brand
+                                                          "history_yearly.json.br": 6, "history_yearly.json.gz": 6,
+                                                          # one record per lifecycle mart row, and as a CSV
+                                                          "satellite_lifecycle.json.br": 1,
+                                                          "satellite_lifecycle.json.gz": 1,
+                                                          "satellite_lifecycle.csv.zip": 1,
+                                                          # the ISS under its current operator, 1998
+                                                          "fleet_yearly.json.br": 1, "fleet_yearly.json.gz": 1,
+                                                          "fleet_daily.json.br": 1, "fleet_daily.json.gz": 1,
+                                                          "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1,
+                                                          "launches_past.json.br": 1, "launches_past.json.gz": 1,
+                                                          "fleet_names.json.br": 3, "fleet_names.json.gz": 3,
+                                                          # radio (D-126): only what is on a tracked satellite
+                                                          "transmitters.json.br": 1, "transmitters.json.gz": 1,
+                                                          "amateur_reports.json.br": 1, "amateur_reports.json.gz": 1,
+                                                          "amateur_names.json.br": 1, "amateur_names.json.gz": 1,
+                                                          # no break-up of 50 debris pieces: an empty file
+                                                          "debris_breakups.json.br": 0, "debris_breakups.json.gz": 0}
 
 
 def test_scope(run_export):
@@ -404,7 +734,11 @@ def test_analyses_follow_the_export_rules():
     """Each analysis is documented, uses only ref() and maps to a file the app reads."""
     assert set(export_app_csvs.load_analyses()) == {"satcat_tle.csv", "last_data_update.csv", "objects",
                                                     "object_detail", "reentries_recent", "reentry_summary",
-                                                    "reentry_launch_cohorts", "reentry_predictions", "groupings"}
+                                                    "reentry_launch_cohorts", "reentry_predictions", "groupings",
+                                                    "history_summary", "history_yearly", "satellite_lifecycle",
+                                                    "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names",
+                                                    "debris_breakups", "transmitters", "amateur_reports",
+                                                    "amateur_names"}
 
 
 def read_dataset(files, name="objects"):
@@ -420,7 +754,7 @@ def test_objects_dataset_envelope(run_export):
     files = run_export([master_row(25544)], [gp_row(25544)])
     data = read_dataset(files)
     assert {k: data[k] for k in ("dataset", "schema", "count", "run_id", "key")} == {
-        "dataset": "objects", "schema": 5, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
+        "dataset": "objects", "schema": 6, "count": 1, "run_id": TRACK_RUN, "key": "satcat_id"}
     assert any("Space-Track" in a for a in data["attribution"]) and any("GCAT" in a for a in data["attribution"])
     assert "conjunction" in data["caution"]
     assert datetime.fromisoformat(data["generated_at"]).tzinfo is not None
@@ -439,7 +773,8 @@ def test_objects_record_uses_warehouse_names_and_exact_elements(run_export):
         "bstar": -0.00011606, "mean_motion_dot": 0.00016717, "mean_motion_ddot": 0.0, "rev_at_epoch": 1000,
         "element_set_no": 999, "ephemeris_type": 0, "classification_type": "U", "orbital_period": 92.88,
         "operational_status": "Active", "orbit_class": "LEO", "flag_highly_elliptical": 0,
-        "owner_country": "United States", "operator_group_name": "NASA", "launch_year": 1998,
+        "owner_country": "United States", "operator_group_name": "NASA", "current_operator_group_name": "NASA",
+        "launch_year": 1998,
         "mission_category_labels": ["Space Science", "Technology"], "ownership_class_labels": ["Government", "Civil"],
         "launch_vehicle_brand": "Proton", "site_location_country": "Kazakhstan", "satellite_constellation_name": None,
         "primary_satellite_system_name": None, "satellite_system_names": [],
@@ -471,9 +806,41 @@ def test_objects_carry_the_grouped_operator(run_export):
                         master_row(25544, operator_group_name=None)],
                        [gp_row(44714), gp_row(25544), gp_row(99999)])
     data = read_dataset(files)
-    assert data["schema"] == 5   # 4: D-073; 5: D-084 added the size fields
+    assert data["schema"] == 6   # 4: D-073; 5: D-084 added the size fields; 6: today's operator (D-120)
     got = {r["satcat_id"]: r["operator_group_name"] for r in data["records"]}
     assert got == {25544: None, 44714: "SpaceX", 99999: None}
+
+
+def test_objects_carry_todays_operator_beside_the_one_at_launch(run_export):
+    """D-120 as built (schema 6; owner, 24 Dec 2026: "yes add today's operator"): the satellite mart's operator group of
+    GCAT's owner today, beside the one at launch; null when there is none and for an object with no satellite-mart row."""
+    files = run_export([master_row(1317, operator_group_name="INTELSAT", current_operator_group_name="Intelsat SA (US)"),
+                        master_row(44714, operator_group_name="SpaceX", current_operator_group_name="SpaceX"),
+                        master_row(25544, current_operator_group_name=None)],
+                       [gp_row(1317), gp_row(44714), gp_row(25544), gp_row(99999)])
+    data = read_dataset(files)
+    assert data["schema"] == 6
+    got = {r["satcat_id"]: (r["operator_group_name"], r["current_operator_group_name"]) for r in data["records"]}
+    assert got == {1317: ("INTELSAT", "Intelsat SA (US)"), 25544: ("NASA", None), 44714: ("SpaceX", "SpaceX"),
+                   99999: (None, None)}
+    keys = list(data["records"][0])
+    assert keys.index("current_operator_group_name") == keys.index("operator_group_name") + 1   # the contract's order
+
+
+def test_object_detail_carries_todays_operator_beside_the_one_at_launch(run_export):
+    """The details card shows today's operator (owner, 24 Dec 2026), from the same mart column as objects; an additive
+    field, so object_detail keeps schema 2; null when GCAT gives no owner today."""
+    files = run_export([master_row(1317, operator_group_name="INTELSAT", current_operator_group_name="Intelsat SA (US)"),
+                        master_row(25544, current_operator_group_name=None)],
+                       [gp_row(1317), gp_row(25544)])
+    data = read_dataset(files, "object_detail")
+    assert data["schema"] == 2
+    got = {r["satcat_id"]: (r["operator_group_name"], r["current_operator_group_name"]) for r in data["records"]}
+    assert got == {1317: ("INTELSAT", "Intelsat SA (US)"), 25544: ("NASA", None)}
+    objects = {r["satcat_id"]: r["current_operator_group_name"] for r in read_dataset(files)["records"]}
+    assert objects == {k: v[1] for k, v in got.items()}   # the same value in both files
+    keys = list(data["records"][0])
+    assert keys.index("current_operator_group_name") == keys.index("operator_group_name") + 1   # the contract's order
 
 
 def test_objects_carry_gcat_size_and_estimated_brightness(run_export):
@@ -486,7 +853,7 @@ def test_objects_carry_gcat_size_and_estimated_brightness(run_export):
                          estimated_standard_magnitude=None)]
     files = run_export(master, [gp_row(25544), gp_row(66906), gp_row(40001, object_type="DEBRIS"), gp_row(99999)])
     data = read_dataset(files)
-    assert data["schema"] == 5
+    assert data["schema"] == 6
     got = {r["satcat_id"]: (r["length_m"], r["diameter_m"], r["span_m"], r["shape"], r["estimated_standard_magnitude"])
            for r in data["records"]}
     # GCAT's 0 m means no size: published as null, shown as unknown (owner, 7 Dec 2026: "Show as unknown")
@@ -554,7 +921,7 @@ def test_objects_manifest_lists_both_encodings(run_export):
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     listed = {f["file"]: f for f in manifest["files"]}
     for name in ("objects.json.br", "objects.json.gz"):
-        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 5 and listed[name]["rows"] == 1
+        assert listed[name]["dataset"] == "objects" and listed[name]["schema"] == 6 and listed[name]["rows"] == 1
         assert listed[name]["sha256"] == export_app_csvs.sha256(files[name])
 
 
@@ -570,7 +937,9 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 
 
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
-                                  "reentry_launch_cohorts", "reentry_predictions", "groupings"])
+                                  "reentry_launch_cohorts", "reentry_predictions", "groupings", "history_summary",
+                                  "history_yearly", "satellite_lifecycle", "fleet_yearly", "fleet_daily", "fleet_names",
+                                  "transmitters", "amateur_reports", "amateur_names"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
     same names (the marts' own)."""
@@ -609,7 +978,7 @@ def test_object_detail_record_uses_warehouse_names(run_export):
         "end_transmission_date_precision": "current", "end_of_life_code": None, "flag_orbit_conflict": 0,
         "owner_country_codes": ["US", "RU"], "owner_country_source": "iso_exact",
         "owner_org_codes": ["NASA", "RKA"], "owner_org_names": ["NASA", "Roskosmos"], "operator_name": "NASA",
-        "operator_group_name": "NASA",
+        "operator_group_name": "NASA", "current_operator_group_name": "NASA",
         "manufacturer_org_codes": ["KHRU"], "manufacturer_org_names": ["Khrunichev"],
         "launch_agency_org_codes": ["RVSN"], "launch_agency_org_names": ["Strategic Rocket Forces"],
         "launch_datetime": "1998-11-20T06:40:00", "launch_datetime_precision": "minute", "launch_details_source": "own",
@@ -747,16 +1116,27 @@ def test_launch_cohorts_are_the_marts_rows(run_export):
 
 def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_export, capsys):
     """The first run after this change, or any run whose enrichment unit is held before it has built the re-entry
-    marts: the three re-entry datasets are left out and named in the manifest; everything else is published."""
+    marts: the three re-entry datasets are left out and named in the manifest, and history_summary with them (it reads
+    dim__reentry_status); everything else is published."""
     files = run_export(*ISS)                                                    # no re-entry marts in the warehouse
     assert set(files) == {"satcat_tle.csv", "last_data_update.csv", "manifest.json", "objects.json.br",
                           "objects.json.gz", "object_detail.json.br", "object_detail.json.gz",
                           "reentry_predictions.json.br", "reentry_predictions.json.gz",   # the tracking unit's
-                          "groupings.json.br", "groupings.json.gz"}
+                          "groupings.json.br", "groupings.json.gz",
+                          "history_yearly.json.br", "history_yearly.json.gz",   # reads no re-entry mart
+                          "satellite_lifecycle.json.br", "satellite_lifecycle.json.gz", "satellite_lifecycle.csv.zip",
+                          "fleet_yearly.json.br", "fleet_yearly.json.gz", "fleet_daily.json.br", "fleet_daily.json.gz",
+                          "launches_upcoming.json.br", "launches_upcoming.json.gz",   # nor these (D-118)
+                          "launches_past.json.br", "launches_past.json.gz",           # nor these (D-133)
+                          "fleet_names.json.br", "fleet_names.json.gz",               # nor these (D-120)
+                          "transmitters.json.br", "transmitters.json.gz",             # nor these (D-126)
+                          "amateur_reports.json.br", "amateur_reports.json.gz",
+                          "amateur_names.json.br", "amateur_names.json.gz",
+                          "debris_breakups.json.br", "debris_breakups.json.gz"}       # nor these (D-125)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
-        (name, "marts not built yet") for name in sorted(REENTRY_DATASETS)]
-    assert not any(f.get("dataset") in REENTRY_DATASETS for f in manifest["files"])
+        (name, "marts not built yet") for name in ["history_summary", *sorted(REENTRY_DATASETS)]]
+    assert not any(f.get("dataset") in {*REENTRY_DATASETS, "history_summary"} for f in manifest["files"])
     assert "reentries_recent left out (marts not built yet)" in capsys.readouterr().err
 
 
@@ -777,7 +1157,9 @@ def test_a_core_dataset_is_never_optional():
     """Only the feature datasets (re-entry history and forecasts, groupings) may be left out; objects and
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
-        *REENTRY_DATASETS, "reentry_predictions", "groupings"}
+        *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly",
+        "satellite_lifecycle", "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names", "debris_breakups",
+        "transmitters", "amateur_reports", "amateur_names"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -997,3 +1379,1026 @@ def test_the_groupings_floor_is_set():
     """The real floor: CelesTrak alone lists eight constellation groups and more systems, so fewer than 10 records
     means something upstream broke (the fixture above lowers it to 1)."""
     assert export_app_csvs.DATASETS["groupings"]["min_records"] == 10
+
+
+# ---- close passes: the screen the pipeline stored in the warehouse (D-097)
+
+def _store_screen(passes, pass_count=None):
+    """A function that stores a close-pass screen in a warehouse (scripts/screen_close_passes.py's own store())."""
+    mod = export_app_csvs._screen_module()
+    start = datetime(2026, 11, 18, 4, 0, tzinfo=timezone.utc)
+
+    def go(db):
+        run = {"run_id": "run_screen", "screened_at": start, "window_start": start, "window_hours": 24.0,
+               "threshold_km": 1.0, "step_s": 5.0, "min_relative_speed_km_s": 1.0, "objects_screened": 2,
+               "scope": "all", "element_source": "spacetrack_gp",
+               "pass_count": len(passes) if pass_count is None else pass_count, "workers": 4, "duration_s": 1.0}
+        with duckdb.connect(str(db)) as con:
+            mod.store(con, passes, run)
+    return go
+
+
+def _pass(when, a, b, miss=0.5):
+    def obj(i):
+        return {"satcat_id": i, "object_name": f"SAT {i}", "object_type": "PAYLOAD", "operational_status": "Active",
+                "owner_country": "United States", "operator_group_name": None, "satellite_constellation_name": None,
+                "flag_space_station": 0, "launch_year": 1998, "orbit_class": "LEO", "epoch": "2026-11-18T02:07:12Z", "set_age_h": 2.0,
+                "height_km": 420.0, "latitude": 10.0, "longitude": 20.0, "ground_heading_deg": 45.0,
+                "position_ecef_km": [6000.0, 1000.0, 2000.0], "velocity_ecef_km_s": [1.0, 7.0, 0.5],
+                # the measured prediction error (D-099)
+                "error_class": "payload_active", "error_height_band": "lt450", "error_age_bucket": "0_6",
+                "error_p50_km": 0.07, "error_p95_km": 0.9}
+    return {"closest_utc": when, "miss_km": miss, "relative_speed_km_s": 10.0, "a": obj(a), "b": obj(b),
+            "distance_min_p68_km": 0.3, "distance_max_p68_km": 0.7, "distance_min_p95_km": 0.0, "distance_max_p95_km": 1.4}
+
+
+def test_a_stored_close_pass_screen_is_published_with_its_window(run_export):
+    passes = [_pass("2026-11-18T05:00:00.000Z", 25544, 20580), _pass("2026-11-18T06:00:00.000Z", 20580, 25544, 0.2)]
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=_store_screen(passes))
+    doc = json.loads(gzip.decompress(files["close_passes.json.gz"].read_bytes()))
+    assert json.loads(brotli.decompress(files["close_passes.json.br"].read_bytes())) == doc
+    assert (doc["dataset"], doc["count"], doc["run_id"], doc["window_start"], doc["window_hours"], doc["scope"]) == \
+        ("close_passes", 2, "run_screen", "2026-11-18T04:00:00Z", 24.0, "all")
+    assert doc["records"] == [{**p, "record_kind": "prediction"} for p in passes]   # labelled predictions (D-111)
+    assert doc["attribution"][0] == "Orbital data: USSPACECOM via Space-Track.org" and "conjunction" in doc["caution"]
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    entry = {f["file"]: f for f in manifest["files"]}["close_passes.json.gz"]
+    assert (entry["dataset"], entry["schema"], entry["rows"]) == ("close_passes", 1, 2)
+    # the history's index is left out until the history step has built a day (D-111)
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_pass_history_index", "no history yet")]
+
+
+def test_without_a_stored_screen_only_close_passes_is_left_out(run_export, capsys):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=lambda db: None)
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_passes", "no stored screen"), ("close_pass_history_index", "no history yet")]
+    assert "close_passes.json.br" not in files and "objects.json.br" in files and "satcat_tle.csv" in files
+
+
+def test_a_stored_screen_that_breaks_its_checks_is_left_out_alone(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")],
+                       close_passes=_store_screen([_pass("2026-11-18T05:00:00.000Z", 25544, 20580)], pass_count=2))
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
+        ("close_passes", "failed its checks"), ("close_pass_history_index", "no history yet")]
+    assert "close_passes.json.br" not in files and "objects.json.br" in files
+
+
+def _store_history_days(rows):
+    """A function that writes rows of screen.close_pass_history_day (the table the history step keeps, D-111)."""
+    def go(db):
+        hist = export_app_csvs._history_module()
+        with duckdb.connect(str(db)) as con:
+            hist.ensure_tables(con)
+            hist._insert(con, "screen.close_pass_history_day", hist.DAY_COLUMNS, rows)
+    return go
+
+
+def _day_row(day, status="frozen", events=3):
+    return {"day": day, "status": status, "events": events, "predicted": 2, "rescreened": 2, "sat_sat": 1, "sat_deb": 1,
+            "deb_deb": 1, "predicted_h": 24.0, "rescreened_h": 24.0 if status == "frozen" else 6.0, "gap_h": 0.0,
+            "content_sha256": "c" * 64, "br_sha256": "a" * 64, "br_bytes": 100, "gz_sha256": "b" * 64, "gz_bytes": 120,
+            "updated_by_run_id": "run_1", "frozen_by_run_id": "run_1" if status == "frozen" else None}
+
+
+def test_the_close_pass_history_index_lists_every_day_in_the_table(run_export):
+    """Every row of the day table is published, sorted by day, with its file checksums (D-111); content_sha256 (the
+    pipeline's own change check) is not."""
+    rows = [_day_row("2026-11-19", "open", 1), _day_row("2026-11-17"), _day_row("2026-11-18")]
+
+    def both(db):
+        _store_screen([_pass("2026-11-18T05:00:00.000Z", 25544, 20580)])(db)
+        _store_history_days(rows)(db)
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=both)
+    doc = json.loads(gzip.decompress(files["close_pass_history_index.json.gz"].read_bytes()))
+    assert json.loads(brotli.decompress(files["close_pass_history_index.json.br"].read_bytes())) == doc
+    assert [r["day"] for r in doc["records"]] == ["2026-11-17", "2026-11-18", "2026-11-19"]
+    want = {k: v for k, v in rows[0].items() if k != "content_sha256"}
+    assert doc["records"][2] == want
+    assert (doc["dataset"], doc["schema"], doc["count"], doc["key"]) == ("close_pass_history_index", 1, 3, "day")
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    entry = {f["file"]: f for f in manifest["files"]}["close_pass_history_index.json.gz"]
+    assert (entry["dataset"], entry["schema"], entry["rows"]) == ("close_pass_history_index", 1, 3)
+    assert manifest["skipped_datasets"] == []
+
+
+def test_a_history_index_that_breaks_its_contract_is_left_out_alone(run_export):
+    bad = {**_day_row("2026-11-17"), "status": "maybe"}
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], close_passes=_store_history_days([bad]))
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert ("close_pass_history_index", "failed its checks") in \
+        [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]]
+    assert "close_pass_history_index.json.gz" not in files and "objects.json.br" in files
+
+
+# ---- history_summary: whole-history counts from the lifecycle mart (D-086, home page History card)
+
+# One object per case; the expected records below are written out by hand from these rows.
+HISTORY_ROWS = [
+    lifecycle_row("S00002", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R"),
+    lifecycle_row("S00001", "R", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R"),
+    lifecycle_row("S45731", launch=datetime(2020, 6, 13), end="came_down_to_earth", earth=0, status="R",
+                  name="Starlink", name_source="celestrak_program_majority"),
+    lifecycle_row("S44714", launch=datetime(2019, 5, 24), name="Starlink", name_source="celestrak_program_majority",
+                  owner="United States"),
+    lifecycle_row("S99001", launch=datetime(2026, 11, 26), name="Starlink", name_source="celestrak_family_majority",
+                  owner="United States"),
+    lifecycle_row("S45131", launch=datetime(2020, 2, 7), name="OneWeb", name_source="celestrak_program_majority",
+                  owner="United Kingdom"),
+    lifecycle_row("S25544", launch=datetime(1998, 11, 20), name="ISS", name_source="gcat_family"),   # not CelesTrak's;
+    # no owner State, so counted in the public-orbit list's 'all' only
+    lifecycle_row("S00004", launch=datetime(1958, 2, 1), end="came_down_to_earth", earth=0, status="AR"),  # attached
+    lifecycle_row("S24796", launch=datetime(1997, 5, 5), end="lost", earth=0, name="Iridium", name_source="gcat_family"),
+    lifecycle_row("S00114", launch=datetime(1959, 9, 12), end="other_end", earth=0),                # impacted the Moon
+    lifecycle_row("S99002", "D", launch=None, earth=0),                       # in solar orbit, no launch date
+    lifecycle_row("S99003", None, end="came_down_to_earth", earth=0, status="R"),   # a spurious entry: left out
+]
+HISTORY_KEY = ["sat_type_class", "orbit_end_kind", "flag_earth_orbit", "flag_attached"]
+# The Space-Track GP feed, as the master mart holds it: the ISS (S25544) and Starlink S44714 have a public orbit; the
+# other working payloads in Earth orbit (S99001, S45131) do not.
+HISTORY_GP = ([master_row(25544), master_row(44714, jcat="S44714")], [gp_row(25544), gp_row(44714)])
+
+
+def history_record(t, kind, earth, attached, count, first, last, constellations=(), public_orbit=()):
+    return {"sat_type_class": t, "orbit_end_kind": kind, "flag_earth_orbit": earth, "flag_attached": attached,
+            "object_count": count, "first_launch_date": first, "last_launch_date": last,
+            "constellation_object_counts": [{"celestrak_constellation_name": n, "object_count": c}
+                                            for n, c in constellations],
+            "working_public_orbit_counts": [{"breakdown": b, "group_name": g, "flag_space_track_orbit": f,
+                                             "object_count": c} for b, g, f, c in public_orbit]}
+
+
+def test_history_summary_counts_every_object_by_type_and_end(run_export):
+    files = run_export(*HISTORY_GP, reentries=[reentry_row("S70001")], lifecycle=HISTORY_ROWS)
+    doc = read_dataset(files, "history_summary")
+    assert doc["records"] == [
+        history_record("D", "in_orbit", 0, 0, 1, None, None),
+        history_record("P", "came_down_to_earth", 0, 0, 2, "1957-10-04", "2020-06-13", [("Starlink", 1)]),
+        history_record("P", "came_down_to_earth", 0, 1, 1, "1958-02-01", "1958-02-01"),
+        history_record("P", "in_orbit", 1, 0, 4, "1998-11-20", "2026-11-26", [("OneWeb", 1), ("Starlink", 2)],
+                       [("all", "all", 0, 2), ("all", "all", 1, 2), ("owner_state", "United Kingdom", 0, 1),
+                        ("owner_state", "United States", 0, 1), ("owner_state", "United States", 1, 1)]),
+        history_record("P", "lost", 0, 0, 1, "1997-05-05", "1997-05-05"),
+        history_record("P", "other_end", 0, 0, 1, "1959-09-12", "1959-09-12"),
+        history_record("R", "came_down_to_earth", 0, 0, 1, "1957-10-04", "1957-10-04"),
+    ]
+    # the home card's figures, summed as the app will: 11 objects (the spurious entry left out), 9 payloads,
+    # 4 came down (1 attached), 1 lost, 4 in Earth orbit, 3 Starlink payloads
+    records = doc["records"]
+    assert sum(r["object_count"] for r in records) == 11
+    assert sum(r["object_count"] for r in records if r["sat_type_class"] == "P") == 9
+    assert sum(r["object_count"] for r in records if r["orbit_end_kind"] == "came_down_to_earth") == 4
+    assert sum(r["object_count"] for r in records if r["flag_earth_orbit"] == 1) == 4
+    assert sum(c["object_count"] for r in records if r["sat_type_class"] == "P"
+               for c in r["constellation_object_counts"] if c["celestrak_constellation_name"] == "Starlink") == 3
+    # the landing's "working now, of them N with no public orbit", summed from the 'all' entries
+    public = [c for r in records for c in r["working_public_orbit_counts"] if c["breakdown"] == "all"]
+    assert sum(c["object_count"] for c in public) == 4
+    assert sum(c["object_count"] for c in public if c["flag_space_track_orbit"] == 0) == 2
+
+
+def test_history_summary_public_orbit_counts_only_working_payloads_in_earth_orbit(run_export):
+    """Inactive payloads, rocket stages and payloads out of Earth orbit are not in the list, even when the GP feed has
+    them; a GP object GCAT has no record for (no jcat) matches nothing; the record's object_count is unchanged."""
+    rows = [lifecycle_row("S25544", owner="United States"),                              # working, public orbit
+            lifecycle_row("S19976", owner="United States"),                              # working, no public orbit
+            lifecycle_row("S20000", owner="United States", op_end=datetime(2020, 1, 1)),  # inactive, public orbit
+            lifecycle_row("S30000", "R", owner="United States"),                         # rocket stage, public orbit
+            lifecycle_row("S40000", owner="United States", end="lost", earth=0)]         # lost, public orbit
+    master = [master_row(25544), master_row(20000, jcat="S20000"), master_row(30000, jcat="S30000"),
+              master_row(40000, jcat="S40000"), master_row(50000, jcat=None, jcat_link_method="none")]
+    files = run_export(master, [gp_row(n) for n in (25544, 20000, 30000, 40000, 50000)],
+                       reentries=[reentry_row("S70001")], lifecycle=rows)
+    records = read_dataset(files, "history_summary")["records"]
+    lists = {(r["sat_type_class"], r["orbit_end_kind"]): r["working_public_orbit_counts"] for r in records}
+    assert lists == {
+        ("P", "in_orbit"): [
+            {"breakdown": "all", "group_name": "all", "flag_space_track_orbit": 0, "object_count": 1},
+            {"breakdown": "all", "group_name": "all", "flag_space_track_orbit": 1, "object_count": 1},
+            {"breakdown": "owner_state", "group_name": "United States", "flag_space_track_orbit": 0, "object_count": 1},
+            {"breakdown": "owner_state", "group_name": "United States", "flag_space_track_orbit": 1, "object_count": 1}],
+        ("P", "lost"): [],
+        ("R", "in_orbit"): [],
+    }
+    assert next(r["object_count"] for r in records if r["sat_type_class"] == "P" and r["orbit_end_kind"] == "in_orbit") == 3
+
+
+def test_history_summary_envelope_cites_gcat_celestrak_space_track_and_the_enrichment_run(run_export):
+    files = run_export(*HISTORY_GP, reentries=[reentry_row("S70001")], lifecycle=HISTORY_ROWS)
+    doc = read_dataset(files, "history_summary")
+    assert doc["dataset"] == "history_summary" and doc["schema"] == 1 and doc["count"] == len(doc["records"]) == 7
+    assert doc["key"] == HISTORY_KEY
+    assert doc["attribution"] == ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                                  "Constellation groups: CelesTrak (Dr T.S. Kelso)",
+                                  "Public orbits: USSPACECOM via Space-Track.org"]
+    assert doc["caution"] is None                 # no Space-Track field (no element set), only GP-feed membership
+    assert doc["run_id"] == ENRICH_RUN
+    listed = {f["file"]: f for f in json.loads(files["manifest.json"].read_text(encoding="utf-8"))["files"]}
+    assert listed["history_summary.json.br"]["dataset"] == "history_summary"
+    assert listed["history_summary.json.gz"]["schema"] == 1
+
+
+def test_without_the_lifecycle_mart_only_the_history_datasets_are_left_out(run_export, capsys):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], lifecycle=None)
+    assert "history_summary.json.br" not in files and {"objects.json.br", "reentry_summary.json.br"} <= set(files)
+    assert "history_yearly.json.br" not in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("debris_breakups", "marts not built yet"),
+                                                               ("fleet_daily", "marts not built yet"),
+                                                               ("fleet_yearly", "marts not built yet"),
+                                                               ("history_summary", "marts not built yet"),
+                                                               ("history_yearly", "marts not built yet"),
+                                                               ("launches_past", "marts not built yet"),
+                                                               ("satellite_lifecycle", "marts not built yet")]
+    assert "history_summary left out (marts not built yet)" in capsys.readouterr().err
+
+
+def test_an_end_kind_the_contract_does_not_know_leaves_only_the_datasets_that_carry_it_out(run_export):
+    """orbit_end_kind is the mart's four values; a fifth breaks history_summary's and satellite_lifecycle's contracts,
+    so those two alone are left out (history_yearly and fleet_yearly carry no end kind and are published)."""
+    files = run_export(*ISS, reentries=[reentry_row("S70001")],
+                       lifecycle=[lifecycle_row("S00114", end="exploded", earth=0, current_operator_group_name="OKB-1")])
+    assert "history_summary.json.gz" not in files and "satellite_lifecycle.json.gz" not in files
+    assert {"objects.json.gz", "history_yearly.json.gz", "fleet_yearly.json.gz"} <= set(files)
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_summary", "failed its checks"),
+                                                               ("satellite_lifecycle", "failed its checks")]
+    assert all("contract violations" in s["detail"] for s in skipped)
+
+
+def test_the_history_summary_floor_is_set():
+    """Four broad types, each with objects in orbit and objects that came down: fewer than 8 records means a break."""
+    assert export_app_csvs.DATASETS["history_summary"]["min_records"] == 8
+
+
+# ---- history_yearly: yearly counts since 1957 from the lifecycle and launch marts (D-086, History "Over time")
+
+# One object per case; the expected counts below are worked out by hand from these rows. The last entry year is 2020,
+# so the years run 1957 to 2020.
+YEARLY_ROWS = [
+    lifecycle_row("S00002", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R",
+                  descent=datetime(1958, 1, 4), owner="USSR", purpose="Science", regime="LEO",
+                  op_end=datetime(1958, 1, 4), operator="OKB-1", classes=["Civil"]),
+    lifecycle_row("S00001", "R", launch=datetime(1957, 10, 4), end="came_down_to_earth", earth=0, status="R",
+                  descent=datetime(1957, 12, 1), owner="USSR"),
+    # Fengyun 1C debris: launched 1999 with its parent, made by the 2007 test, so it enters orbit in 2007
+    lifecycle_row("S29700", "D", launch=datetime(1999, 5, 10), separation=datetime(2007, 1, 11), owner="China",
+                  regime="LEO"),
+    lifecycle_row("S45131", launch=datetime(2020, 2, 7), owner="United States", purpose="Communications",
+                  regime="LEO", name="Starlink", name_source="celestrak_program_majority", operator="SpaceX",
+                  classes=["Business (commercial)"]),
+    # a GPS satellite that stopped working in 2010 and is still up: working at the end of 1978 to 2009 only
+    lifecycle_row("S10684", launch=datetime(1978, 2, 22), owner="United States", purpose="Navigation", regime="MEO",
+                  op_end=datetime(2010, 3, 1), system="GPS", operator="USSF SSC", classes=["Civil", "Defense"]),
+    lifecycle_row("S24796", launch=datetime(1997, 5, 5), end="lost", earth=0, owner="United States"),   # no end date
+    lifecycle_row("S99002", launch=None, owner="Japan"),                        # no launch date: no year to count in
+    lifecycle_row("S99003", None, launch=datetime(2000, 1, 1)),                 # a spurious entry: left out
+]
+YEARLY_LAUNCHES = [
+    launch_row("1957-001", datetime(1957, 10, 4), site="TTMTR", brand="Sputnik"),
+    launch_row("2020-010", datetime(2020, 2, 7)),
+    launch_row("2020-010", datetime(2020, 2, 7)),                               # a second payload of the same launch
+    launch_row("2020-S01", datetime(2020, 3, 1), category="S"),                 # suborbital: not a launch to orbit
+]
+
+
+def yearly(files):
+    """The dataset, and its counts summed over object_kind, keyed (measure, breakdown, group, year)."""
+    doc = read_dataset(files, "history_yearly")
+    d = {}
+    for r in doc["records"]:
+        k = (r["measure"], r["breakdown"], r["group_name"], r["year"])
+        d[k] = d.get(k, 0) + r["object_count"]
+    return doc, d
+
+
+def yearly_detail(files):
+    """Counts keyed by the full record key (measure, breakdown, group, object_kind, year)."""
+    doc = read_dataset(files, "history_yearly")
+    return {(r["measure"], r["breakdown"], r["group_name"], r["object_kind"], r["year"]):
+            r["object_count"] for r in doc["records"]}
+
+
+def test_history_yearly_counts_objects_in_orbit_at_each_year_end(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    in_orbit = {y: d.get(("in_orbit_end_of_year", "all", "all", y), 0) for y in range(1957, 2021)}
+    # Sputnik 1 at the end of 1957 (it came down in 1958); the rocket stage came down in 1957; nothing from 1958 to
+    # 2006 (the lost payload has no end date, so no past year counts it); the debris from 2007; the Starlink in 2020
+    # (and the GPS satellite from 1978 on)
+    gps = {y: int(y >= 1978) for y in range(1957, 2021)}
+    assert in_orbit[1957] == 1 and all(in_orbit[y] == gps[y] for y in range(1958, 2007))
+    assert all(in_orbit[y] == 1 + gps[y] for y in range(2007, 2020)) and in_orbit[2020] == 3
+    assert max(y for (_, _, _, y) in d) == 2020                                 # the latest entry year
+
+
+def test_history_yearly_dates_debris_from_its_separation_not_its_parents_launch(run_export):
+    d = yearly_detail(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert ("entered_orbit", "all", "all", "debris", 1999) not in d
+    assert d[("entered_orbit", "all", "all", "debris", 2007)] == 1
+    assert ("in_orbit_end_of_year", "all", "all", "debris", 2006) not in d
+    assert d[("in_orbit_end_of_year", "all", "all", "debris", 2007)] == 1
+
+
+def test_history_yearly_counts_entries_and_descents_by_year(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("entered_orbit", "all", "all", 1957)] == 2 and d[("entered_orbit", "all", "all", 1997)] == 1
+    assert d[("came_down", "all", "all", 1957)] == 1 and d[("came_down", "all", "all", 1958)] == 1
+    assert yearly_detail(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))[
+        ("came_down", "all", "all", "rocket_stage", 1957)] == 1
+    assert sum(v for (m, b, _, _), v in d.items() if m == "entered_orbit" and b == "all") == 6   # no date, spurious
+
+
+def test_history_yearly_breaks_payloads_down_by_owner_mission_orbit_and_constellation(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("in_orbit_end_of_year", "owner_state", "USSR", 1957)] == 1     # owner at launch
+    assert d[("in_orbit_end_of_year", "purpose_group", "Communications", 2020)] == 1
+    assert d[("came_down", "orbit_class", "LEO", 1958)] == 1
+    assert d[("in_orbit_end_of_year", "orbit_class", "MEO", 1990)] == 1
+    assert d[("in_orbit_end_of_year", "constellation", "Starlink", 2020)] == 1
+    assert d[("in_orbit_end_of_year", "satellite_system", "GPS", 1978)] == 1
+    assert d[("entered_orbit", "operator_group", "SpaceX", 2020)] == 1
+    assert not any(b == "owner_state" and g is None for (_, b, g, _) in d)
+
+
+def test_history_yearly_owner_and_orbit_cover_every_kind_of_object(run_export):
+    d = yearly_detail(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("entered_orbit", "owner_state", "China", "debris", 2007)] == 1           # debris by owner
+    assert d[("in_orbit_end_of_year", "orbit_class", "LEO", "debris", 2007)] == 1      # debris by orbit
+    assert d[("came_down", "owner_state", "USSR", "rocket_stage", 1957)] == 1                # a rocket stage by owner
+    assert not any(b in ("purpose_group", "constellation", "satellite_system", "ownership_class", "operator_group")
+                   and not k.startswith("payload") for (_, b, _, k, _) in d)   # payload-only breakdowns
+
+
+def test_history_yearly_splits_payloads_in_orbit_into_working_and_not(run_export):
+    d = yearly_detail(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    gps = ("in_orbit_end_of_year", "satellite_system", "GPS")
+    # its operations ended in 2010: working on 31 December up to 2009, inactive from 2010
+    assert d[(*gps, "payload_working", 1978)] == 1 and d[(*gps, "payload_working", 2009)] == 1
+    assert (*gps, "payload_inactive", 2009) not in d and d[(*gps, "payload_inactive", 2010)] == 1
+    assert (*gps, "payload_working", 2010) not in d
+    assert d[("in_orbit_end_of_year", "all", "all", "payload_working", 2020)] == 1      # the Starlink
+    assert d[("in_orbit_end_of_year", "all", "all", "payload_inactive", 2020)] == 1     # the GPS satellite
+    # the split is for objects in orbit only; entries and descents count "payload", launches "orbital_launch"
+    assert not any(k in ("payload_working", "payload_inactive") for (m, _, _, k, _) in d if m != "in_orbit_end_of_year")
+    assert all(k == "orbital_launch" for (m, _, _, k, _) in d if m == "orbital_launches")
+
+
+def test_history_yearly_counts_a_payload_in_each_of_its_ownership_classes(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("entered_orbit", "ownership_class", "Civil", 1978)] == 1
+    assert d[("entered_orbit", "ownership_class", "Defense", 1978)] == 1
+
+
+def test_history_yearly_counts_orbital_launches_once_each(run_export):
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert d[("orbital_launches", "all", "all", 1957)] == 1
+    assert d[("orbital_launches", "all", "all", 2020)] == 1                  # two payloads, one launch; suborbital out
+    assert d[("orbital_launches", "launch_site", "Baikonur", 1957)] == 1
+    assert d[("orbital_launches", "launch_site_country", "United States", 2020)] == 1
+    assert d[("orbital_launches", "launch_vehicle_brand", "Falcon", 2020)] == 1
+
+
+def test_history_yearly_counts_a_sea_launch_under_its_operators_country(run_export):
+    # D-113: Sea Launch's Kiritimati area reads United States (its operator's state), so its launches join Cape
+    # Canaveral's under one country, and no "At sea" group appears.
+    launches = YEARLY_LAUNCHES + [launch_row("2020-SEA", datetime(2020, 5, 1), site="KLA", brand="Zenit")]
+    _, d = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=launches))
+    assert d[("orbital_launches", "launch_site_country", "United States", 2020)] == 2
+    assert d[("orbital_launches", "launch_site", "Kirimati", 2020)] == 1
+    assert not any(k[1] == "launch_site_country" and k[2] == "At sea" for k in d)
+
+
+def test_history_yearly_envelope_and_key(run_export):
+    doc, _ = yearly(run_export(*ISS, lifecycle=YEARLY_ROWS, launches=YEARLY_LAUNCHES))
+    assert doc["dataset"] == "history_yearly" and doc["schema"] == 1 and doc["count"] == len(doc["records"])
+    assert doc["key"] == ["measure", "breakdown", "group_name", "object_kind", "year"]
+    assert doc["attribution"] == ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                                  "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
+    assert doc["caution"] is None and doc["run_id"] == ENRICH_RUN
+    assert all(r["object_count"] > 0 for r in doc["records"])               # zero counts left out
+
+
+def test_without_the_launch_marts_only_the_datasets_that_read_them_are_left_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], launches=None)
+    assert "history_yearly.json.br" not in files and "history_summary.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_yearly", "marts not built yet"),
+                                                               ("launches_past", "marts not built yet")]
+
+
+def test_upcoming_launches_are_published_with_launch_library_2s_credit(run_export):
+    """D-118: the launches_upcoming dataset, keyed by LL2's id, its times in the contract's form, fetched_at from the
+    mart's load time, and the credit as the envelope's attribution (no caution: no Space-Track field)."""
+    files = run_export(*ISS, reentries=[reentry_row("S70001")])
+    doc = json.loads(gzip.decompress(files["launches_upcoming.json.gz"].read_bytes()))
+    assert doc["key"] == "ll2_launch_id" and doc["count"] == 1 and doc["caution"] is None
+    assert doc["attribution"] == ["Upcoming launches: Launch Library 2 (The Space Devs)"]
+    r = doc["records"][0]
+    assert r["ll2_net"] == "2026-12-23T22:49:25" and r["fetched_at"] == "2026-12-23T17:33:11"
+    assert r["ll2_mission_name"] == "Starlink Group 15-21" and r["flag_date_confirmed"] == 1
+    assert (r["ll2_pad_latitude"], r["ll2_pad_longitude"]) == (34.632, -120.611)   # Space Launch Complex 4E, for the globes
+
+
+def test_without_the_upcoming_launches_mart_only_launches_upcoming_is_left_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], upcoming=None)
+    assert "launches_upcoming.json.br" not in files and "history_yearly.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("launches_upcoming", "marts not built yet")]
+
+
+def test_an_upcoming_launch_that_breaks_the_contract_leaves_only_that_dataset_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], upcoming=[upcoming_row(ll2_status_code=None)])
+    assert "launches_upcoming.json.br" not in files and "objects.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [s["dataset"] for s in skipped] == ["launches_upcoming"]
+
+
+def past_with_failures():
+    return {"launches": [*PAST["launches"],
+                         past_row("2024-129", datetime(2024, 7, 12, 2, 35), launch_vehicle_variant="FT5", launch_mission_name="Starlink Group 9-3",
+                                  launch_outcome="Failure", launch_success_fraction=0.4, launch_failure_type="SnR",
+                                  launch_failure_meaning="Failure of stage n to restart for burn 2 or later",
+                                  launch_failure_stage=2, launch_notes="Stage 2 no restart"),
+                         past_row("2026-F07", datetime(2026, 11, 3, 12, 0), rocket="Vulcan", launch_agency_code="ULAX",
+                                  launch_outcome="Failure", launch_success_fraction=0.0, insertion_apogee_km=120.0, insertion_apogee_flag="?"),
+                         past_row("2026-N01", datetime(2026, 11, 4), launch_category="N")],
+            "payloads": [*PAST["payloads"], ("2024-129", "S60235", "Starlink 11253", None, "SPX"), ("2024-129", "S60236", "Starlink 11254", "?", "SPX"),
+                         ("2024-129", "A11255", "Starlink 11255", None, "SPX")],
+            # no launch log entry for Vulcan's: the failed payloads stand in, without the rocket's own parts
+            "failed": [("2026-F07", "F01901", "P", "Kuiper KA-05", "KA05", "KUIP"), ("2026-F07", "F01902", "R2", "Centaur", None, "ULAX")],
+            "orgs": [*PAST["orgs"], ("KUIP", "Kuiper Systems")]}
+
+
+def test_past_launches_say_how_each_ended_and_what_was_lost(run_export):
+    """D-133, D-135: one record per launch meant to reach orbit, sorted by tag. A failed one lists its payloads: those that
+    reached a wrong orbit with what became of them, and those that reached none; a success gives only their number."""
+    life = [*LIFECYCLE, lifecycle_row("S60235", name="Starlink", end="came_down_to_earth", earth=0, descent=datetime(2024, 7, 20)),
+            lifecycle_row("S60236", name="Starlink")]
+    doc = read_dataset(run_export(*ISS, past=past_with_failures(), lifecycle=life), "launches_past")
+    assert doc["key"] == "launch_tag" and doc["caution"] is None and doc["attribution"][0].startswith("Past launches: GCAT")
+    rows = {r["launch_tag"]: r for r in doc["records"]}
+    assert list(rows) == ["1998-067", "2024-129", "2026-F07"]      # no near-orbital test (N)
+    zarya, starlink, vulcan = rows.values()
+    assert (zarya["launch_site_name"], zarya["payload_count"], zarya["payload_owner_name"], zarya["payloads"]) == ("Baikonur", 1, "NASA", None)
+    assert (starlink["payload_count"], starlink["payload_constellation_name"], starlink["launch_agency_name"]) == (3, "Starlink", "SpaceX")
+    assert [(p["payload_name"], p["flag_reached_orbit"], p["flag_in_orbit"], p["descent_date"]) for p in starlink["payloads"]] == [
+        ("Starlink 11255", 1, None, None), ("Starlink 11253", 1, 0, "2024-07-20"), ("Starlink 11254", 1, 1, None)]
+    assert vulcan["payloads"] == [{"payload_name": "KA05", "owner_name": "Kuiper Systems", "flag_reached_orbit": 0, "flag_in_orbit": None,
+                                   "descent_date": None}]
+    assert (vulcan["payload_count"], vulcan["launch_agency_name"], vulcan["insertion_apogee_flag"]) == (1, "ULAX", "?")
+
+
+def test_without_the_launch_list_only_launches_past_is_left_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], past=None)
+    assert "launches_past.json.br" not in files and "launches_upcoming.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("launches_past", "marts not built yet")]
+
+
+def test_a_past_launch_that_breaks_the_contract_leaves_only_that_dataset_out(run_export):
+    past = {**PAST, "launches": [past_row("1998-067", datetime(1998, 11, 20), launch_outcome="Lost")]}
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], past=past)
+    assert "launches_past.json.br" not in files and "objects.json.br" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("launches_past", "failed its checks")]
+    assert export_app_csvs.DATASETS["launches_past"]["optional"]
+
+
+def test_the_history_yearly_floor_is_set():
+    """Every year since 1957 has a launch, an object in orbit and an entry: fewer than 200 records means a break."""
+    assert export_app_csvs.DATASETS["history_yearly"]["min_records"] == 200
+
+
+# ---- satellite_lifecycle, "Full history": one record per lifecycle mart row (D-086 decision 4) ----------------------
+
+# Starlink 1465 (NORAD 45731), launched 2020-01-29, came down in 2026; Luna 2, which impacted the Moon; a piece of
+# debris GCAT has not numbered (no satcat_id). Values written out here, as the mart would hold them.
+STARLINK = lifecycle_row(
+    "S45731", launch=datetime(2020, 1, 29), end="came_down_to_earth", earth=0, status="R",
+    name="Starlink", name_source="celestrak_program_majority", descent=datetime(2026, 3, 2, 14, 7, 0),
+    owner="United States", purpose="Communications", regime="LEO", op_end=datetime(2025, 11, 1), operator="SpaceX",
+    classes=["Business (commercial)"], satcat_id=45731, cospar_id="2020-006AR", gcat_name="Starlink 1465",
+    sat_type="P", gcat_launch_date_start=datetime(2020, 1, 29), gcat_launch_date_end=datetime(2020, 1, 30),
+    gcat_launch_date_precision="day", end_operation_date_precision="month?", end_operation_date_month_band="month_known",
+    descent_date_precision="minute", descent_date_month_band="month_known", operational_status="Inactive",
+    current_status="Reentered Earth atmosphere", owner_code="SPXS", operator_name="SpaceX", owner_state_code="US",
+    flag_owner_state_is_org=0, current_owner_code="SPXS", current_operator_group_name="SpaceX",
+    current_owner_state_code="US", current_owner_state_name="United States", flag_current_owner_state_is_org=0,
+    mass_kg=260.0, flag_mass_estimated=1, satellite_program="Starlink", satellite_program_family="Starlink",
+    mission_details_source="own", orbit_regime="LLEO", flag_still_transmitting=0)
+LUNA_2 = lifecycle_row("S00114", launch=datetime(1959, 9, 12), end="other_end", earth=0, owner="Soviet Union",
+                       descent=datetime(1959, 9, 13, 21, 2, 24), satcat_id=114, gcat_name="AMS Luna-2",
+                       current_status="Impacted Luna", orbit_regime="CLO", mass_kg=390.2, current_owner_code="OKB1",
+                       current_operator_group_name="OKB-1", current_owner_state_code="SU",
+                       current_owner_state_name="Soviet Union", flag_current_owner_state_is_org=0)
+UNNUMBERED = lifecycle_row("S99999", sat_type_class="D", launch=None, end="in_orbit", earth=1, satcat_id=None,
+                           mass_kg=0.0, ownership_class_labels=[])
+
+
+def lifecycle_records(files):
+    doc = read_dataset(files, "satellite_lifecycle")
+    return doc, {r["jcat"]: r for r in doc["records"]}
+
+
+def test_full_history_has_one_record_per_mart_row_with_every_column(run_export):
+    files = run_export(*ISS, lifecycle=[UNNUMBERED, STARLINK, LUNA_2])
+    doc, records = lifecycle_records(files)
+    assert [r["jcat"] for r in doc["records"]] == ["S00114", "S45731", "S99999"]   # every row, sorted by jcat
+    assert doc["count"] == 3
+    expected_fields = [c for c in LIFECYCLE_TYPES if c not in ("inserted_date_time", "inserted_by")]
+    assert all(list(r) == expected_fields for r in doc["records"])   # the mart's names and order, jcat first
+    s = records["S45731"]
+    assert (s["satcat_id"], s["gcat_name"], s["sat_type_class"], s["orbit_end_kind"]) == (45731, "Starlink 1465", "P",
+                                                                                         "came_down_to_earth")
+    # launch dates to the day; every other date to the second
+    assert (s["gcat_launch_date"], s["gcat_launch_date_start"], s["gcat_launch_date_end"]) == (
+        "2020-01-29", "2020-01-29", "2020-01-30")
+    assert s["descent_date"] == "2026-03-02T14:07:00" and s["end_operation_date"] == "2025-11-01T00:00:00"
+    assert s["gcat_updated_at"] == "2026-11-15T10:18:40"
+    assert s["ownership_class_labels"] == ["Business (commercial)"] and s["mass_kg"] == 260.0
+    # owner at launch and current owner side by side, both GCAT's
+    assert (s["owner_code"], s["operator_group_name"], s["owner_state_name"]) == ("SPXS", "SpaceX", "United States")
+    assert (s["current_owner_code"], s["current_operator_group_name"], s["current_owner_state_name"]) == (
+        "SPXS", "SpaceX", "United States")
+    assert records["S00114"]["current_status"] == "Impacted Luna"
+    u = records["S99999"]
+    assert u["satcat_id"] is None and u["gcat_launch_date"] is None and u["gcat_launch_date_month_band"] == "no_date"
+
+
+def test_full_history_names_each_objects_gcat_parent(run_export):
+    """Owner, 25 Dec 2026: Full history carries the GCAT parent (parent_jcat, parent_gcat_name), as the parent mart
+    gives it, so a debris piece names what it broke off; null for an object with no catalogued parent."""
+    piece = lifecycle_row("S31000", sat_type_class="D", launch=datetime(1999, 5, 10), parent_jcat="S25730",
+                          parent_gcat_name="Feng Yun 1C")
+    files = run_export(*ISS, lifecycle=[piece, UNNUMBERED])
+    _, records = lifecycle_records(files)
+    assert (records["S31000"]["parent_jcat"], records["S31000"]["parent_gcat_name"]) == ("S25730", "Feng Yun 1C")
+    assert (records["S99999"]["parent_jcat"], records["S99999"]["parent_gcat_name"]) == (None, None)
+    fields = list(records["S31000"])
+    assert fields.index("parent_jcat") == fields.index("first_separation_date_precision") + 1   # beside its separation
+
+
+def test_full_history_envelope_cites_gcat_and_celestrak_with_the_enrichment_run(run_export):
+    files = run_export(*ISS, lifecycle=[STARLINK])
+    doc, _ = lifecycle_records(files)
+    assert {k: doc[k] for k in ("dataset", "schema", "key", "run_id", "caution")} == {
+        "dataset": "satellite_lifecycle", "schema": 1, "key": "jcat", "run_id": ENRICH_RUN, "caution": None}
+    assert doc["attribution"] == ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                                  "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
+    listed = {f["file"]: f for f in json.loads(files["manifest.json"].read_text(encoding="utf-8"))["files"]}
+    assert listed["satellite_lifecycle.json.br"]["dataset"] == "satellite_lifecycle"
+    assert listed["satellite_lifecycle.json.gz"]["rows"] == 1
+
+
+def test_full_history_count_must_match_the_marts_rows(run_export, monkeypatch):
+    """rows_of: the record count is checked against the mart's own row count. Pointed at another mart with a
+    different count (the master's 1 row against 2 lifecycle rows), the dataset alone is left out."""
+    spec = export_app_csvs.DATASETS["satellite_lifecycle"]
+    assert spec["rows_of"] == "fct__satellite_lifecycle"
+    monkeypatch.setitem(export_app_csvs.DATASETS, "satellite_lifecycle", {**spec, "rows_of": "fct__satellite_master"})
+    files = run_export(*ISS, lifecycle=[STARLINK, LUNA_2])
+    assert "satellite_lifecycle.json.gz" not in files and "history_yearly.json.gz" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped if s["dataset"] == "satellite_lifecycle"] == [
+        ("satellite_lifecycle", "failed its checks")]
+    assert "2 records but fct__satellite_master has 1 rows" in skipped[-1]["detail"]
+
+
+def test_the_full_history_floor_is_set():
+    """About 72,000 objects in GCAT's standard catalogue: fewer than 50,000 records means a break."""
+    assert export_app_csvs.DATASETS["satellite_lifecycle"]["min_records"] == 50_000
+
+
+def test_full_history_contract_lists_the_key_first():
+    """The app counts the served file's records by their first field without parsing them (app/core/data_reload.py,
+    SERVED_ONLY), so jcat must stay each record's first field."""
+    schema = json.loads((export_app_csvs.CONTRACTS_DIR / "satellite_lifecycle.schema.json").read_text(encoding="utf-8"))
+    assert schema["$defs"]["record"]["required"][0] == schema["properties"]["key"]["const"] == "jcat"
+
+
+def test_full_history_brotli_takes_the_faster_quality():
+    """The owner, 23 Dec 2026: quality 9 (about 4 s, 1.81 MB) for this large file, not 11 (about 67 s, 1.64 MB)."""
+    assert export_app_csvs.DATASETS["satellite_lifecycle"]["brotli_quality"] == 9
+    assert all("brotli_quality" not in spec for name, spec in export_app_csvs.DATASETS.items()
+               if name != "satellite_lifecycle")
+
+
+# ---- satellite_lifecycle.csv.zip: the same records as a CSV, with their definitions (the owner, 23 Dec 2026) --------
+
+def test_full_history_zip_holds_the_same_records_as_csv_with_definitions(run_export):
+    import zipfile
+    files = run_export(*ISS, lifecycle=[UNNUMBERED, STARLINK, LUNA_2])
+    doc, _ = lifecycle_records(files)
+    with zipfile.ZipFile(files["satellite_lifecycle.csv.zip"]) as zf:
+        assert sorted(zf.namelist()) == ["README.txt", "satellite_lifecycle.csv", "satellite_lifecycle_definitions.csv"]
+        rows = list(csv.reader(zf.read("satellite_lifecycle.csv").decode("utf-8").splitlines()))
+        definitions = list(csv.DictReader(zf.read("satellite_lifecycle_definitions.csv").decode("utf-8").splitlines()))
+        readme = zf.read("README.txt").decode("utf-8")
+    fields = list(doc["records"][0])
+    assert rows[0] == fields and len(rows) == 1 + doc["count"]          # same columns, same rows
+    for row, record in zip(rows[1:], doc["records"]):
+        expected = ["" if v is None else "; ".join(v) if isinstance(v, list) else str(v) for v in record.values()]
+        assert row == expected
+    starlink = dict(zip(fields, rows[2]))
+    assert starlink["jcat"] == "S45731" and starlink["ownership_class_labels"] == "Business (commercial)"
+    assert starlink["descent_date"] == "2026-03-02T14:07:00" and dict(zip(fields, rows[3]))["satcat_id"] == ""
+    # one definition per column, from the dbt docs blocks, each with its source
+    assert [d["column"] for d in definitions] == fields
+    assert all(d["definition"] and d["source"] for d in definitions)
+    orbit_end = next(d for d in definitions if d["column"] == "orbit_end_kind")
+    assert "came_down_to_earth" in orbit_end["definition"] and "{%" not in orbit_end["definition"]
+    assert "3 records" in readme and "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in readme
+    listed = {f["file"]: f for f in json.loads(files["manifest.json"].read_text(encoding="utf-8"))["files"]}
+    assert listed["satellite_lifecycle.csv.zip"]["dataset"] == "satellite_lifecycle"
+    assert listed["satellite_lifecycle.csv.zip"]["rows"] == 3
+
+
+def test_every_full_history_column_has_a_docs_block():
+    """The zip's definitions file needs a dbt docs block for every column the analysis selects."""
+    import re
+    sql = (PIPELINE / "transform" / "analyses" / "app_export" / "app__satellite_lifecycle.sql").read_text(encoding="utf-8")
+    selected = re.findall(r"\bas ([a-z_]+)\s*$", sql[sql.index("cte_final as ("):], flags=re.M)
+    assert [c for c, _, _ in export_app_csvs.column_definitions("satellite_lifecycle")] == selected
+
+
+# ---- fleet_yearly: yearly payload counts per fleet, by current and launch operator (the owner, 23 Dec 2026) --------
+
+# Payloads written out: two Starlinks launched 2020 (one came down in 2024), a GPS satellite launched 1978 that
+# changed hands (launched by the US Air Force, now under the Space Force) and stopped working in 1980, a rocket stage
+# (never counted: payloads only) and a lost payload (in no past year).
+FLEET = [
+    lifecycle_row("S45000", launch=datetime(2020, 1, 7), name="Starlink", name_source="celestrak_program_majority",
+                  operator="SpaceX", current_operator_group_name="SpaceX"),
+    lifecycle_row("S45001", launch=datetime(2020, 1, 7), name="Starlink", name_source="celestrak_program_majority",
+                  operator="SpaceX", current_operator_group_name="SpaceX", end="came_down_to_earth", earth=0,
+                  descent=datetime(2024, 5, 1), op_end=datetime(2024, 4, 1)),
+    lifecycle_row("S10684", launch=datetime(1978, 2, 22), system="GPS", name="Navstar", name_source="gcat_family",
+                  operator="US Air Force", current_operator_group_name="US Space Force", op_end=datetime(1980, 6, 1)),
+    lifecycle_row("S10685", sat_type_class="R", launch=datetime(1978, 2, 22), operator="US Air Force",
+                  current_operator_group_name="US Space Force"),
+    lifecycle_row("S20000", launch=datetime(1990, 1, 1), end="lost", earth=0, operator="Lost Co",
+                  current_operator_group_name="Lost Co"),
+]
+
+
+def fleet(files):
+    doc = read_dataset(files, "fleet_yearly")
+    return doc, {(r["fleet_kind"], r["fleet_name"], r["year"]): r for r in doc["records"]}
+
+
+def independent_fleet_counts(records):
+    """The fleet counts worked out again from the Full history records with plain Python: payloads only; entered in
+    the launch year; came down in the descent year; in orbit on 31 December from launch until the year before descent,
+    or to now when in Earth orbit; working while the end of operations is in a later year or GCAT says operating."""
+    last = max(int(r["gcat_launch_date"][:4]) for r in records if r["gcat_launch_date"] and r["sat_type_class"] == "P")
+    out = {}
+    for r in records:
+        if r["sat_type_class"] != "P" or not r["gcat_launch_date"]:
+            continue
+        launch = int(r["gcat_launch_date"][:4])
+        down = int(r["descent_date"][:4]) if r["orbit_end_kind"] == "came_down_to_earth" else None
+        now = r["orbit_end_kind"] == "in_orbit" and r["flag_earth_orbit"] == 1
+        fleets = [("constellation", r["satellite_program_display_name"]
+                   if r["satellite_program_display_name_source"] in ("celestrak_program_majority",
+                                                                     "celestrak_family_majority") else None),
+                  ("satellite_system", r["lifecycle_satellite_system_name"]),
+                  ("current_operator", r["current_operator_group_name"]), ("launch_operator", r["operator_group_name"])]
+        for kind, name in fleets:
+            if name is None:
+                continue
+            def bump(year, field):
+                rec = out.setdefault((kind, name, year), dict.fromkeys(
+                    ("entered_orbit", "came_down", "in_orbit_end_of_year", "working_end_of_year"), 0))
+                rec[field] += 1
+            bump(launch, "entered_orbit")
+            if down is not None:
+                bump(down, "came_down")
+            for year in range(launch, last + 1):
+                if (down is not None and year < down) or (down is None and now):
+                    bump(year, "in_orbit_end_of_year")
+                    end = r["end_operation_date"]
+                    if r["flag_still_operating"] == 1 or (end and int(end[:4]) > year):
+                        bump(year, "working_end_of_year")
+    return out
+
+
+def test_fleet_counts_equal_the_full_historys_counted_independently(run_export):
+    files = run_export(*ISS, lifecycle=FLEET)
+    doc, by_key = fleet(files)
+    full = read_dataset(files, "satellite_lifecycle")["records"]
+    expected = independent_fleet_counts(full)
+    got = {k: {f: v for f, v in r.items() if f not in ("fleet_kind", "fleet_name", "year")} for k, r in by_key.items()}
+    assert got == expected and doc["count"] == len(expected)
+
+
+def test_fleet_counts_by_current_and_launch_operator_side_by_side(run_export):
+    files = run_export(*ISS, lifecycle=FLEET)
+    _, f = fleet(files)
+    assert f[("current_operator", "US Space Force", 1978)]["entered_orbit"] == 1     # the GPS satellite, not its stage
+    assert f[("launch_operator", "US Air Force", 1978)]["entered_orbit"] == 1
+    assert ("current_operator", "US Air Force", 1978) not in f
+    assert f[("satellite_system", "GPS", 1979)] == {"fleet_kind": "satellite_system", "fleet_name": "GPS", "year": 1979,
+                                                    "entered_orbit": 0, "came_down": 0, "in_orbit_end_of_year": 1,
+                                                    "working_end_of_year": 1}
+    assert f[("satellite_system", "GPS", 1980)]["working_end_of_year"] == 0         # stopped working in 1980
+    # years in orbit run to the latest launch year (2020 here; the current year on real data)
+    assert f[("constellation", "Starlink", 2020)]["in_orbit_end_of_year"] == 2
+    assert f[("constellation", "Starlink", 2024)]["came_down"] == 1
+    assert ("constellation", "Navstar", 1978) not in f                              # GCAT's own family: not CelesTrak's
+    assert not any(k[1] == "Lost Co" and k[2] > 1990 for k in f)                    # lost: in no past year
+    assert ("current_operator", "Lost Co", 1990) in f                               # but it entered orbit in 1990
+
+
+def test_fleet_yearly_envelope_and_floor(run_export):
+    files = run_export(*ISS, lifecycle=FLEET)
+    doc, _ = fleet(files)
+    assert {k: doc[k] for k in ("dataset", "schema", "key", "run_id", "caution")} == {
+        "dataset": "fleet_yearly", "schema": 1, "key": ["fleet_kind", "fleet_name", "year"], "run_id": ENRICH_RUN,
+        "caution": None}
+    assert doc["attribution"] == export_app_csvs.HISTORY_ATTRIBUTION
+
+
+# ---- fleet_daily: the same fleets by day (the owner, 27 Dec 2026; D-131) --------------------------------------------
+
+def independent_day_count(records, kind, name, day):
+    """One fleet's figures at the end of a day, counted from the Full history records with plain Python."""
+    field = {"satellite_system": "lifecycle_satellite_system_name", "current_operator": "current_operator_group_name",
+             "launch_operator": "operator_group_name", "constellation": "satellite_program_display_name"}[kind]
+    out = {"launched_total": 0, "came_down_total": 0, "in_orbit": 0, "working": 0}
+    for r in records:
+        if r["sat_type_class"] != "P" or not r["gcat_launch_date"] or r[field] != name or r["gcat_launch_date"] > day:
+            continue
+        if kind == "constellation" and not (r["satellite_program_display_name_source"] or "").startswith("celestrak"):
+            continue
+        out["launched_total"] += 1
+        down = r["descent_date"][:10] if r["orbit_end_kind"] == "came_down_to_earth" else None
+        if down and down <= day:
+            out["came_down_total"] += 1
+        elif down or (r["orbit_end_kind"] == "in_orbit" and r["flag_earth_orbit"] == 1):
+            out["in_orbit"] += 1
+            end = r["end_operation_date"]
+            out["working"] += r["flag_still_operating"] == 1 or bool(end and end[:10] > day)
+    return out
+
+
+def test_fleet_daily_is_each_days_count_and_ends_each_year_on_fleet_yearly(run_export):
+    files = run_export(*ISS, lifecycle=FLEET)
+    doc = read_dataset(files, "fleet_daily")
+    full = read_dataset(files, "satellite_lifecycle")["records"]
+    assert (doc["key"], doc["caution"], doc["attribution"]) == (["fleet_kind", "fleet_name", "date"], None,
+                                                                export_app_csvs.HISTORY_ATTRIBUTION)
+    counts = ("launched_total", "came_down_total", "in_orbit", "working")
+    by_fleet = {}
+    for r in doc["records"]:
+        assert {k: r[k] for k in counts} == independent_day_count(full, r["fleet_kind"], r["fleet_name"], r["date"]), r
+        by_fleet.setdefault((r["fleet_kind"], r["fleet_name"]), []).append(r)
+    assert [(r["date"], *(r[k] for k in counts)) for r in by_fleet[("constellation", "Starlink")]] == [
+        ("2020-01-07", 2, 0, 2, 2), ("2024-04-01", 2, 0, 2, 1), ("2024-05-01", 2, 1, 1, 1)]
+    lost = by_fleet[("current_operator", "Lost Co")]   # launched, but its time in orbit has no known end
+    assert [(r["date"], *(r[k] for k in counts)) for r in lost] == [("1990-01-01", 1, 0, 0, 0)]
+    zero = dict.fromkeys(counts, 0)
+    last_launch_year = max(int(r["gcat_launch_date"][:4]) for r in full if r["gcat_launch_date"] and r["sat_type_class"] == "P")
+    for y in read_dataset(files, "fleet_yearly")["records"]:
+        rows = by_fleet[(y["fleet_kind"], y["fleet_name"])]
+        end, before = ([r for r in rows if r["date"] <= f"{year}-12-31"][-1:] or [zero] for year in (y["year"], y["year"] - 1))
+        end, before = end[0], before[0]
+        if y["year"] <= last_launch_year:   # fleet_yearly counts year ends up to the latest launch year (2020 here)
+            assert (end["in_orbit"], end["working"]) == (y["in_orbit_end_of_year"], y["working_end_of_year"]), y
+        assert end["launched_total"] - before["launched_total"] == y["entered_orbit"], y
+        assert end["came_down_total"] - before["came_down_total"] == y["came_down"], y
+
+
+def test_the_fleet_yearly_floor_is_set():
+    """About 33,000 records on the 27 Nov 2026 GCAT files: fewer than 1,000 means a break."""
+    assert export_app_csvs.DATASETS["fleet_yearly"]["min_records"] == 1_000
+
+
+# ---- Radio (D-126, D-128) ------------------------------------------------------------------------------------------
+def test_radio_datasets_keep_their_licences_apart(run_export):
+    """Three files, one per licence: SatNOGS DB's (CC BY-SA) carries its credit alone and no AMSAT or name field; AMSAT's
+    carries counts and times only. Signals and listings of satellites SatTrack doesn't track are left out."""
+    files = run_export(*ISS)
+    signals, reports, names = (read_dataset(files, n) for n in ("transmitters", "amateur_reports", "amateur_names"))
+    assert signals["attribution"] == ["Radio frequencies: SatNOGS DB (db.satnogs.org), CC BY-SA 4.0"]
+    assert reports["attribution"] == ["Satellite status data: AMSAT, https://status.amsat.org"]
+    assert names["attribution"] == [*reports["attribution"], "Amateur radio satellite names: CelesTrak (Dr T.S. Kelso)"]
+    (signal,), (report,), (name,) = signals["records"], reports["records"], names["records"]
+    assert signal["satnogs_downlink_low_hz"] == 436795000 and signal["signal_group"] == "amateur"
+    assert signal["satnogs_updated_at"] == "2019-06-15T17:55:11" and signal["fetched_at"] == "2026-12-26T18:00:00"
+    assert not [f for f in signal if "amsat" in f or "name" in f or "object" in f]
+    assert report["latest_signal_time"] == "2026-12-26T17:18:00" and report["heard_report_count"] == 524
+    assert not [f for f in report if "call" in f or "grid" in f]
+    assert name == {"satcat_id": 25544, "radio_satellite_name": "SO-50", "radio_satellite_name_source": "amsat"}
+
+
+def test_a_radio_mart_that_is_missing_or_breaks_its_contract_leaves_only_its_dataset_out(run_export):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")],
+                       radio={"fct__radio_signal": [signal_row(signal_group="unsure")],
+                              "dim__radio_satellite_name": RADIO["dim__radio_satellite_name"]})
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert {(s["dataset"], s["reason"]) for s in skipped} == {("transmitters", "failed its checks"),
+                                                              ("amateur_reports", "marts not built yet")}
+    assert "amateur_names.json.br" in files and "objects.json.br" in files
+
+
+# ---- D-122: the "cite as" line in every envelope ------------------------------------------------------------------
+API = "https://www.sattrackapp.com/data/v1"
+PUBLISHING_RUN = "run_2026-11-18T091702Z"
+
+
+def test_every_dataset_cites_the_publishing_runs_dated_copy(run_export):
+    """Each envelope's citation_url is its own dated address under /data/v1 for the run that publishes it (not the run
+    that built the mart), placed before records; the citation is built from the envelope's own credits."""
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], copy_run_id=PUBLISHING_RUN)
+    objects = read_dataset(files)
+    assert objects["run_id"] == TRACK_RUN                                       # unchanged: who built the data
+    assert objects["citation_url"] == f"{API}/objects/runs/2026-11-18T0917Z.json"
+    assert list(objects)[-3:] == ["citation_url", "citation", "records"]
+    assert objects["citation"] == (
+        f"SatTrack (2026). objects, run 2026-11-18T0917Z [data set]. {API}/objects/runs/2026-11-18T0917Z.json. "
+        + " ".join(a + "." for a in objects["attribution"]) + " " + objects["caution"])
+    lifecycle = read_dataset(files, "satellite_lifecycle")                      # day copies only: cites the day
+    assert lifecycle["citation_url"] == f"{API}/satellite_lifecycle/daily/2026-11-18.json"
+    assert lifecycle["citation"].startswith("SatTrack (2026). satellite_lifecycle, 2026-11-18 [data set].")
+    assert "conjunction" not in lifecycle["citation"]                           # no caution in its envelope
+    summary = read_dataset(files, "reentry_summary")                            # no dated copies: latest
+    assert summary["citation_url"] == f"{API}/reentry_summary/latest.json"
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert manifest["copy_run_id"] == PUBLISHING_RUN and manifest["run_id"] == TRACK_RUN
+
+
+def test_without_a_publishing_run_the_citation_names_the_tracking_run(run_export):
+    files = run_export(*ISS)
+    assert read_dataset(files)["citation_url"] == f"{API}/objects/runs/2026-11-18T0317Z.json"
+    assert json.loads(files["manifest.json"].read_text(encoding="utf-8"))["copy_run_id"] == TRACK_RUN
+
+
+def test_the_zipped_csv_carries_the_cite_as_line(run_export):
+    import zipfile
+    files = run_export(*ISS, copy_run_id=PUBLISHING_RUN)
+    with zipfile.ZipFile(files["satellite_lifecycle.csv.zip"]) as zf:
+        readme = zf.read("README.txt").decode("utf-8")
+    assert f"Cite as:\nSatTrack (2026). satellite_lifecycle, 2026-11-18 [data set]. {API}/satellite_lifecycle/daily/" \
+           "2026-11-18.json." in readme
+
+
+# ---- fleet_names: every name each fleet has had, for the rename redirects (D-120 decision 11, as built) --------------
+
+def test_fleet_names_carry_every_name_with_the_current_one_and_their_credit(run_export):
+    files = run_export(*ISS)
+    doc = read_dataset(files, "fleet_names")
+    assert (doc["dataset"], doc["schema"], doc["count"]) == ("fleet_names", 1, 3)
+    assert doc["key"] == ["fleet_group_kind", "fleet_group_code", "fleet_group_name"] and doc["caution"] is None
+    assert doc["attribution"] == ["Constellation groups: CelesTrak (Dr T.S. Kelso)",
+                                  "Operator groups: GCAT (J. McDowell, planet4589.org), CC BY 4.0"]
+    assert doc["records"] == [   # sorted by the key; the run ids stay in the warehouse
+        {"fleet_group_kind": "operator", "fleet_group_code": "gcat:SPX", "fleet_group_name": "SpaceX",
+         "current_fleet_group_name": "SpaceX", "flag_current_name": 1, "first_seen_at": "2026-12-24T01:00:00",
+         "last_seen_at": "2026-12-24T07:00:00"},
+        {"fleet_group_kind": "system", "fleet_group_code": "celestrak:gps-ops", "fleet_group_name": "GPS",
+         "current_fleet_group_name": "GPS", "flag_current_name": 1, "first_seen_at": "2026-12-24T01:00:00",
+         "last_seen_at": "2026-12-24T07:00:00"},
+        {"fleet_group_kind": "system", "fleet_group_code": "celestrak:gps-ops", "fleet_group_name": "NAVSTAR GPS",
+         "current_fleet_group_name": "GPS", "flag_current_name": 0, "first_seen_at": "2026-12-24T01:00:00",
+         "last_seen_at": "2026-12-24T01:00:00"}]
+    assert doc["run_id"] == ENRICH_RUN   # the enrichment unit builds the mart
+
+
+def test_a_fleet_the_latest_run_did_not_see_is_published_with_no_current_name(run_export):
+    gone = fleet_name_row("constellation", "celestrak:old-group", "Old Group", None, last=datetime(2026, 12, 24, 1))
+    doc = read_dataset(run_export(*ISS, fleet_names=[*FLEET_NAMES, gone]), "fleet_names")
+    (rec,) = [r for r in doc["records"] if r["fleet_group_code"] == "celestrak:old-group"]
+    assert rec["current_fleet_group_name"] is None and rec["flag_current_name"] == 0
+
+
+def test_without_the_fleet_names_mart_only_that_dataset_is_left_out(run_export):
+    files = run_export(*ISS, fleet_names=None)
+    assert "fleet_names.json.gz" not in files and {"objects.json.gz", "groupings.json.gz", "fleet_yearly.json.gz"} <= set(files)
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped if s["dataset"] == "fleet_names"] == [
+        ("fleet_names", "marts not built yet")]
+    assert {s["dataset"] for s in skipped} - {"fleet_names"} == {*REENTRY_DATASETS, "history_summary"}   # as without it
+
+
+def test_a_fleet_code_without_its_publisher_prefix_leaves_fleet_names_out(run_export):
+    """The contract names who sets each code (celestrak:, gcat:, seed:); a bare code fails it, and only this dataset
+    is left out."""
+    files = run_export(*ISS, fleet_names=[*FLEET_NAMES, fleet_name_row("operator", "SPX2", "SpaceX 2", "SpaceX 2")])
+    assert "fleet_names.json.gz" not in files and "objects.json.gz" in files
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped if s["dataset"] == "fleet_names"] == [
+        ("fleet_names", "failed its checks")]
+    assert {s["dataset"] for s in skipped} - {"fleet_names"} == {*REENTRY_DATASETS, "history_summary"}
+
+
+def test_the_fleet_names_floor_is_set():
+    """About 3,200 records (3,136 operator groups and 31 groupings on the 7 Dec 2026 warehouse): fewer than 10 is a
+    break, and leaves the dataset out."""
+    assert export_app_csvs.DATASETS["fleet_names"]["min_records"] == 10
+
+
+# ---- debris_breakups: debris grouped by the break-up it came from, named from GCAT's Parent field (D-125) -----------
+
+def _pieces(prefix, launch_tag, n, launch, separation, parents, owner, earth_from=0, kind="D", start=1):
+    """n GCAT-shaped pieces of one launch: designators <launch_tag><letters>, JCATs S<prefix><i>; parents: a list of
+    (parent_jcat, parent_gcat_name) handed out in turn; pieces before earth_from have come down."""
+    letters = lambda i: "".join(chr(65 + int(d)) for d in f"{i:03d}")   # noqa: E731 - 3 letters per piece
+    rows = []
+    for i in range(start, start + n):
+        parent_jcat, parent_name = parents[i % len(parents)] if parents else (None, None)
+        up = int(i - start >= earth_from)
+        rows.append(lifecycle_row(f"S{prefix}{i:04d}", kind, launch=launch, separation=separation, owner=owner,
+                                  earth=up, end="in_orbit" if up else "came_down_to_earth",
+                                  descent=None if up else datetime(2015, 6, 1), cospar_id=f"{launch_tag}{letters(i)}"
+                                  if "-" in launch_tag else f"{launch_tag} {i}",
+                                  parent_jcat=parent_jcat, parent_gcat_name=parent_name))
+    return rows
+
+
+FY1C = ("S25730", "Feng Yun 1C")
+BREAKUP_ROWS = [
+    # Feng Yun 1C itself (the parent), as GCAT's current catalogue renames it after the test
+    lifecycle_row("S25730", launch=datetime(1999, 5, 10), owner="China", cospar_id="1999-025A",
+                  gcat_name="FY-1C main debris"),
+    # its 2007 test: 52 pieces, 50 from Feng Yun 1C and 2 from one of its own fragments; 20 have come down
+    *_pieces("71", "1999-025", 50, datetime(1999, 5, 10), datetime(2007, 1, 11), [FY1C], "China", earth_from=20),
+    *_pieces("72", "1999-025", 2, datetime(1999, 5, 10), datetime(2007, 3, 1), [("S710005", "deb FY-1C")], "China",
+             start=51),
+    # 3 older pieces of the same launch, shed in 1999: a group under 50, so not published
+    *_pieces("73", "1999-025", 3, datetime(1999, 5, 10), datetime(1999, 6, 1), [FY1C], "China", start=60),
+    # a parent in no GCAT catalogue: no name, so the COSPAR id; the pieces' commonest owner State
+    *_pieces("74", "1993-036", 48, datetime(1993, 6, 16), datetime(2009, 2, 10), [("S99999", None)],
+             "Russian Federation"),
+    *_pieces("75", "1993-036", 2, datetime(1993, 6, 16), datetime(2009, 2, 10), [("S99999", None)], "USSR", start=49),
+    # the old Greek-letter designators and no parent at all
+    *_pieces("76", "1961 OMI", 50, datetime(1961, 6, 29), None, [], "United States"),
+    # a tie between two parents: the lower JCAT ID wins
+    *_pieces("77", "2022-151", 50, datetime(2022, 11, 11), datetime(2022, 11, 12),
+             [("S54236", "CZ-6A Y2 Stage 2"), ("S54237", "CZ-6A Y2 Stage 2 part")], "China"),
+    # 60 components released on purpose (the West Ford needles): never a break-up
+    *_pieces("78", "1963-014", 60, datetime(1963, 5, 9), None, [("S00574", "Midas 7")], "United States", kind="C"),
+]
+
+
+def debris_groups_by_hand(rows, floor=50):
+    """The groups recomputed with plain Python, independently of the analysis: debris only, by designator launch part
+    and the later of launch and separation; the commonest parent (ties: lower ID); counts."""
+    from collections import Counter, defaultdict
+    groups = defaultdict(list)
+    for r in rows:
+        if r["sat_type_class"] != "D":
+            continue
+        piece = r["cospar_id"]
+        launch_part = piece[:8] if piece[4] == "-" else piece.rsplit(" ", 1)[0]
+        start = max(d for d in (r["gcat_launch_date"], r["first_separation_date"]) if d is not None)
+        groups[(launch_part, start.year)].append(r)
+    by_jcat = {r["jcat"]: r for r in rows}
+    out = []
+    for (launch_part, year), pieces in sorted(groups.items()):
+        if len(pieces) < floor:
+            continue
+        parents = Counter(p.get("parent_jcat") for p in pieces if p.get("parent_jcat"))
+        parent = min(parents, key=lambda j: (-parents[j], j)) if parents else None
+        name = (next((p.get("parent_gcat_name") for p in pieces if p.get("parent_jcat") == parent), None)
+                if parent else None)
+        owners = Counter(p["owner_state_name"] for p in pieces if p["owner_state_name"])
+        owner = (by_jcat[parent]["owner_state_name"] if parent in by_jcat
+                 else min(owners, key=lambda o: (-owners[o], o)) if owners else None)
+        out.append({"launch_cospar_id": launch_part, "separation_year": year, "parent_jcat": parent,
+                    "parent_name": name or launch_part, "parent_owner_state": owner, "debris_pieces": len(pieces),
+                    "debris_pieces_in_orbit": sum(p["flag_earth_orbit"] for p in pieces)})
+    return out
+
+
+def test_debris_breakups_match_the_groups_counted_again_by_hand(run_export, monkeypatch):
+    monkeypatch.setitem(export_app_csvs.DATASETS, "debris_breakups",
+                        {**export_app_csvs.DATASETS["debris_breakups"], "min_records": 1})
+    doc = read_dataset(run_export(*ISS, lifecycle=[*LIFECYCLE, *BREAKUP_ROWS]), "debris_breakups")
+    assert doc["records"] == debris_groups_by_hand([*LIFECYCLE, *BREAKUP_ROWS])
+    by_key = {(r["launch_cospar_id"], r["separation_year"]): r for r in doc["records"]}
+    assert sorted(by_key) == [("1961 OMI", 1961), ("1993-036", 2009), ("1999-025", 2007), ("2022-151", 2022)]
+    fy = by_key[("1999-025", 2007)]
+    # named from GCAT satcat's name of the commonest parent, not the current catalogue's "FY-1C main debris"
+    assert (fy["parent_jcat"], fy["parent_name"], fy["parent_owner_state"]) == ("S25730", "Feng Yun 1C", "China")
+    assert (fy["debris_pieces"], fy["debris_pieces_in_orbit"]) == (52, 32)
+    assert by_key[("1993-036", 2009)]["parent_name"] == "1993-036"                    # no name: the COSPAR id
+    assert by_key[("1993-036", 2009)]["parent_owner_state"] == "Russian Federation"   # pieces' commonest State
+    assert by_key[("1961 OMI", 1961)]["parent_jcat"] is None and by_key[("1961 OMI", 1961)]["parent_name"] == "1961 OMI"
+    assert by_key[("2022-151", 2022)]["parent_jcat"] == "S54236"                      # a tie: the lower ID
+    assert ("1963-014", 1963) not in by_key and ("1999-025", 1999) not in by_key      # components; under 50
+
+
+def test_debris_breakups_envelope_and_key(run_export):
+    doc = read_dataset(run_export(*ISS, lifecycle=[*LIFECYCLE, *BREAKUP_ROWS]), "debris_breakups")
+    assert doc["dataset"] == "debris_breakups" and doc["schema"] == 1 and doc["count"] == len(doc["records"]) == 4
+    assert doc["key"] == ["launch_cospar_id", "separation_year"]
+    assert doc["attribution"] == ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0"]
+    assert doc["caution"] is None and doc["run_id"] == ENRICH_RUN
+    assert all(0 <= r["debris_pieces_in_orbit"] <= r["debris_pieces"] for r in doc["records"])
+
+
+def test_the_debris_breakups_floor_is_set():
+    """87 break-ups of 50 or more pieces on the 27 Nov 2026 GCAT files: fewer than 20 is a break."""
+    assert export_app_csvs.DATASETS["debris_breakups"]["min_records"] == 20

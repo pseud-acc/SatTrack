@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/transmitters.schema.json",
+  "title": "SatTrack transmitters dataset",
+  "description": "Active radio signals SatNOGS DB records on the satellites SatTrack tracks, the fourth recorded exception to taking data only from original publishers (decisions D-126, D-128): one record per transmitter, sorted by satnogs_transmitter_id; there may be none. SatNOGS DB data under CC BY-SA 4.0: this file keeps that licence and never carries another source's fields. Credit wherever shown: 'Radio frequencies: SatNOGS DB (db.satnogs.org), CC BY-SA 4.0', with satnogs_updated_at beside each entry. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "transmitters"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": "satnogs_transmitter_id",
+      "description": "The field that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "SatNOGS DB's credit and licence (D-126)."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field, so no caution."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "satnogs_transmitter_id",
+        "satcat_id",
+        "satcat_id_source",
+        "signal_group",
+        "signal_group_rule",
+        "satnogs_description",
+        "satnogs_transmitter_type",
+        "satnogs_uplink_low_hz",
+        "satnogs_uplink_high_hz",
+        "satnogs_downlink_low_hz",
+        "satnogs_downlink_high_hz",
+        "satnogs_downlink_drift_ppb",
+        "satnogs_downlink_mode",
+        "satnogs_uplink_mode",
+        "flag_inverted_transponder",
+        "satnogs_baud",
+        "satnogs_satellite_id",
+        "satnogs_service",
+        "satnogs_iaru_coordination",
+        "satnogs_iaru_coordination_url",
+        "flag_frequency_violation",
+        "flag_unconfirmed",
+        "satnogs_updated_at",
+        "fetched_at"
+      ],
+      "properties": {
+        "satnogs_transmitter_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "SatNOGS DB's id of the transmitter; the key."
+        },
+        "satcat_id": {
+          "type": "integer",
+          "description": "The satellite; joins to objects."
+        },
+        "satcat_id_source": {
+          "enum": [
+            "own",
+            "followed"
+          ],
+          "description": "own: SatNOGS files it under this number; followed: SatNOGS's match for a new launch, which can change."
+        },
+        "signal_group": {
+          "enum": [
+            "amateur",
+            "other"
+          ],
+          "description": "amateur or other (D-128)."
+        },
+        "signal_group_rule": {
+          "enum": [
+            "service_amateur",
+            "unknown_in_amateur_band",
+            "not_amateur"
+          ],
+          "description": "Why the signal is in its group."
+        },
+        "satnogs_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Volunteers' short description; the only place an access tone is given."
+        },
+        "satnogs_transmitter_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Transmitter, Transceiver or Transponder."
+        },
+        "satnogs_uplink_low_hz": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Uplink in Hz, or the bottom of its range."
+        },
+        "satnogs_uplink_high_hz": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Top of the uplink range in Hz."
+        },
+        "satnogs_downlink_low_hz": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Downlink in Hz before Doppler shift, or the bottom of its range."
+        },
+        "satnogs_downlink_high_hz": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Top of the downlink range in Hz."
+        },
+        "satnogs_downlink_drift_ppb": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Measured drift from the published downlink, in parts per billion."
+        },
+        "satnogs_downlink_mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Downlink modulation, e.g. FM."
+        },
+        "satnogs_uplink_mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Uplink modulation."
+        },
+        "flag_inverted_transponder": {
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 for an inverted transponder."
+        },
+        "satnogs_baud": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Symbols a second."
+        },
+        "satnogs_satellite_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "SatNOGS DB's id of the satellite, for its page's address."
+        },
+        "satnogs_service": {
+          "type": "string",
+          "minLength": 1,
+          "description": "SatNOGS's published usage category, or Unknown."
+        },
+        "satnogs_iaru_coordination": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "IARU coordination status."
+        },
+        "satnogs_iaru_coordination_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "More on the coordination."
+        },
+        "flag_frequency_violation": {
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when the IARU status is Declined or Uncoordinated; shown as 'Not coordinated with the IARU'."
+        },
+        "flag_unconfirmed": {
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when SatNOGS marks the entry unconfirmed."
+        },
+        "satnogs_updated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When the entry was last edited (UTC); always shown beside a frequency."
+        },
+        "fetched_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When SatTrack fetched the data (UTC)."
+        }
+      }
+    }
+  }
+}

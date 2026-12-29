@@ -452,6 +452,192 @@ def layout_text(client):
     return json.dumps(client.get("/_dash-layout").get_json(), ensure_ascii=False)
 
 
+# ---- datasets the app serves but never parses (SERVED_ONLY: satellite_lifecycle, "Full history") ----------------
+
+LIFECYCLE_SAMPLE = APP_DATA_DIR / "satellite_lifecycle.json.gz"
+
+
+def lifecycle_doc(records, **override):
+    return envelope("satellite_lifecycle", records, **{
+        "attribution": ["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
+                        "Constellation groups: CelesTrak (Dr T.S. Kelso)"], **override})
+
+
+def lifecycle_records(n):
+    """n records shaped like the dataset's (jcat first); values vary so the gzip stream is not trivially small."""
+    return [{"jcat": f"S{i:05d}", "satcat_id": i, "gcat_name": f"Object {i * 7919 % 100003}", "mass_kg": i * 0.37,
+             "current_status": "In Earth orbit" if i % 3 else "Reentered Earth atmosphere \u00e9"}
+            for i in range(1, n + 1)]
+
+
+def gz(doc, **dumps):
+    return gzip.compress(json.dumps(doc, **dumps).encode("utf-8"), mtime=0)
+
+
+def test_the_served_only_datasets_list_their_key_first():
+    """The streamed check counts records by `{"<key>":`, so the key must be each record's first field."""
+    assert data_reload.SERVED_ONLY == {"satellite_lifecycle"}
+    for name in data_reload.SERVED_ONLY:
+        contract = json.loads((CONTRACTS / f"{name}.schema.json").read_text(encoding="utf-8"))
+        assert contract["$defs"]["record"]["required"][0] == contract["properties"]["key"]["const"]
+
+
+@pytest.mark.parametrize("dumps", [{"separators": (",", ":")}, {"separators": (",", ":"), "ensure_ascii": False},
+                                   {"separators": (", ", ": ")}])
+def test_the_streamed_envelope_matches_a_full_parse(dumps, monkeypatch):
+    """Compact as the pipeline writes it, with non-ASCII kept or escaped, or with spaces after the separators (the
+    header's layout is free): the streamed header is the envelope without its records and the count is the number of
+    records, with chunks small enough that the header and the markers fall across chunk boundaries."""
+    monkeypatch.setattr(data_reload, "STREAM_CHUNK", 7)
+    doc = lifecycle_doc(lifecycle_records(40))
+    header, count = data_reload.stream_envelope(gz(doc, **dumps))
+    assert header == {**doc, "records": []} and count == 40
+
+
+def test_records_written_with_another_layout_are_refused_not_miscounted():
+    """Each record must open with `{"jcat":` (no line break or space after the brace), as the pipeline writes it; an
+    indented file counts no record, so the count check refuses it rather than letting it through unchecked."""
+    body = gz(lifecycle_doc(lifecycle_records(3)), indent=2)
+    assert data_reload.dataset_problems({"satellite_lifecycle": {"gzip": {"body": body, "sha256": "x"}}}) == [
+        "satellite_lifecycle: count 3 but 0 records"]
+
+
+def test_the_committed_sample_passes_the_streamed_check():
+    body = LIFECYCLE_SAMPLE.read_bytes()
+    full = json.loads(gzip.decompress(body))     # independent: the whole document
+    header, count = data_reload.stream_envelope(body)
+    assert count == len(full["records"]) == full["count"] and header == {**full, "records": []}
+    assert data_reload.dataset_problems({"satellite_lifecycle": state._dataset_entry(
+        "satellite_lifecycle", {"gzip": body})}) == []
+
+
+@pytest.mark.parametrize("body, why", [
+    (gz(lifecycle_doc(lifecycle_records(3), count=4)), "satellite_lifecycle: count 4 but 3 records"),
+    (gz(lifecycle_doc(lifecycle_records(3), schema=2)), "satellite_lifecycle: envelope breaks its contract at schema"),
+    (gz(lifecycle_doc(lifecycle_records(3)))[:-12], "satellite_lifecycle: unreadable"),          # truncated
+    (gz(lifecycle_doc(lifecycle_records(3))) + b"junk", "satellite_lifecycle: unreadable"),      # trailing data
+    (gzip.compress(b'{"records":[],"dataset":"satellite_lifecycle"}'), "satellite_lifecycle: unreadable"),   # not last
+    (b"not gzip", "satellite_lifecycle: unreadable"),
+])
+def test_a_broken_served_only_dataset_is_refused(body, why):
+    problems = data_reload.dataset_problems({"satellite_lifecycle": {"gzip": {"body": body, "sha256": "x"}}})
+    assert len(problems) == 1 and problems[0].startswith(why)
+
+
+def test_a_header_that_never_reaches_the_records_is_refused(monkeypatch):
+    monkeypatch.setattr(data_reload, "HEADER_LIMIT", 1000)
+    monkeypatch.setattr(data_reload, "STREAM_CHUNK", 100)
+    doc = lifecycle_doc([], attribution=[hashlib.sha256(str(i).encode()).hexdigest() for i in range(200)])
+    with pytest.raises(ValueError, match="header too long"):
+        data_reload.stream_envelope(gz(doc))
+
+
+def test_the_streamed_check_never_holds_the_document():
+    """The point of SERVED_ONLY: the full Full history file is about 140 MB of JSON and about 400 MB at its peak to
+    parse (D-086 as built). Here a 20 MB document: the streamed check's peak stays a small fraction of the JSON, where
+    a full parse needs several times it."""
+    import tracemalloc
+    doc = lifecycle_doc(lifecycle_records(160_000))
+    raw = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    body = gzip.compress(raw, mtime=0)
+    del doc
+    tracemalloc.start()
+    try:
+        header, count = data_reload.stream_envelope(body)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert count == 160_000 and header["count"] == 160_000
+    assert len(raw) > 15_000_000 and peak < len(raw) / 5
+
+
+def test_a_reload_that_drops_the_full_history_is_refused(shared, capsys):
+    """Once published, satellite_lifecycle is never dropped by a reload: links to /data/satellite_lifecycle.json and
+    citations rely on it."""
+    with_history = {"objects": held(OBJECTS_OK), "satellite_lifecycle": held(lifecycle_doc(lifecycle_records(2)))}
+    source = FakeSource({"a": with_history, "b": GOOD})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    source.now = "b"
+    assert reloader.check_now() == "refused"
+    assert "satellite_lifecycle: served now but missing from the new data" in capsys.readouterr().out
+    assert "satellite_lifecycle" in holder.snapshot["data"]["datasets"]
+
+
+ZIP_SAMPLE = APP_DATA_DIR / "satellite_lifecycle.csv.zip"
+
+
+def with_zip(zip_body):
+    entry = held(lifecycle_doc(lifecycle_records(2)))
+    if zip_body is not None:
+        entry["zip"] = {"body": zip_body, "sha256": hashlib.sha256(zip_body).hexdigest()}
+    return {"objects": held(OBJECTS_OK), "satellite_lifecycle": entry}
+
+
+def test_a_good_zipped_csv_passes():
+    assert data_reload.dataset_problems(with_zip(ZIP_SAMPLE.read_bytes())) == []
+
+
+def _zip(members):
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as zf:
+        for name, text in members.items():
+            zf.writestr(name, text)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("body, why", [
+    (b"not a zip", "satellite_lifecycle: zipped CSV unreadable (BadZipFile)"),
+    (_zip({"satellite_lifecycle.csv": "jcat\n"}), "satellite_lifecycle: zipped CSV lacks satellite_lifecycle_definitions.csv"),
+    (_zip({"satellite_lifecycle.csv": "jcat\nS25544\n", "satellite_lifecycle_definitions.csv": "column\n"}
+          ).replace(b"S25544", b"S25545"), "satellite_lifecycle: zipped CSV fails its CRC"),   # stored, then altered
+])
+def test_a_broken_zipped_csv_is_refused(body, why):
+    assert data_reload.dataset_problems(with_zip(body)) == [why]
+
+
+def test_a_reload_that_drops_the_zipped_csv_is_refused(shared, capsys):
+    source = FakeSource({"a": with_zip(ZIP_SAMPLE.read_bytes()), "b": with_zip(None)})
+    source.now = "a"
+    holder, reloader = started(source, shared)
+    source.now = "b"
+    assert reloader.check_now() == "refused"
+    assert "satellite_lifecycle: zipped CSV served now but missing from the new data" in capsys.readouterr().out
+
+
+DEBRIS_RECORD = {"launch_cospar_id": "1999-025", "separation_year": 2007, "parent_jcat": "S25730",
+                 "parent_name": "Feng Yun 1C", "parent_owner_state": "China", "debris_pieces": 3572,
+                 "debris_pieces_in_orbit": 2126}
+
+
+@pytest.mark.parametrize("override, why", [
+    ({}, None),
+    ({"key": "launch_cospar_id"}, "debris_breakups: envelope breaks its contract at key"),   # the two fields together
+    ({"caution": "x"}, "debris_breakups: envelope breaks its contract at caution"),          # GCAT only: no caution
+    ({"count": 2}, "debris_breakups: count 2 but 1 records"),
+])
+def test_the_debris_breakups_dataset_is_held_against_its_contract(override, why):
+    """debris_breakups (D-125) is an optional dataset like any other: the app holds it when its envelope meets
+    app/contracts/debris_breakups.schema.json (the pipeline validated each record) and refuses the run otherwise."""
+    doc = envelope("debris_breakups", [DEBRIS_RECORD],
+                   attribution=["Catalogue history: GCAT (J. McDowell, planet4589.org), CC BY 4.0"], **override)
+    assert data_reload.dataset_problems({"debris_breakups": held(doc)}) == ([why] if why else [])
+
+
+def test_the_debris_breakups_contract_takes_the_exporters_records():
+    """The record shape: a parent outside the catalogue (no ID, the COSPAR id as its name) is valid; a group under 50
+    pieces, an empty name or a NORAD number in place of a GCAT ID is not."""
+    import jsonschema
+    schema = json.loads((CONTRACTS / "debris_breakups.schema.json").read_text(encoding="utf-8"))
+    record = jsonschema.Draft202012Validator({**schema["$defs"]["record"], "$defs": schema["$defs"]})
+    assert record.is_valid(DEBRIS_RECORD)
+    assert record.is_valid({**DEBRIS_RECORD, "launch_cospar_id": "1961 OMI", "parent_jcat": None,
+                            "parent_name": "1961 OMI", "parent_owner_state": None})
+    for bad in ({"debris_pieces": 49}, {"parent_name": ""}, {"parent_jcat": "25730"}, {"separation_year": 1956}):
+        assert not record.is_valid({**DEBRIS_RECORD, **bad}), bad
+
+
 def copy_sample_before_reentries(folder):
     """The sample as an export from before the re-entry datasets (D-064): the tests below publish reentry_summary as
     the new dataset. (The sample itself has held the re-entry datasets since D-075.)"""
@@ -473,7 +659,7 @@ def test_a_new_dataset_and_new_data_appear_without_a_restart(tmp_path, client, a
     assert client.get("/data/reentry_summary.json").status_code == 404
     old_etag = client.get("/data/objects.json", headers={"Accept-Encoding": "br"}).headers["ETag"]
     old_time = state.get_app_data()["data"]["tle_metadata"]
-    assert f"Data updated {old_time}" in layout_text(client)
+    assert "Data updated 15 Nov 2026, 12:49 UTC" in layout_text(client) and old_time == "15/11/2026, 12:49:39"
 
     # the pipeline publishes: a new dataset, a re-exported objects file, a new Space-Track download time
     for enc, body in encoded(envelope("reentry_summary", [REENTRY_RECORD])).items():
@@ -493,9 +679,9 @@ def test_a_new_dataset_and_new_data_appear_without_a_restart(tmp_path, client, a
     assert json.loads(gzip.decompress(r.data))["records"] == [REENTRY_RECORD]
     assert client.get("/data/objects.json", headers={"Accept-Encoding": "br"}).headers["ETag"] != old_etag
     assert state.get_app_data()["data"]["tle_metadata"] == new_time
-    assert f"Data updated {new_time}" in layout_text(client)   # the top bar
+    assert "Data updated 30 Nov 2026, 01:23 UTC" in layout_text(client)   # the top bar (D-121's wording)
     page = client.get(f"/satellite/{objects['records'][0]['satcat_id']}").get_data(as_text=True)
-    assert new_time in page                                                         # the server-written page's bar
+    assert "Data updated 30 Nov 2026, 01:23 UTC" in page                  # the server-written page's bar
     # the propagator cache holds the current copy's element sets only
     data = state.get_app_data()["data"]
     keep = set(sp._keys(data["objects_df"], sp.OMM_FIELDS_OBJECTS))
@@ -544,7 +730,45 @@ def test_schema_4_objects_load_with_a_warning_then_schema_5_swaps_in(tmp_path, c
                         install=state.set_app_data, shared=shared, after_swap=state._keep_current_satrecs)
     assert reloader.check_now() == "reloaded"
     served = json.loads(gzip.decompress(client.get("/data/objects.json", headers={"Accept-Encoding": "gzip"}).data))
-    assert served["schema"] == 5 and all(f in served["records"][0] for f in D084_FIELDS)
+    assert served["schema"] >= 5 and all(f in served["records"][0] for f in D084_FIELDS)   # the sample (6 since D-120)
+
+
+def test_schema_5_objects_load_with_operators_at_launch_then_schema_6_swaps_in(tmp_path, client, app_module,
+                                                                               restore_app_data, capsys):
+    """D-120 as built (today's operator, schema 6) deploy order: the app is merged before the pipeline publishes schema
+    6, so it first starts on a schema 5 objects file. That loads with a contract warning: the tracker, the Fleets pages
+    and the Operator filter work on the operator at launch (state.upgrade_pre_today_operator; the worker does the
+    same). The first schema 6 export then swaps in and the operator pages go by today's operator."""
+    from app.core.state import get_app_data
+    folder = tmp_path / "app"
+    shutil.copytree(APP_DATA_DIR, folder)
+    schema6 = {name: (folder / name).read_bytes() for name in ("objects.json.gz", "objects.json.br")}
+    old = json.loads(gzip.decompress(schema6["objects.json.gz"]))
+    old["schema"] = 5
+    old["records"] = [{k: v for k, v in r.items() if k != "current_operator_group_name"} for r in old["records"]]
+    for enc, body in encoded(old).items():
+        (folder / ("objects.json.gz" if enc == "gzip" else "objects.json.br")).write_bytes(body)
+
+    source = DirSource(folder)
+    shared = SharedState(source.identity(), root=tmp_path / "state")
+    state.set_app_data(data_reload.load_initial(state.initialise_app_data, source, shared))
+    out = capsys.readouterr().out
+    assert "objects: envelope breaks its contract at schema" in out
+    store = get_app_data()["data"]["fleet_pages"]
+    assert store is not None and not store.today and store.op_field == "operator_group_name"
+    assert "INTELSAT" in get_app_data()["filter"]["options"]["operator"]          # the operator at launch
+    assert client.get("/fleets/operator").status_code == 200
+    for path in ("/sat_visualisation", "/fleets"):
+        assert path == "/fleets" or app_module.display_page(path) is not None
+
+    for name, body in schema6.items():   # the pipeline's first schema 6 run
+        (folder / name).write_bytes(body)
+    reloader = Reloader(source, state.initialise_app_data, current=lambda: state._app_data_cache,
+                        install=state.set_app_data, shared=shared, after_swap=state._keep_current_satrecs)
+    assert reloader.check_now() == "reloaded"
+    store = get_app_data()["data"]["fleet_pages"]
+    assert store.today and store.op_field == "current_operator_group_name"
+    assert "Intelsat SA (US)" in get_app_data()["filter"]["options"]["operator"]   # today's operator
 
 
 def test_every_request_pokes_the_reloader(client, monkeypatch):

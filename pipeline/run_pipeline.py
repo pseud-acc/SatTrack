@@ -1,4 +1,4 @@
-"""SatTrack pipeline entrypoint: ingest -> dbt (tracking, enrichment) -> publish/swap -> audit -> health page -> data summary -> app csv.
+"""SatTrack pipeline entrypoint: ingest -> dbt (tracking, enrichment) -> publish -> close-pass screen, re-screen and history days -> swap -> audit -> health page -> data summary -> app csv.
 
 Fail-closed in two swap units (plan section 15.2):
   * the run builds into a copy of the live DuckDB file;
@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import duckdb
@@ -30,7 +30,8 @@ import duckdb
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "ingestion"))
 
-from sattrack_ingest import audit, celestrak_groups, celestrak_supgp, extractors, orbit_history, reference_data, runlog  # noqa: E402
+from sattrack_ingest import (amateur_radio, audit, celestrak_groups, celestrak_supgp, extractors,  # noqa: E402
+                             launch_library, orbit_history, reference_data, runlog)
 from sattrack_ingest.config import BUILD_DB, DATA_DIR, LIVE_DB, OPS_DB, WAREHOUSE_DIR, RunContext, connect  # noqa: E402
 from sattrack_ingest.raw_writer import prune_history  # noqa: E402
 
@@ -60,6 +61,100 @@ def run_report(cmd: list[str], quiet: bool, env: dict | None = None) -> int:
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# The close-pass screen's own budget (scripts/screen_close_passes.py STAGE_BUDGET_S) plus room to read and store; past
+# this the process is killed and the stage warns (the stored screen, the last good one, is kept).
+SCREEN_TIMEOUT_S = 1500
+
+
+# The re-screen's own budget (scripts/close_pass_history.py RESCREEN_BUDGET_S, 1200 s) plus room to read and store
+# (D-111 section 7); the day files take seconds.
+RESCREEN_TIMEOUT_S = 1500
+HISTORY_DAYS_TIMEOUT_S = 300
+# scripts/fleet_profiles_stage.py: its exporter stops itself after EXPORT_BUDGET_S (900 s); the rest makes its inputs
+FLEET_PROFILES_TIMEOUT_S = 1200
+
+
+def _stage_process(name: str, cmd: list[str], timeout: int, detail: str) -> dict:
+    """Run a stage script in its own process; its last stdout line is its stage dict. Never raises: a crash or a
+    timeout is a 'warn' stage with `detail` (what was kept)."""
+    t0 = time.time()
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+        last = (proc.stdout.strip().splitlines() or [""])[-1]
+        stage = json.loads(last) if last.startswith("{") else None
+        if not isinstance(stage, dict) or stage.get("stage") != name:
+            stage = {"stage": name, "status": "warn",
+                     "reason": f"exit {proc.returncode}: " + audit.scrub(proc.stderr[-300:]), "detail": detail}
+    except subprocess.TimeoutExpired:
+        stage = {"stage": name, "status": "warn", "reason": f"timed out after {timeout} s", "detail": detail}
+    except Exception as exc:  # noqa: BLE001
+        stage = {"stage": name, "status": "warn", "reason": type(exc).__name__, "detail": detail}
+    stage["duration_s"] = round(time.time() - t0, 1)
+    return stage
+
+
+def screen_close_passes(run_id: str, element_pull_utc: datetime | None = None) -> dict:
+    """Stage 4a (D-097): run scripts/screen_close_passes.py --stage on the build DB in its own process (the SGP4 work
+    runs in parallel worker processes; DuckDB allows one writer, and nothing else has the build DB open here). It also
+    appends the run's passes to the close-pass history's predictions (D-111), labelled with the GP pull time.
+    Never fails the run: returns the script's stage dict, or a 'warn' stage when it crashed or ran out of time."""
+    cmd = [sys.executable, str(ROOT / "scripts" / "screen_close_passes.py"), "--stage", "--db", str(BUILD_DB),
+           "--run-id", run_id]
+    if element_pull_utc is not None:
+        cmd += ["--element-pull-utc", element_pull_utc.isoformat()]
+    return _stage_process("screen:close_passes", cmd, SCREEN_TIMEOUT_S, "kept the last good screen")
+
+
+def rescreen_close_passes(run_id: str, run_start: datetime, element_pull_utc: datetime | None = None) -> dict:
+    """Stage 4a2 (D-111): re-screen the previous day, one slice per run, 18 hours behind, with the earliest later
+    element sets (scripts/close_pass_history.py rescreen). Never fails the run: on any problem the stored history is
+    as it was and the next run catches up."""
+    cmd = [sys.executable, str(ROOT / "scripts" / "close_pass_history.py"), "rescreen", "--db", str(BUILD_DB),
+           "--run-id", run_id, "--run-start", run_start.isoformat()]
+    if element_pull_utc is not None:
+        cmd += ["--element-pull-utc", element_pull_utc.isoformat()]
+    return _stage_process("screen:close_pass_rescreen", cmd, RESCREEN_TIMEOUT_S,
+                          "re-screen not stored; the next run catches up")
+
+
+def close_pass_history_days(run_id: str) -> dict:
+    """Stage 4a3 (D-111): the history's day files for the days not yet frozen (scripts/close_pass_history.py days),
+    into DATA_DIR/app_close_pass_history for the state script to publish. Never fails the run."""
+    cmd = [sys.executable, str(ROOT / "scripts" / "close_pass_history.py"), "days", "--db", str(BUILD_DB),
+           "--run-id", run_id]
+    return _stage_process("screen:close_pass_history", cmd, HISTORY_DAYS_TIMEOUT_S,
+                          "day files not rebuilt this run; the published ones stay")
+
+
+def fleet_profiles_stage() -> dict:
+    """Step 10 (D-134): the Fleets pages' dataset, made from the files step 8 exported (scripts/fleet_profiles_stage.py)
+    and listed in their manifest. Never fails the run: on any problem the manifest doesn't name it and the state script
+    keeps the last published one."""
+    name = "fleet_profiles:not_made_last_published_kept"
+    stage = _stage_process("fleet_profiles", [sys.executable, str(ROOT / "scripts" / "fleet_profiles_stage.py")],
+                           FLEET_PROFILES_TIMEOUT_S, "not made this run; the last published one stays")
+    if stage["status"] == "warn" and not stage.get("warnings"):   # it crashed or ran out of time
+        stage["warnings"] = [name]
+        stage["detail"] = f"{stage['detail']} ({stage.get('reason')})"
+    return stage
+
+
+def gp_pull_utc() -> datetime | None:
+    """When the element sets in raw_spacetrack.gp were collected: the start of the newest successful GP request in the
+    ops DB's audit.ingestion_call (this run's, or an earlier run's when GP was skipped as fresh). None if there is
+    none. Never raises."""
+    try:
+        with audit.ops() as ops:
+            row = ops.execute("select max(started_at) from audit.ingestion_call where target_table = 'raw_spacetrack.gp' "
+                              "and http_status = 200 and coalesce(flag_skipped_fresh, 0) = 0").fetchone()
+    except Exception:  # noqa: BLE001 - the label is optional; the screen goes on without it
+        return None
+    t = row[0] if row else None
+    if t is None:
+        return None
+    return t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t.astimezone(timezone.utc)
 
 
 def dbt_build(unit: str, run_id: str) -> dict:
@@ -191,7 +286,13 @@ def main() -> int:
                                 ("celestrak_supgp", celestrak_supgp.ingest_celestrak_supgp, []),
                                 # the Passes page's reference files (D-082): a pin is downloaded once; a failure
                                 # keeps the last good copy and holds no unit
-                                ("reference", reference_data.ingest_reference_data, [])]:
+                                ("reference", reference_data.ingest_reference_data, []),
+                                # Launch Library 2's upcoming launches (D-118) hold no unit: one request a run, never
+                                # retried; a refusal or a bad answer keeps the last copy
+                                ("launch_library", launch_library.ingest_launch_library, []),
+                                # amateur radio (D-126) holds no unit: never retried, a refusal keeps the last copy
+                                ("satnogs", amateur_radio.ingest_satnogs, []),
+                                ("amsat", amateur_radio.ingest_amsat, [])]:
             t0 = time.time()
             try:
                 rows = fn(con, ops, ctx)
@@ -293,6 +394,18 @@ def main() -> int:
         else:
             stages.append({"stage": f"publish:{unit}", "status": "ok", "detail": "published this run"})
 
+    # 4a. close passes (D-097): screen the next 24 hours of the published marts' objects, in parallel, and store the
+    # result in the build DB (schema screen). Never fails the run: on any problem the stored screen copied from the live
+    # DB, the last good one, is kept and the stage warns.
+    pull = gp_pull_utc()
+    stages.append(screen_close_passes(ctx.run_id, pull))
+    # 4a2. close-pass history (D-111): re-screen the newest "historic" slice (from where the last re-screen ended to 18
+    # hours before this run's start) with the earliest later element sets, then 4a3 the day files of the days not yet
+    # frozen. Never fail the run: a problem keeps the stored history as it was (the next run catches up) and the
+    # published day files stay.
+    stages.append(rescreen_close_passes(ctx.run_id, started, pull))
+    stages.append(close_pass_history_days(ctx.run_id))
+
     # 4b. drop orphans: dbt never drops tables of renamed/removed models (phase 0 finding)
     dropped = drop_orphans()
     stages.append({"stage": "orphan_cleanup", "status": "ok", "dropped": dropped})
@@ -336,13 +449,109 @@ def main() -> int:
 
     # 8. app export: the Dash app's CSVs and the browser datasets (never fails the run; the script keeps the last
     # good files on error and prints "app export: <dir>" or the error)
-    reports["app_csv"] = run_report([sys.executable, str(ROOT / "scripts" / "export_app_csvs.py")], args.quiet)
+    # (--run-id: the datasets' "cite as" lines name this run's dated addresses, D-122)
+    reports["app_csv"] = run_report([sys.executable, str(ROOT / "scripts" / "export_app_csvs.py"), "--run-id", ctx.run_id],
+                                    args.quiet)
+    # 9. orbit history and manoeuvres for the app (D-102, D-106): the recent part only (about 20 s); the frozen files
+    # come from the monthly workflow. On by default (owner, 19 Dec 2026; SATTRACK_ORBIT_HISTORY_PRODUCTS=0 turns it
+    # off); the pages stay behind SATTRACK_ORBIT_CHANGES. Reads what pipeline.yml prefetched before the run (the
+    # run's credentials have expired by now). Never fails the run (the last published files stay).
+    if os.environ.get("SATTRACK_ORBIT_HISTORY_PRODUCTS", "1") != "0" and overall != "error":
+        RUN_STATE["stages"].append(orbit_history_products_stage(ctx.run_id))
+    # 10. the Fleets pages' dataset (D-134), from step 8's files and what the prefetch downloaded. Never fails the run.
+    if reports["app_csv"] == 0 and overall != "error":
+        RUN_STATE["stages"].append(fleet_profiles_stage())
     path = write_run_log()
     if args.quiet:
         units = " ".join(f"{u}={s}" for u, s in unit_status.items())
         rep = " ".join(f"{k}={'ok' if v == 0 else f'exit {v}'}" for k, v in reports.items())
         print(f"{ctx.run_id} overall={overall} {units} | reports: {rep} | log: {path}")
     return 0 if overall != "error" else 1
+
+
+ORBIT_HISTORY_FIRST_MONTH = (1959, 4)   # the store's first element sets (Vanguard 1, D-087)
+CATALOGUE_SQL = """select satcat_id, object_type, object_name, operator_group_name, owner_country
+                   from live.marts.fct__satellite_master"""
+
+
+def orbit_history_source(data_dir: Path):
+    """(source, published frozen_through or None) for the orbit-history products: the private bucket when
+    SATTRACK_S3_BUCKET is set (read-only GETs into <data_dir>/orbit_history_cache; the published
+    app/history/index.json names the frozen build), else the local store."""
+    from datetime import date as _date
+    from sattrack_ingest import orbit_history_products as ohp
+    from sattrack_ingest.config import ORBIT_HISTORY_DIR
+    bucket = os.environ.get("SATTRACK_S3_BUCKET")
+    published = None
+    if bucket:
+        import boto3
+        client = boto3.client("s3", region_name=os.environ.get("AWS_REGION", "eu-west-1"))
+        src = ohp.S3Store(client, bucket, data_dir / "orbit_history_cache")
+        try:
+            index = json.loads(client.get_object(Bucket=bucket, Key="app/history/index.json")["Body"].read())
+            published = index.get("frozen_through")
+        except client.exceptions.NoSuchKey:
+            published = None
+        except client.exceptions.ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in ("AccessDenied", "403"):
+                raise RuntimeError("cannot read app/history/index.json: the pipeline role needs s3:GetObject on it "
+                                   "(D-106, proposed IAM change)") from exc
+            raise
+    else:
+        src = ohp.LocalStore(ORBIT_HISTORY_DIR, data_dir / "orbit_history_derived")
+        prev = data_dir / "app_history_published" / "index.json"
+        published = json.loads(prev.read_text(encoding="utf-8")).get("frozen_through") if prev.exists() else None
+    return src, (_date.fromisoformat(published) if published else None)
+
+
+def recent_source(now: datetime | None):
+    """(source, published frozen_through, clock) for the recent part: the cache that
+    `scripts/orbit_history_monthly.py fetch --mode recent` filled before the run (pipeline.yml), with its clock;
+    else `orbit_history_source` (a local run, or a run where the prefetch did not happen)."""
+    plan = DATA_DIR / "orbit_history_cache" / "recent_plan.json"
+    if plan.exists():
+        from sattrack_ingest import orbit_history_products as ohp
+        p = json.loads(plan.read_text(encoding="utf-8"))
+        cache = DATA_DIR / "orbit_history_cache"
+        return (ohp.LocalStore(cache / "store", cache / "_derived"),
+                date.fromisoformat(p["published_through"]) if p["published_through"] else None,
+                now or datetime.fromisoformat(p["now"]))
+    src, published = orbit_history_source(DATA_DIR)
+    return src, published, now
+
+
+def orbit_history_products_stage(run_id: str, *, mode: str = "recent", src=None, published=None,
+                                 now: datetime | None = None) -> dict:
+    """Run sattrack_ingest.orbit_history_products: mode "recent" in every pipeline run (the recent blocks and the
+    recent-manoeuvres dataset, about 20 s), mode "monthly" from the monthly workflow
+    (scripts/orbit_history_monthly.py: last closed month's derived products and the frozen files). Inputs come from
+    `orbit_history_source` unless `src`/`published` are given. Outputs go to DATA_DIR/app_history for the state
+    script to publish. Never raises: a failure is a warning and the last published files stay."""
+    from sattrack_ingest import orbit_history_products as ohp
+    t0 = time.time()
+    out = DATA_DIR / "app_history"
+    try:
+        shutil.rmtree(out, ignore_errors=True)
+        if src is None:
+            src, published, now = recent_source(now)
+        con = duckdb.connect()
+        con.execute("set memory_limit='1GB'; set threads=2; set preserve_insertion_order=false")
+        con.execute(f"attach '{LIVE_DB.as_posix()}' as live (read_only)")
+        rep = ohp.run_stage(con, src, out, catalogue_sql=CATALOGUE_SQL, now=now or datetime.now(timezone.utc),
+                            run_id=run_id, first_month=ORBIT_HISTORY_FIRST_MONTH, published_through=published,
+                            mode=mode)
+        con.close()
+        status = rep.pop("stage_status", "ok")
+        stage = {"stage": "orbit_history_products", "status": status,   # ok, or skipped (with the reason)
+                 "duration_s": round(time.time() - t0, 1), "rows": rep}
+        if "reason" in rep:
+            stage["reason"] = rep.pop("reason")
+        return stage
+    except Exception as exc:  # noqa: BLE001 - reported; the last published history files stay
+        shutil.rmtree(out, ignore_errors=True)
+        return {"stage": "orbit_history_products", "status": "warn", "duration_s": round(time.time() - t0, 1),
+                "reason": audit.scrub(f"orbit history not rebuilt this run ({type(exc).__name__}: {exc}); "
+                                      "the last published files stay")}
 
 
 def mart_row_changes(run_id: str) -> list[tuple[str, int, int | None]]:

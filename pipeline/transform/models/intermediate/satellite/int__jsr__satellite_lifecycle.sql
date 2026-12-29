@@ -12,6 +12,9 @@
 --     wording, so a new one is seen at the next run and never counted as Earth orbit.
 --   * <date>_month_band (D-086 decision 2): month_known when GCAT gives the month (precision month or finer, with or
 --     without '?'), month_not_known when it gives only a quarter, year or decade, no_date when there is no date.
+--   * first_separation_date: GCAT's SDate as parsed in int__jsr__satellite_current. For debris and components it is the
+--     break-up or release that made the object (e.g. 2007 Jan 11 for the Fengyun 1C test), so counts by year can date
+--     a piece from when it existed, not from its parent's launch.
 --   * current_operator_group_name: the operator group (D-061) of the first organisation of GCAT currentcat `Owner`,
 --     as int__jsr__org_satellite_org_lists does for the owner at launch.
 with cte_int__jsr__satellite_current as (
@@ -25,6 +28,8 @@ with cte_int__jsr__satellite_current as (
         , gcat_launch_date_start
         , gcat_launch_date_end
         , gcat_launch_date_precision
+        , first_separation_date
+        , first_separation_date_precision
         , current_owner_code
         , current_owner_state_code
         , current_status
@@ -44,6 +49,7 @@ with cte_int__jsr__satellite_current as (
         , owner_state_code
         , mass_kg
         , flag_mass_estimated
+        , orbit_type_raw
         , orbit_regime
     from {{ ref('int__jsr__satellite_catalogue') }}
 )
@@ -63,8 +69,10 @@ with cte_int__jsr__satellite_current as (
         , end_transmission_date_precision
         , operational_status
         , satellite_program
+        , purpose_group
         , satellite_program_family
         , mission_details_source
+        , ownership_class_labels
     from {{ ref('int__jsr__satellite_status') }}
 )
 
@@ -101,6 +109,8 @@ with cte_int__jsr__satellite_current as (
         , gcat_launch_date_start
         , gcat_launch_date_end
         , gcat_launch_date_precision
+        , first_separation_date
+        , first_separation_date_precision
         , current_owner_code
         , current_owner_state_code
         , current_status
@@ -148,6 +158,8 @@ with cte_int__jsr__satellite_current as (
         , cur.gcat_launch_date_end
         , cur.gcat_launch_date_precision
         , {{ helper__classify_month_band('cur.gcat_launch_date', 'cur.gcat_launch_date_precision') }} as gcat_launch_date_month_band
+        , cur.first_separation_date
+        , cur.first_separation_date_precision
         , sta.flag_still_operating
         , sta.end_operation_date
         , sta.end_operation_date_start
@@ -186,9 +198,13 @@ with cte_int__jsr__satellite_current as (
         , cat.mass_kg
         , cat.flag_mass_estimated
         , sta.satellite_program
+        , sta.purpose_group
         , sta.satellite_program_family
         , coalesce(sta.mission_details_source, 'none') as mission_details_source
+        , sta.ownership_class_labels
         , cat.orbit_regime
+        -- the app's orbit class from GCAT's OpOrbit: the only orbit known for objects no longer tracked (D-067)
+        , {{ helper__classify_gcat_orbit_class('cat.orbit_type_raw') }} as operational_orbit_class
         , cur._source_updated_at as gcat_updated_at
     from cte_standard_catalogue as cur
     inner join cte_orbit_end_kind as ek
@@ -214,6 +230,8 @@ with cte_int__jsr__satellite_current as (
         , gcat_launch_date_end
         , gcat_launch_date_precision
         , gcat_launch_date_month_band
+        , first_separation_date
+        , first_separation_date_precision
         , flag_still_operating
         , end_operation_date
         , end_operation_date_start
@@ -245,9 +263,12 @@ with cte_int__jsr__satellite_current as (
         , mass_kg
         , flag_mass_estimated
         , satellite_program
+        , purpose_group
         , satellite_program_family
         , mission_details_source
+        , ownership_class_labels
         , orbit_regime
+        , operational_orbit_class
         , gcat_updated_at
         , {{ helper__audit_fields() }}
     from cte_lifecycle

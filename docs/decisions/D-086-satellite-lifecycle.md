@@ -1,8 +1,8 @@
 # D-086 A satellite lifecycle mart: every catalogued object from launch to its end, from GCAT alone
 
-**Status:** Proposed; the owner decided the open points on 11 Dec 2026 (see "Owner's decisions"), the record as a
-whole is not yet accepted · **Date:** 2026-12-10, decisions 2026-12-11, built 2026-12-13 · **PRs:** #149 (record),
-the mart on branch `chore/lifecycle-mart` (see "As built (13 Dec 2026)")
+**Status:** Accepted, 2026-12-20 (owner: "Accept all", with the nine build choices listed under "As built"); the
+owner decided the open points on 11 Dec 2026 (see "Owner's decisions") · **Date:** 2026-12-10, decisions 2026-12-11,
+built 2026-12-13, accepted 2026-12-20 · **PRs:** #149 (record), #172 (the mart; see "As built (13 Dec 2026)")
 **Component:** pipeline: a new mart `fct__satellite_lifecycle` (`pipeline/transform/models/marts/satellite/`), reading
 `int__jsr__satellite_current`, `int__jsr__satellite_catalogue`, `int__jsr__satellite_status`,
 `int__jsr__satellite_reentry`, `int__jsr__org_satellite_org_lists` and `int__xsrc__geo_state_country`; possibly a new
@@ -68,8 +68,8 @@ The main choice: where the per-object lifecycle lives.
 | D. Widen `fct__satellite_master` to every object ever catalogued | One satellite table | The master's grain is the tracker's (the objects dataset, D-009 to D-011): 40,000 more rows the tracker would have to filter out on every load; Space-Track-first composite rules don't apply to objects not in the feed | Slows and complicates the tracker for a tab that doesn't need it |
 | E. Only a pre-aggregated monthly mart, no per-object table | Smallest output | Every new cut (a new group, a new chart) needs a pipeline change; nothing for per-object pages or 7.3 | Point 4 keeps this open as an app dataset built on top of A |
 
-## Decision (proposed)
-Option A, as below. Points 1 to 9 under "For the owner" are open; where a column depends on one, it says so.
+## Decision
+Option A, as below (accepted 20 Dec 2026). The points once open under "For the owner" were decided on 11 Dec 2026; see "Owner's decisions".
 
 **Grain and key.** One row per object of GCAT's standard catalogue (`jcat like 'S%'`, GCAT's S catalogue, "in
 one-to-one correspondence with the US SATCAT catalog numbers"), from `int__jsr__satellite_current` (so a repeated JCAT
@@ -499,7 +499,7 @@ stays "Sentinel". All 49 data tests of the new models passed; dbt-bouncer passed
 `dim__reentry_status` relationship test (the trial copy lacks GCAT's phase-status table) and Elementary's run hooks.
 
 **Choices the build made where the record left a detail open** (each the record's own recommendation or the nearest
-reading of it; listed for the owner's confirmation in the pull request):
+reading of it; confirmed by the owner on 20 Dec 2026, "Accept all"):
 1. *Tracked members* for decision 10 are payloads with their own GCAT payload record (`mission_details_source` =
    `own`) in the GP feed, as decision 10's table counts them. Debris that inherits a programme does not vote.
 2. *No last-good mapping yet.* Decision 10's build proposal (keep the last good name mapping when CelesTrak's groups
@@ -522,6 +522,71 @@ reading of it; listed for the owner's confirmation in the pull request):
    other marts.
 9. *App dataset* (decision 4) is not in this build: it belongs with the fleet growth view and needs the phone parse
    test first. The mart is ready for it.
+
+## As built: the app dataset (23 Dec 2026)
+Decision 4's per-object file, built on branch `feature/lifecycle-export` after the owner's "yes, start the lifecycle
+data export" (23 Dec 2026); the pages that read it (the Data section's "Full history", the Fleets section's current
+operators) come later. Named `satellite_lifecycle`, shown as "Full history" ("everything catalogued since 1957", the
+owner's data workbench picks of 23 Dec 2026).
+
+**What was built.** The analysis `app__satellite_lifecycle` (one record per row of `fct__satellite_lifecycle`: every
+column but the audit fields, the mart's names and order, dates as text: launch dates to the day, the others to the
+second); the contract `app/contracts/satellite_lifecycle.schema.json` (schema 1, key `jcat`); an optional dataset in
+`scripts/export_app_csvs.py` with a new check, `rows_of`, that the record count equals the mart's row count; GCAT's
+citation and CelesTrak's credit, no caution (no Space-Track field). The column definitions are the mart's existing doc
+blocks (no new column). The publish step (`infra/state/sattrack_state.py`) needed no change: it publishes every file
+the export's manifest lists.
+
+**Measured** on the 21 Dec 2026 local build of the warehouse (GCAT files of 27 Nov 2026; nothing fetched, the
+pipeline not run): 71,886 records, 60 fields; 139 MB of JSON, 4.13 MB gzip, **1.81 MB Brotli** at quality 9 (the
+owner's choice, below; 1.64 MB at quality 11), under the 3 MB revisit trigger. Export time on the laptop: 20 to 51 s to
+query, validate every record and serialise, about 1 s for Brotli at quality 9 (67 s at 11), 1 to 3 s for gzip, 1 s for
+the zipped CSV. The draft measured on 10 Dec (21 fields, 42 MB of JSON) left out the date ranges, separation date, both
+owners' codes and names, status wording and the programme display name; the field names repeating in every record are
+most of the size.
+
+**The app serves it and never parses it.** Parsing the file in Python peaks at about 400 MB (tracemalloc: 409 MB
+peak, 254 MB held), against 512 MB for the dyno's two workers, and the reload check (D-069) used to parse every
+dataset whole. So `app/core/data_reload.py` lists it in `SERVED_ONLY`: its check streams the gzip copy, reads and
+checks the envelope's fields before `records` against the contract, and counts the records by `{"jcat":` (only a
+record can hold it: a quote inside a JSON string is escaped), so `jcat` must stay the first field. Measured: 0.35 s,
+14 MB peak. The app keeps the files as published, as for every dataset: at start-up on the 22 Dec live files with
+this PR's three new files (the two JSON copies, the zipped CSV and `fleet_yearly`) the Python heap held 143 MB against
+135 MB without them (peak 334 against 326 MB), so about 8 MB per worker and 16 MB per dyno. `/data/satellite_lifecycle.json` serves it like any dataset; the uncompressed copy (a client that
+accepts neither Brotli nor gzip) is now decompressed as it is sent, a chunk at a time, for every dataset. A reload that
+drops the file is refused (D-069's rule), so the address never disappears once published.
+
+**Owner and operator fields, for the pages that follow.**
+- *Current operator* is `current_operator_group_name`: D-061's operator-group rule applied to the first organisation
+  of GCAT's currentcat `Owner` ("the organization which currently owns the object if it is still in space, otherwise
+  the organization which owned the object at the time of reentry", curcols.html); its code is `current_owner_code`.
+  `operator_group_name` is the owner at launch (satcat `Owner`). They differ for 775 objects on the 27 Nov files.
+- *Owner field of "Full history".* The mart carries no Space-Track field, so objects that came down have no
+  Space-Track country code (the pipeline loads only Space-Track's GP feed of objects in orbit). The owner fields are
+  GCAT's: `owner_state_name` (at launch, satcat `State`) and `current_owner_state_name` (now, currentcat `State`), each
+  with `flag_*_is_org` for international bodies. They must be labelled apart from the tracker's `owner_country`
+  (Space-Track's code with GCAT for CIS and TBD).
+
+**The owner's answers on the PR (23 Dec 2026).**
+1. *Brotli: the faster setting.* Quality 9 for this file (spec `brotli_quality`): 1.81 MB in about 1 to 4 s instead of
+   1.64 MB in 67 s. Every other dataset keeps 11.
+2. *A small summary for the Fleets pages: `fleet_yearly`.* The full file stays download only; no page parses it (the
+   phone parse test of decision 4 is not needed for it). `app__fleet_yearly` counts payloads per year for each
+   CelesTrak constellation, satellite system and operator group, by current owner (`current_operator_group_name`,
+   the basis the Fleets pages count by) and by owner at launch (`operator_group_name`) side by side, with
+   `history_yearly`'s rules: launched, came down, and in Earth orbit and working on 31 December. 33,225 records, 5 MB
+   of JSON, 94 kB Brotli; the app parses it in its reload check (19 MB peak, 14 MB if a page holds it). Built in this
+   PR rather than its own: the same mart, export step and review, and the Fleets PR (#240) can switch to it at once.
+   The export tests check every count against the Full history records counted again in plain Python.
+3. *Full history as a zipped CSV with its definitions.* `satellite_lifecycle.csv.zip` (spec `csv_zip`): the same
+   records and fields, a definitions file built from the dbt docs blocks the analysis's YAML names, and a README with
+   the count, run and citation. 31 MB of CSV, 2.3 MB zipped; served at `/data/satellite_lifecycle.csv.zip`; checked
+   (members, CRC) and never dropped by a reload.
+4. *Keep the date ranges* (`_start`, `_end`).
+
+**Not built here** (each its own change): the pages; the "cite as" line and dated copies (a later PR with its own
+record). Found on the way, not changed: `col__satcat_id`'s doc block says "From Space-Track GP `NORAD_CAT_ID`", which
+is the master's source; in the lifecycle mart (and so in Full history's definitions file) the number is GCAT's.
 
 ## Related
 D-002, D-009 to D-011, D-026, D-047, D-060, D-061, D-064, D-075, D-084; roadmap 7.3, 7.5b; the planned fleet growth
