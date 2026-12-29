@@ -86,8 +86,14 @@ def latest():
 
 @pytest.fixture(scope="module")
 def soon(latest):
-    """Objects with a forecast open or due, soonest first."""
-    return latest[latest["state"].isin(["open", "due"])].sort_values("predicted_decay_epoch")
+    """Objects with a forecast still open, soonest first. One past its window is not open (late, below)."""
+    return latest[latest["state"] == "open"].sort_values("predicted_decay_epoch")
+
+
+@pytest.fixture(scope="module")
+def late(latest):
+    """Objects past their window with no final message, still tracked, newest first."""
+    return latest[latest["state"] == "due"].sort_values("predicted_decay_epoch", ascending=False)
 
 
 @pytest.fixture(scope="module")
@@ -106,9 +112,9 @@ def forecasts():
 
 # ---- the sample and the rules ------------------------------------------------------------------------------------
 
-def test_the_sample_covers_every_state(latest, soon, downs):
+def test_the_sample_covers_every_state(latest, soon, late, downs):
     assert set(latest["state"]) == {"open", "due", "down", "gone"}
-    assert len(soon) == 8 and list(soon["state"]).count("due") == 2 and len(downs) == 3
+    assert len(soon) == 6 and len(late) == 2 and len(downs) == 3
     assert len(latest[latest["state"] == "down"]) > len(downs)       # one came down more than 2 days ago
     assert soon["flag_high_interest"].sum() >= 1 and (soon["object_type"] == "ROCKET BODY").any()
 
@@ -122,7 +128,7 @@ def test_states_follow_each_objects_latest_message(forecasts, latest):
         assert names.get(state, state) == row["state"], sid
         assert o["name"] == row["shown_name"] and len(o["msgs"]) == row["messages"], sid
         assert o["last"]["due"] == row["predicted_decay_epoch"].to_pydatetime(), sid
-    assert [o["id"] for o in forecasts.soon(at)] == list(latest[latest["state"].isin(["open", "due"])]
+    assert [o["id"] for o in forecasts.soon(at)] == list(latest[latest["state"] == "open"]
                                                          .sort_values("predicted_decay_epoch").index)
 
 
@@ -432,3 +438,51 @@ def test_the_next_forecast_figure_reads_right_before_and_after_its_predicted_tim
     assert f_next_stat(due, at, 13 * 60) == (value, label)
     assert "mago" not in f_next(due, at) and "mago" not in f_next_stat(due, at, 13 * 60)[0]
     assert f_next(due, at) == (f"in {value}" if minutes >= 0 else f"was due {value}")
+
+
+# ---- forecasts whose time has passed (owner, 29 Dec 2026: "fix the overdue forecasts") ---------------------------
+
+def message(sid, due, window=60, name="TEST", at="2026-12-03T06:00:00"):
+    return {"tip_message_id": sid, "satcat_id": sid, "object_name": name, "object_type": "PAYLOAD", "message_epoch": at,
+            "predicted_decay_epoch": due, "decay_window_minutes": window, "predicted_latitude": 1.0, "predicted_longitude": 2.0,
+            "tip_inclination": 51.6, "decay_direction": "ascending", "next_report_hours": 0, "flag_high_interest": 0,
+            "flag_latest_message": 1}
+
+
+def test_the_headline_never_names_a_forecast_whose_time_has_passed():
+    """Live on 28 Dec 2026: "35 forecasts; the next was due 9 h ago". The next is the first still ahead; one past its
+    predicted time but inside its window could come down any time now, and one past its window is not counted."""
+    from app.core.explore_forecasts import Forecasts, render_soon
+    at = datetime(2026, 12, 5, 12, 0)
+    F = Forecasts({"records": [message(1, "2026-12-04T12:00:00"), message(2, "2026-12-05T03:00:00", 960, "INSIDE"),
+                               message(3, "2026-12-05T17:00:00", 120, "AHEAD")]})
+    words = visible(render_soon(F, at))
+    assert "2 open forecasts; the next in 5 h" in words and "was due" not in words
+    assert "Any time now" in words and [o["id"] for o in F.soon(at)] == [2, 3] and [o["id"] for o in F.late(at)] == [1]
+    only = Forecasts({"records": [message(2, "2026-12-05T03:00:00", 960, "INSIDE")]})
+    assert Forecasts.next_down(only.soon(at), at)["id"] == 2 and Forecasts.next_down([], at) is None
+
+
+def test_an_overdue_object_says_it_is_still_up_only_when_it_was_tracked_after_its_window():
+    from app.core.explore_forecasts import Forecasts, render_soon
+    at = datetime(2026, 12, 6, 12, 0)
+    due = "2026-12-05T12:00:00"   # +/- 60 min: the window closed at 13:00
+    F = Forecasts({"records": [message(1, due, name="SEEN"), message(2, due, name="BEFORE"), message(3, due, name="NONE")]},
+                  [{"satcat_id": 1, "epoch": "2026-12-05T20:30:00.000000"}, {"satcat_id": 2, "epoch": "2026-12-05T12:59:00.000000"}])
+    html = render_soon(F, at)
+    rows = {re.search(r">(SEEN|BEFORE|NONE)<", r)[1]: visible(r) for r in re.findall(r"<tr>.*?</tr>", html) if "/soon/" in r}
+    assert "Still in orbit on 5 Dec, 20:30" in rows["SEEN"]
+    assert "No word yet" in rows["BEFORE"] and "No word yet" in rows["NONE"]
+
+
+def test_overdue_objects_are_listed_apart_and_each_opens_its_forecast(client, late):
+    html = fragment(client, "soon")
+    part = html[html.index('id="fx-late"'):]
+    assert re.findall(r'href="/events/reentries/soon/(\d+)"', part) == [str(i) for i in late.index]
+    assert f"{len(late)} objects, not counted above" in visible(part)
+
+
+def test_with_only_overdue_objects_the_page_still_lists_them():
+    from app.core.explore_forecasts import Forecasts, render_soon
+    html = render_soon(Forecasts({"records": [message(1, "2026-12-04T12:00:00")]}), datetime(2026, 12, 5, 12, 0))
+    assert 'id="fx-late"' in html and "No forecasts right now" not in html and 'id="fx-timeline"' not in html
