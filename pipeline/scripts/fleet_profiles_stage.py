@@ -189,8 +189,8 @@ def gcat_records(con) -> dict:
             select l.launch_tag, min(l.launch_vehicle_type), min(coalesce(s.site_display_name, l.site_code))
             from live.marts.fct__launch_event as l {site} group by l.launch_tag order by l.launch_tag""")]
     if "marts.dim__org" in have:
-        out["organisations"] = [{"org_code": c, "name": n, "country_code": s} for c, n, s in rows(
-            "select org_code, org_display_full_name, org_state_code from live.marts.dim__org where org_display_full_name is not null order by 1")]
+        out["organisations"] = [{"org_code": c, "name": n, "country_code": s, "org_class": k} for c, n, s, k in rows(
+            "select org_code, org_display_full_name, org_state_code, org_class from live.marts.dim__org where org_display_full_name is not null order by 1")]
     if "intermediate.int__jsr__satellite_catalogue" in have:
         out["buses"] = [{"satcat_id": i, "bus": b} for i, b in rows("""
             select try_cast(satcat_ref as integer) as satcat_id, min(trim(bus)) from live.intermediate.int__jsr__satellite_catalogue

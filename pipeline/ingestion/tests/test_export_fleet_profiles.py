@@ -114,7 +114,7 @@ def operators(daily, payloads, life, described=()):
     run.facts = {"fleets": {n: {"fleet_kind": "operator"} for n in described}}
     run.daily = {("current_operator", n): [{"date": "2026-12-01", "working": 1}, {"date": "2026-12-28", "working": w}] for n, w in daily.items()}
     run.payloads, run.life = payloads, life
-    run.organisations = {"NEW": {"org_code": "NEW", "name": "Its new name", "country_code": "US"}, "OLD": {"org_code": "OLD", "name": "Its old name", "country_code": "US"}}
+    run.organisations = {"NEW": {"org_code": "NEW", "name": "Its new name", "country_code": "US", "org_class": "D"}, "OLD": {"org_code": "OLD", "name": "Its old name", "country_code": "US"}}
     return {o["operator_name"]: o for o in run._operators()}
 
 
@@ -139,7 +139,7 @@ def test_an_operator_has_a_record_unless_one_fleet_or_no_orbit_says_it_all():
     assert {n: (o["main_fleet_name"], o["main_fleet_working"], o["has_record"]) for n, o in got.items()} == {
         "One fleet": ("Alpha", 17, False), "Mixed": (None, 0, True), "Hosts": (None, 0, True), "Few": (None, 0, False), "Secret": (None, 0, False)}
     assert (got["Secret"]["working"], got["Secret"]["working_with_public_orbit"]) == (9, 0)
-    assert {o["organisation_name"] for o in got.values()} == {"Its new name"}
+    assert {(o["organisation_name"], o["organisation_class"]) for o in got.values()} == {("Its new name", "D")}
     assert operators({"One fleet": 20}, payloads, life, described=["One fleet"])["One fleet"]["has_record"]
 
 

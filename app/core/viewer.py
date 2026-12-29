@@ -159,6 +159,23 @@ def profile_script_url():
     return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
 
 
+def entry_script_url():
+    """/fleets' script (static/viewer/fleets_entry.js)."""
+    name = "fleets_entry.js"
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
+def fleet_preload_header(script):
+    """{"Link": ...} for a fleet page with a globe: its script and the globe's module, dataset, worker and first pictures,
+    asked for with the page instead of one after another once the page has loaded. {} when the globe can't run here."""
+    state = viewer_state()
+    if not state["available"]:
+        return {}
+    page = f"/static/viewer/{script}?v={_sha256(VIEWER_DIR / script)[:12]}"
+    links = [f"<{url}>; rel=modulepreload" for url in (page, *(f"/static/viewer/{name}" for name in HOME_GLOBE_IMPORTS))]
+    return {"Link": ", ".join(links + _globe_preloads(state["manifest"]))}
+
+
 def profile_globe_config():
     """What the full fleet pages' globes load, the front page's; None when the globe can't run here."""
     state = viewer_state()
@@ -227,13 +244,16 @@ def home_preload_header(manifest):
     (the tracker's, not fetched here); the first frame's pictures (home_picture_preload_urls). All the fetch hints
     are fetchpriority=low, so the page's own code and headline go first (measured 20 Dec 2026 on a slowed phone: at
     default priority the headline came ~0.8 s later and the globe ~0.9 s later)."""
-    links = [f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)]
-    data = home_globe_data_url()
+    return ", ".join([f"<{url}>; rel=modulepreload" for url in home_preload_urls(manifest)] + _globe_preloads(manifest))
+
+
+def _globe_preloads(manifest):
+    links, data = [], home_globe_data_url()
     if data:
         links.append(f"<{data}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low")
     links += [f"<{url}>; rel=preload; as=fetch; crossorigin=anonymous; fetchpriority=low" for url in home_worker_preload_urls(manifest)]
     links += [f"<{url}>; rel=preload; as=image; fetchpriority=low" for url in home_picture_preload_urls(manifest)]
-    return ", ".join(links)
+    return links
 
 
 def home_picture_preload_urls(manifest):

@@ -197,7 +197,7 @@ def test_every_page_carries_the_credits_and_a_citation(client, expected):
 
 def test_the_index_lists_every_fleet_with_its_count(client, expected):
     response, p = page(client, "/fleets")
-    assert p.h1 == "Fleets" and p.canonical == f"{SITE}/fleets"
+    assert "satellites" in p.h1 and p.canonical == f"{SITE}/fleets"
     links = {a["href"]: a for a in p.links}
     for slug, e in expected.items():
         assert f"/fleets/{slug}" in links, slug
@@ -222,6 +222,19 @@ def test_the_index_lists_every_fleet_with_its_count(client, expected):
     assert "Counted by today's operator" in p.visible and "operator at launch" in p.visible
     for credit in CREDITS:
         assert credit in p.by_id["fleet-sources"]
+
+
+def test_the_index_says_one_company_runs_most_only_while_it_does():
+    """The headline is worked out from the data: a company's share in words, or a neutral one when no single company
+    has it."""
+    from app.core.fleet_entry import Entry
+    from app.core.fleet_pages import info
+    business = {"ownership_class_labels": ["Business (commercial)"], "constellation": "Alpha", "operator_group_name": "SpaceX"}
+    mine, others = [payload(i, **business) for i in range(1, 21)], [payload(i, operator_group_name="Op B") for i in range(21, 31)]
+    h1, say = Entry(made_up(mine + others, []), info).top()
+    assert h1 == "One company runs two in three working satellites" and "SpaceX’s Alpha has <b>20</b>" in say
+    for rows in ([r | {"ownership_class_labels": ["Civil"]} for r in mine], mine[:10] + [r | {"operator_group_name": "Op C"} for r in mine[10:]]):
+        assert Entry(made_up(rows + others, []), info).top()[0] == "Who runs the satellites"
 
 
 def test_the_index_tabs_are_links_to_their_panes(client):
@@ -333,8 +346,9 @@ def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
         assert re.fullmatch(r".+ \((\d+)\)", heading) and heading.endswith(f"({count})"), (heading, count)
     operators = re.search(r'id="pane-fleet-operators"(.*?)</table>', text, re.S).group(1)
     assert "fl-hrow" not in operators and "Also:" not in p.visible
-    between = text[text.index('id="fleet-stations"'):text.index('role="tablist"')]
-    assert between.count("<a ") == 0 and between.count("<button") == 0   # nothing after the stations card
+    # the page's own answers are all that comes between the stations card and the tabs
+    between = text[text.index("</a>", text.index('id="fleet-stations"')):text.index('role="tablist"')]
+    assert all(re.search(r'id="fleet-(about|why|words|how)-', tag) for tag in re.findall(r"<(?:a|button) [^>]*>", between))
     # the credits behind a ⓘ, the caution visible (UX rule D1)
     assert 'id="fleet-src-info"' in text and text.index('id="fleet-src-pop"') < text.index('id="fleet-src-all"')
     data = get_app_data()["data"]

@@ -85,7 +85,8 @@ const LAND_VIEWS = [{ lon: 15, lat: 20 }, { lon: 100, lat: 25 }, { lon: -80, lat
 
 export class StoryGlobe {
   // canvas: the globe; over: lines and labels; frame(): {x, y, r} in px, where the Earth sits and its radius
-  constructor(canvas, over, { earth, lights, sky, frame, font }) {
+  // starsAfter: a promise the stars and the Moon (3 MB) wait for, where the satellites should come first
+  constructor(canvas, over, { earth, lights, sky, frame, font, starsAfter }) {
     this.canvas = canvas; this.over = over; this.frame = frame; this.font = font;
     const gl = this.gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "low-power" });
     if (!gl) throw new Error("no WebGL");
@@ -95,7 +96,7 @@ export class StoryGlobe {
     this.data = null; this.frames = 0; this.live = true; this.seen = true; this.last = 0;
     this.build();
     this.pictures = Promise.all([this.picture(earth, "day"), this.picture(lights, "night").catch(() => null),
-      this.stars(sky).catch(() => null), this.picture(`${sky}moon.jpg`, "moon").catch(() => null)]);
+      Promise.resolve(starsAfter).then(() => this.live && this.stars(sky)).catch(() => null), Promise.resolve(starsAfter).then(() => this.live && this.picture(`${sky}moon.jpg`, "moon")).catch(() => null)]);
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => { this.build(); this.upload(); });
     this.watch = new IntersectionObserver((es) => { this.seen = es[es.length - 1].isIntersecting; this.wake(); });
@@ -170,9 +171,9 @@ export class StoryGlobe {
   }
 
   // scene: {mode: 0 all · 1 dimmed · 2 picked out by `flag` · 3 year by year, hot: "#rrggbb", view: {lat, lon, zoom} or a
-  // function giving it, spin, draw(pen)}
+  // function giving it, spin, draw(pen), instant: true for no fade (a press or a pointer moving down a list)}
   show(scene) {
-    this.path = null; this.scene = scene; this.sides = new Map(); this.since = performance.now(); this.spin = !!scene.spin; this.marks();
+    this.path = null; this.scene = scene; this.sides = new Map(); this.since = scene.instant ? -Infinity : performance.now(); this.spin = !!scene.spin; this.marks();
     const v = (typeof scene.view === "function" ? scene.view(this) : scene.view) || {};
     this.to = { lat: v.lat ?? 22, lon: v.lon, zoom: v.zoom || 1 };
     this.wake();
