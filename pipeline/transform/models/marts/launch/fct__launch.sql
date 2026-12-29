@@ -9,6 +9,12 @@ with cte_int__jsr__launch_attempts as (
         , launch_vehicle_type
         , launch_vehicle_variant
         , launch_vehicle_brand
+        , launch_vehicle_generic_name
+        , launch_vehicle_family
+        , launch_vehicle_length_m
+        , launch_vehicle_diameter_m
+        , launch_vehicle_min_stage
+        , launch_vehicle_max_stage
         , launch_vehicle_flight_number
         , flight_id
         , launch_flight_name
@@ -52,6 +58,12 @@ with cte_int__jsr__launch_attempts as (
         , cast(launch_vehicle_type as varchar) as launch_vehicle_type
         , cast(launch_vehicle_variant as varchar) as launch_vehicle_variant
         , cast(launch_vehicle_brand as varchar) as launch_vehicle_brand
+        , cast(launch_vehicle_generic_name as varchar) as launch_vehicle_generic_name
+        , cast(launch_vehicle_family as varchar) as launch_vehicle_family
+        , cast(launch_vehicle_length_m as double) as launch_vehicle_length_m
+        , cast(launch_vehicle_diameter_m as double) as launch_vehicle_diameter_m
+        , cast(launch_vehicle_min_stage as integer) as launch_vehicle_min_stage
+        , cast(launch_vehicle_max_stage as integer) as launch_vehicle_max_stage
         , cast(launch_vehicle_flight_number as integer) as launch_vehicle_flight_number
         , cast(flight_id as varchar) as flight_id
         , cast(launch_flight_name as varchar) as launch_flight_name

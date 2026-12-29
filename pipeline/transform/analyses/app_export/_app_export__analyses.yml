@@ -408,6 +408,13 @@ analyses:
       launch's NET and how exact it is, its window, LL2's status, provider, rocket, mission, target orbit, pad and its
       latitude and longitude, site and country, whether the payload is announced and whether the date is confirmed, and fetched_at, when SatTrack
       fetched the list. Times are UTC. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
+  - name: app__launches_past
+    description: >-
+      The launches_past dataset for the app (launches_past.json.br / .gz; docs/app-data-contract.md, decisions D-133 and
+      D-135): one record per launch attempt since 1957 meant to reach orbit or go beyond it, keyed by GCAT's launch_tag, with
+      the mart's own column names: the rocket and the size of the variant that flew, the site, the outcome, GCAT's cause and
+      note for a failure, the height reached, how many payloads were aboard and whose, and each payload of a failed launch.
+      Credit: "Past launches: GCAT (J. McDowell, planet4589.org), CC BY 4.0"; constellation names: CelesTrak.
   - name: app__transmitters
     description: >-
       The transmitters dataset for the app (transmitters.json.br / .gz; docs/app-data-contract.md, decisions D-126 and
