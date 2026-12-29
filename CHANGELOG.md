@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.47.0] - 2026-12-29
+
+### Added
+- Upcoming launches: a start that says why launches matter, what a launch has to do and how firm the dates are.
+- Upcoming launches: filter by what a launch is for, such as human spaceflight, and by rocket. The two work together and show counts.
+- Upcoming launches: press a launch site on the globe to open its next launch, then step through the rest from there.
+- Upcoming launches: what is on board, with an estimate of how many satellites where past flights allow one, and why no path is drawn when there isn't one.
+- Which rockets are most reliable: the record of every rocket that flew in the past two years, drawn to scale, with its flights, failures and versions.
+- Every failed launch since 1957: how high each got and what went wrong, in the words of GCAT, Jonathan McDowell's catalogue. Step
+  through them, search them or copy them as a table.
+
+### Changed
+- Upcoming launches: one list in date order beside a larger globe, in place of one launch at a time and then month by month.
+
 ## [2.45.1] - 2026-12-29
 
 ### Fixed
