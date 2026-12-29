@@ -62,7 +62,8 @@ version is deployed.
   where it left from, what it carried and how it went. One press narrows the flights to those that failed.
 
 ### Changed
-- Pressing one of a rocket's failures opens it in the rocket's own card, with a button to the picture of every failure.
+- A rocket's card keeps its overall record at the top and one flight at a time in its own panel below. Its failures are stepped through
+  there instead of listed, with a button to the picture of every failure, and its versions open on a press.
 
 ## [2.47.0] - 2026-12-29
 

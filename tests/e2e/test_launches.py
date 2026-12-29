@@ -79,8 +79,7 @@ CONTROLS = {
     r"launch-rocket-next": "test_a_launch_leads_to_its_rockets_record_and_back",
     r"launch-cal-\d+": "test_the_countdown_runs_and_the_calendar_button_downloads",
     r"launch-copy-\d+|launch-found-copy": "test_the_copy_buttons_copy_what_they_say",
-    r"launch-order-[01]|launch-rockets-all|launch-rocket-\d+|launch-rocket-(versions|failures)": "test_choosing_a_rocket_shows_its_record",
-    r"launch-rocket-fail-\d+": "test_choosing_a_rocket_shows_its_record",
+    r"launch-order-[01]|launch-rockets-all|launch-rocket-\d+|launch-rocket-more": "test_choosing_a_rocket_shows_its_record",
     r"launch-flight-(prev|next|line|failure)|launch-flights-(all|failed)": "test_a_rockets_flights_can_be_stepped_through_and_its_failures_alone",
     r"launch-why-\d|launch-since-\d+|launch-worth-\w+|launch-fail-(prev|next)": "test_the_failures_can_be_narrowed_stepped_and_pressed",
     r"launch-find|launch-found-more|launch-found-\d{4}-\w+": "test_searching_the_failures",
@@ -133,7 +132,7 @@ PRESS = """async () => {
   for (const id of $$('.st-ln-vh').map((b) => b.id)) {
     if (press(id).getAttribute('aria-pressed') !== 'true') bad.push(id + ': not pressed');
     seen($('.st-ln-vd h3'), id);
-    for (const x of ['launch-rocket-versions', 'launch-rocket-failures']) if (document.getElementById(x)) document.getElementById(x).click();
+    if (document.getElementById('launch-rocket-more')) document.getElementById('launch-rocket-more').click();
     for (const x of ['launch-flight-prev', 'launch-flights-failed', 'launch-flight-prev']) { const b = document.getElementById(x); if (b && !b.disabled) { b.click(); fits(id + ' ' + x); } }
     if (/undefined|NaN|\bnull\b/.test($('.st-ln-vd').textContent)) bad.push('words: ' + id);
     fits(id); if (++c.rockets % 10 === 0) await rest();
@@ -417,17 +416,20 @@ def test_choosing_a_rocket_shows_its_record(browser, base_url):
             pg.locator(f"#launch-rocket-{v['rank']}").click()
             expect(pg.locator(".st-ln-vd h3")).to_have_text(v["rocket"])
             expect(pg.locator(".st-ln-vd .st-ln-n")).to_contain_text(f"{v['flights']:,} flight")
-            for ident, rows, n in (("versions", ".st-ln-vb > span:first-child, .st-ln-vb > span:nth-child(odd)", len(v["versions"])), ("failures", "[id^=launch-rocket-fail-]", v["failures"])):
-                more = pg.locator(f"#launch-rocket-{ident}")
-                if n > 3:
-                    more.click()
-                    expect(more).to_have_count(0)
-                    expect(pg.locator(rows)).to_have_count(n)
+            if len(v["versions"]) > 1:
+                more, rows = pg.locator("#launch-rocket-more"), pg.locator(".st-ln-vb > span:nth-child(odd)")
+                expect(rows.first).to_be_hidden()
+                more.click()
+                expect(rows).to_have_count(len(v["versions"]))
+                expect(rows.last).to_be_visible()
+                more.click()
+                expect(rows.first).to_be_hidden()
         worst = max(doc["rockets"], key=lambda v: v["failures"])
         pg.locator(f"#launch-rocket-{worst['rank']}").click()
-        row = pg.locator("[id^=launch-rocket-fail-]").first
         lost = {f["launch_tag"]: f["lost"] for f in doc["failures"]}[worst["failed_flights"][-1]["launch_tag"]]
-        row.click()   # opens in the same card, then leads to the picture of every failure
+        assert worst["failures"] < worst["flights"]
+        pg.locator("#launch-flights-failed").click()   # its failures are one press away, then lead to the picture of every failure
+        pg.locator("#launch-flight-line").press("End")
         expect(pg.locator("#launch-flight h4")).to_have_text(lost)
         expect(pg.locator("#launch-flight h4")).to_be_in_viewport()
         pg.locator("#launch-flight-failure").click()
