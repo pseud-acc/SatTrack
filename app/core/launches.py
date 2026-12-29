@@ -292,7 +292,8 @@ def what_words(r, batch):
         return "A government mission. Its purpose is **listed as secret**."
     if batch:
         return f"More satellites for **{batch['fleet']}**" + (f", which has **{batch['working']:,}** working today." if batch["working"] else ".")
-    return f"**{r['mission'] or 'Payload not announced'}**." + (f" Purpose: {_plain(purpose(r))}." if r["purpose"] else "")
+    name = r["mission"] or "Payload not announced"
+    return f"**{name}**{'' if name[-1] in '.?!' else '.'}" + (f" Purpose: {_plain(purpose(r))}." if r["purpose"] else "")
 
 
 def aboard_words(r, batch):

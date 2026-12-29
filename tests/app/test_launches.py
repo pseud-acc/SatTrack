@@ -419,6 +419,7 @@ def test_what_a_launch_is_for():
     assert launch_list.purpose(one(ll2_mission_type="Asteroid Mining")) == "Asteroid Mining"   # a kind LL2 adds later keeps its name
     assert launch_list.what_words(one(ll2_mission_type="Government/Top Secret"), None) == "A government mission. Its purpose is **listed as secret**."
     assert launch_list.what_words(one(ll2_mission_type="Earth Science"), None) == "**Demo**. Purpose: watching the Earth."
+    assert launch_list.what_words(one(ll2_mission_name="Group TBD?"), None) == "**Group TBD?**"
     assert launch_list.aboard_words(one(ll2_mission_type="Resupply"), None) == "A spacecraft, not a batch of satellites."
     assert launch_list.aboard_words(one(), None) == "Our schedule source doesn’t say how many satellites."
     batch = {"fleet": "Starlink", "usual": 27, "low": 24, "high": 27, "flights": 10, "working": 11124}
