@@ -4,6 +4,7 @@ from datetime import datetime
 import pytest
 
 from app.core import launch_orbits as O
+from app.core.launches import path_words
 
 AT = datetime(2027, 3, 1)
 CAPE, VAFB = (28.5, -80.6), (34.6, -120.6)
@@ -54,7 +55,8 @@ def test_too_little_to_go_on_gives_no_path(past):
 def test_crewed_test_and_moon_flights_are_never_estimated(purpose):
     assert guess(planned(purpose=purpose), [flown()] * 9) is None
     assert guess(planned(purpose=purpose, orbit="SSO"), [flown()] * 9) is None
-    assert O.why_none(purpose, "LEO").startswith("No path is drawn, as ")
+    first, why = path_words({"estimate": None, "orbit_code": "LEO", "orbit": "Low Earth Orbit", "purpose": purpose, "lat": 1.0, "lon": 1.0})
+    assert first == "No path drawn." and "too few similar rockets" not in why   # the reason is what it is, not too few flights
 
 
 def test_a_polar_launch_uses_only_polar_flights_else_a_typical_orbit():
@@ -81,7 +83,7 @@ def test_supply_flights_take_the_stations_own_orbit():
 
 
 def test_high_launches_show_the_ring_and_other_high_orbits_nothing():
-    assert guess(planned(orbit="GTO"), [])["kind"] == "ring" and guess(planned(orbit="GEO"), [])["kind"] == "ring"
+    assert guess(planned(orbit="GTO"), [])["kind"] == guess(planned(orbit="Direct-GEO"), [])["kind"] == "ring" and guess(planned(orbit="GEO"), [])["kind"] == "ring"
     assert guess(planned(orbit="MEO"), [flown()] * 9) is None
 
 

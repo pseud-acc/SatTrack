@@ -23,7 +23,7 @@ from statistics import median
 
 SAME_KM, FEW, LAST = 60, 3, 10
 LOW = {"LEO", "SSO", "PO"}
-RING = {"GTO", "GEO"}
+RING = {"GTO", "GEO", "Direct-GEO"}
 TYPICAL = {"SSO": [97.8, 600], "PO": [90.0, 600]}   # tilt and height; 97.8 degrees keeps an orbit 600 km up Sun-synchronous
 CREWED = {"Human Exploration", "Tourism"}
 AWAY = {"Lunar Exploration", "Robotic Exploration", "Planetary Science"}   # may park in low orbit first; it isn't where they're going
@@ -106,18 +106,6 @@ def estimate(rec, past, homes, at):
     pairs = [[round(tilt, 1), round(high)]] if agree else [[round(x["tilt"], 1), round(x["height"])] for x in found[-8:]]
     return {"kind": "one" if agree else "many", "orbits": pairs, "height": round(high), "n": len(found), "fleet": fleet,
             "low": round(min(x["height"] for x in found)), "high": round(max(x["height"] for x in found))}
-
-
-def why_none(purpose, orbit_code):
-    """Why a launch has no path on the globe, in a sentence for its details (owner, 27 Dec 2026, asked why some have one
-    and others don't)."""
-    if purpose in CREWED:
-        return "No path is drawn, as past flights don’t tell us where a crewed one will go."
-    if purpose == "Test Flight":
-        return "No path is drawn, as past flights don’t tell us where a test flight will go."
-    if purpose in NEVER or orbit_code not in LOW:
-        return "No path is drawn, as we only estimate low orbits around the Earth."
-    return "No path is drawn, as too few similar rockets have flown from here in the past year."
 
 
 def south(lat, lon, tilt=0):

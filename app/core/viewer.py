@@ -135,10 +135,22 @@ def home_globe_config(manifest):
             "earth": "/static/home/earth.jpg", "lights": HOME_LIGHTS, "sky": "/static/sky/"}
 
 
+def launches_module_url():
+    """The Upcoming launches page's script (static/viewer/launches_page.js, D-135)."""
+    name = "launches_page.js"
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
 def launches_globe_config(manifest):
-    """The Upcoming launches page's globes (static/viewer/launches_globe.js): the front page's, with its own script."""
-    name = "launches_globe.js"
-    return {**home_globe_config(manifest), "module": f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"}
+    """What the Upcoming launches page's globe loads: the front page's files, drawn by its own script."""
+    return {k: v for k, v in home_globe_config(manifest).items() if k != "module"}
+
+
+def launch_records_url():
+    """Past launches worked out for that page (app/core/launch_records.py), on a URL that moves with its content."""
+    from app.core.state import get_app_data
+    version = get_app_data()["data"].get("dataset_versions", {}).get("launch_records")
+    return f"/data/launch_records.json?v={version}" if version else None
 
 
 def profile_script_url():
