@@ -69,6 +69,13 @@ version is deployed.
 - Each fleet on the Fleets page now says what it's for and who runs it. The sortable tables are still there, under each list.
 - The globe on every fleet's page appears sooner.
 
+## [2.45.1] - 2026-12-29
+
+### Fixed
+- Coming down soon: the page counts only the forecasts still open, and "the next" is always one still ahead. Objects past their
+  forecast time without a confirmed re-entry have a list of their own, which says when one was seen still in orbit. The front page,
+  Events and History use the same count.
+
 ## [2.45.0] - 2026-12-28
 
 ### Added

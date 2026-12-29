@@ -159,9 +159,31 @@ class Forecasts:
         return "narrow" if m["window"] is not None and m["window"] <= NARROW_MINUTES else "wide"
 
     def soon(self, at):
-        """Objects with a forecast still open, or due: soonest first."""
-        return sorted((o for o in self.objects.values() if self.state(o, at) in ("wide", "narrow", "due")),
+        """Objects whose forecast is still open: soonest first. The one list every page counts (late() has the rest)."""
+        return sorted((o for o in self.objects.values() if self.state(o, at) in ("wide", "narrow")),
                       key=lambda o: (o["last"]["due"], o["id"]))
+
+    def late(self, at):
+        """Objects past their forecast window with no final message, still in the element sets (owner, 5 Dec 2026: "Keep
+        them"): newest first. Listed apart from the open forecasts, so none is counted or named as the next one down."""
+        return sorted((o for o in self.objects.values() if self.state(o, at) == "due"),
+                      key=lambda o: (o["last"]["due"], o["id"]), reverse=True)
+
+    @staticmethod
+    def next_down(soon, at):
+        """The next one down: the first whose predicted time is still ahead, else the first still inside its window."""
+        return next((o for o in soon if o["last"]["due"] >= at), soon[0] if soon else None)
+
+    @staticmethod
+    def seen_after(o):
+        """When the object was still tracked after its window closed (its element set's epoch), or None if we hold no
+        orbit that late: then nothing says whether it is still up."""
+        m = o["last"]
+        try:
+            seen = _time((o["elements"] or {}).get("epoch"))
+        except (TypeError, ValueError):
+            return None
+        return seen if seen and seen > m["due"] + timedelta(minutes=m["window"] or 0) else None
 
     def downs(self, at):
         """Objects whose final message says they came down in the last DOWN_DAYS days: newest first."""
@@ -209,7 +231,9 @@ def when_text(o, state, at):
     m = o["last"]
     if state == "down":
         return f"Came down {f_time(m['due'])} UTC"
-    return "Due" if state in ("due", "gone") else f_rel(m["due"], at)
+    if state in ("due", "gone"):
+        return "Due"
+    return "Any time now" if m["due"] < at else f_rel(m["due"], at)   # past the predicted time, inside the window
 
 
 def where_text(o, state, has_path):
@@ -443,7 +467,7 @@ def render_overview(F, history, at):
            "forecasts will come down next.</p><div class=\"fx-two\">"]
     left = ['<div class="panel" id="fx-ov-soon"><div class="phead"><h2>Coming down soon</h2></div>']
     if soon:
-        nxt = next((o for o in soon if F.state(o, at) != "due"), None)
+        nxt = F.next_down(soon, at)
         days = max(1, math.ceil(max((o["last"]["due"] - at).total_seconds() for o in soon) / 86400))
         lead = f'<b>{len(soon)} object{"" if len(soon) == 1 else "s"}</b> forecast to come down in the next {days} day{"" if days == 1 else "s"}'
         if nxt:
@@ -503,19 +527,41 @@ def _timeline(F, soon, at, first=0):
             + "".join(rows) + "</div>"), days
 
 
+def late_panel(late):
+    """The objects past their forecast window with no final message: what was forecast, and whether they are still up."""
+    if not late:
+        return ""
+    rows = []
+    for o in late:
+        m, seen = o["last"], Forecasts.seen_after(o)
+        now_text = f"Still in orbit on {f_time(seen)}" if seen else "No word yet"
+        rows.append(f'<tr><td data-l="Object"><a href="{_link(o)}">{esc(o["name"])}</a>{_hi(o)}</td>'
+                    f'<td data-l="Type"><span>{_chip(o)} {TYPE_NAME[o["type"]]}</span></td>'
+                    f'<td data-l="Was forecast (UTC)" class="rx-nw"><span>{f_time(m["due"])}</span></td>'
+                    f'<td data-l="Window"><span>{f_window(m["window"])}</span></td>'
+                    f'<td data-l="Since then (UTC)" class="rx-nw"><span>{now_text}</span></td></tr>')
+    n = len(late)
+    return ('<div class="panel" id="fx-late"><div class="phead"><h2>Past their forecast time</h2>'
+            f'<span class="lt">{n} object{"" if n == 1 else "s"}, not counted above</span></div>'
+            '<p class="hint">Their forecast window has closed and Space-Track hasn\'t confirmed a re-entry. "Still in orbit" means '
+            'a newer orbit has been published since it closed, so they stayed up longer than forecast.</p>'
+            '<div class="tscroll"><table class="rx-table fx-table"><thead><tr><th>Object</th><th>Type</th><th>Was forecast (UTC)</th>'
+            '<th>Window</th><th>Since then (UTC)</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div></div>")
+
+
 def render_soon(F, at):
-    soon, downs = F.soon(at), F.downs(at)
+    soon, downs, late = F.soon(at), F.downs(at), F.late(at)
     out = ['<div class="frame"><div class="page fx-page" id="fx-soon">', land_defs(), tabs("soon")]
-    if not soon and not downs:
+    if not soon and not downs and not late:
         return "".join(out + ['<h1 class="ptitle">Coming down soon</h1>', empty(F), "</div></div>"])
-    nxt = next((o for o in soon if F.state(o, at) != "due"), None)
+    nxt = F.next_down(soon, at)
     n = len(soon)
-    title = (f'{n} forecast{"" if n == 1 else "s"}' + (f'; the next {f_next(nxt["last"]["due"], at)}' if nxt else "")) if soon else "Coming down soon"
+    title = (f'{n} open forecast{"" if n == 1 else "s"}' + (f'; the next {f_next(nxt["last"]["due"], at)}' if nxt else "")) if soon else "Coming down soon"
     out.append(f'<h1 class="ptitle">{title}</h1><p class="plede">Objects Space-Track forecasts will re-enter the atmosphere, '
                "from its TIP (Tracking and Impact Prediction) messages.</p>")
     if soon:
         out.append('<div class="stats">'
-                   f'<div class="stat"><div class="sv">{n}</div><div class="sl">object{"" if n == 1 else "s"} with a forecast</div></div>'
+                   f'<div class="stat"><div class="sv">{n}</div><div class="sl">object{"" if n == 1 else "s"} with an open forecast</div></div>'
                    f'<div class="stat"><div class="sv">{sum(1 for o in soon if o["hi"])}</div><div class="sl">marked high interest by Space-Track <span class="fx-hi">●</span></div></div>'
                    + (('<div class="stat"><div class="sv">{}</div><div class="sl">{}</div></div>'.format(*f_next_stat(nxt["last"]["due"], at, nxt["last"]["window"]))) if nxt else "")
                    + "</div>")
@@ -566,10 +612,10 @@ def render_soon(F, at):
                         f'<td data-l="Window"><span>{f_window(m["window"])}</span></td><td data-l="Message (UTC)" class="rx-nw"><span>{f_time(m["issued"])}</span></td>'
                         f'<td data-l="Next report"><span>{str(m["next"]) + " h" if m["next"] else "—"}</span></td>'
                         f'<td data-l="At 10 km over" class="rx-nw"><span>{f_place(m["lat"], m["lon"])}</span></td></tr>')
-        out.append('<div class="panel" id="fx-every"><div class="phead"><h2>Every forecast</h2></div><div class="tscroll"><table class="rx-table fx-table"><thead><tr>'
+        out.append('<div class="panel" id="fx-every"><div class="phead"><h2>Every open forecast</h2></div><div class="tscroll"><table class="rx-table fx-table"><thead><tr>'
                    "<th>Object</th><th>Type</th><th>Forecast (UTC)</th><th>Window</th><th>Message (UTC)</th><th>Next report</th><th>At 10 km over</th>"
                    "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></div>")
-    out += [caveat(F), cite(F), "</div></div>"]
+    out += [late_panel(late), caveat(F), cite(F), "</div></div>"]
     return "".join(out)
 
 
