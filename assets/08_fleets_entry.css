@@ -20,7 +20,7 @@
 .x-frame .fe-tabs button[aria-pressed="true"] { color: var(--st-fg); border-color: var(--st-accent-hi); }
 .x-frame .fe-tabs button:focus-visible { outline-offset: -2px; }
 
-.x-frame .fe-about { margin-top: 16px; border: 1px solid var(--st-line); border-radius: var(--st-r); background: rgba(22, 29, 43, .45); }
+.x-frame .fe-about { margin-top: 16px; border: 1px solid var(--st-line); border-radius: var(--st-r); background: color-mix(in srgb, var(--st-panel) 45%, transparent); }
 .x-frame .fe-about .fe-tabs { padding: 0 20px; }
 .x-frame .fe-pane { padding: 12px 20px; color: var(--st-story-text); line-height: 1.55; }
 .x-frame .fe-pane h2 { font-size: 18px; color: var(--st-fg); }
