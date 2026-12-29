@@ -81,6 +81,7 @@ CONTROLS = {
     r"launch-copy-\d+|launch-found-copy": "test_the_copy_buttons_copy_what_they_say",
     r"launch-order-[01]|launch-rockets-all|launch-rocket-\d+|launch-rocket-(versions|failures)": "test_choosing_a_rocket_shows_its_record",
     r"launch-rocket-fail-\d+": "test_choosing_a_rocket_shows_its_record",
+    r"launch-flight-(prev|next|line|failure)|launch-flights-(all|failed)": "test_a_rockets_flights_can_be_stepped_through_and_its_failures_alone",
     r"launch-why-\d|launch-since-\d+|launch-worth-\w+|launch-fail-(prev|next)": "test_the_failures_can_be_narrowed_stepped_and_pressed",
     r"launch-find|launch-found-more|launch-found-\d{4}-\w+": "test_searching_the_failures",
     r"launches-src-info|launches-data": "test_every_link_on_the_list_page_answers_and_the_events_label_leads_here",
@@ -133,6 +134,8 @@ PRESS = """async () => {
     if (press(id).getAttribute('aria-pressed') !== 'true') bad.push(id + ': not pressed');
     seen($('.st-ln-vd h3'), id);
     for (const x of ['launch-rocket-versions', 'launch-rocket-failures']) if (document.getElementById(x)) document.getElementById(x).click();
+    for (const x of ['launch-flight-prev', 'launch-flights-failed', 'launch-flight-prev']) { const b = document.getElementById(x); if (b && !b.disabled) { b.click(); fits(id + ' ' + x); } }
+    if (/undefined|NaN|\bnull\b/.test($('.st-ln-vd').textContent)) bad.push('words: ' + id);
     fits(id); if (++c.rockets % 10 === 0) await rest();
   }
   c.failures = 1;
@@ -423,10 +426,57 @@ def test_choosing_a_rocket_shows_its_record(browser, base_url):
         worst = max(doc["rockets"], key=lambda v: v["failures"])
         pg.locator(f"#launch-rocket-{worst['rank']}").click()
         row = pg.locator("[id^=launch-rocket-fail-]").first
-        tag = row.get_attribute("data-failure")
-        row.click()
-        expect(pg.locator("#launch-failure h3")).to_have_text(next(f["lost"] for f in doc["failures"] if f["launch_tag"] == tag))
+        lost = {f["launch_tag"]: f["lost"] for f in doc["failures"]}[worst["failed_flights"][-1]["launch_tag"]]
+        row.click()   # opens in the same card, then leads to the picture of every failure
+        expect(pg.locator("#launch-flight h4")).to_have_text(lost)
+        expect(pg.locator("#launch-flight h4")).to_be_in_viewport()
+        pg.locator("#launch-flight-failure").click()
+        expect(pg.locator("#launch-failure h3")).to_have_text(lost)
         expect(pg.locator("#launch-failure h3")).to_be_in_viewport()
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("width,height", [(1280, 800), (390, 844)])
+def test_a_rockets_flights_can_be_stepped_through_and_its_failures_alone(browser, base_url, width, height):
+    context, pg = launches_page(browser, base_url, width, height)
+    where, head = pg.locator("#launch-flight-where"), pg.locator("#launch-flight h4")
+    try:
+        doc = pg.evaluate("sattrackLaunches.records")
+        v = max((v for v in doc["rockets"] if 1 < v["failures"] < v["flights"] - 2), key=lambda v: v["flights"])
+        lost, bad, n = {f["launch_tag"]: f["lost"] for f in doc["failures"]}, v["failed_flights"], v["flights"]
+        title = lambda i: lost.get(v["launches"][i - 1]["launch_tag"]) or v["launches"][i - 1]["name"]  # noqa: E731
+        pg.locator(f"#launch-rocket-{v['rank']}").click()
+        expect(where).to_have_text(f"Flight {n:,} of {n:,}")   # the newest first
+        expect(head).to_have_text(title(n))
+        expect(pg.locator("#launch-flight-next")).to_be_disabled()
+        pg.locator("#launch-flight-prev").click()
+        expect(head).to_have_text(title(n - 1))
+        expect(head).to_be_in_viewport()
+        pg.locator("#launch-flight-next").click()
+        expect(where).to_have_text(f"Flight {n:,} of {n:,}")
+        line = pg.locator("#launch-flight-line")
+        line.scroll_into_view_if_needed()
+        box = line.bounding_box()
+        line.click(position={"x": 1, "y": box["height"] / 2})
+        got = int(re.search(r"[\d,]+", where.inner_text())[0].replace(",", ""))
+        assert got <= max(1, round(n * 3 / box["width"]))   # the line pressed is the flight shown
+        line.press("End")
+        expect(where).to_have_text(f"Flight {n:,} of {n:,}")
+        line.press("ArrowLeft")
+        expect(where).to_have_text(f"Flight {n - 1:,} of {n:,}")
+        pg.locator("#launch-flights-failed").click()   # only those that failed, from the nearest
+        line.press("End")
+        for k in range(len(bad), 0, -1):
+            expect(where).to_have_text(f"Failure {k} of {len(bad)}")
+            expect(head).to_have_text(lost[bad[k - 1]["launch_tag"]])
+            expect(pg.locator("#launch-flight .st-ln-fo")).to_contain_text("Failed")
+            if k > 1:
+                pg.locator("#launch-flight-prev").click()
+        expect(pg.locator("#launch-flight-prev")).to_be_disabled()
+        pg.locator("#launch-flights-all").click()   # stays on that flight
+        expect(where).to_have_text(f"Flight {bad[0]['flight_number']:,} of {n:,}")
         assert pg.errors == []
     finally:
         context.close()
@@ -434,7 +484,7 @@ def test_choosing_a_rocket_shows_its_record(browser, base_url):
 
 def test_the_failures_can_be_narrowed_stepped_and_pressed(browser, base_url):
     context, pg = launches_page(browser, base_url)
-    where = pg.locator(".st-ln-st span")
+    where = pg.locator("#launch-fail-where")
     try:
         doc = pg.evaluate("sattrackLaunches.records")
         fails = doc["failures"]

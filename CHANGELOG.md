@@ -55,6 +55,15 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.48.0] - 2026-12-29
+
+### Added
+- Which rockets are most reliable: step through every flight of a rocket, or press or drag along its line of flights, to see when and
+  where it left from, what it carried and how it went. One press narrows the flights to those that failed.
+
+### Changed
+- Pressing one of a rocket's failures opens it in the rocket's own card, with a button to the picture of every failure.
+
 ## [2.47.0] - 2026-12-29
 
 ### Added
