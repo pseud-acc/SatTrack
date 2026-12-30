@@ -40,7 +40,7 @@ SatTrack has what they need (a reporter, a teacher, a developer) had to work it 
 |---|---|---|
 | Counts, purposes, launch dates, weights | the `objects` and `object_detail` datasets (GCAT, Space-Track, CelesTrak) | every pipeline run |
 | Heights, who is overhead, signal times | worked out in the browser from the current orbits | each view |
-| How each use works (four signals, 36,000 km, sunrises) | ESA, NASA, EUSPA, EUMETSAT, the Chandra X-ray Center, named behind the ⓘ | physical facts; checked 30 Dec 2026 |
+| How each use works (four signals, 36,000 km, sunrises) | ESA, NASA, EUSPA, the Chandra X-ray Center, named behind the ⓘ | physical facts; checked 30 Dec 2026 |
 | Station lived in since November 2000; Hubble serviced by Shuttle | NASA | history; reviewed if the station is ever left empty |
 | "Landsat 8 and 9 every 8 days" | NASA | shown only while both are listed as working |
 | Four pictures | NASA image library, public domain | fixed; credited beside each |

@@ -178,8 +178,8 @@ ESA_ORBITS = source("https://www.esa.int/Enabling_Support/Space_Transportation/T
 ESA_NAV = source("https://www.esa.int/articles/about-us/directorates/resilience-navigation-and-connectivity/navigation/about-satellite-navigation",
                  "ESA, about satellite navigation")
 EUSPA = source("https://www.euspa.europa.eu/gnss-timing-and-synchronisation", "EUSPA, timing and synchronisation")
-METEOSAT = source("https://www.eumetsat.int/our-satellites/meteosat-series", "EUMETSAT, Meteosat")
-METOP = source("https://www.eumetsat.int/our-satellites/metop-series", "EUMETSAT, MetOp")
+METEOSAT = source("https://www.esa.int/Applications/Observing_the_Earth/Meteorological_missions/meteosat_third_generation/Introducing_MTG", "ESA, Meteosat Third Generation")
+METOP = source("https://www.esa.int/Applications/Observing_the_Earth/Meteorological_missions/MetOp_Second_Generation/Introducing_MetOp-SG", "ESA, MetOp Second Generation")
 ESA_TELECOM = source("https://www.esa.int/Applications/Connectivity_and_Secure_Communications/About_Telecommunications", "ESA, about telecommunications")
 LANDSAT = source("https://science.nasa.gov/mission/landsat-9/", "NASA, Landsat 9")
 HUBBLE = source("https://science.nasa.gov/mission/hubble/overview/why-have-a-telescope-in-space/", "NASA, why have a telescope in space?")
