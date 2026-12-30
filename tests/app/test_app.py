@@ -169,22 +169,4 @@ def test_conditional_endpoints_are_the_file_routes(app_module):
     assert server.config["COMPRESS_STREAMING_ENDPOINT_CONDITIONAL"] == app_module.COMPRESS_CONDITIONAL_ENDPOINTS
 
 
-# ---- Google Analytics: loaded after the page ------------------------------------------------------------------------
-
-def test_the_analytics_tag_is_not_in_the_page_and_is_added_after_load(client, app_module):
-    """The page HTML carries no <script src> for Google's tag (it would compete with the page's own files and the
-    globe); the inline snippet queues the same commands as Google's (so the page view is counted when the tag
-    arrives) and adds the tag from a load-event listener, when the browser is next idle."""
-    text = client.get("/").get_data(as_text=True)
-    assert not re.search(r"<script[^>]*\bsrc=[\"']https?://", text), "a third-party script in the page HTML"
-    inline = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", app_module.app.index_string, flags=re.S)
-    assert len(inline) == 1
-    snippet = inline[0]
-    queued = [snippet.index("gtag('js', new Date());"), snippet.index("gtag('config', 'G-LF4EP2J2F8');")]
-    listener = snippet.index("window.addEventListener('load',")
-    assert max(queued) < listener   # queued at once, before and whatever happens to the load event
-    after = snippet[listener:]
-    assert "requestIdleCallback" in after and "{timeout: 2000}" in after
-    assert "tag.async = true;" in after
-    assert "tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-LF4EP2J2F8';" in after
-    assert "consent" not in snippet   # no consent or cookie settings were added or changed
+# Nothing in the page comes from another site: tests/app/test_privacy.py
