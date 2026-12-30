@@ -9,6 +9,8 @@ Explore menu, Sources and FAQ).
 - FAQ: the questions and answers of app/core/explore_faq.py, fetched the same way; the six short answers built here
   are the fall-back.
 - About (D-071): who made SatTrack, the GitHub repo and how to get in touch; one line points to Sources for the data.
+- Privacy (D-137): what is counted, what stays in the browser, what the server and the hosting company handle. It
+  follows the visitor count's setting, so it never says visits are counted when they aren't.
 """
 from dash import html, dcc
 
@@ -294,6 +296,80 @@ def create_about_layout():
                            rel="noopener noreferrer", className="st-home-link", id="about-issues"), "."]),
         ], className="st-home-section"),
         page_id="page-about")
+
+
+PRIVACY_CHECKED = "30 December 2026"   # the day the page's statements were last checked; change it with the words
+
+# Everything the site's scripts keep in the browser: (localStorage keys, what, when). tests/app/test_privacy.py checks
+# that every key the scripts use is here; tests/e2e/test_privacy.py that using the site leaves no other.
+KEPT_IN_BROWSER = (
+    (("sattrack.passes.v1",), "Your place", "the one you chose and up to five recent ones, rounded to about 1 km. Kept only if you tick \"Remember on this "
+     "device\". Untick it on the Passes page and they are removed."),
+    (("sattrack-time-zone",), "Clock", "whether the tracker shows your local time or UTC."),
+    (("sattrack-open-sections",), "Satellite details", "which sections you left open in the tracker."),
+    (("st-oc-groupby", "st-oc-open-"), "Orbit changes", "how you grouped the list and which panels you left open."),
+)
+
+COUNT_OFF = ("Nothing at the moment. SatTrack doesn't count visits or visitors.",)
+COUNT_ON = (
+    "Page loads, on SatTrack's own server. What is kept is a set of totals for each day: how often each kind of page was "
+    "opened, which other sites people came from, which kinds of browser they used and about how many visitors there were.",
+    "To avoid counting you twice, the server mixes your IP address and browser details with a random key, and uses the "
+    "result to add one mark to a tally shared by everyone. The address is then dropped. The key is replaced every day and never "
+    "saved, so you can't be recognised from one day to the next.")
+
+
+def create_privacy_layout(counting=None):
+    """/privacy (D-137), in plain words. counting: whether visits are being counted; None asks the running server.
+    Every statement here was checked in the code or measured (the decision record says how)."""
+    if counting is None:
+        from flask import current_app, has_app_context
+        from app.core.visit_count import is_on
+        counting = has_app_context() and is_on(current_app)
+
+    def section(title, *children, id=None):
+        return html.Section([html.H2(title, className="st-home-h2"), *children], className="st-home-section",
+                            **({"id": id} if id else {}))
+
+    def link(words, href, id=None):
+        return html.A(words, href=href, target="_blank", rel="noopener noreferrer", className="st-home-link",
+                      **({"id": id} if id else {}))
+
+    return _page(
+        "Privacy",
+        "SatTrack sets no cookies, shows no adverts and needs no account.",
+        section("What is counted", *[html.P(text) for text in (COUNT_ON if counting else COUNT_OFF)],
+                html.P("Until version 2.49.0 SatTrack used Google Analytics, which put cookies on your device. It has been removed. If "
+                       "your browser still has those cookies, SatTrack deletes them when you open a page.", id="privacy-google"),
+                id="privacy-count"),
+        section("What stays in your browser",
+                html.P("Some choices are saved on your device so the site can remember them. They are not sent to SatTrack."),
+                html.Ul([html.Li([html.Strong(f"{what}: "), when]) for _, what, when in KEPT_IN_BROWSER], className="mb-0", id="privacy-kept"),
+                html.P("Clearing this site's data in your browser's settings removes them all."), id="privacy-browser"),
+        section("Your location",
+                html.P("Passes and radio times are worked out in your browser, so your place is never sent to SatTrack. \"My location\" "
+                       "asks your browser for it, and your browser asks you first. How your browser finds it is up to its maker."),
+                id="privacy-location"),
+        section("What the server handles",
+                html.P("To send you a page, SatTrack's server receives your IP address, your browser's details and the address of the "
+                       "page, as every website does. It also receives the filters you set in the tracker and any list you download, to work out the "
+                       "answer. SatTrack's own log keeps the page's address, the time and the result, without your IP address or browser."),
+                html.P(["SatTrack runs on Heroku, which belongs to Salesforce. Heroku's log notes each request's IP address, page address and "
+                        "time. It holds the latest 1,500 lines, for about a week at most, and SatTrack doesn't copy it anywhere. Heroku also asks "
+                        "some browsers, such as Chrome and Edge, to report a small share of their connections to it: which address, the "
+                        "page that led there, how long it took and whether it worked. Heroku says it handles those reports under ",
+                        link("Salesforce's privacy statement", "https://www.salesforce.com/company/legal/privacy/", "privacy-host"),
+                        "."]), id="privacy-server"),
+        section("Other companies",
+                html.P("The maps, globes, pictures and fonts all come from SatTrack's own server. Apart from Heroku's reports, opening a page "
+                       "contacts nobody else. Links to other sites follow those sites' own rules once you open them."),
+                id="privacy-others"),
+        section("Ask a question",
+                html.P([link("Open an issue on GitHub", f"{REPO}/issues", "privacy-ask"),
+                        ". Issues are public and need a GitHub account, so leave out anything private."]),
+                html.P(["The code that does all this is ", link("public too", REPO), "."])),
+        html.P(f"Last checked {PRIVACY_CHECKED}.", className="st-tile-note", id="privacy-date"),
+        page_id="page-privacy")
 
 
 def faq_items():

@@ -63,11 +63,24 @@ version is deployed.
 - Re-entered objects goes back to 1957: search every year, filter by type, weight, owner and how it came down, and group the list four ways.
 - The biggest objects to come down, on a map with a card for each, and a search over all of them.
 - Falls that Space-Track has confirmed and the catalogue hasn't listed yet are shown, marked "Awaiting catalogue entry".
-- Coming down soon: pick a city to see which paths pass over it. The choice stays in your browser.
+- Coming down soon: pick a city to see which paths pass over it. The choice isn't saved or sent anywhere.
 
 ### Changed
 - Coming down soon, Re-entered objects and In numbers are one subject with the same tabs on each page.
 - Both re-entry pages start with why it matters and how sure the forecasts are. Pressing a row shows that object, and only its path, on the map.
+
+## [2.49.0] - 2026-12-30
+
+### Added
+- A privacy page, linked at the foot of every page: what is counted, what stays in your browser, and what the server and its hosting company
+  handle.
+
+### Changed
+- SatTrack's own log no longer keeps visitors' addresses or browser details.
+
+### Removed
+- Google Analytics and its cookies. SatTrack now sets no cookies and no page contacts another site. Cookies it left behind earlier are
+  deleted when you next open a page.
 
 ## [2.48.1] - 2026-12-30
 ### Fixed

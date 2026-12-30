@@ -26,7 +26,7 @@ GCAT lists a fall days after it happens, so the newest falls were on neither pag
 - **Scoring forecasts.** A message about a time already past is a report, so it is never scored as a forecast.
 - **An object's page** works from whatever is held: messages, GCAT's record, heights. Each part is left out when its source has nothing.
 - **Unknown how.** The card leads with when and where; "How" is one of the facts.
-- **The chosen city** stays in the browser.
+- **The chosen city** is worked out in the page and is not saved or sent.
 
 ## Data hygiene
 | Input | How it gets here | Kept fresh by | If it stops |

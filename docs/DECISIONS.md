@@ -64,6 +64,7 @@ Read the records a feature touches before scoping it.
 | [D-049](#d-049-the-tracker-opens-on-every-active-satellite-space-junk-mode-adds-inactive) | The tracker opens on every active satellite; Space junk mode adds Inactive | Accepted | 2026-11-26 | [record](decisions/D-049-tracker-defaults-active-satellites-junk-mode-adds-inactive.md) |
 | [D-050](#d-050-the-globe-is-coloured-by-status-by-default-with-no-point-outline) | The globe is coloured by status by default, with no point outline | Accepted | 2026-11-26 | [record](decisions/D-050-globe-coloured-by-status-no-outline.md) |
 | [D-051](#d-051-the-filter-panel-shows-its-own-state-count-segments-rows-and-chips) | The filter panel shows its own state: count, segments, rows and chips | Accepted | 2026-11-26 | [record](decisions/D-051-filter-panel-behaviour.md) |
+| [D-137](#d-137-google-analytics-removed-a-privacy-page-a-cookie-free-count-off-until-it-can-save) | Google Analytics removed; a privacy page; a cookie-free count, off until it can save | Proposed; storage open; replaces D-094's decision 1 | 2026-12-30 | [record](decisions/D-137-privacy-and-visitor-count.md) |
 
 ---
 
@@ -3149,8 +3150,16 @@ in words and tables and a script draws the pictures. A fleet without a record ke
 every rocket still flying ranked by a cautious failure rate, and every failed launch since 1957 with GCAT's own words for the cause. The
 pipeline publishes one optional dataset of past launches; the app works out the records from it. Without it the page is the list alone.
 
+## D-137 Google Analytics removed; a privacy page; a cookie-free count, off until it can save
+**Status:** Proposed, 2026-12-30 (the owner approved the change; where the totals are saved is open). Replaces decision 1 of D-094 (PR #175).
+**Component:** every page's head, `/privacy`, `app/core/visit_count.py`. Record: [D-137](decisions/D-137-privacy-and-visitor-count.md).
+
+**Decision.** No page contacts another site or sets a cookie, and the old `_ga` cookies are cleared as visitors return. A server-side count of
+page loads keeps daily totals only, with no address, User-Agent or hash stored or logged. It stays off until the owner picks a store; the
+recommendation is write-only access to one new S3 prefix. The privacy page follows that setting.
+
 ## D-138 Re-entries: one subject with shared tabs, and a page for every re-entry
-**Status:** Proposed, 2026-12-30 (the owner chose the design; awaiting their look at the build). Replaces the layouts of D-077 and D-115.
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the build from a local preview). Replaces the layouts of D-077 and D-115.
 **Component:** `/events/reentries/*`, `/explore/reentries`, datasets `reentries_past`, `reentry_messages`, `reentry_objects`. Record: [D-138](decisions/D-138-reentries-one-subject.md).
 
 **Decision.** The three re-entry pages share one set of tabs and keep their addresses. The pipeline publishes everything that came down since 1957 and 12 months

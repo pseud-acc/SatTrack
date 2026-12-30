@@ -43,20 +43,6 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 # includeSubDomains or preload, which are hard to undo.
 HSTS = "max-age=86400"
 
-# Third parties the page shell loads: Google Analytics (run_app.py index_string). The USGS tile host
-# (basemap.nationalmap.gov), the Plotly 2D map's, left the policy when it was enforced (roadmap 3.6, D-041; the map
-# went in D-080). Styles, fonts and icons are all
-# served by the app since roadmap 3.12 (D-044): no CSS or font host is allowed. The viewer itself needs none of them.
-SHELL_THIRD_PARTIES = {
-    "script-src": ["https://www.googletagmanager.com"],
-    "style-src": [],
-    "font-src": [],
-    "img-src": ["https://www.googletagmanager.com", "https://*.google-analytics.com"],
-    "connect-src": ["https://www.googletagmanager.com", "https://*.google-analytics.com",
-                    "https://*.analytics.google.com"],
-}
-
-
 def vendor_dir(environ=os.environ):
     return Path(environ.get(VENDOR_DIR_ENV) or REPO_ROOT / "static" / "vendor")
 
@@ -412,8 +398,8 @@ def register_vendor_routes(server):
 # ---- Security headers --------------------------------------------------------------------------------------------
 
 def inline_script_hashes(app):
-    """CSP hashes of every inline script the page carries: Dash's own (renderer, clientside callbacks) and those in
-    app.index_string (the analytics snippet)."""
+    """CSP hashes of every inline script the page carries: Dash's own (renderer, clientside callbacks) and any in
+    app.index_string (none now)."""
     hashes = set(app.csp_hashes())
     for body in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", app.index_string, flags=re.S):
         if body.strip():
@@ -424,21 +410,19 @@ def inline_script_hashes(app):
 def content_security_policy(app):
     """The enforced policy (D-041, roadmap 3.6): same origin for everything the viewer uses ('self', worker-src 'self'), plus
     'wasm-unsafe-eval' for the small WebAssembly modules Cesium compiles at load (and satellite.js's WASM engine in
-    roadmap 3.11), and no 'unsafe-eval' (vendor/cesium.lock patches Cesium's one eval). Plus the page shell's existing
-    third parties (SHELL_THIRD_PARTIES). Enforced since roadmap 3.6, once the Plotly 2D map and its blob: workers
+    roadmap 3.11), and no 'unsafe-eval' (vendor/cesium.lock patches Cesium's one eval). No other
+    site is allowed for anything: the last ones, Google Analytics', went in D-137. Enforced since roadmap 3.6, once the Plotly 2D map and its blob: workers
     went (D-080). Styles allow 'unsafe-inline' because Dash components write style attributes and <style> elements
     (React's style prop and dcc components' own CSS); scripts never do: inline scripts are allowed by hash only.
     There is no report endpoint (D-041): a blocked resource shows in the browser console, and the browser tests fail
     on any violation."""
-    third = SHELL_THIRD_PARTIES
     directives = {
         "default-src": ["'self'"],
-        "script-src": ["'self'", "'wasm-unsafe-eval'", "'report-sample'"] + inline_script_hashes(app)
-        + third["script-src"],
-        "style-src": ["'self'", "'unsafe-inline'"] + third["style-src"],
-        "img-src": ["'self'", "data:", "blob:"] + third["img-src"],
-        "font-src": ["'self'", "data:"] + third["font-src"],
-        "connect-src": ["'self'"] + third["connect-src"],
+        "script-src": ["'self'", "'wasm-unsafe-eval'", "'report-sample'"] + inline_script_hashes(app),
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "img-src": ["'self'", "data:", "blob:"],
+        "font-src": ["'self'", "data:"],
+        "connect-src": ["'self'"],
         "worker-src": ["'self'"],
         "object-src": ["'none'"],
         "base-uri": ["'self'"],
