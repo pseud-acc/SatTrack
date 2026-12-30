@@ -1,0 +1,18 @@
+/* The question about Google Analytics (assets/12_analytics_choice.js, D-139): a small card in the corner, never over the
+   whole page, with two buttons of equal weight. On phones it sits above the bottom menu. */
+.st-ask { position: fixed; z-index: 1025; left: 16px; bottom: 16px; box-sizing: border-box; width: min(380px, calc(100vw - 32px));
+  padding: 14px 16px; border: 1px solid var(--st-line); border-radius: 8px; background: var(--st-panel); color: var(--st-fg);
+  box-shadow: 0 8px 24px var(--st-shadow); font-size: 14px; line-height: 1.45; }
+.st-ask p { margin: 0 0 12px; }
+.st-ask a { color: var(--st-accent-hi); }
+.st-ask div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 767.98px) {
+  .st-ask { left: 8px; right: 8px; width: auto; bottom: calc(var(--st-tabs-h, 0px) + 8px + env(safe-area-inset-bottom, 0px)); padding: 12px; }
+}
+/* /privacy: one of three lines shows, by the state the script put on <html> */
+.st-ask-state [data-when] { display: none; }
+html[data-analytics="yes"] .st-ask-state [data-when="yes"], html[data-analytics="no"] .st-ask-state [data-when="no"],
+html:not([data-analytics="yes"]):not([data-analytics="no"]) .st-ask-state [data-when="ask"] { display: inline; }
+.st-ask-set { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+/* the page has its own two buttons, so it needs no card */
+body:has(#page-privacy) .st-ask { display: none; }
