@@ -34,7 +34,8 @@
 .st-ln-p + .st-ln-p { margin-top: 8px; }
 .st-ln-fine { margin: 0; font-size: 14px; line-height: 1.5; color: var(--st-muted); }
 .st-ln-tl { min-height: 44px; padding: 0; background: none; border: 0; color: var(--st-accent-hi); font-weight: 600; line-height: 1.4; text-align: left; }
-.st-ln-tl:hover { text-decoration: underline; text-underline-offset: 3px; }
+.st-ln a.st-ln-tl { display: inline-flex; align-items: center; text-decoration: none; }
+.st-ln-tl:hover, .st-ln a.st-ln-tl:hover { text-decoration: underline; text-underline-offset: 3px; }
 .st-ln h2 { margin: 0; font-size: 30px; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
 .st-ln h3 { margin: 0; font-size: 18px; line-height: 1.35; }
 
@@ -82,7 +83,7 @@
 .st-ln-ob { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 6px 16px; align-items: baseline; margin: 10px 0 0; font-size: 15.5px; line-height: 1.45; }
 .st-ln-ob dt { font-weight: 400; color: var(--st-muted); }
 .st-ln-ob dd { margin: 0; color: var(--st-fg); overflow-wrap: anywhere; }
-.st-ln-ob .st-ln-tl { display: inline; min-height: 0; padding: 4px 0; }
+.st-ln-ob .st-ln-tl, .st-ln .st-ln-ob a.st-ln-tl { display: inline; min-height: 0; padding: 4px 0; }
 .st-ln-act { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 12px; }
 .st-ln .st-ev-lasof { margin: 18px 0 0; }
 
