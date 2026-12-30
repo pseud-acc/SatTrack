@@ -9,6 +9,11 @@
 -- GCAT's programme family. payload_owner_name is the owner of most of them.
 -- payloads lists each one for a failed launch only: whether it reached any orbit (it is not in GCAT's failed-to-orbit
 -- catalogue), and, for the objects of GCAT's standard catalogue, whether it is still there and when it came down.
+-- launch_orbit_* is the middle value of the first orbits GCAT records for the satellites it carried, or for its rocket stages
+-- when it records none for them; null when GCAT has no orbit for the launch, and the height is null on a path away from the Earth.
+-- objects_catalogued_elsewhere lists what the launch carried that GCAT numbers under another launch: satellites let go from a
+-- space station have the station's launch in their international designation.
+-- launch_agency_state_* is the state GCAT gives the launching organisation, the first one named when several launched it.
 -- Text is GCAT's own: launch_failure_meaning still has GCAT's n and m, which launch_failure_stage and
 -- launch_failure_burn fill.
 -- scripts/export_app_csvs.py wraps the rows in the dataset envelope and validates every record against
@@ -29,6 +34,7 @@ with cte_fct__launch as (
         , launch_flight_name
         , launch_mission_name
         , site_code
+        , launch_pad
         , launch_agency_code
         , launch_category
         , launch_outcome
@@ -70,10 +76,21 @@ with cte_fct__launch as (
 , cte_fct__satellite_lifecycle as (
     select
         jcat
+        , cospar_id
+        , sat_type_class
         , satellite_program_display_name
         , flag_gcat_in_orbit
         , descent_date
     from {{ ref('fct__satellite_lifecycle') }}
+)
+
+, cte_fct__satellite_build as (
+    select
+        jcat
+        , launch_tag
+        , canonical_apogee_km
+        , canonical_inclination_deg
+    from {{ ref('fct__satellite_build') }}
 )
 
 , cte_dim__launch_site as (
@@ -90,6 +107,8 @@ with cte_fct__launch as (
     select
         org_code
         , org_display_name
+        , org_display_full_name
+        , org_state_code
     from {{ ref('dim__org') }}
 )
 
@@ -169,6 +188,53 @@ with cte_fct__launch as (
     having count(*) * 2 > max(c.payload_count)
 )
 
+, cte_objects as ( -- every catalogued object by the launch that carried it
+    select
+        b.launch_tag
+        , b.jcat
+        , l.sat_type_class
+        , l.cospar_id
+        , b.canonical_apogee_km
+        , b.canonical_inclination_deg
+    from cte_fct__satellite_build as b
+    inner join cte_fct__satellite_lifecycle as l
+        on b.jcat = l.jcat
+    where b.launch_tag is not null
+)
+
+, cte_orbits_by_kind as (
+    select
+        launch_tag
+        , sat_type_class
+        , median(canonical_inclination_deg) as orbit_inclination_deg
+        , median(case when isfinite(canonical_apogee_km) then canonical_apogee_km end) as orbit_apogee_km -- GCAT gives an escape path Inf
+    from cte_objects
+    where sat_type_class in ('P', 'R')
+        and canonical_inclination_deg is not null
+        and (canonical_inclination_deg > 0 or coalesce(canonical_apogee_km, 0) > 0)
+    group by launch_tag, sat_type_class
+)
+
+, cte_orbit as ( -- its satellites' orbits, or its rocket stages' when it has none
+    select
+        launch_tag
+        , orbit_inclination_deg
+        , orbit_apogee_km
+    from cte_orbits_by_kind
+    qualify row_number() over (partition by launch_tag order by sat_type_class) = 1
+)
+
+, cte_elsewhere as (
+    select
+        launch_tag
+        , list(jcat order by jcat) as jcats
+    from cte_objects
+    where regexp_matches(cospar_id, '^[0-9]{4}-[0-9]{3}[A-Z]+$')
+        and regexp_matches(launch_tag, '^[0-9]{4}-[0-9]{3}$')
+        and regexp_replace(cospar_id, '[A-Z]+$', '') != launch_tag
+    group by launch_tag
+)
+
 , cte_final as (
     select
         cast(l.launch_tag as varchar) as launch_tag
@@ -185,10 +251,14 @@ with cte_fct__launch as (
         , cast(l.launch_flight_name as varchar) as launch_flight_name
         , cast(l.launch_mission_name as varchar) as launch_mission_name
         , cast(coalesce(s.site_display_name, l.site_code) as varchar) as launch_site_name
+        , cast(l.launch_pad as varchar) as launch_pad
         , cast(s.site_location_country as varchar) as launch_site_country
         , cast(s.site_latitude as double) as launch_site_latitude
         , cast(s.site_longitude as double) as launch_site_longitude
         , cast(coalesce(a.org_display_name, l.launch_agency_code) as varchar) as launch_agency_name
+        , cast(coalesce(a.org_display_full_name, a1.org_display_full_name) as varchar) as launch_agency_full_name
+        , cast(a1.org_state_code as varchar) as launch_agency_state_code
+        , cast(st.org_display_name as varchar) as launch_agency_state_name
         , cast(l.launch_category as varchar) as launch_category
         , cast(l.launch_outcome as varchar) as launch_outcome
         , cast(l.launch_success_fraction as double) as launch_success_fraction
@@ -199,16 +269,27 @@ with cte_fct__launch as (
         , cast(l.flag_failure_cause_uncertain as integer) as flag_failure_cause_uncertain
         , cast(l.insertion_apogee_km as double) as insertion_apogee_km
         , cast(l.insertion_apogee_flag as varchar) as insertion_apogee_flag
+        , cast(orb.orbit_inclination_deg as double) as launch_orbit_inclination_deg
+        , cast(orb.orbit_apogee_km as double) as launch_orbit_apogee_km
         , cast(l.launch_notes as varchar) as launch_notes
         , cast(coalesce(c.payload_count, 0) as integer) as payload_count
         , cast(k.constellation_name as varchar) as payload_constellation_name
         , cast(o.owner_name as varchar) as payload_owner_name
         , case when l.launch_outcome in ('Failure', 'Pad explosion') then coalesce(c.payloads, []) end as payloads
+        , cast(coalesce(e.jcats, []) as varchar[]) as objects_catalogued_elsewhere
     from cte_fct__launch as l
     left join cte_dim__launch_site as s
         on l.site_code = s.site_code
     left join cte_dim__org as a
         on l.launch_agency_code = a.org_code
+    left join cte_dim__org as a1
+        on split_part(replace(l.launch_agency_code, '?', ''), '/', 1) = a1.org_code
+    left join cte_dim__org as st
+        on a1.org_state_code = st.org_code
+    left join cte_orbit as orb
+        on l.launch_tag = orb.launch_tag
+    left join cte_elsewhere as e
+        on l.launch_tag = e.launch_tag
     left join cte_payload_counts as c
         on l.launch_tag = c.launch_tag
     left join cte_constellation as k

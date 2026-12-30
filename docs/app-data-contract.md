@@ -321,6 +321,13 @@ score: below 0.75 is a failure. `launch_failure_meaning` is GCAT's sentence with
 `launch_failure_stage` and `launch_failure_burn` fill. `payloads` is filled for a failed launch or a pad explosion only,
 and is null for the rest; `payload_count` is given for every launch. A GCAT height marked `?` is an estimate.
 
+Since D-143 each record also says what the page of a launch needs: `launch_pad`; the launching organisation's full name and state (`launch_agency_full_name`,
+`launch_agency_state_code`, `launch_agency_state_name`, of the first organisation where GCAT gives two); the tilt and height of the orbit it reached
+(`launch_orbit_inclination_deg`, `launch_orbit_apogee_km`: the middle value of its satellites' first recorded orbits, or of its rocket stages' when it left no
+satellite; null for a failure and when GCAT has no orbit; the height is null too on a path away from the Earth); and `objects_catalogued_elsewhere`, the
+`jcat` of anything it carried that is numbered under another launch, such as satellites let go from the space station. The schema stays 1 (additive), and
+files written before then lack them.
+
 ## `reentries_past`, `reentry_messages`, `reentry_objects` (published, D-138)
 
 `reentries_past` holds one record per object that came down on its own, by the rule `reentry_summary` counts by, so the two agree. Key `jcat`, schema 1,
@@ -457,8 +464,9 @@ cover every object; `purpose_group`, `constellation`, `satellite_system` (today'
 GCAT programme family, carried back to every payload of that family, so retired GPS satellites count),
 `ownership_class` (each GCAT `Class` label; a payload with two counts in both) and `operator_group` (owner at launch;
 only the 30 groups with the most payloads ever) cover payloads only. Objects with no group are left out of that
-breakdown only, so "others" is `all` minus the named groups. Zero counts are left out: a missing record means 0. `orbital_launches` counts GCAT
-launch-log launches to orbit (category `O`) once per `launch_tag`.
+breakdown only, so "others" is `all` minus the named groups. Zero counts are left out: a missing record means 0. `orbital_launches` counts the
+launches `launches_past` lists (GCAT categories `O` and `D`, so launches to the Moon and beyond count too), failures included and
+rockets lost or stopped before lift-off left out, once per `launch_tag` (D-143; before it, category `O` only).
 
 | Field | Type | Null | Meaning |
 |---|---|---|---|

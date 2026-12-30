@@ -10,7 +10,9 @@
 --     payload_inactive.
 --   * entered_orbit: objects that entered orbit in the year.
 --   * came_down: objects that came down to Earth in the year (orbit_end_kind came_down_to_earth, by descent_date).
---   * orbital_launches: GCAT launch log launches to orbit (launch_category O), one per launch_tag.
+--   * orbital_launches: rockets that set off for Earth orbit (GCAT launch_category O) or beyond it (D), one per launch_tag,
+--     whether or not they got there; a rocket lost or stopped before lift-off is not a launch. The rule the launches_past
+--     dataset's launches are counted by (decision D-143), so every page gives the same totals.
 -- Entry year: the launch year, except for debris and components (sat_type_class D, C) with a GCAT separation date
 -- (first_separation_date, GCAT SDate), which enter orbit at the later of launch and separation. So the 2007 Fengyun 1C
 -- test's debris counts from 2007, not from its parent's 1999 launch.
@@ -52,14 +54,15 @@ with cte_fct__satellite_lifecycle as (
     from {{ ref('fct__satellite_lifecycle') }}
 )
 
-, cte_fct__launch_event as (
+, cte_fct__launch as (
     select
         launch_tag
         , launch_datetime
         , launch_category
+        , launch_outcome
         , site_code
         , launch_vehicle_brand
-    from {{ ref('fct__launch_event') }}
+    from {{ ref('fct__launch') }}
 )
 
 , cte_dim__launch_site as (
@@ -222,18 +225,19 @@ with cte_fct__satellite_lifecycle as (
     group by g.breakdown, g.group_name, o.object_kind, o.descent_year
 )
 
-, cte_launches as ( -- one row per orbital launch, with its site (GCAT gives one site per launch_tag)
+, cte_launches as ( -- one row per launch to orbit or beyond, with its site
     select
         l.launch_tag
-        , year(any_value(l.launch_datetime)) as year
-        , any_value(s.site_display_name) as site_display_name
-        , any_value(s.site_location_country) as site_location_country
-        , any_value(l.launch_vehicle_brand) as launch_vehicle_brand
-    from cte_fct__launch_event as l
+        , year(l.launch_datetime) as year
+        , s.site_display_name
+        , s.site_location_country
+        , l.launch_vehicle_brand
+    from cte_fct__launch as l
     left join cte_dim__launch_site as s
         on l.site_code = s.site_code
-    where l.launch_category = 'O'
-    group by l.launch_tag
+    where l.launch_category in ('O', 'D')
+        and l.launch_outcome not in ('Pad explosion', 'Pad abort')
+        and l.launch_datetime is not null
 )
 
 , cte_launch_groups as (
