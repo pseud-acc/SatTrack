@@ -48,4 +48,4 @@ sources:
               name: schema_columns__src__fcc__read_progress
               config: {severity: warn}   # D-140: this source never holds a unit
               arguments:
-                column_list: [series, series_year, last_number, next_number, flag_caught_up]
+                column_list: [series, series_year, last_number, next_number, flag_caught_up, read_to_end_at]

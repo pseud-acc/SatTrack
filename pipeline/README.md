@@ -118,6 +118,11 @@ no purpose group names is another (`assert__int__jsr__satellite_status__mission_
 runs stop trying to log in, so an unattended job can't get the account locked, and keep the last good tracking
 data until the counter in `audit.login_state` (ops database) is reset by hand.
 
+**US satellite filings** (D-140). `sattrack_ingest/fcc_notices.py` (stage `ingest:fcc`, last, holding no unit) reads the US regulator's (FCC)
+numbered documents on from the last one found and keeps the text of its satellite notices in `raw_fcc.notice`; `raw_fcc.read_progress`
+says how far it got. One request at a time, at most 500 numbers or 8 minutes a run: every run while it catches up on 2026 (about a week), then
+once a day. A failure keeps what was read; a refusal stops requests for 20 hours. All checks on this data warn, never fail.
+
 **Reference files for the Passes page** (D-082, amended 8 Dec 2026). `sattrack_ingest/reference_data.py` (stage
 `ingest:reference`) brings three public-domain files, each a fixed version pinned in `config.py` (`REFERENCE_FILES`:
 version, an HTTPS address that names it, SHA-256), into the warehouse table `reference_data.source_file`: IANA's

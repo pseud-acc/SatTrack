@@ -397,7 +397,7 @@ Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs
 {% enddocs %}
 
 {% docs col__fcc_last_notice_number %}
-The highest number found to hold an FCC document in the series so far. NULL before the first. E.g. 428637 for `DOC` on 28 December 2026.
+The highest number found to hold an FCC document in the series so far. NULL before the first. E.g. 428637 for `DOC`, a document dated 28 December 2026.
 
 Source: SatTrack-derived: see `stg__fcc__read_progress`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}

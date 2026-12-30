@@ -69,6 +69,7 @@ The code's licence does not cover any data. These rules are already in the app a
 | Re-entry forecasts (TIP messages) | USSPACECOM via Space-Track.org | As for orbits above. |
 | Orbit history, 1 Jan to mid-Nov 2026 (Orbit changes pages only) | USSPACECOM via Space-Track.org, retrieved through the IAU CPS SatHub SatChecker | D-096: SatChecker's credit and acknowledgement, word for word, wherever shown (`app/core/sources.py`). |
 | Upcoming launches | Launch Library 2 (The Space Devs) | Credit "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time (D-118). |
+| US satellite filings | US Federal Communications Commission (FCC) public notices | US government work: no copyright in the US (17 U.S.C. 105). No reuse statement specific to these notices was found. Credit "Satellite filings: US Federal Communications Commission (FCC)" (D-140). |
 | Radio frequencies | SatNOGS DB | CC BY-SA 4.0. Kept in a file of its own (D-126, D-128). |
 | Amateur radio status reports and names | AMSAT, https://status.amsat.org | CC BY 4.0. Counts and times only (D-126). |
 | Country names | ISO 3166, through the pycountry package | LGPL-2.1-only (note 3). |

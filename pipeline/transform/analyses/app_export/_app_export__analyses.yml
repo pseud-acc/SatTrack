@@ -408,6 +408,13 @@ analyses:
       launch's NET and how exact it is, its window, LL2's status, provider, rocket, mission, target orbit, pad and its
       latitude and longitude, site and country, whether the payload is announced and whether the date is confirmed, and fetched_at, when SatTrack
       fetched the list. Times are UTC. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
+  - name: app__fcc_filings
+    description: >-
+      The fcc_filings dataset for the app (fcc_filings.json.br / .gz; docs/app-data-contract.md, decision D-140): one record
+      per US Federal Communications Commission satellite file number named in its notices since January 2026, keyed by
+      fcc_file_number: the request, its latest outcome, and every notice that names it with the FCC's own sentence and
+      address. A satellite count only where the FCC states one for a new system. Credit: "Satellite filings: US Federal
+      Communications Commission (FCC)".
   - name: app__launches_past
     description: >-
       The launches_past dataset for the app (launches_past.json.br / .gz; docs/app-data-contract.md, decisions D-133 and

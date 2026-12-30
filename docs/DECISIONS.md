@@ -3148,3 +3148,12 @@ in words and tables and a script draws the pictures. A fleet without a record ke
 **Decision.** One list of planned launches, soonest first, filtered by purpose and rocket, beside a globe whose launch sites can be pressed. Below it,
 every rocket still flying ranked by a cautious failure rate, and every failed launch since 1957 with GCAT's own words for the cause. The
 pipeline publishes one optional dataset of past launches; the app works out the records from it. Without it the page is the list alone.
+
+## D-140 US satellite filings, read from the FCC's own notices
+**Status:** Proposed, 2026-12-30 (the owner chose the design; the build awaits review).
+**Component:** pipeline, marts `fct__fcc_application` and `fct__fcc_notice_entry`, dataset `fcc_filings`. Record: [D-140](decisions/D-140-fcc-satellite-filings.md).
+
+**Decision.** Once a day the pipeline reads the US regulator's new document numbers in order and keeps its satellite notices: requests, decisions
+and rulings since January 2026. Fixed rules read them, and the file number joins a decision to its request. A satellite count is given only
+where the FCC states one for a new system; otherwise its own sentence stands alone. Changes to licences never count as new fleets. A
+failure keeps what was read and holds nothing else up. One optional dataset; no page shows it yet.

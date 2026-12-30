@@ -9,19 +9,21 @@ Two tables, all VARCHAR plus the usual load metadata (raw_writer.py):
                            the text as published (line breaks kept, because the lists' layout carries meaning) for a
                            satellite notice, and empty for any other document, so its number is not read again;
   * raw_fcc.read_progress  one row per series and year: the last number found, where to read on from, and whether the
-                           reading has caught up. Replaced by every run the FCC answered.
+                           reading has caught up, and when it last did. Replaced by every run the FCC answered.
 
 What counts as a satellite notice (is_satellite_notice): a weekly list ("Report No. SAT-..."), or a document that
-names a satellite file number (SAT-LOA-20260108-00016) in its first 2,500 characters: its title, or the first lines. A rulemaking that only cites one in a footnote is not.
+names a satellite file number (SAT-LOA-20260108-00016) in its first 2,500 characters: its title or its first lines. A
+rulemaking that only cites one further down is not.
 
 Download rules:
   * one request at a time, PAUSE_S between requests, under a generic client name, never retried within a run;
-  * at most MAX_REQUESTS numbers and BUDGET_S seconds a run. Until the reading has caught up every run reads on; after
-    that once a day (READ_EVERY_HOURS);
+  * at most MAX_REQUESTS numbers and BUDGET_S seconds a run. Until a series has caught up every run reads on; after that
+    it is read once a day (READ_EVERY_HOURS);
   * reading goes on until `ahead` numbers in a row past the last one found hold nothing. Numbers skipped by the FCC are
     normal (94 in a row at most in October to December 2026), and documents come out slightly out of order, so once
-    caught up the empty numbers up to `ahead` before the last one found are asked again. After days without a new
-    document the window widens by `ahead` a day up to MAX_AHEAD, so a long gap in the numbers can't stop it for good;
+    caught up the empty numbers up to `ahead` before the last one found are asked again. After QUIET_DAYS
+    days without a new document the window widens by `ahead` a day, up to ten times, so a long gap in the numbers can't
+    stop it for good;
   * a refusal (403, 429) stops the run and the next request waits REFUSED_WAIT_HOURS; any other failure stops the run
     and the next one reads on. What was read before the stop is kept: a number is only ever missing or complete;
   * never raises for an FCC problem and holds no dbt unit. A failure that lasts shows as the source's freshness warning.
@@ -53,10 +55,11 @@ MAX_BYTES = 8_000_000
 READ_EVERY_HOURS = 20.0
 REFUSED_WAIT_HOURS = 20.0
 REFUSALS = (403, 429)
-MAX_AHEAD = 1500
+QUIET_DAYS = 4                    # a long weekend; after this many days without a new document the window widens
+MAX_AHEAD_FACTOR = 10
 FIRST_YEAR = 2026
 NOTICE_COLUMNS = ["notice_id", "series", "series_year", "number", "flag_satellite_notice", "notice_text"]
-PROGRESS_COLUMNS = ["series", "series_year", "last_number", "next_number", "flag_caught_up"]
+PROGRESS_COLUMNS = ["series", "series_year", "last_number", "next_number", "flag_caught_up", "read_to_end_at"]
 
 FILE_NUMBER = re.compile(r"SAT-[A-Z/]{3}-\d{8}-\d{5}")
 TITLE_BLOCK_CHARS = 2500          # the case caption or headline of a ruling, and its first footnote (the application)
@@ -111,7 +114,7 @@ def get(nid: str, opener=_open) -> str | None:
         raise Unusable(f"no answer ({type(e).__name__})") from None
     if len(body) > MAX_BYTES:
         raise Unusable(f"{nid} is over {MAX_BYTES} bytes", 200)
-    text = body.decode("utf-8", errors="replace").lstrip("\ufeff")
+    text = body.decode("utf-8", errors="replace").lstrip("\ufeff").replace("\x00", "")
     if "<html" in text[:500].lower():
         if _MISSING_PAGE.search(text[:2000]):
             return None
@@ -131,24 +134,24 @@ def _hours_since(con, sql: str, clock, params=()) -> float | None:
 
 
 def read_progress(con) -> dict:
-    """{(series, year or None): {"last_number", "next_number", "caught_up"}} as the last run left it."""
-    rows = con.execute(f"select series, series_year, last_number, next_number, flag_caught_up from {SCHEMA}.{PROGRESS}").fetchall()
-    return {(s, int(y) if y else None): {"last_number": int(last) if last else None, "next_number": int(nxt), "caught_up": done == "1"}
-            for s, y, last, nxt, done in rows}
+    """{(series, year or None): {"last_number", "next_number", "caught_up", "read_to_end_at"}} as the last run left it."""
+    rows = con.execute("select series, series_year, last_number, next_number, flag_caught_up, read_to_end_at "
+                       f"from {SCHEMA}.{PROGRESS}").fetchall()
+    return {(s, int(y) if y else None): {"last_number": int(last) if last else None, "next_number": int(nxt), "caught_up": done == "1",
+                                         "read_to_end_at": float(end) if end else None} for s, y, last, nxt, done, end in rows}
 
 
-def not_due(con, ops, clock) -> str | None:
-    """Why no request is sent this run, or None when one is due."""
-    refused = _hours_since(ops, "select max(epoch(cast(started_at as timestamp))) from audit.ingestion_call "
-                                f"where source = '{SOURCE}' and http_status in {REFUSALS}", clock)
-    if refused is not None and refused < REFUSED_WAIT_HOURS:
-        return f"refused {refused:.1f} h ago (wait {REFUSED_WAIT_HOURS:g} h)"
-    progress = read_progress(con)
-    if progress and all(p["caught_up"] for p in progress.values()):
-        age = _hours_since(con, f"select max(epoch(cast(_loaded_at as timestamptz))) from {SCHEMA}.{PROGRESS}", clock)
-        if age is not None and age < READ_EVERY_HOURS:
-            return f"read {age:.1f} h ago (once every {READ_EVERY_HOURS:g} h)"
-    return None
+def refused_recently(ops, clock) -> str | None:
+    """Why no request is sent this run after a refusal, or None."""
+    hours = _hours_since(ops, "select max(epoch(started_at)) from audit.ingestion_call "
+                              f"where source = '{SOURCE}' and http_status in {REFUSALS}", clock)
+    return f"refused {hours:.1f} h ago (wait {REFUSED_WAIT_HOURS:g} h)" if hours is not None and hours < REFUSED_WAIT_HOURS else None
+
+
+def due(before: dict | None, clock) -> bool:
+    """A series still catching up is read on by every run, one that has caught up once a day."""
+    return not (before and before["caught_up"] and before["read_to_end_at"] is not None
+                and clock() - before["read_to_end_at"] < READ_EVERY_HOURS * 3600)
 
 
 def _keep(con, ctx: RunContext, series: Series, year, number: int, text: str) -> bool:
@@ -185,15 +188,16 @@ def _read_series(con, ctx, reader: _Reader, series: Series, year, before: dict |
     params = [series.name, "" if year is None else str(year)]
     known = {int(n) for (n,) in con.execute(f"select number from {SCHEMA}.{NOTICE} where {where}", params).fetchall()}
     last = max(known, default=None)
-    quiet_days = _hours_since(con, f"select max(epoch(cast(_loaded_at as timestamptz))) from {SCHEMA}.{NOTICE} where {where}",
-                              reader.clock, params)
-    ahead = min(MAX_AHEAD, series.ahead * max(1, int((quiet_days or 0) // 24)))
+    quiet_hours = _hours_since(con, f"select max(epoch(cast(_loaded_at as timestamptz))) from {SCHEMA}.{NOTICE} where {where}",
+                               reader.clock, params)
+    ahead = series.ahead * min(MAX_AHEAD_FACTOR, max(1, int((quiet_hours or 0) // 24) - QUIET_DAYS + 1))
     caught_up = bool(before and before["caught_up"])
     if caught_up and last is not None:
         number = max(series.first_number, last - series.ahead)   # documents that came out late, behind the last one
     else:
         number = before["next_number"] if before else series.first_number
-    state = {"last_number": last, "next_number": number, "caught_up": False}
+    state = {"last_number": last, "next_number": number, "caught_up": False,
+             "read_to_end_at": before["read_to_end_at"] if before else None}
     try:
         while number <= (series.first_number - 1 if last is None else last) + ahead:
             if number not in known:
@@ -210,7 +214,8 @@ def _read_series(con, ctx, reader: _Reader, series: Series, year, before: dict |
         e.progress = state
         raise
     # caught up: the next run starts again just behind the last document found, however far ahead this one looked
-    return {"last_number": last, "next_number": (last or series.first_number - 1) + 1, "caught_up": True}
+    return {"last_number": last, "next_number": (last or series.first_number - 1) + 1, "caught_up": True,
+            "read_to_end_at": reader.clock()}
 
 
 def targets(today) -> list[tuple[Series, int | None]]:
@@ -240,19 +245,21 @@ def ingest_fcc(con, ops, ctx: RunContext, opener=_open, clock=time.time, sleep=t
     ensure_table(con, SCHEMA, NOTICE, NOTICE_COLUMNS)
     ensure_table(con, SCHEMA, PROGRESS, PROGRESS_COLUMNS)
     t0 = clock()
-    reason = not_due(con, ops, clock)
+    today = datetime.fromtimestamp(t0, timezone.utc).date()
+    progress = read_progress(con)
+    todo = [(series, year) for series, year in targets(today)
+            if not closed(series, year, today, progress.get((series.name, year))) and due(progress.get((series.name, year)), clock)]
+    reason = refused_recently(ops, clock) or (None if todo else f"read less than {READ_EVERY_HOURS:g} h ago")
     if reason:
         _record(ops, ctx, t0, None, None, None, None, skipped=1)
         return {"stage_status": "skipped", "reason": reason}
-    today = datetime.fromtimestamp(t0, timezone.utc).date()
-    progress, reader = read_progress(con), _Reader(opener, clock, sleep)
+    reader = _Reader(opener, clock, sleep)
     counts, problem = {"satellite_notices": 0, "other_documents": 0}, None
-    for series, year in targets(today):
+    for series, year in todo:
         before = progress.get((series.name, year))
-        if closed(series, year, today, before):
-            continue
         if reader.spent() or problem:
-            progress.setdefault((series.name, year), {"last_number": None, "next_number": series.first_number, "caught_up": False})
+            progress.setdefault((series.name, year), {"last_number": None, "next_number": series.first_number, "caught_up": False,
+                                                      "read_to_end_at": None})
             continue
         try:
             progress[(series.name, year)] = _read_series(con, ctx, reader, series, year, before, counts)
@@ -263,7 +270,7 @@ def ingest_fcc(con, ops, ctx: RunContext, opener=_open, clock=time.time, sleep=t
     if answered > 0:
         land_records(con, ctx, SCHEMA, PROGRESS,
                      [{"series": s, "series_year": y, "last_number": p["last_number"], "next_number": p["next_number"],
-                       "flag_caught_up": int(p["caught_up"])} for (s, y), p in progress.items()],
+                       "flag_caught_up": int(p["caught_up"]), "read_to_end_at": p["read_to_end_at"]} for (s, y), p in progress.items()],
                      source_url=URL, source_updated_at=None, source_file="read_progress")
     if found:
         _write_history(con, ctx, SCHEMA, NOTICE)

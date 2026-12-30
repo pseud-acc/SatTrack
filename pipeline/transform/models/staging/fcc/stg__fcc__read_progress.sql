@@ -1,4 +1,5 @@
 -- 1:1 with raw_fcc.read_progress (how far each numbered series has been read, D-140): rename + cast only.
+-- read_to_end_at (epoch seconds) is the loader's own clock for "once a day" and stays in raw.
 with cte_final as (
     select
         cast(nullif("series", '') as varchar) as fcc_notice_series
