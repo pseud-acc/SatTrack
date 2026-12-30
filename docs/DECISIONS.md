@@ -3172,8 +3172,28 @@ of forecast messages, so a re-entry's page outlives its forecast. A fall that Sp
 **Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
 totals only, and saves them to a write-only S3 prefix once it is switched on.
 
+## D-140 US satellite filings, read from the FCC's own notices
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the merge).
+**Component:** pipeline, marts `fct__fcc_application` and `fct__fcc_notice_entry`, dataset `fcc_filings`. Record: [D-140](decisions/D-140-fcc-satellite-filings.md).
+
+**Decision.** Once a day the pipeline reads the US regulator's new document numbers in order and keeps its satellite notices: requests, decisions
+and rulings since January 2026. Fixed rules read them, and the file number joins a decision to its request. A satellite count is given only
+where the FCC states one for a new system; otherwise its own sentence stands alone. Changes to licences never count as new fleets. A
+failure keeps what was read and holds nothing else up. One optional dataset; no page shows it yet.
+
+## D-141 The visits dashboard is one private page the pipeline builds
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `infra/state/visits_page.py`, `infra/state/sattrack_state.py`. Record: [D-141](decisions/D-141-private-visits-dashboard.md).
+The pipeline builds `reports/visits.html` in the private bucket from the site's daily totals, laid out like Google Analytics: overall views and
+growth by page, sources, clicks and devices. `python infra/state/visits_page.py` builds and opens it from the newest totals.
+
+## D-142 Count how often a few actions are used, without cookies
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `assets/12_click_count.js`, `app/core/visit_count.py`. Record: [D-142](decisions/D-142-count-a-few-actions.md).
+Pages tell the server when one of a closed list of actions is done; it adds one to the day's total. Only the action's name is sent.
+
 ## D-143 Launches: one subject with four tabs, every launch since 1957, and a page for each
-**Status:** Accepted, 2026-12-30 (the owner chose the design; the build waits for his look at a preview). Replaces the single page of D-135 and Launches' Over time tab (D-109).
+**Status:** Accepted, 2026-12-30 (the owner chose the design; and approved the build from a local preview). Replaces the single page of D-135 and Launches' Over time tab (D-109).
 **Component:** `/events/launches/*`, `/explore/launches`, datasets `launches_past`, `history_yearly`. Record: [D-143](decisions/D-143-launches-one-subject.md).
 
 **Decision.** Coming up, Every launch, Rockets and failures, and Left in orbit share one set of tabs. On Every launch one search and one set of filters drive the globe and

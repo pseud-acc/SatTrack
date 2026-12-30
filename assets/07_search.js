@@ -246,7 +246,7 @@
     var v = window.sattrackViewer, globe = document.getElementById("globe");
     var onGlobe = !!(globe && globe.offsetParent !== null);
     if (v && v.ready && v.selectSatcat && onGlobe) {
-      if (value !== null) v.selectSatcat(Number(value), { fly: true });
+      if (value !== null) { v.selectSatcat(Number(value), { fly: true }); if (window.sattrackDid) window.sattrackDid("satellite_opened_search"); }
       else if (v.selection && String(v.selection.satcat_id) === String(id)) v.clearSelection();
     } else if (window.dash_clientside && window.dash_clientside.set_props) {
       window.dash_clientside.set_props("satcatid-filter-dropdown", { value: value });

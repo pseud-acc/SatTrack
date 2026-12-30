@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: stg__fcc__notice
+    description: '{{ doc("tbl__fcc__notice") }}'
+    data_tests:
+      - model_health:
+          name: mh__stg__fcc__notice__pk_unique
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_unique, columns: [fcc_notice_id]}
+      - model_health:
+          name: mh__stg__fcc__notice__pk_not_null
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_not_null, columns: [fcc_notice_id]}
+      - model_health:
+          name: mh__stg__fcc__notice__row_count_match
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: row_count_match, compare_to: "source('fcc', 'notice')", relationship: equal}
+    columns:
+      - name: fcc_notice_id
+        description: '{{ doc("col__fcc_notice_id") }}'
+      - name: fcc_notice_series
+        description: '{{ doc("col__fcc_notice_series") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__stg__fcc__notice__fcc_notice_series
+              config: {severity: warn}
+              arguments: {values: [DOC, DA, FCC]}
+      - name: fcc_notice_series_year
+        description: '{{ doc("col__fcc_notice_series_year") }}'
+      - name: fcc_notice_number
+        description: '{{ doc("col__fcc_notice_number") }}'
+      - name: flag_satellite_notice
+        description: '{{ doc("col__flag_satellite_notice") }}'
+      - name: fcc_notice_text
+        description: '{{ doc("col__fcc_notice_text") }}'
+      - name: fcc_notice_url
+        description: '{{ doc("col__fcc_notice_url") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
+
+  - name: stg__fcc__read_progress
+    description: '{{ doc("tbl__fcc__read_progress") }}'
+    data_tests:
+      - model_health:
+          name: mh__stg__fcc__read_progress__pk_unique
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_unique, columns: [fcc_notice_series, fcc_next_notice_number]}
+      - model_health:
+          name: mh__stg__fcc__read_progress__pk_not_null
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_not_null, columns: [fcc_notice_series, fcc_next_notice_number]}
+      - model_health:
+          name: mh__stg__fcc__read_progress__row_count_match
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: row_count_match, compare_to: "source('fcc', 'read_progress')", relationship: equal}
+    columns:
+      - name: fcc_notice_series
+        description: '{{ doc("col__fcc_notice_series") }}'
+      - name: fcc_notice_series_year
+        description: '{{ doc("col__fcc_notice_series_year") }}'
+      - name: fcc_last_notice_number
+        description: '{{ doc("col__fcc_last_notice_number") }}'
+      - name: fcc_next_notice_number
+        description: '{{ doc("col__fcc_next_notice_number") }}'
+      - name: flag_fcc_caught_up
+        description: '{{ doc("col__flag_fcc_caught_up") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'

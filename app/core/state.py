@@ -20,6 +20,7 @@ Todo:
 """
 ## Packages
 import pandas as pd
+import gc
 import hashlib
 import io
 import json
@@ -67,9 +68,9 @@ def _detail_records(dataset, name="object_detail"):
     '''A dataset's records from the app's copy ({encoding: {"body", "sha256"}}), or None when the dataset isn't
     published or can't be read: the pages then leave out what needs it (object_detail: D-059; the re-entry
     datasets: D-064, D-075).'''
-    import gzip
+    from app.core import shared_json
     try:
-        doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
+        doc = shared_json.load(dataset["gzip"]["body"])
         return doc["records"] if doc.get("dataset") == name else None
     except Exception:   # absent or unreadable: optional
         return None
@@ -78,9 +79,9 @@ def _detail_records(dataset, name="object_detail"):
 def _dataset_doc(dataset, name):
     '''A dataset's whole document (its records and its envelope: generated_at, attribution, caution), or None when
     it isn't published or can't be read.'''
-    import gzip
+    from app.core import shared_json
     try:
-        doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
+        doc = shared_json.load(dataset["gzip"]["body"])
         return doc if doc.get("dataset") == name and isinstance(doc.get("records"), list) else None
     except Exception:   # absent or unreadable: optional
         return None
@@ -592,6 +593,10 @@ def _load():
     source = data_reload.source_from_env()
     shared = data_reload.SharedState(source.identity())
     data = data_reload.load_initial(initialise_app_data, source, shared)
+    data_reload.release_memory()
+    if data_reload.choose_mode(source) == "restart":
+        # The start-up data lives as long as the worker: the collector need not walk it again (and read it back from swap)
+        gc.freeze()
     _reloader = data_reload.Reloader(source, initialise_app_data, current=lambda: _app_data_cache, install=set_app_data,
                                      mode=data_reload.choose_mode(source), interval=data_reload.check_seconds(),
                                      shared=shared, after_swap=_keep_current_satrecs)

@@ -1,6 +1,6 @@
 # D-143: Launches as one subject, with every launch since 1957 and a page for each
 
-**Status:** Accepted, 2026-12-30 (the owner chose the design from round 3 of the mock-ups; the build waits for his look at a preview) · **Date:** 2026-12-30 · **PRs:** to follow
+**Status:** Accepted, 2026-12-30 (the owner chose the design from round 3 of the mock-ups; and approved the build from a local preview) · **Date:** 2026-12-30 · **PRs:** to follow
 **Component:** `/events/launches`, `/events/launches/every`, `/events/launches/rockets`, `/events/launches/<launch number>`, `/explore/launches`; datasets `launches_past`,
 `history_yearly`; built by the app `launch_list`, `launch_names` · **Tier:** full (addresses and published data)
 **Replaces:** the single page of D-135 and the Over time tab of `/explore/launches` (D-109). Their sources, credits, countdown, filters, records and causes stand.

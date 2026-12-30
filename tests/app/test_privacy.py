@@ -9,6 +9,7 @@ from app.layouts.layout_pages import KEPT_IN_BROWSER, create_privacy_layout
 SITE = "https://www.sattrackapp.com"
 PATHS = ["/", "/sat_visualisation", "/passes", "/events/launches", "/explore", "/fleets", "/radio", "/data", "/privacy", "/no-such-page"]
 CHOICE = REPO_ROOT / "assets" / "12_analytics_choice.js"
+CLICKS = REPO_ROOT / "assets" / "12_click_count.js"
 GOOGLE = re.compile(r"google-?analytics|googletagmanager|gtag|dataLayer|G-LF4EP2J2F8", re.I)
 
 
@@ -52,13 +53,20 @@ def test_the_page_is_there_with_its_links_and_in_the_sitemap(client, app_module)
     assert not re.search(r"mailto:|[\w.]+@[\w.]+|GDPR|compliant|\bD-\d", words(app_module.display_page("/privacy")))
 
 
+def test_the_click_count_sends_a_name_to_this_site_and_nothing_else():
+    code = CLICKS.read_text(encoding="utf-8")
+    assert re.findall(r"sendBeacon\(([^)]*)\)", code) == ['"/_did", name']
+    assert not re.search(r"localStorage|fetch\(|XMLHttpRequest|location\b", code)
+
+
 def test_the_page_lists_every_key_the_scripts_keep():
     listed = {k for keys, _, _ in KEPT_IN_BROWSER for k in keys}
     used = set()
     scripts = [p for folder in ("viewer", "passes", "pages") for p in (REPO_ROOT / "static" / folder).glob("*.js")] + list((REPO_ROOT / "assets").glob("*.js"))
     for path in scripts:
         code = path.read_text(encoding="utf-8")
-        beyond = r"sessionStorage|indexedDB|serviceWorker|sendBeacon" + ("" if path == CHOICE else r"|document\.cookie")   # it deletes Google's
+        beyond = (r"sessionStorage|indexedDB|serviceWorker" + ("" if path == CHOICE else r"|document\.cookie")   # it deletes Google's
+                  + ("" if path == CLICKS else r"|sendBeacon"))
         assert not re.search(beyond, code), path.name
         for key in re.findall(r"(?:localStorage|\bstore)\.(?:getItem|setItem|removeItem|get|set)\(([^,)]+)", code):
             if key == "k":

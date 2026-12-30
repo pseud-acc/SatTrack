@@ -151,6 +151,23 @@ viewer's existing HEAD request on the data file (clock offset, `viewer.js server
 - The propagator cache no longer depends on its 100,000-entry clear to bound memory after reloads (D-005's revisit
   note); `satrecs_for` reads each key once, so a concurrent prune or clear can't make it fail.
 
+## Update, 30 Dec 2026: one worker, and less memory held
+The live app runs **one** gunicorn worker (`WEB_CONCURRENCY=1`), not the two this record was written for: read "one
+worker at a time" above as "the only worker". While it restarts, no second worker serves.
+
+Heroku then reported 563 MB just after a restart and up to 829 MB later, over the 512 MB limit (R14: it swaps to disk
+and slows down; R15 stops it at twice the limit). Four changes, none of which alters a page or a file:
+- `app/core/shared_json.py` reads a dataset with each repeated text value held once. The catalogue repeats a few
+  thousand names across its records, and `json.loads` makes a new string for each.
+- The Data section's page cache holds its pages compressed.
+- After start-up the memory used only for building is handed back to the system (`release_memory`, before used only
+  after a swap).
+- In restart mode the start-up data is then frozen (`gc.freeze`): it lives as long as the worker, so the garbage
+  collector need not walk it, which also read it back from swap. Swap mode doesn't freeze, as it must free old copies.
+
+The effect on Linux is an estimate until it is live. If the app still sits above 512 MB a day after the deploy, the
+next step is fewer allocator arenas (`MALLOC_ARENA_MAX=2`, a Heroku setting), then a larger dyno.
+
 ## Revisit when
 - The build's peak shrinks (e.g. `object_detail` parsed once into what each consumer keeps, or streamed), or the dyno
   grows: the swap's peak then fits, and `SATTRACK_DATA_RELOAD=swap` gives reloads without capacity loss.

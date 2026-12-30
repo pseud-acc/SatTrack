@@ -26,6 +26,7 @@ const note = (html) => `<button type="button" class="x-re-in" data-note="${esc(h
 const GCAT = '<a href="https://planet4589.org/space/gcat/" target="_blank" rel="noopener">GCAT</a>';
 const read = (root, id) => { const s = root.querySelector(`script#${id}`); return s ? JSON.parse(s.textContent) : null; };
 const S0 = window.sattrackReentries = { ready: false, error: null };
+const did = () => window.sattrackDid && window.sattrackDid("reentry_opened");   // the click count: someone opened one, never which
 
 /* the parts of the screen the top bar and, on phones, the bottom tabs leave */
 const topEdge = () => Math.round((document.querySelector(".st-topbar")?.getBoundingClientRect().bottom || 0) + 6);
@@ -246,7 +247,7 @@ function soonPage(root, A) {
     sel = byId.get(id); drawMap(); drawCard();
     list.querySelectorAll("[data-id]").forEach((b) => { const s = +b.dataset.id === id; b.setAttribute("aria-pressed", String(s)); b.parentNode.toggleAttribute("data-on", s); });
     if ($("#fx-map")) bring($("#fx-map"), $(".x-re-cap"));
-    S0.selected = id;
+    S0.selected = id; did();
   }
   root.addEventListener("click", (e) => {
     const b = (s) => e.target.closest(s); let q;
@@ -420,7 +421,7 @@ function historyPage(root, box) {
     sel = r; here = spot && spot.length > 1 ? spot : here.includes(r) && from === "step" ? here : []; figures = false;
     pane = from === "step" ? pane : msg(r) ? "ms" : "re";
     drawCard(); $("#rx-list").querySelectorAll("[data-key]").forEach((b) => { const s = b.dataset.key === String(r.key); b.setAttribute("aria-pressed", String(s)); b.parentNode.toggleAttribute("data-on", s); });
-    G.select(r, from !== "globe"); bring($(".x-rx-gbox"), $(".x-re-cap")); S0.selected = r.name;
+    G.select(r, from !== "globe"); bring($(".x-rx-gbox"), $(".x-re-cap")); S0.selected = r.name; if (from !== "link") did();
   }
   function toList() {
     const b = () => $(`#rx-list [data-key="${CSS.escape(String(sel.key))}"]`);
@@ -449,7 +450,7 @@ function historyPage(root, box) {
   // "See it among all re-entries" on an object's page opens this one at it
   const asks = location.hash.match(/^#object=(\d+)$/), want = asks && +asks[1];
   if (want && !recent.some((r) => r.satcat_id === want) && box.dataset.list) { F.w = "all"; $("[data-f=w]").value = "all"; }
-  update().then(() => { const r = want && rows.find((x) => x.satcat_id === want); if (r) pick(r); S0.ready = true; });
+  update().then(() => { const r = want && rows.find((x) => x.satcat_id === want); if (r) pick(r, { from: "link" }); S0.ready = true; });
 }
 
 // ---------------------------------------------------------------- the biggest objects: weight, and whether anyone steered them
@@ -501,7 +502,7 @@ function bigObjects(root, panel) {
     sel = r; if (r.mass_kg < floor) { floor = STEPS.find((k) => r.mass_kg >= k); press(); list(); }
     map(); card(); panel.querySelectorAll("[data-big]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.big === String(r.key))));
     if (!stay) bring($("#fx-big-card"), $("#fx-big-card h3").nextElementSibling);
-    S0.big = r.name;
+    S0.big = r.name; did();
   }
   function start(doc) {
     KIND = doc.kinds; R = decode(doc); sel = R.find((r) => r.satcat_id === 6633) || R[0];

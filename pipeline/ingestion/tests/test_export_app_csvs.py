@@ -14,7 +14,7 @@ import hashlib
 import importlib.util
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import brotli
@@ -467,6 +467,40 @@ def add_upcoming_mart(con, rows: list[dict]) -> None:
                     [r[c] for c in cols])
 
 
+# The FCC filing marts (D-140): Blue Origin's Project Sunrise, as DOC-420864 accepted it on 17 Apr 2026.
+FCC_URL = "https://docs.fcc.gov/public/attachments/DOC-420864A1.txt"
+FCC_SENTENCE = "Blue Origin requests authority to deploy and operate a constellation of up to 51,600 satellites."
+
+
+def filing(number="SAT-LOA-20260310-00118", **kw) -> dict:
+    row = dict(fcc_file_number=number, fcc_filing_kind_code="LOA", fcc_filing_type="Launch and Operating Authority",
+               flag_new_system_request=1, fcc_applicant_name="Blue Origin, LLC", fcc_call_sign="S00830",
+               fcc_filed_date=date(2026, 3, 19), fcc_accepted_date=date(2026, 4, 17), fcc_request_notice_id="DOC-420864",
+               fcc_request_notice_url=FCC_URL, fcc_request_sentence=FCC_SENTENCE, fcc_satellite_count=51600,
+               flag_satellite_count_is_maximum=1, fcc_latest_decided_date=None, fcc_latest_outcome=None,
+               fcc_latest_outcome_group=None, fcc_latest_outcome_notice_id=None, flag_fcc_caught_up=1,
+               fcc_last_read_at=datetime(2026, 12, 30, 10, 0))
+    row.update(kw)
+    return row
+
+
+def add_fcc_marts(con, rows: list[dict]) -> None:
+    """The filings, each named by one notice of the same day."""
+    con.execute("""create table marts.fct__fcc_application (fcc_file_number varchar, fcc_filing_kind_code varchar,
+        fcc_filing_type varchar, flag_new_system_request integer, fcc_applicant_name varchar, fcc_call_sign varchar,
+        fcc_filed_date date, fcc_accepted_date date, fcc_request_notice_id varchar, fcc_request_notice_url varchar,
+        fcc_request_sentence varchar, fcc_satellite_count integer, flag_satellite_count_is_maximum integer,
+        fcc_latest_decided_date date, fcc_latest_outcome varchar, fcc_latest_outcome_group varchar,
+        fcc_latest_outcome_notice_id varchar, flag_fcc_caught_up integer, fcc_last_read_at timestamp)""")
+    con.execute("""create table marts.fct__fcc_notice_entry (fcc_file_number varchar, fcc_entry_order integer,
+        fcc_notice_id varchar, fcc_notice_kind varchar, fcc_released_date date, fcc_notice_url varchar, flag_fcc_note integer,
+        fcc_decided_date date, fcc_outcome varchar, fcc_outcome_group varchar, fcc_sentence varchar)""")
+    for i, r in enumerate(rows, 1):
+        con.execute(f"insert into marts.fct__fcc_application ({', '.join(r)}) values ({', '.join('?' * len(r))})", list(r.values()))
+        con.execute("insert into marts.fct__fcc_notice_entry values (?, ?, 'DOC-420864', 'accepted_list', date '2026-04-17', ?, 0, "
+                    "null, null, null, ?)", [r["fcc_file_number"], i, FCC_URL, r["fcc_request_sentence"]])
+
+
 # The radio marts (D-126, D-128): SO-50's voice channel and a signal of a satellite outside the GP feed (never published),
 # AMSAT's SO-50 [FM] listing and one without a catalogue number, and SO-50's name. Values of 26 Dec 2026. The ISS stands in
 # for SO-50, as it is the satellite most tests here build.
@@ -518,7 +552,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
              predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
              lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES,
              upcoming: list[dict] | None = (upcoming_row(),), fleet_names: list[dict] | None = FLEET_NAMES,
-             radio: dict[str, list[dict]] = RADIO, past: dict | None = PAST, builds: list[dict] = ()) -> Path:
+             radio: dict[str, list[dict]] = RADIO, past: dict | None = PAST, builds: list[dict] = (),
+             filings: list[dict] | None = (filing(),)) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
     there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
@@ -529,7 +564,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
     by default, D-118); None leaves it out. fleet_names: rows of the fleet names mart (three by default); None leaves it
     out. radio: rows of each radio mart (D-126); a mart not named is left out. past: the launch list's
     marts (D-133); None leaves them out, as does launches=None. builds: rows of the build mart (D-138), which is there
-    whenever the re-entry marts are."""
+    whenever the re-entry marts are. filings: rows of the FCC filing marts (one by default, D-140); None leaves them out."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -572,6 +607,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
             add_past_marts(con, {**past, "launches": [*past["launches"], *more.values()]})
     if upcoming is not None:
         add_upcoming_mart(con, list(upcoming))
+    if filings is not None:
+        add_fcc_marts(con, list(filings))
     if fleet_names is not None:
         add_fleet_name_mart(con, list(fleet_names))
     add_radio_marts(con, radio)
@@ -597,13 +634,13 @@ def run_export(tmp_path, monkeypatch):
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
            lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),), fleet_names=FLEET_NAMES,
-           copy_run_id=None, radio=RADIO, past=PAST, builds=()):
+           copy_run_id=None, radio=RADIO, past=PAST, builds=(), filings=(filing(),)):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them.
         close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
         close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
-                      groupings, lifecycle, launches, upcoming, fleet_names, radio, past, builds)
+                      groupings, lifecycle, launches, upcoming, fleet_names, radio, past, builds, filings)
         monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
         if close_passes is not None:
             close_passes(db)
@@ -667,6 +704,7 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           "fleet_daily.json.br": 1, "fleet_daily.json.gz": 1,
                                                           "launches_upcoming.json.br": 1, "launches_upcoming.json.gz": 1,
                                                           "launches_past.json.br": 1, "launches_past.json.gz": 1,
+                                                          "fcc_filings.json.br": 1, "fcc_filings.json.gz": 1,
                                                           "fleet_names.json.br": 3, "fleet_names.json.gz": 3,
                                                           # radio (D-126): only what is on a tracked satellite
                                                           "transmitters.json.br": 1, "transmitters.json.gz": 1,
@@ -757,7 +795,7 @@ def test_analyses_follow_the_export_rules():
                                                     "reentries_past", "reentry_messages", "reentry_objects",
                                                     "history_summary", "history_yearly", "satellite_lifecycle",
                                                     "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names",
-                                                    "debris_breakups", "transmitters", "amateur_reports",
+                                                    "fcc_filings", "debris_breakups", "transmitters", "amateur_reports",
                                                     "amateur_names"}
 
 
@@ -1151,6 +1189,7 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "fleet_yearly.json.br", "fleet_yearly.json.gz", "fleet_daily.json.br", "fleet_daily.json.gz",
                           "launches_upcoming.json.br", "launches_upcoming.json.gz",   # nor these (D-118)
                           "launches_past.json.br", "launches_past.json.gz",           # nor these (D-133)
+                          "fcc_filings.json.br", "fcc_filings.json.gz",               # nor these (D-140)
                           "fleet_names.json.br", "fleet_names.json.gz",               # nor these (D-120)
                           "transmitters.json.br", "transmitters.json.gz",             # nor these (D-126)
                           "amateur_reports.json.br", "amateur_reports.json.gz",
@@ -1224,7 +1263,7 @@ def test_a_core_dataset_is_never_optional():
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
         *REENTRY_DATASETS, "reentry_predictions", "reentries_past", "reentry_messages", "reentry_objects", "groupings", "history_summary", "history_yearly",
         "satellite_lifecycle", "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names", "debris_breakups",
-        "transmitters", "amateur_reports", "amateur_names"}
+        "transmitters", "amateur_reports", "amateur_names", "fcc_filings"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -1896,6 +1935,43 @@ def test_an_upcoming_launch_that_breaks_the_contract_leaves_only_that_dataset_ou
     assert "launches_upcoming.json.br" not in files and "objects.json.br" in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [s["dataset"] for s in skipped] == ["launches_upcoming"]
+
+
+def test_fcc_filings_are_published_with_the_fccs_sentence_and_credit(run_export):
+    """D-140: one record per file number, the FCC's sentence beside the figure, its notices nested, fetched_at from the last
+    reading, the FCC credited and no caution (no Space-Track field)."""
+    doc = read_dataset(run_export(*ISS), "fcc_filings")
+    assert doc["key"] == "fcc_file_number" and doc["count"] == 1 and doc["caution"] is None and doc["run_id"] == ENRICH_RUN
+    assert doc["attribution"] == ["Satellite filings: US Federal Communications Commission (FCC)"]
+    r = doc["records"][0]
+    assert (r["fcc_satellite_count"], r["fcc_request_sentence"], r["fcc_accepted_date"]) == (51600, FCC_SENTENCE, "2026-04-17")
+    assert r["fetched_at"] == "2026-12-30T10:00:00"
+    assert [(n["fcc_notice_id"], n["fcc_notice_url"], n["fcc_sentence"]) for n in r["notices"]] == [("DOC-420864", FCC_URL, FCC_SENTENCE)]
+
+
+def test_a_filing_that_breaks_the_contract_is_left_out_alone(run_export, capsys):
+    """Read from free text, so one odd notice must not cost the dataset: the record goes, the file and the rest stay, and the
+    manifest says how many went."""
+    rows = [filing(f"SAT-LOA-20260310-{n:05d}") for n in range(20)]
+    rows[3]["fcc_satellite_count"] = 0
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], filings=rows)
+    numbers = [r["fcc_file_number"] for r in read_dataset(files, "fcc_filings")["records"]]
+    assert numbers == [r["fcc_file_number"] for i, r in enumerate(rows) if i != 3]
+    manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
+    assert manifest["skipped_datasets"] == []
+    assert {f["file"]: f["records_left_out"] for f in manifest["files"] if "records_left_out" in f} == {
+        "fcc_filings.json.br": 1, "fcc_filings.json.gz": 1}
+    assert "fcc_filings: 1 of 20 records left out" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("filings, reason", [
+    (None, "marts not built yet"),
+    ([filing(f"SAT-LOA-20260310-{n:05d}", fcc_satellite_count=0) for n in range(20)], "failed its checks")])
+def test_without_usable_filings_only_fcc_filings_is_left_out(run_export, filings, reason):
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], filings=filings)
+    assert "fcc_filings.json.br" not in files and {"objects.json.br", "launches_past.json.br", "satcat_tle.csv"} <= set(files)
+    skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("fcc_filings", reason)]
 
 
 def past_with_failures():

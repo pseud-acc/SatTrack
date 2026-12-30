@@ -1,0 +1,143 @@
+version: 2
+
+models:
+  - name: int__fcc__notice_entry
+    description: "One row per satellite file number in each FCC satellite notice (D-140), read from the published text by fixed rules: the applicant, dates, kind of request, outcome and the FCC's own sentence. A satellite count only where that sentence states one for a new system."
+    data_tests:
+      - model_health:
+          name: mh__int__fcc__notice_entry__pk_unique
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_unique, columns: [fcc_notice_id, fcc_entry_order]}
+      - model_health:
+          name: mh__int__fcc__notice_entry__pk_not_null
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_not_null, columns: [fcc_notice_id, fcc_entry_order]}
+    columns:
+      - name: fcc_notice_id
+        description: '{{ doc("col__fcc_notice_id") }}'
+      - name: fcc_entry_order
+        description: '{{ doc("col__fcc_entry_order") }}'
+      - name: fcc_file_number
+        description: '{{ doc("col__fcc_file_number") }}'
+      - name: fcc_notice_kind
+        description: '{{ doc("col__fcc_notice_kind") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__fcc__notice_entry__fcc_notice_kind
+              config: {severity: warn}
+              arguments: {values: [accepted_list, action_list, acceptance_notice, ruling]}
+      - name: fcc_report_number
+        description: '{{ doc("col__fcc_report_number") }}'
+      - name: fcc_released_date
+        description: '{{ doc("col__fcc_released_date") }}'
+      - name: fcc_notice_url
+        description: '{{ doc("col__fcc_notice_url") }}'
+      - name: flag_fcc_note
+        description: '{{ doc("col__flag_fcc_note") }}'
+      - name: fcc_applicant_name
+        description: '{{ doc("col__fcc_applicant_name") }}'
+      - name: fcc_call_sign
+        description: '{{ doc("col__fcc_call_sign") }}'
+      - name: fcc_filed_date
+        description: '{{ doc("col__fcc_filed_date") }}'
+      - name: fcc_filing_kind_code
+        description: '{{ doc("col__fcc_filing_kind_code") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__fcc__notice_entry__fcc_filing_kind_code
+              config: {severity: warn}
+              arguments: {values: [LOA, LOI, PDR, PPL, AMD, APL, MOD, MPL, STA, T/C, ASG, RPL]}
+      - name: fcc_filing_type
+        description: '{{ doc("col__fcc_filing_type") }}'
+      - name: flag_new_system_request
+        description: '{{ doc("col__flag_new_system_request") }}'
+      - name: fcc_action_date
+        description: '{{ doc("col__fcc_action_date") }}'
+      - name: fcc_outcome
+        description: '{{ doc("col__fcc_outcome") }}'
+      - name: fcc_outcome_group
+        description: '{{ doc("col__fcc_outcome_group") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__fcc__notice_entry__fcc_outcome_group
+              config: {severity: warn}
+              arguments: {values: [granted, granted_in_part, denied, dismissed, withdrawn, surrendered]}
+      - name: fcc_decided_date
+        description: '{{ doc("col__fcc_decided_date") }}'
+      - name: fcc_sentence
+        description: '{{ doc("col__fcc_sentence") }}'
+      - name: fcc_satellite_count
+        description: '{{ doc("col__fcc_satellite_count") }}'
+      - name: flag_satellite_count_is_maximum
+        description: '{{ doc("col__flag_satellite_count_is_maximum") }}'
+      - name: fcc_read_at
+        description: '{{ doc("col__fcc_read_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: int__fcc__application_request
+    description: "One row per FCC satellite file number (D-140): the request, from the notice that accepted it for filing, and its latest dated outcome, joined by the file number."
+    data_tests:
+      - model_health:
+          name: mh__int__fcc__application_request__pk_unique
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_unique, columns: [fcc_file_number]}
+      - model_health:
+          name: mh__int__fcc__application_request__pk_not_null
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_not_null, columns: [fcc_file_number]}
+      - model_health:
+          name: mh__int__fcc__application_request__row_count_match
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: row_count_match, compare_to: "ref('int__fcc__notice_entry')", relationship: lte}
+    columns:
+      - name: fcc_file_number
+        description: '{{ doc("col__fcc_file_number") }}'
+      - name: fcc_filing_kind_code
+        description: '{{ doc("col__fcc_filing_kind_code") }}'
+      - name: fcc_filing_type
+        description: '{{ doc("col__fcc_filing_type") }}'
+      - name: flag_new_system_request
+        description: '{{ doc("col__flag_new_system_request") }}'
+      - name: fcc_applicant_name
+        description: '{{ doc("col__fcc_applicant_name") }}'
+      - name: fcc_call_sign
+        description: '{{ doc("col__fcc_call_sign") }}'
+      - name: fcc_filed_date
+        description: '{{ doc("col__fcc_filed_date") }}'
+      - name: fcc_accepted_date
+        description: '{{ doc("col__fcc_accepted_date") }}'
+      - name: fcc_request_notice_id
+        description: '{{ doc("col__fcc_request_notice_id") }}'
+      - name: fcc_request_notice_url
+        description: '{{ doc("col__fcc_request_notice_url") }}'
+      - name: fcc_request_sentence
+        description: '{{ doc("col__fcc_request_sentence") }}'
+      - name: fcc_satellite_count
+        description: '{{ doc("col__fcc_satellite_count") }}'
+      - name: flag_satellite_count_is_maximum
+        description: '{{ doc("col__flag_satellite_count_is_maximum") }}'
+      - name: fcc_latest_decided_date
+        description: '{{ doc("col__fcc_latest_decided_date") }}'
+      - name: fcc_latest_outcome
+        description: '{{ doc("col__fcc_latest_outcome") }}'
+      - name: fcc_latest_outcome_group
+        description: '{{ doc("col__fcc_latest_outcome_group") }}'
+      - name: fcc_latest_outcome_sentence
+        description: '{{ doc("col__fcc_latest_outcome_sentence") }}'
+      - name: fcc_latest_outcome_notice_id
+        description: '{{ doc("col__fcc_latest_outcome_notice_id") }}'
+      - name: fcc_latest_outcome_notice_url
+        description: '{{ doc("col__fcc_latest_outcome_notice_url") }}'
+      - name: fcc_notice_count
+        description: '{{ doc("col__fcc_notice_count") }}'
+      - name: flag_fcc_caught_up
+        description: '{{ doc("col__flag_fcc_caught_up") }}'
+      - name: fcc_last_read_at
+        description: '{{ doc("col__fcc_last_read_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'

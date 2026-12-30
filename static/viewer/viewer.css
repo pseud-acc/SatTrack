@@ -128,9 +128,11 @@
 
 /* The record card (roadmap 3.4; look refresh): the selected object. A panel at the top right, under the view switch,
    only as tall as its content and at most 58% of the view; a sheet at the bottom on phones. */
+/* Its height is a share of the view as it was before the page heading (--st-title-h) took a strip off the top: the card
+   keeps that height, so the More list still fits under its header on a short screen */
 .sattrack-select {
   position: absolute; z-index: 5; top: calc(var(--st-edge, 10px) + 48px); right: max(var(--st-edge, 10px), env(safe-area-inset-right, 0px));
-  width: clamp(320px, 45%, 400px); max-height: 58%;   /* card A's width (owner's pick, round 11: 400 px), 320 at least */
+  width: clamp(320px, 45%, 400px); max-height: calc(58% + .58 * var(--st-title-h, 0px));   /* card A's width (owner's pick, round 11: 400 px), 320 at least */
   border-radius: var(--st-r);
   background: var(--st-panel); color: var(--st-fg); border: 1px solid var(--st-line);
   font-size: var(--st-fs-sm); line-height: 1.4;
@@ -260,7 +262,7 @@
   /* A sheet at the very bottom, over the time bar (the pill brings the time bar back): with the view switch and the
      rail it stays under 1/5 of the view when small, and "More" opens it to half the view at most */
   .sattrack-select.is-card {
-    top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 45%; z-index: 6;
+    top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: calc(45% + .45 * var(--st-title-h, 0px)); z-index: 6;
     border-width: 1px 0 0; border-color: var(--st-control); border-radius: 12px 12px 0 0; padding: 0;
   }
   .sattrack-select.is-card .sattrack-select-name { font-size: var(--st-fs-md); }
@@ -281,7 +283,7 @@
   .sattrack-select.is-card .sattrack-select-body > .sattrack-select-status { margin: 0 0 var(--st-2) 16px; font-size: var(--st-fs-xs); }
   /* the pill: bottom right, above the time bar, beside the colour key (bottom left) */
   .sattrack-select-pill { top: auto; left: auto; right: 8px; transform: none; bottom: var(--st-above-bar); max-width: calc(44% - 16px); }
-  .sattrack-select.is-card.is-expanded { max-height: 43%; }
+  .sattrack-select.is-card.is-expanded { max-height: calc(43% + .43 * var(--st-title-h, 0px)); }
   .sattrack-select.is-card .sattrack-select-peek { display: flex; }
 }
 /* The peek row is only for the phone card */
@@ -362,7 +364,7 @@
    Android phone reports its camera cut-out as a top safe area (about 34 px): the view must give that height up, or it
    runs off the bottom of the screen by as much and takes the time bar with it (owner, 18 Dec 2026; the look refresh,
    #164, had dropped this subtraction). tests/e2e/test_bottom_controls_on_screen.py checks it with the insets emulated. */
-body.st-fullwindow { overflow: hidden;
+body.st-fullwindow { overflow: hidden; --st-title-h: 0px;
   --st-viz-h: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 body.st-fullwindow .st-tracker {
   position: fixed; inset: 0; z-index: 1040; background: var(--st-bg);
@@ -370,6 +372,8 @@ body.st-fullwindow .st-tracker {
            env(safe-area-inset-left, 0px);
 }
 body.st-fullwindow .st-credits { display: none; }
+/* the page's name gives its line to the globe, but still names the page for screen readers */
+body.st-fullwindow .st-tracker-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 /* Touch screens in full screen fill the whole display, rounded corners and all, and phones don't report their
    corners as a safe area: keep the bottom panels clear of them (owner, 6 Dec 2026) */
 @media (pointer: coarse) {   /* 22 px from the screen's edge; the view already ends above the bottom safe area */

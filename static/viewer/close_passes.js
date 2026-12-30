@@ -630,7 +630,7 @@ export async function mount(root) {
     st.sel = p; st.where = p ? where : null; S0.selected = p ? p.i : null;
     G.select(p); tip.hidden = true;
     if (!p) { card.hidden = true; RP.stop(); paintTable(); paintBand(); HP.paint(); live.textContent = "Closed"; return; }
-    card.hidden = false;
+    card.hidden = false; if (window.sattrackDid) window.sattrackDid("close_pass_opened");
     paintCard(); paintTable(); paintBand(); HP.paint(); requestAnimationFrame(() => { RP.show(p); if (st.where === "pic") showCard(); });
     live.textContent = `${p.A} and ${p.B}: ${distTxt(p)} apart, ${fdt(p.tca)}`;
   }
@@ -702,7 +702,7 @@ export async function mount(root) {
     const cols = ["closest_utc", "closest_km", "uncertainty_km", "status", "relative_speed_km_s", "height_km", "latitude", "longitude", ...["a", "b"].flatMap((x) => ["name", "catalogue_number", "kind", "owner_or_operator", "fleet", "launch_year"].map((c) => `${x}_${c}`))];
     const lines = ordered(rows()).map((p) => [p.tca, p.k === "gone" ? "" : p.dm, p.E === null ? "" : p.E.toFixed(3), statusOf(p), p.vrel, p.h.toFixed(1), p.lat.toFixed(2), p.lon.toFixed(2), ...one(p.a), ...one(p.b)].map(cell).join(","));
     const url = URL.createObjectURL(new Blob([cols.join(",") + "\n" + lines.join("\n") + "\n"], { type: "text/csv" })), a = h("a", { href: url, download: `sattrack-close-passes${MODE.past ? `-${rng.from}-to-${rng.to}` : ""}.csv` });
-    a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000); } }, "Download this list (CSV)");
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000); if (window.sattrackDid) window.sattrackDid("data_taken"); } }, "Download this list (CSV)");
   const listHead = h("div", { class: "x-cp-lhead", id: "cp-list" }, h("h2", { text: "Every close pass, by what is involved" }), findL, h("label", { class: "x-cp-flab" }, "Order", orderIn), csvB);
   const more2 = h("div", { class: "x-cp-more2", "aria-live": "polite" });
 
@@ -942,7 +942,7 @@ export async function mount(root) {
     on("#cp-how", () => { const d = pageEl.querySelector("#cp-about"); if (d) d.open = true; });
     on("#cp-method", () => { const d = pageEl.querySelector("#cp-about"); if (d) d.open = true; });
     on("#cp-copy", async (b) => { const w = MODE.past ? `${MODE.head}, within ${cutTxt(THR)} of each other` : `${n0(doc.records.length)} pairs of objects predicted to pass within ${cutTxt(THR)} of each other in the ${doc.window_hours} hour${doc.window_hours === 1 ? "" : "s"} from ${fdt(doc.window_start)}`;
-      try { await navigator.clipboard.writeText(`${w} (SatTrack screening of public orbits, not collision predictions). ${location.href}`); b.textContent = "Copied"; } catch (e) { b.textContent = "Couldn’t copy. Select the headline instead"; }
+      try { await navigator.clipboard.writeText(`${w} (SatTrack screening of public orbits, not collision predictions). ${location.href}`); b.textContent = "Copied"; if (window.sattrackDid) window.sattrackDid("data_taken"); } catch (e) { b.textContent = "Couldn’t copy. Select the headline instead"; }
       setTimeout(() => { b.textContent = "Copy the headline with its source"; }, 2500); }); }
   const HP = makeHeight();
   const G = makeGlobe();
@@ -1241,7 +1241,7 @@ export async function mount(root) {
     return (p._enc = cg);
   }
   function replay() {
-    const cv = h("canvas", { tabindex: 0 }), el = h("div", { class: "x-cp-replay" }, cv);
+    const cv = h("canvas", { role: "img", tabindex: 0 }), el = h("div", { class: "x-cp-replay" }, cv);
     let names = {}, namesKey = "", lab = null, labKey = "", p = null, cg = null, t = 0, yaw = 0, pitch = 14 * RAD, yaw0 = 0, pitch0 = 14 * RAD, Dnear = 5, W = 0, H = 0, bg = null, tiny = null, bgKey = "", playing = false, raf = 0, last = 0, r0 = 0.01, Tp = 3, slow = true, viewPending = false, drag = null;
     const dprOf = () => Math.min(2, devicePixelRatio || 1);
     const cl = (k) => k === "a" ? COL[p.ca] : k === "b" ? COL[p.cb] : COL.gap;

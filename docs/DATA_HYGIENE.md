@@ -30,3 +30,5 @@ A site that refuses automated reads is never worked around. It is listed as not 
 - `pipeline/scripts/watch_fleet_sources.py`, weekly by `.github/workflows/fleet-sources-watch.yml`: new FCC rulings that name an operator
   we follow, new company filings, and whether the words quoted in `app/config/fleet_facts.json` still stand. It changes no fact; what is new
   goes to the GitHub issue labelled `fleet-sources`.
+- `pipeline/ingestion/sattrack_ingest/fcc_notices.py`, inside the pipeline: US regulator (FCC) satellite requests, decisions and rulings, read by
+  document number (D-140). Once it has caught up on 2026 it can take over the watcher's ruling check.

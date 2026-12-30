@@ -364,10 +364,11 @@ def test_wording_avoids_the_words_the_owner_ruled_out(client, objects):
 def test_every_link_leads_somewhere(client, objects):
     for sid in list(objects.index[:40]) + [int(objects.index[-1])]:
         page = get(client, sid)
-        # the page's own links; the top bar's (ids nav-*) and the footer's (foot-*, app-version) are the Dash pages',
-        # checked in tests/app/test_fleet_pages.py and tests/app/test_top_bar.py
+        # the page's own links; the top bar's (ids nav-*) and the footer's (foot-*, app-version) and "Skip to content" are every page's,
+        # checked in tests/app/test_fleet_pages.py, test_top_bar.py and test_accessibility.py
         hrefs = [a.get("href") for a in page.links
-                 if not (a.get("id") or "").startswith(("nav-", "foot-")) and a.get("id") != "app-version"]
+                 if not (a.get("id") or "").startswith(("nav-", "foot-")) and a.get("id") != "app-version"
+                 and a.get("class") != "st-skip"]
         assert f"/sat_visualisation#v=1&sat={sid}" in hrefs, sid   # into the tracker with this object selected
         for href in hrefs:
             assert href and not href.startswith("#"), (sid, href)
@@ -457,7 +458,7 @@ def test_names_from_the_data_are_escaped(app_module):
     assert page.terms["sat-sec-launch"]["Site"].startswith(HOSTILE)
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
-        "/assets/12_analytics_choice.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
+        "/assets/12_analytics_choice.js", "/assets/12_click_count.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
     assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {
         "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
     assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "title", "role", "aria-controls",

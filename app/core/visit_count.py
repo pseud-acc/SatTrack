@@ -6,6 +6,8 @@ What it does, once per page load, after the response is made:
   no page load, so it isn't seen;
 - adds one to a few totals for the day (UTC): the kind of page and how it was answered, the site the visitor came from
   (its domain only), a coarse browser class;
+- for a few actions inside a page (EVENTS), adds one to the day's total when the page says one was done (D-142): a name from
+  that closed list and nothing else;
 - marks one bit of a tally for the visitor. The bit is picked by a keyed hash of the address and User-Agent; the key is
   random, held only in this process's memory and replaced each day. The hash itself is not kept, and many visitors
   share a bit, so the tally gives an estimate of how many there were and nothing about who.
@@ -42,6 +44,16 @@ TALLY_BITS = 1 << 17              # 16 KB: within about 1% up to 200,000 visitor
 MAX_REFERRERS = 200               # a day; any further domain counts as "other"
 KEEP_DAYS = 3                     # finished days kept while the store can't be reached
 
+# The actions counted (assets/12_click_count.js sends the key; the words are what is saved). Closed: any other name is ignored
+EVENTS = {
+    "satellite_opened_globe": "Opened a satellite, on the globe", "satellite_opened_search": "Opened a satellite, from search",
+    "satellite_opened_list": "Opened a satellite, from the list",
+    "satellite_follow": "Followed a satellite", "satellite_orbit": "Showed a satellite's orbit",
+    "passes_found": "Found passes for a place", "radio_passes_found": "Got radio pass times",
+    **{f"filter_{kind}": f"Used a filter: {kind}" for kind in ("type", "status", "orbit", "owner", "launch", "purpose", "fleet")},
+    "close_pass_opened": "Opened a close pass", "reentry_opened": "Opened a re-entry", "launch_opened": "Opened a launch",
+    "link_copied": "Copied a link", "data_taken": "Downloaded or copied data", "search_empty": "Search found nothing"}
+EVENT_ROUTE = "/_did"
 NOT_PAGES = ("/_", "/static/", "/assets/", "/explore/fragment/", "/download/")
 # Crawlers, link previews, monitors and HTTP libraries. "(?<!cu)bot": Cubot is a phone maker
 BOTS = re.compile(r"(?<!cu)bot\b|(?<!cu)bot[/;_-]|crawl|spider|slurp|scrap|headless|phantomjs|lighthouse|pagespeed|gtmetrix|preview|"
@@ -165,7 +177,7 @@ class Day:
 
     def __init__(self, date, shared=None):
         self.date, self.shared = date, shared or Tally()
-        self.pages, self.referrers, self.browsers = {}, {}, {}
+        self.pages, self.referrers, self.browsers, self.events = {}, {}, {}, {}
         self.shared.open(date)
 
     @property
@@ -180,7 +192,7 @@ class Day:
     def totals(self):
         """What a store is given: numbers and closed names, nothing about anyone."""
         return {"date": self.date, "boot": self.shared.boot, "visitors": self.visitors(), "pages": {k: dict(v) for k, v in self.pages.items()},
-                "referrers": dict(self.referrers), "browsers": dict(self.browsers)}
+                "referrers": dict(self.referrers), "browsers": dict(self.browsers), "events": dict(self.events)}
 
 
 def _add(counts, key):
@@ -225,6 +237,14 @@ class VisitCount:
             _add(day.referrers, domain if domain in day.referrers or len(day.referrers) < MAX_REFERRERS else "other")
             _add(day.browsers, browser)
             day.shared.mark(f"{address}\n{user_agent}")
+
+    def record_event(self, name):
+        """One action. Whether `name` is on the list."""
+        words = EVENTS.get(name)
+        if words:
+            with self.lock:
+                _add(self._today().events, words)
+        return bool(words)
 
     def save(self):
         """Hand the store every finished day and today so far. A day leaves memory only once it is saved."""
@@ -314,6 +334,20 @@ def is_on(server):
 
 def register_visit_count(server, environ=os.environ):
     """Count page loads on `server` when the setting names a store. Off, nothing is added to any request."""
+    @server.route(EVENT_ROUTE, methods=["POST"])
+    def count_event():
+        """An action from a page of this site. Always the same empty answer, counted or not, on or off."""
+        quietly(look_at_event)
+        return "", 204
+
+    def look_at_event():
+        count = server.extensions.get("visit_count")
+        if count is None or (request.content_length or 0) > 40 or request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            return
+        if not is_bot(request.headers.get("User-Agent", ""), request.headers.get("Accept-Language")):
+            if count.record_event(request.get_data(as_text=True)):
+                count.save_if_due()
+
     store = chosen_store(environ)
     if store is None:
         return None

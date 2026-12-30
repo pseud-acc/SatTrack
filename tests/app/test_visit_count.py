@@ -5,6 +5,8 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
+from pathlib import Path
+
 import pytest
 from flask import Flask, Response, redirect
 
@@ -58,7 +60,7 @@ def test_a_page_load_is_counted_once_with_coarse_facts_only():
     client, count = site()
     client.get("/about", headers={**BROWSER, "Referer": "https://www.example.org/private/path?q=me"})
     assert totals(count) == {"date": count.day.date, "boot": count.tally.boot, "visitors": 1, "pages": {"/about": {"2xx": 1}},
-                             "referrers": {"example.org": 1}, "browsers": {"Chrome, computer": 1}}
+                             "referrers": {"example.org": 1}, "browsers": {"Chrome, computer": 1}, "events": {}}
 
 
 @pytest.mark.parametrize("path, change", [
@@ -99,7 +101,7 @@ def test_redirects_and_missing_pages_are_answers_not_visitors():
     client, count = site()
     client.get("/old", headers=BROWSER)
     client.get("/wp-login.php", headers=BROWSER)
-    assert totals(count) == {"date": count.day.date, "boot": count.tally.boot, "visitors": 0, "pages": {"other": {"3xx": 1, "4xx": 1}}, "referrers": {}, "browsers": {}}
+    assert totals(count) == {"date": count.day.date, "boot": count.tally.boot, "visitors": 0, "pages": {"other": {"3xx": 1, "4xx": 1}}, "referrers": {}, "browsers": {}, "events": {}}
 
 
 @pytest.mark.parametrize("path, group", [
@@ -156,7 +158,7 @@ def test_the_key_is_new_each_day_and_the_old_day_leaves_only_totals():
     count.record(*visit)
     assert held() != key and count.day.tally != tally   # the same visitor can't be matched to yesterday's mark
     assert count.waiting == [{"date": "2026-12-30", "boot": count.tally.boot, "visitors": 1, "pages": {"/": {"2xx": 2}}, "referrers": {"none": 2},
-                              "browsers": {"Chrome, computer": 2}}]
+                              "browsers": {"Chrome, computer": 2}, "events": {}}]
     assert not any(V.VisitCount(V.MemoryStore()).tally.block[18:50])
 
 
@@ -299,3 +301,40 @@ def test_counting_adds_no_measurable_delay():
     each = (time.perf_counter() - start) / 2_000
     print(f"visit count: {each * 1e6:.0f} microseconds a page load")
     assert each < 0.002
+
+
+# ---- actions inside a page (D-142) -----------------------------------------------------------------------------------------
+ACTION = {"User-Agent": CHROME, "Accept-Language": "en-GB", "Sec-Fetch-Site": "same-origin", "Content-Type": "text/plain;charset=UTF-8"}
+
+
+def test_an_action_adds_one_to_the_day_s_total_and_nothing_else():
+    client, count = site()
+    for _ in range(2):
+        r = client.post(V.EVENT_ROUTE, data="satellite_follow", headers=ACTION)
+        assert (r.status_code, r.data) == (204, b"")
+    got = totals(count)
+    assert got["events"] == {"Followed a satellite": 2}
+    assert (got["pages"], got["visitors"], got["referrers"], got["browsers"]) == ({}, 0, {}, {})
+
+
+@pytest.mark.parametrize("body, change", [
+    ("something else", {}), ("", {}), ("satellite_follow " * 10, {}), ("satellite_follow", {"Sec-Fetch-Site": "cross-site"}),
+    ("satellite_follow", {"User-Agent": "curl/8.5.0"}), ("satellite_follow", {"Accept-Language": ""})])
+def test_any_other_name_or_sender_is_ignored_with_the_same_answer(body, change):
+    client, count = site()
+    assert client.post(V.EVENT_ROUTE, data=body, headers={**ACTION, **change}).status_code == 204
+    assert totals(count) is None
+
+
+def test_the_route_answers_the_same_while_the_count_is_off():
+    client, count = site({})
+    assert count is None and client.post(V.EVENT_ROUTE, data="satellite_follow", headers=ACTION).status_code == 204
+
+
+def test_the_scripts_and_the_list_name_the_same_actions():
+    root = Path(V.__file__).resolve().parents[2]
+    text = "\n".join(p.read_text(encoding="utf-8") for d in ("assets", "static/viewer", "static/pages", "static/passes") for p in (root / d).glob("*.js"))
+    sent = set(re.findall(r'(?:sattrackDid(?:Once)?|\bdid)\("(\w+)"\)', text)) | {"satellite_follow", "satellite_orbit", "link_copied", "data_taken"}
+    kinds = re.search(r"const FILTER_KIND = \{(.*?)\};", text, re.S)[1]
+    sent |= {f"filter_{k}" for k in re.findall(r': "(\w+)"', kinds)}
+    assert sent == set(V.EVENTS) and max(map(len, V.EVENTS)) <= 40

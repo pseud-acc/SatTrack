@@ -33,6 +33,7 @@ to the same envelope.
 | `close_pass_history_index` | Feature | One record per close-pass history day: status (open, then frozen), event counts by group, hours predicted, re-screened and in gaps, and the SHA-256 of the day's two files | Whole file (a few KB) | **Published** (D-111) once the first history day exists, then in every run (never drops a day); contract `app/contracts/close_pass_history_index.schema.json`. The day files themselves (`app/close_passes/history/YYYY-MM-DD.json.br/.gz`, contract `close_pass_history_day.schema.json`) are served one at a time at `/data/close_passes/history/YYYY-MM-DD.json` |
 | `launches_upcoming` | Feature | Upcoming launches from The Space Devs' Launch Library 2 (the third recorded exception, D-118): NET and its precision, window, status, provider, rocket, mission, target orbit, pad, site and country, and when SatTrack fetched the list | Whole file, read by the server for the Events page's Coming up strip and Events > Upcoming launches | **Published** (D-118); contract `app/contracts/launches_upcoming.schema.json` |
 | `launches_past` | Feature | Every launch attempt since 1957 meant to reach orbit: the rocket and its size, site, outcome, cause of failure in GCAT's words, height reached, and what was aboard (GCAT; constellation names: CelesTrak) | Whole file, read by the server for Events > Launches: each rocket's record, the failed launches, how many satellites regular flights carry, and the page of every launch. From it and `satellite_lifecycle` the app builds `launch_list` and `launch_names`, which Every launch reads (D-143) | **Published** (D-133, D-135, D-143); contract `app/contracts/launches_past.schema.json` |
+| `fcc_filings` | Feature | Satellite filings with the US FCC since January 2026: each request, its latest outcome and every notice that names it, with the FCC's own sentence (D-140) | Whole file; no page reads it yet | Published by the first pipeline run after its merge; contract `app/contracts/fcc_filings.schema.json` |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Every active radio signal SatNOGS DB records on a tracked satellite, in two groups, amateur and other (SatNOGS DB, CC BY-SA 4.0, so its own file; D-126, D-128) | Whole file; the radio pages will read it | **Published** (D-128) |
 | `amateur_reports` | Feature | AMSAT's status reports of the last 30 days: counts and latest times per satellite and mode (AMSAT, CC BY 4.0; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
@@ -310,6 +311,27 @@ when the pipeline fetched the list, the same in every record: the app hides the 
 whose time has passed are kept in the file; the app decides what is still to come from its own clock.
 `ll2_pad_latitude` and `ll2_pad_longitude` (degrees, null when LL2 gives none) were added on 27 Dec 2026 for the globes;
 the schema stays 1 (additive), and files written before then lack them.
+
+## `fcc_filings` (D-140)
+
+Satellite filings with the US Federal Communications Commission named in its notices since January 2026: one record per
+FCC file number (`fct__fcc_application`), with every notice that names it in `notices`, oldest first
+(`fct__fcc_notice_entry`). Key `fcc_file_number`, schema 1, optional; it may hold no records. Query:
+`analyses/app_export/app__fcc_filings.sql`; contract: `app/contracts/fcc_filings.schema.json`. `run_id` is the enrichment
+unit's run. The attribution is "Satellite filings: US Federal Communications Commission (FCC)"; `caution` is null.
+
+Rules for anything that shows it:
+
+- Put the FCC's sentence beside every figure. `fcc_satellite_count` is filled only when that sentence states one total for
+  a new system in figures; when it is null, show the sentence and no number.
+- Add up requests only where `flag_new_system_request` is 1. Amendments, modifications, temporary authority and transfers
+  have file numbers of their own and are changes, not new fleets.
+- A filing is permission asked for or given, not satellites built. No outcome does not mean pending: rulings' outcomes are
+  not read, and while `flag_fcc_caught_up` is 0 the download is still reading the year.
+- `fetched_at` is when SatTrack last read the FCC's new notices, the same in every record.
+
+A record that breaks the contract is left out alone and counted in the manifest (`records_left_out`); when more than one
+in ten do, the dataset is left out.
 
 ## `launches_past` (published, D-133, D-135)
 
