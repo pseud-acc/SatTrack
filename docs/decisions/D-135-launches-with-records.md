@@ -55,13 +55,13 @@ listed. 55 rockets flew in the past two years: 3,760 flights, 148 failures. The 
 - Rocket names are GCAT's in the records and Launch Library 2's in the list. A rule links them, and a rocket it can't link shows no record.
 - The estimate says nothing for a new rocket or a fleet's first flights.
 
-- Publishing needs no change to `infra/state/sattrack_state.py`: it uploads every file the export's manifest lists. As with the other optional
-  datasets, once the app serves `launches_past` it refuses new data that lacks it, so a run that couldn't make it leaves the whole
-  site on the previous run's data until the next good run or a restart. GCAT being unreachable doesn't cause this, because the warehouse
-  keeps its last good copy; a broken contract or fewer than 5,000 launches would. `fleet_profiles` avoids it with a rule in that script.
+- **A run that can't make `launches_past` keeps the last one published** (owner, 29 Dec 2026: "Yes - use same pattern as other data
+  extracts"). `infra/state/sattrack_state.py` publishes every file the export's manifest lists, and records the last good
+  `launches_past` in `warehouse/launches_past_published.json`, by the same code as `fleet_profiles` (D-134). A run without it names
+  that one again, so the rest of the site's data still moves on. No new permission is needed.
 
 ## Revisit when
-- A run leaves out `launches_past` (then keep the last one in the pointer, as for `fleet_profiles`).
+- Runs keep leaving out `launches_past`, so the page shows an old one.
 - Past schedules are kept (the page could then say how far dates usually slip).
 - Launch Library 2 gives the number of satellites, or GCAT changes its failure codes.
 - The records file passes 100 KB, or a rocket is linked to the wrong record.
