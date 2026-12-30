@@ -674,7 +674,7 @@ def test_push_history_dry_run_uploads_only_the_log(env):
     assert all(w.startswith("logs/") for w in env.s3.writes) and len(env.s3.writes) == 1
 
 
-# ---- fleet_profiles (D-134) and launches_past (D-135): a run without one keeps naming the last one published -------
+# ---- fleet_profiles (D-134), launches_past (D-135) and fcc_filings (D-140): a run without one keeps naming the last one published -------
 
 def add_dataset(env, dataset, text="one"):
     app = env.data / "app"
@@ -689,7 +689,8 @@ def entries(env, dataset):
     return {n: e for n, e in env.s3.json(state.APP_POINTER_KEY)["files"].items() if n in state.kept_files(dataset)}
 
 
-@pytest.mark.parametrize("dataset, other", [("fleet_profiles", "launches_past"), ("launches_past", "fleet_profiles")])
+@pytest.mark.parametrize("dataset, other", [("fleet_profiles", "launches_past"), ("launches_past", "fleet_profiles"),
+                                            ("fcc_filings", "launches_past")])
 def test_a_run_without_a_kept_dataset_keeps_naming_the_last_one(env, capsys, dataset, other):
     pull()
     run_pipeline(env)
