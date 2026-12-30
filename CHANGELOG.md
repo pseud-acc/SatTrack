@@ -61,6 +61,10 @@ version is deployed.
 - SatTrack's own count can include how often a few actions are used, such as following a satellite, finding passes or downloading a list. Only the
   action is counted, never what you typed or picked, or where you are. The Privacy page says so whenever the count is on.
 
+## [2.50.1] - 2026-12-30
+### Fixed
+- The site holds less in memory, so pages should slow down less often when it is busy. No page or download changes.
+
 ## [2.50.0] - 2026-12-30
 
 ### Added
