@@ -937,6 +937,14 @@ class PageCache:
         return page
 
 
+def page_paths():
+    """The section's addresses, for the sitemap: the pages that answer here, not the ones that only redirect."""
+    names = [n for n in sources() if n in TITLES and n != "object_detail"]
+    _dictionary()
+    return ([ROUTE] + [f"{ROUTE}/{n}" for n in names] + [f"{ROUTE}/dictionary/{n}" for n in names if n in _dictionary.by]
+            + [f"{ROUTE}/api", f"{ROUTE}/cite"])
+
+
 def register_data_pages(app):
     """GET /data, /data/<dataset>, /data/dictionary(.csv|.json), /data/api and the downloads
     /data/<dataset>/download.csv|.zip on the Flask server behind the Dash app."""

@@ -548,12 +548,42 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
     for url in others:
         assert url.startswith(SITE)
         path = url[len(SITE):]
-        assert path == "/" or path.startswith("/fleets") or path == "/radio" or page_for(path) != "home", url   # server pages (D-120, D-128)
+        assert path == "/" or path.startswith(("/fleets", "/data")) or path == "/radio" or page_for(path) != "home", url   # server pages (D-120, D-122, D-128)
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.mimetype == "text/plain"
     assert robots.get_data(as_text=True).splitlines() == [
         "User-agent: *", "Allow: /", "Disallow: /data/v1/*/runs/", "Disallow: /data/v1/*/daily/",
         "Disallow: /data/v1/*/monthly/", f"Sitemap: {SITE}/sitemap.xml"]
+
+
+def test_the_sitemap_lists_every_page_a_visitor_can_reach_from_the_menus(client):
+    """Close passes, both re-entry pages, Orbit changes, Orbit history and the Data section were missing until 2.48.1:
+    the list was kept by hand. Every internal address the bar and the search box offer must be listed, and every listed
+    page must answer itself: a search engine drops an address that redirects."""
+    locs = [u[len(SITE):] for u in re.findall(r"<loc>([^<]+)</loc>", client.get("/sitemap.xml").get_data(as_text=True))]
+    pages = [p for p in locs if not p.startswith(("/satellite/", "/fleets/"))]
+    for path in ("/events/close-passes", "/events/reentries/soon", "/events/reentries/history", "/events/launches",
+                 "/data", "/data/objects", "/data/dictionary/objects", "/data/api", "/data/cite"):
+        assert path in pages, path
+    from app.layouts.layout_navbar import _page_entries, data_links
+    offered = {e["href"] for e in _page_entries()} | {i["href"] for i in data_links()}
+    offered = {h.split("#")[0].split("?")[0] for h in offered if h.startswith("/")} - {"/data/dictionary"}   # redirects to a listed page
+    assert len(offered) > 15 and offered <= set(pages), sorted(offered - set(pages))
+    for path in pages:
+        assert client.get(path).status_code == 200, path
+
+
+def test_the_sitemap_follows_the_pages_the_data_has(client, monkeypatch):
+    """Orbit changes (two addresses) and Close passes come and go with their data, without a restart."""
+    from app.core.satellite_page import site_paths
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    pages = {k: v for k, v in data["explore_html"].items() if k not in ("orbit-changes", "orbit-history", "close-passes")}
+    monkeypatch.setitem(data, "explore_html", pages)
+    without = site_paths()
+    assert not {"/events/orbit-changes", "/events/orbit-history", "/events/close-passes"} & set(without)
+    monkeypatch.setitem(data, "explore_html", {**pages, "orbit-changes": "x", "orbit-history": "x", "close-passes": "x"})
+    assert set(site_paths()) - set(without) == {"/events/orbit-changes", "/events/orbit-history", "/events/close-passes"}
 
 
 def test_get_this_satellites_data_opens_its_addresses_in_place(client, objects):
