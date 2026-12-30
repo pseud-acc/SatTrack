@@ -143,7 +143,7 @@
   .st-nav .nav-link { min-width: 0; padding-inline: 0; text-align: center; }
   .st-nav .nav-link.st-nav-why { gap: 1px; padding-block: 2px; }
   .st-nav-why .st-nav-label { width: 100%; white-space: normal; text-wrap: balance; line-height: 1.08; }
-  .st-nav button.nav-link { margin: 0; }
+  .st-nav button.nav-link { gap: 2px; margin: 0; }
 }
 @media (max-width: 359.98px) and (min-height: 500px) { .st-nav .nav-link, .st-nav button.nav-link { font-size: 11px; } }
 @media (min-width: 768px) and (max-width: 899.98px) {   /* seven labels and the icon: closer, and the time without its word */
