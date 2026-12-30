@@ -55,6 +55,12 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.49.1] - 2026-12-30
+
+### Changed
+- 2.49.0 is undone: Google Analytics and its cookies are back, and the privacy page and the shorter server log are gone for now. A version
+  that asks before Google Analytics loads, with a privacy page, is being built.
+
 ## [2.49.0] - 2026-12-30
 
 ### Added

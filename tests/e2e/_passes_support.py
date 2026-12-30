@@ -23,6 +23,7 @@ NOW_MS = reference.ms_of(NOW)
 LONDON = (51.51, -0.13)           # the IANA table's place for Europe/London, rounded to 0.01
 DAY = 86400000
 DAWN_MS = NOW_MS + 15.5 * 3600000   # 07:30 the next morning: after first light in London in late November
+GA_HOSTS = ("https://www.googletagmanager.com/", "https://www.google-analytics.com/")
 LOCAL_ONLY = re.compile(r"^(?!http://127\.0\.0\.1[:/]).*")
 
 # window.__advance(ms) moves the clock on (Look now's tests jump past the end of a pass)

@@ -3,7 +3,7 @@ from playwright.sync_api import expect
 
 from test_viewer import TIMEOUT_S, check_security
 
-PATHS = ["/", "/sat_visualisation", "/passes", "/events", "/events/launches", "/explore", "/sources", "/faq", "/privacy", "/about"]
+PATHS = ["/", "/sat_visualisation", "/passes", "/events", "/events/launches", "/explore", "/sources", "/faq", "/about"]
 
 
 def test_with_scripts_off_every_page_says_what_it_is_and_leads_on(browser, base_url):

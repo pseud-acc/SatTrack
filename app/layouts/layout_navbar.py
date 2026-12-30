@@ -12,7 +12,7 @@ The owner's picks (minimalist mocks, 23 Dec 2026, round 1 direction B and round 
 - One search box that finds satellites, fleets and pages (assets/13_topsearch.js), with first suggestions before
   anything is typed (search_extras "suggest"). Between 768 and 900 px and on phones it is an icon.
 - "Data updated <time>" as a thin line at the right of the bar (min2-stamp=B); the tracker's full screen covers it.
-- Site info (Sources, FAQ, About, Privacy, the changelog, report a problem) is in the footer (FOOTER_LINKS).
+- Site info (Sources, FAQ, About, the changelog, report a problem) is in the footer (FOOTER_LINKS).
 
 Where each old menu entry went: docs/decisions/D-121-minimal-top-bar.md (tests/app/test_top_bar.py checks each one).
 Ids kept from before: nav-home, nav-viz, nav-fleets, nav-events, nav-tools, nav-data, nav-freshness, top-search. New:
@@ -101,7 +101,6 @@ FOOTER_LINKS = (
     ("foot-sources", "Sources", "/sources", False),
     ("foot-faq", "FAQ", "/faq", False),
     ("foot-about", "About", "/about", False),
-    ("foot-privacy", "Privacy", "/privacy", False),
     ("foot-data-docs", "Data definitions", DOCS, True),
     ("foot-changelog", "Changelog", CHANGELOG_URL, True),
     ("foot-issues", "Report a problem", f"{REPO}/issues", True),
@@ -269,7 +268,6 @@ def _page_entries():
     pages += [("Data: sources and credits", "/sources", "data sources credits citation"),
               ("Data definitions", DOCS, "columns documentation dictionary"),
               ("FAQ", "/faq", "questions help"), ("About", "/about", "who made sattrack contact"),
-              ("Privacy", "/privacy", "cookies tracking analytics personal data location"),
               ("Changelog", CHANGELOG_URL, "versions what changed"),
               ("Report a problem", f"{REPO}/issues", "bug issue feedback")]
     return [{"name": name, "href": href, "words": words} for name, href, words in pages]

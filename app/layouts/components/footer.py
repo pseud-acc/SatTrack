@@ -1,6 +1,6 @@
 """The page footer on every page: the site's links and which SatTrack this is (D-066).
 
-The links (minimalist redesign, D-121; owner, 23 Dec 2026): Sources, FAQ, About, Privacy (D-137), Data definitions, Changelog and
+The links (minimalist redesign, D-121; owner, 23 Dec 2026): Sources, FAQ, About, Data definitions, Changelog and
 Report a problem, moved here from the top bar's Data and Site info menus (app/layouts/layout_navbar.py FOOTER_LINKS,
 the one list both the Dash pages and the server-written pages draw).
 
