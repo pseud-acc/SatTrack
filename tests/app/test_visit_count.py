@@ -42,7 +42,7 @@ def totals(count):
 
 
 # ---- off by default -----------------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("environ", [{}, {V.ENV: ""}, {V.ENV: "s3"}, {V.ENV: "1"}])
+@pytest.mark.parametrize("environ", [{}, {V.ENV: ""}, {V.ENV: "s4"}, {V.ENV: "1"}])
 def test_off_unless_the_setting_names_a_store(environ):
     server = Flask(__name__)
     assert V.register_visit_count(server, environ) is None
@@ -57,7 +57,7 @@ def test_the_site_ships_with_it_off(app_module):
 def test_a_page_load_is_counted_once_with_coarse_facts_only():
     client, count = site()
     client.get("/about", headers={**BROWSER, "Referer": "https://www.example.org/private/path?q=me"})
-    assert totals(count) == {"date": count.day.date, "visitors": 1, "pages": {"/about": {"2xx": 1}},
+    assert totals(count) == {"date": count.day.date, "boot": count.tally.boot, "visitors": 1, "pages": {"/about": {"2xx": 1}},
                              "referrers": {"example.org": 1}, "browsers": {"Chrome, computer": 1}}
 
 
@@ -99,7 +99,7 @@ def test_redirects_and_missing_pages_are_answers_not_visitors():
     client, count = site()
     client.get("/old", headers=BROWSER)
     client.get("/wp-login.php", headers=BROWSER)
-    assert totals(count) == {"date": count.day.date, "visitors": 0, "pages": {"other": {"3xx": 1, "4xx": 1}}, "referrers": {}, "browsers": {}}
+    assert totals(count) == {"date": count.day.date, "boot": count.tally.boot, "visitors": 0, "pages": {"other": {"3xx": 1, "4xx": 1}}, "referrers": {}, "browsers": {}}
 
 
 @pytest.mark.parametrize("path, group", [
@@ -148,15 +148,67 @@ def test_the_key_is_new_each_day_and_the_old_day_leaves_only_totals():
     count = V.VisitCount(V.MemoryStore(), now=clock)
     visit = ("/", 200, "203.0.113.7", CHROME, None)
     count.record(*visit)
-    key, tally = count.key, bytes(count.day.tally)
+    held = lambda: bytes(count.tally.block[18:50])   # noqa: E731
+    key, tally = held(), count.day.tally
     count.record(*visit)
-    assert count.key == key and len(key) == 32 and bytes(count.day.tally) == tally
+    assert held() == key and len(set(key)) > 8 and count.day.tally == tally
     clock.at += timedelta(days=1)
     count.record(*visit)
-    assert count.key != key and bytes(count.day.tally) != tally   # the same visitor can't be matched to yesterday's mark
-    assert count.waiting == [{"date": "2026-12-30", "visitors": 1, "pages": {"/": {"2xx": 2}}, "referrers": {"none": 2},
+    assert held() != key and count.day.tally != tally   # the same visitor can't be matched to yesterday's mark
+    assert count.waiting == [{"date": "2026-12-30", "boot": count.tally.boot, "visitors": 1, "pages": {"/": {"2xx": 2}}, "referrers": {"none": 2},
                               "browsers": {"Chrome, computer": 2}}]
-    assert V.VisitCount(V.MemoryStore()).key == b""
+    assert not any(V.VisitCount(V.MemoryStore()).tally.block[18:50])
+
+
+def test_a_restarted_worker_does_not_count_todays_visitors_again():
+    """The app restarts its worker when new data arrives; gunicorn's process holds the tally (gunicorn.conf.py)."""
+    clock, block = Clock(), V.shared_tally()
+    first, second, later = (V.VisitCount(V.MemoryStore(), now=clock) for _ in range(3))
+    first.share(block)
+    first.record("/", 200, "203.0.113.7", CHROME, None)
+    second.share(block)
+    second.record("/", 200, "203.0.113.7", CHROME, None)
+    second.record("/", 200, "203.0.113.8", CHROME, None)
+    a, b = first.day.totals(), second.day.totals()
+    assert b["visitors"] == 2 and a["boot"] == b["boot"] and first.part != second.part
+    assert a["pages"]["/"]["2xx"] + b["pages"]["/"]["2xx"] == 3   # page loads add up across parts
+    later.share(V.shared_tally())
+    later.record("/", 200, "203.0.113.7", CHROME, None)
+    assert later.day.totals()["boot"] != a["boot"]   # a new dyno is told apart
+
+
+def test_gunicorns_settings_hand_the_tally_to_each_worker():
+    import importlib.util
+    from types import SimpleNamespace
+    from _support import REPO_ROOT
+    spec = importlib.util.spec_from_file_location("gunicorn_conf", REPO_ROOT / "gunicorn.conf.py")
+    conf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(conf)
+    conf.on_starting(None)
+    counts = []
+    for _ in range(2):
+        server = Flask(__name__)
+        counts.append(V.register_visit_count(server, {V.ENV: "memory"}))
+        conf.post_worker_init(SimpleNamespace(wsgi=server))
+    assert counts[0].tally.block is counts[1].tally.block is conf.visit_tally
+    conf.post_worker_init(SimpleNamespace(wsgi=Flask(__name__)))   # the count off: nothing to do
+
+
+def test_the_s3_store_writes_one_file_a_part_and_reads_nothing():
+    class Client:
+        calls = []
+
+        def put_object(self, **k):
+            self.calls.append(k)
+
+    count = V.VisitCount(V.S3Store(Client(), {"SATTRACK_S3_BUCKET": "b"}), now=Clock())
+    for _ in range(2):
+        count.record("/", 200, "203.0.113.7", CHROME, None)
+        count.save()
+    assert [c["Key"] for c in Client.calls] == [f"site_stats/daily/2026-12-30/{count.part}.json"] * 2
+    body = json.loads(Client.calls[-1]["Body"])
+    assert body["pages"] == {"/": {"2xx": 2}} and body["visitors"] == 1 and Client.calls[-1]["Bucket"] == "b"
+    assert "203.0.113" not in str(Client.calls) and "Mozilla" not in str(Client.calls)
 
 
 def test_the_address_and_browser_are_kept_nowhere_and_logged_nowhere(capsys):

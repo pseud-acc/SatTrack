@@ -287,10 +287,10 @@ def about(d):
 
 
 def privacy(d):
-    return ("Privacy: no cookies, no adverts, no account · SatTrack",
-            "SatTrack sets no cookies, shows no adverts and needs no account. See what stays in your browser and what the server has to handle.",
+    return ("Privacy: your choice on analytics, no adverts, no account · SatTrack",
+            "Google Analytics runs only if you allow it. No adverts, no account. See what stays in your browser and what the server has to handle.",
             "Privacy",
-            ["SatTrack sets no cookies, shows no adverts and needs no account.",
+            ["SatTrack uses Google Analytics only if you allow it, shows no adverts and needs no account.",
              "Your place, if you give one, stays in your browser: passes are worked out there. The maps, globes and pictures come from "
              "SatTrack’s own server, not from another company.",
              "This page says what else stays in your browser, what the server has to handle to send you a page, and how to ask a question."])

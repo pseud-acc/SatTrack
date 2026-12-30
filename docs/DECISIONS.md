@@ -3164,3 +3164,10 @@ recommendation is write-only access to one new S3 prefix. The privacy page follo
 
 **Decision.** The three re-entry pages share one set of tabs and keep their addresses. The pipeline publishes everything that came down since 1957 and 12 months
 of forecast messages, so a re-entry's page outlives its forecast. A fall that Space-Track confirms counts at once and is marked until GCAT lists it.
+
+## D-139 Google Analytics only after a yes, beside our own cookie-free count
+**Status:** Accepted, 2026-12-30 (owner: "go for C"); the AWS and Heroku changes wait for their own approval. Replaces decisions 1 and 2 of D-137.
+**Component:** `assets/12_analytics_choice.js`, `/privacy`, `app/core/visit_count.py`, `gunicorn.conf.py`, `infra/aws/sattrack-core.yaml`. Record: [D-139](decisions/D-139-analytics-with-consent.md).
+
+**Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
+totals only, and saves them to a write-only S3 prefix once it is switched on.

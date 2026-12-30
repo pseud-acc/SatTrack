@@ -1,3 +1,5 @@
+> **Changed by D-139 (30 December 2026):** Google Analytics stays, and loads only for visitors who allow it. Totals go to S3 (option a).
+
 # D-137 Google Analytics removed; a privacy page; a cookie-free visitor count, built but off until it has somewhere to save
 
 **Status:** Proposed; the removal, the privacy page and the count were approved by the owner on 2026-12-30, the storage is

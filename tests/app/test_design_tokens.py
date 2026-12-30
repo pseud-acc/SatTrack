@@ -66,7 +66,7 @@ def test_assets_load_in_order():
                      "05_intro.css", "05_panel.css", "06_home.css", "08_data.css", "08_explore.css", "08_explore_close_passes.css", "08_explore_countries_orbits.css", "08_explore_faq.css", "08_explore_forecasts.css", "08_explore_landing.css",
                      "08_explore_more.css", "08_explore_orbit_changes.css", "08_explore_over_time.css", "08_explore_panels.css", "08_explore_reentries.css", "08_explore_reentry_pages.css", "08_fleets.css", "08_fleets_entry.css", "08_fleets_profile.css", "08_home_stories.css", "08_launches.css", "08_radio.css", "08_satellite.css",
                      "08_topic_tabs.css",
-                     "14_list.css"]
+                     "12_analytics_choice.css", "14_list.css"]
 
 
 @pytest.mark.parametrize("rel", ["assets/05_intro.css", "assets/05_panel.css", "assets/08_launches.css", "assets/08_fleets.css", "assets/08_fleets_entry.css", "assets/08_fleets_profile.css", "assets/08_data.css", "assets/06_home.css", "assets/08_satellite.css", "assets/08_explore_reentries.css", "assets/08_explore_reentry_pages.css", "assets/08_topic_tabs.css",
