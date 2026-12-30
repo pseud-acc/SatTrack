@@ -3171,3 +3171,10 @@ of forecast messages, so a re-entry's page outlives its forecast. A fall that Sp
 
 **Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
 totals only, and saves them to a write-only S3 prefix once it is switched on.
+
+## D-143 Launches: one subject with four tabs, every launch since 1957, and a page for each
+**Status:** Accepted, 2026-12-30 (the owner chose the design; the build waits for his look at a preview). Replaces the single page of D-135 and Launches' Over time tab (D-109).
+**Component:** `/events/launches/*`, `/explore/launches`, datasets `launches_past`, `history_yearly`. Record: [D-143](decisions/D-143-launches-one-subject.md).
+
+**Decision.** Coming up, Every launch, Rockets and failures, and Left in orbit share one set of tabs. On Every launch one search and one set of filters drive the globe and
+the list together. Each launch has a page under its number. The globe is one size everywhere, still or playing. The app holds the records compressed and reads one block for a page.

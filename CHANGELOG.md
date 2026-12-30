@@ -55,6 +55,22 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.53.0] - 2026-12-30
+
+### Added
+- Every launch since 1957: search by mission, satellite, rocket, site or date, filter by country, launch site, rocket, purpose and outcome, and
+  watch the launches climb from the globe. The list matches the globe, can be grouped four ways, and downloads as a CSV file.
+- A page for every launch: the rocket and pad, who launched it, what it carried, what became of each object, and where those still up are now.
+  Failed launches say why, how high they got and when that rocket flew again.
+
+### Changed
+- Launches is one subject with four tabs: Coming up, Every launch, Rockets and failures, Left in orbit.
+- Rockets and failures has a page of its own. Each flight and failure there links to its launch's page.
+- "Who launched the most" moved from History's Launches page to a second view of Every launch. The old address leads there.
+
+### Fixed
+- Launches each year now count every launch that set off for orbit or beyond, so the yearly totals match the list of launches (2025: 329, not 324).
+
 ## [2.51.0] - 2026-12-30
 
 ### Added
