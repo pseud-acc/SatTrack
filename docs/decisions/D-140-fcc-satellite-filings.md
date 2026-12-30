@@ -74,7 +74,9 @@ Measured on 30 Dec 2026 on 87 real documents, read with about 190 requests; the 
   it reloads: a swap refuses a run that lacks a dataset it serves now. Pull request #286 fixes that for two datasets by naming the last published copy again.
   Once #286 is merged, `fcc_filings` needs adding to its `KEPT_DATASETS` in `infra/state/sattrack_state.py`. That file is
   infrastructure, so it is left for the owner. Until then this dataset has the same weakness as the others.
-- **The file is public** at `/data/fcc_filings.json` once a run publishes it, though no page links to it.
+- **The file is public** at `/data/fcc_filings.json` once a run publishes it, though no page links to it. The file carries its credit.
+  The Sources page does not name the FCC yet, as no page shows its data: the change that first shows it adds the credit there, and
+  `test_sources_names_every_publisher_the_pipeline_downloads_from` holds the reminder.
 - **The weekly watcher overlaps.** `watch_fleet_sources.py` also reads `DA` and `FCC` numbers. Once this download has caught up, its rulings
   check can be dropped, keeping its company-filings and quoted-words checks. One difference: the watcher lists any ruling that names an operator
   we follow, while this keeps only documents naming a satellite file number near the top, so a spectrum ruling without one would no
