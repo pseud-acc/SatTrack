@@ -179,6 +179,10 @@ register_fleet_routes(app)
 # Satellite radio (D-128): /radio, the amateur satellites' frequencies and every signal overhead
 from app.core.radio import register_radio_routes  # noqa: E402
 register_radio_routes(app)
+from app.core.satellite_uses import register_use_routes  # noqa: E402
+register_use_routes(app)   # D-144: /what-satellites-do and a page for each use
+from app.core.who_its_for import register_for_routes  # noqa: E402
+register_for_routes(app)   # D-144: /for and its guides
 from app.core.launches import register_launch_routes  # noqa: E402
 register_launch_routes(server)   # D-130: one launch as a calendar file
 # The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads

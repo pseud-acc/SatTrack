@@ -26,11 +26,12 @@ from app.core.state import get_app_data
 
 NAME = "SatTrack"
 # (address, words): the links under every intro; the same sections as the top bar, plus the pages behind them
-LINKS = (("/sat_visualisation", "Live tracker"), ("/passes", "Passes over me"), ("/events", "Events"),
+LINKS = (("/sat_visualisation", "Live tracker"), ("/what-satellites-do", "What satellites do"), ("/passes", "Passes over me"), ("/events", "Events"),
          ("/events/launches", "Upcoming launches"), ("/events/reentries/soon", "Coming down soon"),
          ("/events/close-passes", "Close passes"), ("/fleets", "Fleets"), ("/radio", "Satellite radio"),
          ("/explore", "History"), ("/data", "Data and API"), ("/sources", "Sources"), ("/faq", "Questions"), ("/about", "About"),
-         ("/privacy", "Privacy"))
+         ("/privacy", "Privacy"),
+         ("/for", "Who it’s for"))
 CAUTION = "This is a screening of public data, not a collision warning, and must not be used to assess collision risk."
 
 
@@ -393,6 +394,11 @@ def missing_html():
 def llms_txt(d):
     lines = [f"# {NAME}", "", f"> {home(d)[1]}", "", *[t + "\n" for t in home(d)[3]], "## Pages", ""]
     lines += [f"- [{page(d)[2].rstrip('.')}]({SITE}{path}): {page(d)[1]}" for path, page in PAGES.items() if _published(path, d) and path != "/"]
+    from app.core import satellite_uses, who_its_for
+    lines += [f"- [{satellite_uses.NAME}]({SITE}{satellite_uses.ROUTE}): {satellite_uses.ENTRY_DESCRIPTION}"] if satellite_uses.items(d.get("uses") or {}) else []
+    lines += [f"- [{satellite_uses.PAGES[key][3]}]({SITE}{path}): {satellite_uses.PAGES[key][4]}" for key, _, path in satellite_uses.items(d.get("uses") or {})]
+    lines += [f"- [Who it's for]({SITE}{who_its_for.ROUTE}): {who_its_for.ENTRY['description']}",
+              f"- [{who_its_for.JOURNALISTS['title']}]({SITE}{who_its_for.FULL}): {who_its_for.JOURNALISTS['description']}"]
     lines += [f"- [Fleets]({SITE}/fleets): Constellations, satellite systems and operators, each with its satellites and how it has grown.",
               f"- [Satellite radio]({SITE}/radio): Amateur radio satellites, their frequencies and when they pass over you." if d.get("radio") is not None else "",
               f"- [Data and API]({SITE}/data): Every dataset as CSV or JSON, with definitions and an open API."]

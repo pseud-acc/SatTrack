@@ -154,6 +154,7 @@ def register(app):
             Output("nav-history", "active"),
             Output("nav-data", "active"),
             Output("nav-tools", "className"),
+            Output("nav-etc", "className"),
         ],
         [Input("url", "pathname")],
     )
@@ -162,7 +163,8 @@ def register(app):
         themselves)."""
         section = section_for(pathname)
         return (section == "home", section == "tracker", section == "events", section == "history", section == "data",
-                "nav-link st-nav-tools" + (" active" if section == "tools" else ""))
+                "nav-link st-nav-tools" + (" active" if section == "tools" else ""),
+                "nav-link st-nav-etc" + (" active" if section in ("tools", "data") else ""))   # on phones: both are in More
 
     app.clientside_callback(SET_TITLE, Output("page-title", "children"), Input("url", "pathname"),
                             State("page-title", "data-titles"))

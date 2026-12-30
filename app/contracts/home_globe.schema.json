@@ -73,7 +73,12 @@
         "launch_year",
         "flag_oneweb",
         "flag_starlink",
-        "flag_gps"
+        "flag_gps",
+        "flag_navigation",
+        "flag_weather",
+        "flag_communications",
+        "flag_earth_observation",
+        "flag_science"
       ]
     },
     "columns": {
@@ -94,7 +99,12 @@
         "launch_year",
         "flag_oneweb",
         "flag_starlink",
-        "flag_gps"
+        "flag_gps",
+        "flag_navigation",
+        "flag_weather",
+        "flag_communications",
+        "flag_earth_observation",
+        "flag_science"
       ],
       "properties": {
         "satcat_id": {
@@ -222,6 +232,56 @@
           "description": "1 for a working Starlink satellite (CelesTrak's group)."
         },
         "flag_gps": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 for a working GPS satellite (CelesTrak's group)."
+        },
+        "flag_navigation": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 for a working GPS satellite (CelesTrak's group)."
+        },
+        "flag_weather": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 for a working GPS satellite (CelesTrak's group)."
+        },
+        "flag_communications": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 for a working GPS satellite (CelesTrak's group)."
+        },
+        "flag_earth_observation": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 for a working GPS satellite (CelesTrak's group)."
+        },
+        "flag_science": {
           "type": "array",
           "items": {
             "enum": [

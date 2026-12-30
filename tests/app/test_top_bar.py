@@ -40,14 +40,14 @@ def hrefs_in_html(text):
 
 # ---- the definition -----------------------------------------------------------------------------------------------------
 
-def test_five_labels_and_the_tools_menu_in_the_owners_order():
-    """Tools before Data, the bar's one menu (owner, 24 Dec 2026: "It should go back to tools > passes")."""
+def test_the_labels_and_the_tools_menu_in_the_owners_order():
+    """What satellites do after Tracker (owner, 30 Dec 2026; D-144). Tools before Data, the bar's one menu (owner, 24 Dec 2026: "It should go back to tools > passes")."""
     from app.layouts.layout_navbar import bar_model
     model = bar_model()
     assert [(s["label"], s.get("href")) for s in model] == [
-        ("Tracker", "/sat_visualisation"), ("Fleets", "/fleets"), ("Events", "/events"), ("History", "/explore"),
-        ("Tools", None), ("Data", "/data")]
-    tools = model[4]
+        ("Tracker", "/sat_visualisation"), ("What satellites do", "/what-satellites-do"), ("Fleets", "/fleets"), ("Events", "/events"),
+        ("History", "/explore"), ("Tools", None), ("Data", "/data"), ("More", None)]
+    tools = model[5]
     assert tools["menu"] == "nav-tools-menu" and tools["items"] == [
         {"id": "nav-tools-passes", "label": "Passes over me", "href": "/passes"},
         {"id": "nav-tools-radio", "label": "Radio satellites", "href": "/radio"}]   # D-128
@@ -63,6 +63,24 @@ def test_the_tools_menu_is_a_button_and_a_list_on_both_kinds_of_page(client):
                      r'id="nav-tools-radio">Radio satellites</a></div>', text)
     dash = json.dumps(create_navbar(), cls=PlotlyJSONEncoder)
     assert '"aria-controls": "nav-tools-menu"' in dash and '"id": "nav-tools-passes"' in dash
+
+
+def test_more_holds_tools_and_data_and_stands_in_for_them_on_a_phone(client):
+    """Six tabs on a phone (D-144): each label is drawn at one kind of width, and More lists every tool, then Data."""
+    from app.layouts.layout_navbar import bar_model, bar_html, create_navbar
+    more = bar_model()[-1]
+    assert [(i["id"], i["href"]) for i in more["items"]] == [("nav-etc-passes", "/passes"), ("nav-etc-radio", "/radio"), ("nav-etc-data", "/data")]
+    for text in (client.get("/fleets").get_data(as_text=True), json.dumps(create_navbar(), cls=PlotlyJSONEncoder)):
+        assert text.count("st-nav-narrow") == 1 and text.count("st-nav-wide") == 2
+    assert re.search(r'st-nav-etc active" id="nav-etc"', bar_html("nav-data")) and not re.search(r'st-nav-etc active', bar_html("nav-fleets"))
+
+
+def test_what_satellites_do_lists_its_uses_and_no_all(client):
+    from app.core.satellite_uses import items
+    from app.layouts.layout_navbar import preview_items
+    entries = preview_items("nav-why", "/what-satellites-do")
+    assert [(i["label"], i["href"]) for i in entries] == [(t, h) for _, t, h in items()] and len(entries) <= 6
+    assert "st-nav-pop-all" not in re.search(r'id="nav-why-menu".*?</div>', client.get("/fleets").get_data(as_text=True))[0]
 
 
 # ---- the labels' preview menus (owner, 24 Dec 2026: "Should be similar for other tabs - events should also show preview
@@ -147,7 +165,7 @@ def test_each_labels_section_is_what_its_pages_light():
     from app.layouts.layout_navbar import TOOLS
     assert all(section_for(href) == "tools" for _, _, href in TOOLS)
     for s in bar_model():
-        if s.get("href") and s["href"] not in ("/fleets", "/data"):   # server-written pages mark the label themselves
+        if s.get("href") and s["href"] not in ("/what-satellites-do", "/fleets", "/data"):   # server-written pages mark the label themselves
             assert section_for(s["href"]) == s["section"], s
 
 
@@ -174,7 +192,7 @@ def test_both_bars_show_the_update_time_with_one_reading_for_screen_readers(clie
 
 def test_the_footer_has_the_site_links_on_every_kind_of_page(client):
     from app.layouts.layout_navbar import FOOTER_LINKS
-    assert [label for _, label, _, _ in FOOTER_LINKS] == ["Sources", "FAQ", "About", "Privacy", "Data definitions", "Changelog",
+    assert [label for _, label, _, _ in FOOTER_LINKS] == ["Sources", "FAQ", "Who it’s for", "About", "Privacy", "Data definitions", "Changelog",
                                                           "Report a problem"]
     layout = json.loads(client.get("/_dash-layout").data)
     for i, _, href, _ in FOOTER_LINKS:

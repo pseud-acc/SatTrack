@@ -392,9 +392,9 @@ def test_every_button_is_wired_by_the_pages_script(client, objects):
     effect in a browser is checked in tests/e2e/test_satellite_page.py."""
     page = get(client, int(objects.index[0]))
     script = (REPO_ROOT / "static" / "pages" / "satellite.js").read_text(encoding="utf-8")
-    assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {
+    assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools", "nav-etc"} == {
         "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
-    own = [b for b in page.buttons if b["id"] != "nav-tools" and not b["id"].endswith("-more")]
+    own = [b for b in page.buttons if b["id"] not in ("nav-tools", "nav-etc") and not b["id"].endswith("-more")]
     for b in own:
         if b.get("role") == "radio":   # the CSV | JSON switch: its group starts hidden; the script shows and wires it
             assert b["data-fmt"] in ("csv", "json") and '"[data-seg]"' in script
@@ -458,7 +458,7 @@ def test_names_from_the_data_are_escaped(app_module):
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
         "/assets/12_analytics_choice.js", "/assets/12_click_count.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
-    assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {
+    assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools", "nav-etc"} == {
         "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
     assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "title", "role", "aria-controls",
                           "aria-expanded", "download", "data-csv", "data-json"} for a in page.links)
@@ -546,7 +546,7 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
     for url in others:
         assert url.startswith(SITE)
         path = url[len(SITE):]
-        assert path == "/" or path.startswith(("/fleets", "/data")) or path == "/radio" or page_for(path) != "home", url   # server pages (D-120, D-122, D-128)
+        assert path == "/" or path.startswith(("/fleets", "/data", "/what-satellites-do", "/for")) or path == "/radio" or page_for(path) != "home", url   # server pages (D-120, D-122, D-128)
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.mimetype == "text/plain"
     assert robots.get_data(as_text=True).splitlines() == [

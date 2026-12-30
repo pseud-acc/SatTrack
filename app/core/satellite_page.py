@@ -494,16 +494,17 @@ def site_paths():
     """The site's own pages for the sitemap, each once. They come from the menus' own definitions, which list only the
     pages the data in use has, so a page added to a menu is in the sitemap too. Worked out per request: a data reload
     can add or remove a page."""
+    from app.core import satellite_uses, who_its_for
     from app.core.data_pages import page_paths
     from app.layouts.layout_navbar import SECTIONS, close_pass_links, events_links, launch_links, orbit_change_links
     from app.layouts.layout_pages import explore_links
     data = get_app_data()["data"]
     changes = orbit_change_links()
-    paths = (["/"] + [href for _, _, href, _ in SECTIONS if href != "/data"] + ["/passes"]
+    paths = (["/"] + [href for _, _, href, _ in SECTIONS if href not in ("/data", satellite_uses.ROUTE)] + satellite_uses.paths() + ["/passes"]
              + (["/radio"] if data.get("radio") is not None else [])
              + [href for _, _, href in launch_links() + close_pass_links() + events_links() + changes]
              + (["/events/orbit-history"] if changes else [])   # the second tab of Orbit changes (D-107)
-             + [href for _, _, href, _ in explore_links()] + page_paths() + ["/sources", "/faq", "/about", "/privacy"])
+             + [href for _, _, href, _ in explore_links()] + page_paths() + ["/sources", "/faq", "/about", "/privacy"] + who_its_for.paths())
     return list(dict.fromkeys(paths))
 
 

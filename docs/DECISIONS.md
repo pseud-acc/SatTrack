@@ -3182,3 +3182,9 @@ growth by page, sources, clicks and devices. `python infra/state/visits_page.py`
 **Date:** 2026-12-30 · **Status:** Accepted (owner)
 **Component:** `assets/12_click_count.js`, `app/core/visit_count.py`. Record: [D-142](decisions/D-142-count-a-few-actions.md).
 Pages tell the server when one of a closed list of actions is done; it adds one to the day's total. Only the action's name is sent.
+
+## D-144 What satellites do, the front page's six uses, and Who it's for
+**Date:** 2026-12-30 · **Status:** Accepted (owner, on the mock-ups)
+**Component:** `app/core/satellite_uses.py`, `app/core/who_its_for.py`. Record: [D-144](decisions/D-144-what-satellites-do-and-who-its-for.md).
+A menu entry and front-page links for six everyday uses, each with a live page, and a guide for each kind of visitor from the foot of every page. Every
+figure and named satellite is counted or chosen by rule from the current data. On a phone, Tools and Data share a More tab.

@@ -6,6 +6,7 @@ The front page (owner's pick, rounds 3 to 7, 27 Dec 2026; docs/DESIGN_METHOD.md)
 - The globe (static/viewer/story_globe.js, no Cesium) turns to one story at a time: a heading, a sentence or two and one
   link (app/core/home_stories.py). The visitor scrolls through them or picks one: on a wide screen from the row under
   the globe, in four sections; on a phone, where the globe is pinned and the stories run under it, by section tabs.
+- What satellites do, six links (D-144): under the button, or in a row under the globe on a phone.
 - Then what SatTrack is, the Space-Track caution, and the credits behind an ⓘ.
 No figure on this page is typed in.
 """
@@ -71,6 +72,19 @@ def story(s, first):
         **{"data-story": s["key"], "data-section": s["section"]})
 
 
+def uses_nav(ident, heading, className, short=None):
+    """The six things satellites do for you, each a link to its page (D-144): beside the globe on a computer, a row to swipe
+    under it on a phone. None while the data has no satellites for them. short: the one link a very low window shows."""
+    from app.core.satellite_uses import ROUTE, items
+    links = [html.A([html.Span(className=f"wd-i wd-i-{key}", **{"aria-hidden": "true"}), html.Span(title)], href=href, id=f"{ident}-{key}")
+             for key, title, href in items()]
+    if not links:
+        return None
+    return html.Nav([html.H2(heading, id=f"{ident}-title"), html.Div(links),
+                     *([html.A(heading, href=ROUTE, id=f"{ident}-all", className="st-gs-uses-all")] if short else [])],
+                    className=className, id=ident, **{"aria-labelledby": f"{ident}-title"})
+
+
 def hero(data, found):
     from app.core.home_stories import sections
     from app.layouts.layout_navbar import SEARCH_PLACEHOLDER
@@ -90,11 +104,13 @@ def hero(data, found):
         ], className="st-gs-copy"),
         html.Div([
             html.Div(parts, className="st-gs-sky"),
+            uses_nav("home-uses-row", "What they’re for", "st-gs-uses-row"),
             html.Div([html.Button(name, type="button", className=f"st-gs-tab st-gs-{key}", id=f"home-tab-{key}",
                                   **{"data-section": key}) for key, name, _ in groups],
                      className="st-gs-tabs", role="group", **{"aria-label": "Sections"}),
         ], className="st-gs-pin"),
         html.Div([story(s, i == 0) for i, s in enumerate(found)], className="st-gs-stories"),
+        uses_nav("home-uses", "What are they all for?", "st-gs-uses", short=True),
         html.Div([html.Div([
             html.H3(name),
             html.Div([html.Button([html.Span(className=f"st-gs-ic st-gs-ic-{s['key']}", **{"aria-hidden": "true"}),

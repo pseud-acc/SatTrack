@@ -429,6 +429,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
             orbit_summary = orbit_change_summary(json.loads(brotli.decompress(body))) if body else None
         except (orbit_history.Unavailable, brotli.error, ValueError) as error:
             print(f" - Orbit changes card not shown ({type(error).__name__}: {error})")
+    # What satellites do and Who it's for (D-144): the counts, names and totals their pages state, a few kilobytes
+    from app.core import satellite_uses, who_its_for
+    uses = satellite_uses.build(objects_doc["records"], detail_records)
+    counted = who_its_for.junk(objects_doc["records"])
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -491,6 +495,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['launches'] = launches   # app/core/launches.py (None: not published; D-118)
     app_data['data']['launch_records'] = launch_records   # app/core/launch_records.py (None: launches_past not published; D-135)
+    app_data['data'].update(uses=uses, counted=counted)   # app/core/satellite_uses.py, app/core/who_its_for.py (D-144)
     app_data['data']['radio'] = radio   # app/core/radio.py (None: not published; D-128)
     app_data['data']['reentry_history_figures'] = history_figures
     # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
