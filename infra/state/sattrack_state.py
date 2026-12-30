@@ -10,6 +10,7 @@ Layout in the private bucket (versioning on):
   orbit_history/spacetrack_gp/year=YYYY/month=MM/<run_id>.parquet   write-once, never expired (D-087): each GP
                                  element set once. Skipped with a warning while the role may not write the prefix
   reports/health/*, reports/data_summary.html      latest pages (versioned)
+  reports/visits.html            the private visits dashboard (visits_page.py), from site_stats/daily/<date>/<part>.json
   app/satcat_tle.csv             what the Heroku app reads (fixed keys, versioned)
   app/last_data_update.csv
   app/manifest.json              the export's own manifest (rows, sha256, as-of dates)
@@ -77,6 +78,9 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import visits_page  # noqa: E402
 
 MANIFEST_KEY = "state/manifest.json"
 LIVE_KEY = "warehouse/sattrack.duckdb"
@@ -916,6 +920,8 @@ def cmd_push(args) -> int:
             publish_history(client, d)
         except Exception as exc:  # noqa: BLE001 - the last published history build stays
             log(f"WARNING: orbit history not published ({type(exc).__name__}) - the last published build stays")
+    # The private visits dashboard (D-141) says nothing about satellites, so it is made whatever became of the build.
+    visits_page.publish(client, bucket(), log, now)
     return 0 if finished and args.pipeline_exit == 0 else 1
 
 
