@@ -66,7 +66,8 @@ app = Dash(__name__, server=server, compress=True)  # zstd/brotli/gzip (flask-co
 
 # `server` is the underlying flask app (used by gunicorn in the Heroku production deployment)
 
-# The page every address starts from. Nothing in it comes from another site, and it sets no cookie (D-137).
+# The page every address starts from. Nothing in it comes from another site; Google
+# Analytics is added in the browser, only once a visitor allows it (assets/12_analytics_choice.js, D-139).
 app.index_string = """<!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
     <head>
@@ -153,8 +154,6 @@ from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
 from app.core.lazy_grid import install as load_grid_on_demand  # noqa: E402
 load_grid_on_demand(app)   # the List tab's grid script only when the tab opens (D-105)
-from app.core.old_cookies import register_old_cookie_removal  # noqa: E402
-register_old_cookie_removal(server)   # D-137: the cookies the site's earlier analytics tag left behind
 from app.core.visit_count import register_visit_count  # noqa: E402
 register_visit_count(server)   # D-137: off unless SATTRACK_VISIT_COUNT names a store
 
@@ -227,14 +226,16 @@ def explore_fragment(view):
 @server.route("/explore/fragment/reentries/<path:sub>")
 def reentry_fragment(sub):
     """The parts of Explore › Re-entries when re-entry forecasts are published (app/core/explore_forecasts.py):
-    overview, soon, soon/<SATCAT number>, history. Drawn per request: what they say depends on the time."""
+    overview, soon, history, <SATCAT number>. Drawn per request: what they say depends on the time."""
     from flask import abort, Response
     from app.core import explore_forecasts
+    from app.core.viewer import reentry_urls
     data = get_app_data()["data"]
     forecasts, history = data.get("forecasts"), data.get("explore_html", {}).get("reentries")
     drawn = data.get("explore_html", {})
     fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"),
-                                           numbers_html=drawn.get("reentries_numbers"), list_html=drawn.get("reentries_list"))
+                                           numbers_html=drawn.get("reentries_numbers"), records=data.get("reentry_records"),
+                                           urls=reentry_urls())
                 if forecasts is not None and history else None)
     if fragment is None:
         abort(404)

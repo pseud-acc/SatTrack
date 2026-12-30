@@ -25,6 +25,9 @@ with cte_stg__jsr__satcat as (
         , diameter_m
         , span_m
         , shape
+        , canonical_perigee_km
+        , canonical_apogee_km
+        , canonical_inclination_deg
         , orbit_type_raw
         , _source_file
         , _source_row_number
@@ -57,6 +60,9 @@ with cte_stg__jsr__satcat as (
         , diameter_m
         , span_m
         , shape
+        , canonical_perigee_km
+        , canonical_apogee_km
+        , canonical_inclination_deg
         , orbit_type_raw
         , _source_file
         , _source_row_number
@@ -89,6 +95,9 @@ with cte_stg__jsr__satcat as (
         , diameter_m
         , span_m
         , shape
+        , canonical_perigee_km
+        , canonical_apogee_km
+        , canonical_inclination_deg
         , orbit_type_raw
         , _source_file
         , _source_row_number
@@ -119,6 +128,9 @@ with cte_stg__jsr__satcat as (
         , diameter_m
         , span_m
         , shape
+        , canonical_perigee_km
+        , canonical_apogee_km
+        , canonical_inclination_deg
         , orbit_type_raw
         , _source_file
         , _source_row_number
@@ -173,6 +185,9 @@ with cte_stg__jsr__satcat as (
                     , 1
                 )
         end as estimated_standard_magnitude
+        , canonical_perigee_km
+        , canonical_apogee_km
+        , canonical_inclination_deg
         , orbit_type_raw
         , nullif(split_part(orbit_type_raw, '/', 1), '') as orbit_regime
         , nullif(split_part(orbit_type_raw, '/', 2), '') as orbit_subtype

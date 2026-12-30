@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.49.1] - 2026-12-30
+## [2.52.1] - 2026-12-30
 
 ### Added
 - "Skip to content": press Tab on any page and the first stop is a link past the menu.
@@ -72,6 +72,47 @@ version is deployed.
 - Search suggestions stayed open over the page after Tab moved on from the box.
 - "Zoom" on the Passes map, and other buttons that can't be used yet, are easier to read.
 - The tracker's Globe, Flat map and List buttons show a clear outline when reached by keyboard.
+
+## [2.52.0] - 2026-12-30
+
+### Added
+- A page for every re-entry, forecast or past, that no longer disappears once the forecasts stop: what it was, when and where it came
+  down, how the forecast narrowed, and every message sent about it in the past 12 months.
+- Re-entered objects goes back to 1957: search every year, filter by type, weight, owner and how it came down, and group the list four ways.
+- The biggest objects to come down, on a map with a card for each, and a search over all of them.
+- Falls that Space-Track has confirmed and the catalogue hasn't listed yet are shown, marked "Awaiting catalogue entry".
+- Coming down soon: pick a city to see which paths pass over it. The choice isn't saved or sent anywhere.
+
+### Changed
+- Coming down soon, Re-entered objects and In numbers are one subject with the same tabs on each page.
+- Both re-entry pages start with why it matters and how sure the forecasts are. Pressing a row shows that object, and only its path, on the map.
+
+## [2.51.0] - 2026-12-30
+
+### Added
+- SatTrack's own count can include how often a few actions are used, such as following a satellite, finding passes or downloading a list. Only the
+  action is counted, never what you typed or picked, or where you are. The Privacy page says so whenever the count is on.
+
+## [2.50.1] - 2026-12-30
+### Fixed
+- The site holds less in memory, so pages should slow down less often when it is busy. No page or download changes.
+
+## [2.50.0] - 2026-12-30
+
+### Added
+- SatTrack now asks before using Google Analytics. Until you say yes, nothing is sent to Google and no cookie is set. "No thanks" is
+  remembered, and cookies left from before are deleted.
+- A privacy page, linked at the foot of every page: change your choice there, and see what stays in your browser and what the server handles.
+
+### Changed
+- Google no longer sees the part of a page's address that can hold a place, and its advertising features are off.
+- SatTrack's own log no longer keeps visitors' addresses or browser details.
+
+## [2.49.1] - 2026-12-30
+
+### Changed
+- 2.49.0 is undone: Google Analytics and its cookies are back, and the privacy page and the shorter server log are gone for now. A version
+  that asks before Google Analytics loads, with a privacy page, is being built.
 
 ## [2.49.0] - 2026-12-30
 
@@ -1479,6 +1520,10 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-30: Pipeline: satellite requests, decisions and rulings from the US regulator (FCC), read once a day from its own notices into an optional dataset; no page shows them yet (D-140)
+- 2026-12-30: Pipeline: a run that can't make the past launches or the FCC filings keeps the last ones published, as for the Fleets pages (D-135, D-140)
+- 2026-12-30: Pipeline: a private dashboard of the site's own visit totals, built by the pipeline (`chore/visits-dashboard`, D-141).
+- 2026-12-29: Tests: the Close passes row test waits for the page to reach the picture before pressing the card, so it no longer fails at random
 - 2026-12-28: Pipeline: GCAT's full launch list, with why each failed launch failed, and the payloads that never reached orbit (D-133)
 - 2026-12-26: Decision record D-126: amateur radio frequencies from SatNOGS DB (fourth source exception) and "last heard" from AMSAT's reports (#267)
 - 2026-12-25: CI: browser tests run in 4 groups instead of 3, with refreshed timings, so a slow runner no longer cancels a deploy at the 20-minute limit (#263)

@@ -62,6 +62,7 @@
     return starts.concat(words, inside).slice(0, max);
   }
   function open(id) {
+    if (window.sattrackDid) window.sattrackDid("satellite_opened_search");
     var v = window.sattrackViewer, globe = document.getElementById("globe");
     if (location.pathname === "/sat_visualisation" && v && v.ready && v.selectSatcat && globe && globe.offsetParent !== null) {
       v.selectSatcat(Number(id), { fly: true });
@@ -97,7 +98,7 @@
     list.hidden = true;
     field.appendChild(input); field.appendChild(list);
     el.appendChild(opener); el.appendChild(field);
-    var active = -1, timer = null, extras = extrasOf(el);
+    var active = -1, timer = null, empty = null, extras = extrasOf(el);
     list.setAttribute("aria-label", "Search results");
 
     function show(on) { list.hidden = !on; input.setAttribute("aria-expanded", String(on)); if (!on) active = -1; }
@@ -166,6 +167,8 @@
         heading("Pages");
         pages.forEach(function (p) { row(i++, p.name, /^https?:/.test(p.href) ? "Opens in a new tab" : "Page", { href: p.href }); });
       }
+      clearTimeout(empty);
+      if (!i && records && window.sattrackDid) empty = setTimeout(function () { window.sattrackDid("search_empty"); }, 1500);   // once the typing has stopped
       if (!i && records) { note("Nothing matches. Search a satellite's name or catalogue number, a fleet or a page."); return; }
       active = i ? 0 : -1; show(true); mark();
     }
@@ -188,7 +191,7 @@
       if (!records) p.then(function () { loadFailed = false; draw(); }, function () { loadFailed = true; draw(); });
     }
     input.addEventListener("focus", fetchThenRender);
-    input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(fetchThenRender, 120); });
+    input.addEventListener("input", function () { clearTimeout(timer); clearTimeout(empty); timer = setTimeout(fetchThenRender, 120); });
     input.addEventListener("keydown", function (e) {
       var rows = list.querySelectorAll(".st-search-row");
       if (e.key === "ArrowDown" && rows.length) { e.preventDefault(); active = (active + 1) % rows.length; mark(); }

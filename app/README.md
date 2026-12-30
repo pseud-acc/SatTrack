@@ -7,7 +7,7 @@ Space-Track GP fields; TLE lines only as a fallback for an older file). Latitude
 ellipsoid, as on maps and other trackers.
 
 - **Stack:** Dash 4 + Dash Bootstrap Components 2 (CYBORG theme), CesiumJS and satellite.js (self-hosted), pandas, sgp4; served by gunicorn on a
-  Heroku Eco dyno (2 workers × 8 threads, 512 MB).
+  Heroku Eco dyno (1 worker × 8 threads, 512 MB).
 - **Data:** the pipeline's `satcat_tle.csv` and `last_data_update.csv` (Space-Track + GCAT), from S3 in
   production. See [pipeline/README.md](../pipeline/README.md) for how they're made.
 

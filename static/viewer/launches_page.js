@@ -126,7 +126,7 @@ export function mount(root, config) {
 
   async function copy(button, text, said) {
     const was = button.dataset.was || (button.dataset.was = button.textContent);
-    try { await navigator.clipboard.writeText(text); button.textContent = said; } catch (e) { button.textContent = "Your browser blocked copying"; }
+    try { await navigator.clipboard.writeText(text); button.textContent = said; if (window.sattrackDid) window.sattrackDid("data_taken"); } catch (e) { button.textContent = "Your browser blocked copying"; }
     setTimeout(() => { button.textContent = was; }, 4000);
   }
 
@@ -153,7 +153,7 @@ export function mount(root, config) {
   }
   const buttons = new Map(), tip = document.createElement("div");
   let marks = [], over = null;   // the markers in sight: {x, y, ids}; and the one under the pointer or focused
-  function pressSite(ids) { const L = from(ids); if (L.length) { choose(L.includes(current) ? current : L[0], ids); sight(current); } }
+  function pressSite(ids) { const L = from(ids); if (L.length) { choose(L.includes(current) ? current : L[0], ids); sight(current); if (window.sattrackDid) window.sattrackDid("launch_opened"); } }
   const near = (e) => { const r = box.getBoundingClientRect(), d = (m) => Math.hypot(m.x - (e.clientX - r.left), m.y - (e.clientY - r.top)); const m = marks.reduce((a, b) => (!a || d(b) < d(a) ? b : a), null); return m && d(m) <= REACH ? m : null; };
   function setSites(g, spots) {   // every frame: where the sites are now. One behind the Earth has no marker, so nothing to press
     const focused = document.activeElement && document.activeElement.dataset.site, mine = current && sites[current.dataset.launch], rank = (s) => (String(s) === focused ? 0 : mine && s === mine.site ? 1 : 2);
@@ -430,7 +430,7 @@ ${z ? `<button type="button" class="st-ln-tl" id="launch-flight-failure" data-fa
     else if (d.here) step(+d.here);
     else if (b.id === "launch-clear") { narrowTo("", ""); one("#launch-purpose").focus({ preventScroll: true }); }
     else if (b.id === "launch-all") { const from = limit, shown = fits(picks.purpose, picks.group); limit = 999; list(); one(".st-ln-ro", shown[from]).focus({ preventScroll: true }); }
-    else if (b.classList.contains("st-ln-ro")) { const x = b.parentNode; steady(() => b, () => choose(x)); peek(one(".st-ln-dt", x)); }
+    else if (b.classList.contains("st-ln-ro")) { const x = b.parentNode; steady(() => b, () => choose(x)); if (window.sattrackDid) window.sattrackDid("launch_opened"); peek(one(".st-ln-dt", x)); }
     else if (past) past.press(b);
   };
   root.addEventListener("click", onClick);

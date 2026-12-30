@@ -476,7 +476,7 @@ def gz(doc, **dumps):
 
 def test_the_served_only_datasets_list_their_key_first():
     """The streamed check counts records by `{"<key>":`, so the key must be each record's first field."""
-    assert data_reload.SERVED_ONLY == {"satellite_lifecycle"}
+    assert data_reload.SERVED_ONLY == {"satellite_lifecycle", "reentries_past"}
     for name in data_reload.SERVED_ONLY:
         contract = json.loads((CONTRACTS / f"{name}.schema.json").read_text(encoding="utf-8"))
         assert contract["$defs"]["record"]["required"][0] == contract["properties"]["key"]["const"]

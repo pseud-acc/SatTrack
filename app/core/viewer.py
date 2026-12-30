@@ -43,6 +43,15 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 # includeSubDomains or preload, which are hard to undo.
 HSTS = "max-age=86400"
 
+# Google Analytics, which loads only for visitors who allow it (assets/12_analytics_choice.js, D-139). A policy can't follow
+# a choice kept in the browser, so its hosts are allowed on every page; the script is what decides. Nothing else is.
+ANALYTICS_HOSTS = {
+    "script-src": ["https://www.googletagmanager.com"],
+    "img-src": ["https://www.googletagmanager.com", "https://*.google-analytics.com"],
+    "connect-src": ["https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.analytics.google.com"],
+}
+
+
 def vendor_dir(environ=os.environ):
     return Path(environ.get(VENDOR_DIR_ENV) or REPO_ROOT / "static" / "vendor")
 
@@ -137,6 +146,14 @@ def launch_records_url():
     from app.core.state import get_app_data
     version = get_app_data()["data"].get("dataset_versions", {}).get("launch_records")
     return f"/data/launch_records.json?v={version}" if version else None
+
+
+def reentry_urls():
+    """The re-entry pages' two files of everything since 1957 (app/core/reentry_records.py), each on a URL that moves with its
+    content; {} until the pipeline publishes reentries_past."""
+    from app.core.state import get_app_data
+    versions = get_app_data()["data"].get("dataset_versions", {})
+    return {short: f"/data/{name}.json?v={versions[name]}" for short, name in (("list", "reentry_list"), ("big", "reentry_big")) if name in versions}
 
 
 def profile_script_url():
@@ -402,19 +419,20 @@ def inline_script_hashes(app):
 def content_security_policy(app):
     """The enforced policy (D-041, roadmap 3.6): same origin for everything the viewer uses ('self', worker-src 'self'), plus
     'wasm-unsafe-eval' for the small WebAssembly modules Cesium compiles at load (and satellite.js's WASM engine in
-    roadmap 3.11), and no 'unsafe-eval' (vendor/cesium.lock patches Cesium's one eval). No other
-    site is allowed for anything: the last ones, Google Analytics', went in D-137. Enforced since roadmap 3.6, once the Plotly 2D map and its blob: workers
+    roadmap 3.11), and no 'unsafe-eval' (vendor/cesium.lock patches Cesium's one eval). The only
+    other site allowed is Google Analytics (ANALYTICS_HOSTS), for visitors who say yes. Enforced since roadmap 3.6, once the Plotly 2D map and its blob: workers
     went (D-080). Styles allow 'unsafe-inline' because Dash components write style attributes and <style> elements
     (React's style prop and dcc components' own CSS); scripts never do: inline scripts are allowed by hash only.
     There is no report endpoint (D-041): a blocked resource shows in the browser console, and the browser tests fail
     on any violation."""
     directives = {
         "default-src": ["'self'"],
-        "script-src": ["'self'", "'wasm-unsafe-eval'", "'report-sample'"] + inline_script_hashes(app),
+        "script-src": ["'self'", "'wasm-unsafe-eval'", "'report-sample'"] + inline_script_hashes(app)
+        + ANALYTICS_HOSTS["script-src"],
         "style-src": ["'self'", "'unsafe-inline'"],
-        "img-src": ["'self'", "data:", "blob:"],
+        "img-src": ["'self'", "data:", "blob:"] + ANALYTICS_HOSTS["img-src"],
         "font-src": ["'self'", "data:"],
-        "connect-src": ["'self'"],
+        "connect-src": ["'self'"] + ANALYTICS_HOSTS["connect-src"],
         "worker-src": ["'self'"],
         "object-src": ["'none'"],
         "base-uri": ["'self'"],

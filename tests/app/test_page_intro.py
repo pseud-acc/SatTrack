@@ -101,14 +101,12 @@ def test_a_trailing_slash_and_one_objects_page(client):
 def test_an_objects_name_cannot_break_the_page():
     from app.core import page_intro
 
-    class Forecasts:
-        def get(self, satcat_id):
-            return {"name": '</title><script>alert("x")</script>'}
-
-        def soon(self, at):
-            return []
-    page = page_intro.intro("/events/reentries/soon/5", {"forecasts": Forecasts()})
-    assert "<script>" not in page_intro.head_html(page) + page_intro.intro_html(page)
+    from app.core.explore_forecasts import Forecasts
+    message = {"tip_message_id": 1, "satcat_id": 5, "object_name": '</title><script>alert("x")</script>', "object_type": "DEBRIS",
+               "message_epoch": "2026-12-05T10:00:00", "predicted_decay_epoch": "2026-12-05T12:00:00", "decay_window_minutes": 30,
+               "flag_latest_message": 1}
+    page = page_intro.intro("/events/reentries/5", {"forecasts": Forecasts({"records": [message]})})
+    assert "alert" in page_intro.head_html(page) and "<script>" not in page_intro.head_html(page) + page_intro.intro_html(page)
 
 
 def test_the_front_page_describes_the_site_as_data(client):

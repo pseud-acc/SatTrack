@@ -6,6 +6,8 @@ What it does, once per page load, after the response is made:
   no page load, so it isn't seen;
 - adds one to a few totals for the day (UTC): the kind of page and how it was answered, the site the visitor came from
   (its domain only), a coarse browser class;
+- for a few actions inside a page (EVENTS), adds one to the day's total when the page says one was done (D-142): a name from
+  that closed list and nothing else;
 - marks one bit of a tally for the visitor. The bit is picked by a keyed hash of the address and User-Agent; the key is
   random, held only in this process's memory and replaced each day. The hash itself is not kept, and many visitors
   share a bit, so the tally gives an estimate of how many there were and nothing about who.
@@ -16,12 +18,16 @@ Memory is fixed: TALLY_BITS bits, a closed list of page groups and browser class
 at most KEEP_DAYS days waiting to be saved. Saving runs on a thread of its own. Nothing here can fail a page: every
 error is swallowed, named once in the log by its type alone.
 
-Each gunicorn worker counts for itself, with its own key (sharing a key would mean writing it somewhere). Page loads
-add up across workers; visitors don't: the true figure is between the largest worker's and the sum. See D-137.
+The app restarts its worker whenever new data arrives (app/core/data_reload.py), so the day's key and tally live in memory
+that gunicorn's own process holds (shared_tally, gunicorn.conf.py) and every worker it starts uses. Page loads are kept by
+part (one per worker) and add up. Visitors don't: each part gives the running estimate for its `boot`, the life of that shared
+memory. A deploy or Heroku's daily restart starts a new boot, so a day's visitors lie between the largest boot's and the sum.
 """
 import atexit
 import hashlib
+import json
 import math
+import mmap
 import os
 import re
 import secrets
@@ -38,6 +44,16 @@ TALLY_BITS = 1 << 17              # 16 KB: within about 1% up to 200,000 visitor
 MAX_REFERRERS = 200               # a day; any further domain counts as "other"
 KEEP_DAYS = 3                     # finished days kept while the store can't be reached
 
+# The actions counted (assets/12_click_count.js sends the key; the words are what is saved). Closed: any other name is ignored
+EVENTS = {
+    "satellite_opened_globe": "Opened a satellite, on the globe", "satellite_opened_search": "Opened a satellite, from search",
+    "satellite_opened_list": "Opened a satellite, from the list",
+    "satellite_follow": "Followed a satellite", "satellite_orbit": "Showed a satellite's orbit",
+    "passes_found": "Found passes for a place", "radio_passes_found": "Got radio pass times",
+    **{f"filter_{kind}": f"Used a filter: {kind}" for kind in ("type", "status", "orbit", "owner", "launch", "purpose", "fleet")},
+    "close_pass_opened": "Opened a close pass", "reentry_opened": "Opened a re-entry", "launch_opened": "Opened a launch",
+    "link_copied": "Copied a link", "data_taken": "Downloaded or copied data", "search_empty": "Search found nothing"}
+EVENT_ROUTE = "/_did"
 NOT_PAGES = ("/_", "/static/", "/assets/", "/explore/fragment/", "/download/")
 # Crawlers, link previews, monitors and HTTP libraries. "(?<!cu)bot": Cubot is a phone maker
 BOTS = re.compile(r"(?<!cu)bot\b|(?<!cu)bot[/;_-]|crawl|spider|slurp|scrap|headless|phantomjs|lighthouse|pagespeed|gtmetrix|preview|"
@@ -119,13 +135,54 @@ def browser_class(user_agent):
 
 
 # ---- the count ---------------------------------------------------------------------------------------------------------
-class Day:
-    """One UTC day's totals and tally."""
+class Tally:
+    """The day's date, key and tally in one block of memory: this process's own, or the one gunicorn's process shares with
+    its workers. Never written to disk. Several workers at once would share it safely but for the moment a day changes,
+    when a few marks could be lost: the site runs one."""
+    SIZE = 8 + 10 + 32 + TALLY_BITS // 8   # boot, date, key, bits
 
-    def __init__(self, date):
-        self.date = date
-        self.pages, self.referrers, self.browsers = {}, {}, {}
-        self.tally = bytearray(TALLY_BITS // 8)
+    def __init__(self, block=None):
+        self.block = bytearray(self.SIZE) if block is None else block
+        if not any(self.block[:8]):
+            self.block[:8] = secrets.token_hex(4).encode()
+
+    @property
+    def boot(self):
+        return bytes(self.block[:8]).decode()
+
+    def open(self, date):
+        """Start `date` with a new key and an empty tally, unless this block is already on it."""
+        if bytes(self.block[8:18]) != date.encode():
+            self.block[18:50] = secrets.token_bytes(32)
+            self.block[50:] = bytes(TALLY_BITS // 8)
+            self.block[8:18] = date.encode()
+
+    def mark(self, who):
+        digest = hashlib.blake2b(who.encode("utf-8", "replace"), key=bytes(self.block[18:50]), digest_size=8).digest()
+        bit = int.from_bytes(digest, "little") % TALLY_BITS
+        self.block[50 + (bit >> 3)] |= 1 << (bit & 7)
+
+    def bits(self):
+        return bytes(self.block[50:])
+
+
+def shared_tally():
+    """The block gunicorn's process makes before it starts a worker; each worker inherits it, and it is gone when the
+    process ends."""
+    return mmap.mmap(-1, Tally.SIZE)
+
+
+class Day:
+    """One UTC day's totals in this process, and the tally it shares."""
+
+    def __init__(self, date, shared=None):
+        self.date, self.shared = date, shared or Tally()
+        self.pages, self.referrers, self.browsers, self.events = {}, {}, {}, {}
+        self.shared.open(date)
+
+    @property
+    def tally(self):
+        return self.shared.bits()
 
     def visitors(self):
         """The estimate from how many bits are still empty (linear counting)."""
@@ -134,8 +191,8 @@ class Day:
 
     def totals(self):
         """What a store is given: numbers and closed names, nothing about anyone."""
-        return {"date": self.date, "visitors": self.visitors(), "pages": {k: dict(v) for k, v in self.pages.items()},
-                "referrers": dict(self.referrers), "browsers": dict(self.browsers)}
+        return {"date": self.date, "boot": self.shared.boot, "visitors": self.visitors(), "pages": {k: dict(v) for k, v in self.pages.items()},
+                "referrers": dict(self.referrers), "browsers": dict(self.browsers), "events": dict(self.events)}
 
 
 def _add(counts, key):
@@ -151,7 +208,13 @@ class VisitCount:
         self.now = now or (lambda: datetime.now(timezone.utc))
         self.part = secrets.token_hex(4)
         self.lock, self.saving = threading.Lock(), threading.Lock()
-        self.day, self.waiting, self.saved_at, self.key = None, [], time.monotonic(), b""
+        self.day, self.waiting, self.saved_at = None, [], time.monotonic()
+        self.tally = Tally()
+
+    def share(self, block):
+        """Use the memory gunicorn's process holds, so a worker's restart doesn't count today's visitors again."""
+        with self.lock:
+            self.tally, self.day = Tally(block), None
 
     def _today(self):
         """Today's count, starting a new day with a new key when the date has moved on. Called with the lock held."""
@@ -160,7 +223,7 @@ class VisitCount:
             if self.day is not None:
                 self.waiting = (self.waiting + [self.day.totals()])[-KEEP_DAYS:]   # its tally and key are gone now
                 self.saved_at = -math.inf   # save the finished day at once
-            self.day, self.key = Day(date), secrets.token_bytes(32)
+            self.day = Day(date, self.tally)
         return self.day
 
     def record(self, path, status, address, user_agent, referrer):
@@ -173,9 +236,15 @@ class VisitCount:
                 return   # a redirect's next request is the visit; a page that isn't there is no visit
             _add(day.referrers, domain if domain in day.referrers or len(day.referrers) < MAX_REFERRERS else "other")
             _add(day.browsers, browser)
-            digest = hashlib.blake2b(f"{address}\n{user_agent}".encode("utf-8", "replace"), key=self.key, digest_size=8).digest()
-            bit = int.from_bytes(digest, "little") % TALLY_BITS
-            day.tally[bit >> 3] |= 1 << (bit & 7)
+            day.shared.mark(f"{address}\n{user_agent}")
+
+    def record_event(self, name):
+        """One action. Whether `name` is on the list."""
+        words = EVENTS.get(name)
+        if words:
+            with self.lock:
+                _add(self._today().events, words)
+        return bool(words)
 
     def save(self):
         """Hand the store every finished day and today so far. A day leaves memory only once it is saved."""
@@ -202,8 +271,7 @@ class VisitCount:
 
 # ---- stores ------------------------------------------------------------------------------------------------------------
 class MemoryStore:
-    """Keeps the totals in this process and nowhere else: for tests and trying the count locally. A store that lasts
-    waits for the owner's choice (D-137) and goes in STORES."""
+    """Keeps the totals in this process and nowhere else: for tests and trying the count locally."""
 
     def __init__(self):
         self.days = {}
@@ -214,7 +282,26 @@ class MemoryStore:
             self.days.pop(next(iter(self.days)))
 
 
-STORES = {"memory": MemoryStore}
+class S3Store:
+    """One small file a day for each part, in the site's private bucket. The app's key can add files under PREFIX and can't
+    read, list or delete there (infra/aws/sattrack-core.yaml), so a part only ever replaces its own file."""
+    PREFIX = "site_stats/daily"
+
+    def __init__(self, client=None, environ=os.environ):
+        self.bucket, self.client = environ.get("SATTRACK_S3_BUCKET"), client
+        self.region = environ.get("AWS_REGION") or environ.get("AWS_DEFAULT_REGION") or "eu-west-1"
+
+    def save(self, totals, part):
+        if self.client is None:
+            import boto3
+            from botocore.config import Config
+            self.client = boto3.client("s3", region_name=self.region,
+                                       config=Config(connect_timeout=3, read_timeout=5, retries={"max_attempts": 2}))
+        self.client.put_object(Bucket=self.bucket, Key=f"{self.PREFIX}/{totals['date']}/{part}.json",
+                               Body=json.dumps(totals, sort_keys=True).encode(), ContentType="application/json")
+
+
+STORES = {"memory": MemoryStore, "s3": S3Store}
 
 
 # ---- wiring ------------------------------------------------------------------------------------------------------------
@@ -247,6 +334,20 @@ def is_on(server):
 
 def register_visit_count(server, environ=os.environ):
     """Count page loads on `server` when the setting names a store. Off, nothing is added to any request."""
+    @server.route(EVENT_ROUTE, methods=["POST"])
+    def count_event():
+        """An action from a page of this site. Always the same empty answer, counted or not, on or off."""
+        quietly(look_at_event)
+        return "", 204
+
+    def look_at_event():
+        count = server.extensions.get("visit_count")
+        if count is None or (request.content_length or 0) > 40 or request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            return
+        if not is_bot(request.headers.get("User-Agent", ""), request.headers.get("Accept-Language")):
+            if count.record_event(request.get_data(as_text=True)):
+                count.save_if_due()
+
     store = chosen_store(environ)
     if store is None:
         return None

@@ -26,7 +26,9 @@ MOVES = [
     ("/events/reentries/", "/explore/reentries"),
     ("/explore/reentries/soon", "/events/reentries/soon"),
     ("/explore/reentries/soon/", "/events/reentries/soon/"),
-    ("/explore/reentries/soon/58000", "/events/reentries/soon/58000"),
+    ("/explore/reentries/soon/58000", "/events/reentries/58000"),   # an object's page: one address, forecast or fallen (D-138)
+    ("/events/reentries/soon/58000", "/events/reentries/58000"),
+    ("/events/reentries/soon/58000?from=map", "/events/reentries/58000?from=map"),
     ("/explore/reentries/history", "/events/reentries/history"),
     ("/explore/close-passes", "/events/close-passes"),
     ("/explore/close-passes/", "/events/close-passes/"),
@@ -44,7 +46,7 @@ def test_old_address_redirects_permanently(client, old, new):
     assert resp.headers["Location"] == new
 
 
-@pytest.mark.parametrize("old, new", [MOVES[2], MOVES[6]])
+@pytest.mark.parametrize("old, new", [MOVES[2], ("/explore/close-passes", "/events/close-passes")])
 def test_head_is_redirected_with_301_and_post_with_308(client, old, new):
     assert (client.head(old).status_code, client.head(old).headers["Location"]) == (301, new)
     resp = client.post(old, data="{}", content_type="application/json")
@@ -141,7 +143,7 @@ def test_no_fragment_links_to_an_old_address(client, app_module, soon_ids):
     assert {"summary", "reentries", "close-passes"} <= set(views)
     paths = [f"/explore/fragment/{v}" for v in views]
     paths += [f"/explore/fragment/reentries/{p}" for p in ("overview", "soon", "history")]
-    paths += [f"/explore/fragment/reentries/soon/{sid}" for sid in soon_ids[:3]]
+    paths += [f"/explore/fragment/reentries/{sid}" for sid in soon_ids[:3]]
     for path in paths:
         resp = client.get(path)
         assert resp.status_code == 200, path
@@ -161,11 +163,11 @@ def test_no_source_file_names_an_old_address():
     assert not named
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture()   # not module-wide: the page is read with its clock frozen
 def soon_ids(client):
     """SATCAT numbers on the Coming down soon page (its per-object links)."""
     html = client.get("/explore/fragment/reentries/soon").get_data(as_text=True)
-    ids = re.findall(r'href="/events/reentries/soon/(\d+)"', html)
+    ids = [str(o["id"]) for o in json.loads(re.search(r'id="fx-data">(.*?)</script>', html, re.S).group(1).replace("<\\/", "</"))["soon"]]
     assert ids
     return list(dict.fromkeys(ids))
 
@@ -196,7 +198,7 @@ def test_every_events_page_says_events_and_links_to_the_events_page(client, frag
 
 def test_a_forecast_page_says_events(client, soon_ids):
     for sid in soon_ids[:2]:
-        assert crumbs_of(client, f"/explore/fragment/reentries/soon/{sid}") == ("Events / Re-entries", ["/events"])
+        assert crumbs_of(client, f"/explore/fragment/reentries/{sid}") == ("Events / Re-entries", ["/events"])
 
 
 def test_re_entries_without_forecasts_says_events():

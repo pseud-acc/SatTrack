@@ -1,15 +1,15 @@
-"""Google Analytics is gone and nothing replaced it in the browser (D-137): no other site in any page or header, no cookie
-but the removal of the old ones, and a privacy page that lists what the code keeps and follows the count's setting."""
+"""Google Analytics only after a yes (D-139): no page carries its tag, one script holds it, and the privacy page lists what the
+code keeps and follows the count's setting. What happens in a browser: tests/e2e/test_privacy.py."""
 import importlib.util
 import re
-
-import pytest
 
 from _support import REPO_ROOT
 from app.layouts.layout_pages import KEPT_IN_BROWSER, create_privacy_layout
 
 SITE = "https://www.sattrackapp.com"
 PATHS = ["/", "/sat_visualisation", "/passes", "/events/launches", "/explore", "/fleets", "/radio", "/data", "/privacy", "/no-such-page"]
+CHOICE = REPO_ROOT / "assets" / "12_analytics_choice.js"
+CLICKS = REPO_ROOT / "assets" / "12_click_count.js"
 GOOGLE = re.compile(r"google-?analytics|googletagmanager|gtag|dataLayer|G-LF4EP2J2F8", re.I)
 
 
@@ -24,41 +24,23 @@ def words(node):
     return words(getattr(node, "children", None))
 
 
-def test_no_page_or_header_names_google_and_no_cookie_is_set(client):
+def test_no_page_as_sent_names_google_and_no_cookie_is_set(client):
+    """The tag is added in the browser, by one script, once the visitor allows it: the page itself never carries it."""
     for path in PATHS:
         response = client.get(path)
         text = response.get_data(as_text=True)
-        assert not GOOGLE.search(text) and not re.search(r"<(?:script|img|iframe|link)[^>]*\bsrc=[\"']https?://", text), path
+        assert "12_analytics_choice" in text, path
+        assert not re.search(r"<(?:script|img|iframe|link)[^>]*\bsrc=[\"']https?://", text) and not re.search(r"googletagmanager|gtag\(", text), path
         assert "Set-Cookie" not in response.headers, path
-        policy = response.headers["Content-Security-Policy"]
-        assert "http" not in policy and "google" not in policy, path
 
 
-def test_no_shipped_file_mentions_the_analytics_tag():
+def test_one_script_holds_the_tag_and_it_waits_for_a_yes():
     names = [REPO_ROOT / "run_app.py", *(REPO_ROOT / "assets").glob("*.*"), *(REPO_ROOT / "static").glob("[!v]*/*.*"),
              *(REPO_ROOT / "static" / "viewer").glob("*.*")]
     named = [p.name for p in names if p.suffix in (".py", ".js", ".css") and GOOGLE.search(p.read_text(encoding="utf-8"))]
-    assert named == []
-
-
-@pytest.mark.parametrize("host, domain", [("www.sattrackapp.com", "sattrackapp.com"), ("sattrackapp.com", "sattrackapp.com"),
-                                          ("127.0.0.1:8050", None), ("notsattrackapp.com", None)])
-def test_the_old_cookies_are_expired_where_they_were_set(app_module, host, domain):
-    client = app_module.server.test_client(use_cookies=False)
-    response = client.get("/about", headers={"Host": host, "Cookie": "_ga=GA1.1.1; _ga_LF4EP2J2F8=GS2; _gallery=1; mine=2"})
-    sent = response.headers.getlist("Set-Cookie")
-    assert sorted(c.split("=")[0] for c in sent) == ["_ga", "_ga_LF4EP2J2F8"]
-    for cookie in sent:
-        assert "Max-Age=0" in cookie and "Path=/" in cookie and "1970" in cookie
-        assert re.findall(r"Domain=\.?([^;]+)", cookie) == ([domain] if domain else [])
-
-
-def test_only_pages_clear_the_old_cookies_and_never_many(app_module):
-    client = app_module.server.test_client(use_cookies=False)
-    assert "Set-Cookie" not in client.get("/robots.txt", headers={"Cookie": "_ga=1"}).headers
-    assert "Set-Cookie" not in client.get("/about", headers={"Cookie": "x_ga=1; other=2"}).headers
-    many = "; ".join(f"_ga_{i}=1" for i in range(200))
-    assert len(client.get("/about", headers={"Cookie": many}).headers.getlist("Set-Cookie")) == 10
+    assert named == [CHOICE.name]
+    code = CHOICE.read_text(encoding="utf-8")
+    assert "allow_google_signals: false, allow_ad_personalization_signals: false" in code and "globalPrivacyControl" in code
 
 
 # ---- the page ----------------------------------------------------------------------------------------------------------
@@ -71,13 +53,21 @@ def test_the_page_is_there_with_its_links_and_in_the_sitemap(client, app_module)
     assert not re.search(r"mailto:|[\w.]+@[\w.]+|GDPR|compliant|\bD-\d", words(app_module.display_page("/privacy")))
 
 
+def test_the_click_count_sends_a_name_to_this_site_and_nothing_else():
+    code = CLICKS.read_text(encoding="utf-8")
+    assert re.findall(r"sendBeacon\(([^)]*)\)", code) == ['"/_did", name']
+    assert not re.search(r"localStorage|fetch\(|XMLHttpRequest|location\b", code)
+
+
 def test_the_page_lists_every_key_the_scripts_keep():
     listed = {k for keys, _, _ in KEPT_IN_BROWSER for k in keys}
     used = set()
     scripts = [p for folder in ("viewer", "passes", "pages") for p in (REPO_ROOT / "static" / folder).glob("*.js")] + list((REPO_ROOT / "assets").glob("*.js"))
     for path in scripts:
         code = path.read_text(encoding="utf-8")
-        assert not re.search(r"sessionStorage|indexedDB|document\.cookie|serviceWorker|sendBeacon", code), path.name
+        beyond = (r"sessionStorage|indexedDB|serviceWorker" + ("" if path == CHOICE else r"|document\.cookie")   # it deletes Google's
+                  + ("" if path == CLICKS else r"|sendBeacon"))
+        assert not re.search(beyond, code), path.name
         for key in re.findall(r"(?:localStorage|\bstore)\.(?:getItem|setItem|removeItem|get|set)\(([^,)]+)", code):
             if key == "k":
                 continue   # orbit_changes.js's own wrapper; its callers are read by the same pattern
@@ -89,8 +79,8 @@ def test_the_page_lists_every_key_the_scripts_keep():
 
 def test_the_page_says_visits_are_counted_only_when_they_are(app_module):
     off, on = words(create_privacy_layout(False)), words(create_privacy_layout(True))
-    assert "SatTrack doesn't count visits" in off and "tally" not in off
-    assert "SatTrack doesn't count visits" not in on and "The key is replaced every day" in on
+    assert "doesn't keep a count of its own" in off and "tally" not in off
+    assert "doesn't keep a count of its own" not in on and "The key is replaced every day" in on
     server = app_module.server
     with server.test_request_context("/privacy"):
         assert words(create_privacy_layout()) == off   # as it ships

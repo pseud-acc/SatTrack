@@ -248,8 +248,11 @@ def launch_offline(browser_type, args):
     new_context = b.new_context
 
     def offline_context(**kwargs):
+        ask = kwargs.pop("ask_analytics", False)
         context = new_context(**kwargs)
         context.route(OFFSITE, _offline)
+        if not ask:   # the visitor has said no to analytics, so its card is never over what a test presses (D-139)
+            context.add_init_script("try { localStorage.getItem('sattrack-analytics') || localStorage.setItem('sattrack-analytics', 'no'); } catch (e) {}")
         return context
 
     def offline_page(**kwargs):

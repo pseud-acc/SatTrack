@@ -138,11 +138,11 @@ def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, bas
     expect(go.locator("h3")).to_have_text("Coming down soon", timeout=TIMEOUT)
     go.click()
     expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
-    expect(page.locator('.x-fx-tabs a[aria-current="page"]')).to_have_text("Coming down soon", timeout=TIMEOUT)
+    expect(page.locator('.st-topics a[aria-current="page"]')).to_have_text("Coming down soon", timeout=TIMEOUT)
     expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries")
     expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
     expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    page.locator("#fx-to-numbers").click()   # the dated page links Re-entries in numbers
+    page.locator("#st-topic-reentries-numbers").click()   # the subject's tabs (D-138) lead to Re-entries in numbers
     expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
     page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")   # the old address: a permanent redirect
     expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
@@ -150,7 +150,7 @@ def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, bas
     expect(page.locator(".x-crumbs").first).to_have_text("Explore / Re-entries in numbers")
     expect(explore_lit).to_have_class(re.compile(r"\bactive\b"))
     expect(events_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    page.locator("#rx-go-soon").click()   # and links back to the dated forecasts, in Events
+    page.locator("#st-topic-reentries-soon").click()   # and back to the dated forecasts, in Events
     expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
     expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
     assert page.errors == []   # requests cut short by the navigations are skipped by conftest.watch_requests

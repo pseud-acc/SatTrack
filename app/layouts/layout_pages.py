@@ -106,7 +106,7 @@ def create_explore_layout(view_key=None):
         part = view_key[len("reentries"):].strip("/")
         if get_app_data()["data"].get("forecasts") is None:
             view_key = "reentries"
-        elif part in ("", "soon", "history") or (part.startswith("soon/") and part[5:].isdigit()):
+        elif part in ("", "soon", "history") or part.removeprefix("soon/").isdigit():   # an object's page: /events/reentries/<id>
             page_id = "page-explore-reentries" + {"": "", "soon": "-soon", "history": "-history"}.get(part, "-forecast")
             return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id=page_id,
                             **{"data-st-fragment": f"/explore/fragment/reentries/{part or 'overview'}"})
@@ -307,6 +307,7 @@ PRIVACY_CHECKED = "30 December 2026"   # the day the page's statements were last
 # Everything the site's scripts keep in the browser: (localStorage keys, what, when). tests/app/test_privacy.py checks
 # that every key the scripts use is here; tests/e2e/test_privacy.py that using the site leaves no other.
 KEPT_IN_BROWSER = (
+    (("sattrack-analytics",), "Google Analytics", "whether you said yes or no."),
     (("sattrack.passes.v1",), "Your place", "the one you chose and up to five recent ones, rounded to about 1 km. Kept only if you tick \"Remember on this "
      "device\". Untick it on the Passes page and they are removed."),
     (("sattrack-time-zone",), "Clock", "whether the tracker shows your local time or UTC."),
@@ -314,10 +315,12 @@ KEPT_IN_BROWSER = (
     (("st-oc-groupby", "st-oc-open-"), "Orbit changes", "how you grouped the list and which panels you left open."),
 )
 
-COUNT_OFF = ("Nothing at the moment. SatTrack doesn't count visits or visitors.",)
+COUNT_OFF = ("SatTrack doesn't keep a count of its own at the moment.",)
 COUNT_ON = (
     "Page loads, on SatTrack's own server. What is kept is a set of totals for each day: how often each kind of page was "
     "opened, which other sites people came from, which kinds of browser they used and about how many visitors there were.",
+    "How often a few actions are used, such as following a satellite, finding passes or downloading a list. Only the action is "
+    "counted: not what you typed or picked, or where you are.",
     "To avoid counting you twice, the server mixes your IP address and browser details with a random key, and uses the "
     "result to add one mark to a tally shared by everyone. The address is then dropped. The key is replaced every day and never "
     "saved, so you can't be recognised from one day to the next.")
@@ -341,10 +344,22 @@ def create_privacy_layout(counting=None):
 
     return _page(
         "Privacy",
-        "SatTrack sets no cookies, shows no adverts and needs no account.",
-        section("What is counted", *[html.P(text) for text in (COUNT_ON if counting else COUNT_OFF)],
-                html.P("Until version 2.49.0 SatTrack used Google Analytics, which put cookies on your device. It has been removed. If "
-                       "your browser still has those cookies, SatTrack deletes them when you open a page.", id="privacy-google"),
+        "Google Analytics runs only if you allow it. SatTrack shows no adverts and needs no account.",
+        section("Google Analytics: your choice",
+                html.P([html.Span("You haven't chosen, so it is off.", **{"data-when": "ask"}),
+                        html.Span("It is on, because you allowed it.", **{"data-when": "yes"}),
+                        html.Span("It is off.", **{"data-when": "no"})], className="st-ask-state", id="privacy-choice", role="status"),
+                html.Div([html.Button("No thanks", type="button", className="st-btn", **{"data-analytics-set": "no"}),
+                          html.Button("Allow", type="button", className="st-btn", **{"data-analytics-set": "yes"})], className="st-ask-set"),
+                html.P("If you allow it, Google sets cookies (names starting _ga, kept for up to about 400 days) and receives which pages you open and for how "
+                       "long, the site you came from, your browser, device and language, and your IP address, from which it works out a rough "
+                       "location. It shows us which countries visitors come from, whether they return and what they use, so we can improve SatTrack."),
+                html.P(["Page addresses are cut short before Google sees them, so a place in a Passes link isn't sent. Google's advertising features "
+                        "are switched off. How Google handles the rest: ",
+                        link("Google's privacy policy", "https://policies.google.com/privacy", "privacy-google-policy"), "."]),
+                html.P("Say no at any time with the button above: it stops, and its cookies are deleted from this browser. If your browser sends "
+                       "Global Privacy Control, it stays off without asking."), id="privacy-google"),
+        section("What we count ourselves", *[html.P(text) for text in (COUNT_ON if counting else COUNT_OFF)],
                 id="privacy-count"),
         section("What stays in your browser",
                 html.P("Some choices are saved on your device so the site can remember them. They are not sent to SatTrack."),
@@ -365,8 +380,8 @@ def create_privacy_layout(counting=None):
                         link("Salesforce's privacy statement", "https://www.salesforce.com/company/legal/privacy/", "privacy-host"),
                         "."]), id="privacy-server"),
         section("Other companies",
-                html.P("The maps, globes, pictures and fonts all come from SatTrack's own server. Apart from Heroku's reports, opening a page "
-                       "contacts nobody else. Links to other sites follow those sites' own rules once you open them."),
+                html.P("The maps, globes, pictures and fonts all come from SatTrack's own server. Apart from Heroku's reports, and Google "
+                       "Analytics if you allow it, opening a page contacts nobody else. Links to other sites follow those sites' own rules once you open them."),
                 id="privacy-others"),
         section("Ask a question",
                 html.P([link("Open an issue on GitHub", f"{REPO}/issues", "privacy-ask"),

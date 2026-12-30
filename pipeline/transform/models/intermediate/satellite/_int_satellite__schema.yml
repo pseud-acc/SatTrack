@@ -77,6 +77,12 @@ models:
         description: '{{ doc("col__shape") }}'
       - name: estimated_standard_magnitude
         description: '{{ doc("col__estimated_standard_magnitude") }}'
+      - name: canonical_perigee_km
+        description: '{{ doc("col__canonical_perigee_km") }}'
+      - name: canonical_apogee_km
+        description: '{{ doc("col__canonical_apogee_km") }}'
+      - name: canonical_inclination_deg
+        description: '{{ doc("col__canonical_inclination_deg") }}'
       - name: orbit_type_raw
         description: '{{ doc("col__orbit_type_raw") }}'
       - name: orbit_regime

@@ -21,6 +21,7 @@ Checked 13 Dec 2026 (the data table: 27 Dec 2026) against `vendor/cesium.lock`, 
 | [IBM Plex Sans](https://github.com/IBM/plex) font (from `@fontsource-variable/ibm-plex-sans` 5.3.1) | 5.3.1 package | SIL Open Font License 1.1 | Copyright 2019 IBM Corp. | `vendor/shell/LICENSE-ibm-plex-sans.txt` |
 | NASA Deep Star Maps 2020 (the sky, `static/sky/nasa-1k`, `nasa-2k`) | 2020 | Public domain (NASA media, see note 1) | NASA/Goddard Space Flight Center Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4851 | None needed; credit kept on the Sources page |
 | NASA Black Marble 2016 (city lights, `static/lights/`) | 2016 | Public domain (NASA media, see note 1) | NASA Earth Observatory, Black Marble 2016 (image record 144898) | None needed; credit kept on the Sources page |
+| Five photographs of objects that re-entered (`static/reentries/`) | 1974 to 2008 | Public domain (NASA media, see note 1) | NASA: SL4-143-4706 (Skylab), 6761059 (an S-II stage), STS081-330-002 (Mir), STS037-99-056 (Compton), ISS016-E-034177 (Jules Verne) | NASA image archives; resized, each credited beside the picture |
 | Moon texture (`static/sky/moon.jpg`) | from CesiumJS | Apache-2.0 | CesiumJS's `moonSmall.jpg`, CesiumJS Contributors | Covered by Cesium's `LICENSE.md` |
 | [AG Grid Community](https://www.ag-grid.com/) (inside `dash-ag-grid`'s bundles; the Enterprise chunk the package also carries is never loaded, D-105) | 34.3.1 (ag-grid-community, as bundled by dash-ag-grid 34.3.0) | MIT | AG GRID LTD (the dash-ag-grid wrapper: Plotly Technologies Inc.) | Inside the installed `dash-ag-grid` package (see note 2) |
 | Dash's own front-end bundles (React, React DOM and Dash's components, served by the installed `dash` and `dash-bootstrap-components` packages) | per `uv.lock` | MIT (Dash, React), Apache-2.0 (Dash Bootstrap Components) | Plotly, Inc.; Meta Platforms, Inc. and affiliates; Faculty Science Ltd | Inside each installed package (see note 2) |
@@ -69,6 +70,7 @@ The code's licence does not cover any data. These rules are already in the app a
 | Re-entry forecasts (TIP messages) | USSPACECOM via Space-Track.org | As for orbits above. |
 | Orbit history, 1 Jan to mid-Nov 2026 (Orbit changes pages only) | USSPACECOM via Space-Track.org, retrieved through the IAU CPS SatHub SatChecker | D-096: SatChecker's credit and acknowledgement, word for word, wherever shown (`app/core/sources.py`). |
 | Upcoming launches | Launch Library 2 (The Space Devs) | Credit "Upcoming launches: Launch Library 2 (The Space Devs)" with the fetch time (D-118). |
+| US satellite filings | US Federal Communications Commission (FCC) public notices | US government work: no copyright in the US (17 U.S.C. 105). No reuse statement specific to these notices was found. Credit "Satellite filings: US Federal Communications Commission (FCC)" (D-140). |
 | Radio frequencies | SatNOGS DB | CC BY-SA 4.0. Kept in a file of its own (D-126, D-128). |
 | Amateur radio status reports and names | AMSAT, https://status.amsat.org | CC BY 4.0. Counts and times only (D-126). |
 | Country names | ISO 3166, through the pycountry package | LGPL-2.1-only (note 3). |

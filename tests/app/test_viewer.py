@@ -120,7 +120,12 @@ def test_sends_enforced_csp_and_hsts(served):
     headers = served["pages"]["/sat_visualisation"]["headers"]
     policy = parse_policy(headers["Content-Security-Policy"])
     script_src = policy.pop("script-src").split()
+    google = viewer_mod.ANALYTICS_HOSTS   # for visitors who allow it (D-139); no other site, and nowhere but these three
+    assert {k: v for k, v in policy.items() if "http" in v}.keys() == google.keys() - {"script-src"}
+    for name in ("img-src", "connect-src"):
+        policy[name] = " ".join(s for s in policy[name].split() if s not in google[name])
     assert policy == EXPECTED_CSP
+    script_src = [s for s in script_src if s not in google["script-src"]]
     # D-041 option B: WebAssembly allowed (Cesium's meshoptimizer now, satellite.js's engine in 3.11), string eval never
     assert script_src[:3] == ["'self'", "'wasm-unsafe-eval'", "'report-sample'"]
     others = script_src[3:]

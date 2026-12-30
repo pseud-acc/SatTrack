@@ -3157,3 +3157,37 @@ pipeline publishes one optional dataset of past launches; the app works out the 
 **Decision.** No page contacts another site or sets a cookie, and the old `_ga` cookies are cleared as visitors return. A server-side count of
 page loads keeps daily totals only, with no address, User-Agent or hash stored or logged. It stays off until the owner picks a store; the
 recommendation is write-only access to one new S3 prefix. The privacy page follows that setting.
+
+## D-138 Re-entries: one subject with shared tabs, and a page for every re-entry
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the build from a local preview). Replaces the layouts of D-077 and D-115.
+**Component:** `/events/reentries/*`, `/explore/reentries`, datasets `reentries_past`, `reentry_messages`, `reentry_objects`. Record: [D-138](decisions/D-138-reentries-one-subject.md).
+
+**Decision.** The three re-entry pages share one set of tabs and keep their addresses. The pipeline publishes everything that came down since 1957 and 12 months
+of forecast messages, so a re-entry's page outlives its forecast. A fall that Space-Track confirms counts at once and is marked until GCAT lists it.
+
+## D-139 Google Analytics only after a yes, beside our own cookie-free count
+**Status:** Accepted, 2026-12-30 (owner: "go for C"); the AWS and Heroku changes wait for their own approval. Replaces decisions 1 and 2 of D-137.
+**Component:** `assets/12_analytics_choice.js`, `/privacy`, `app/core/visit_count.py`, `gunicorn.conf.py`, `infra/aws/sattrack-core.yaml`. Record: [D-139](decisions/D-139-analytics-with-consent.md).
+
+**Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
+totals only, and saves them to a write-only S3 prefix once it is switched on.
+
+## D-140 US satellite filings, read from the FCC's own notices
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the merge).
+**Component:** pipeline, marts `fct__fcc_application` and `fct__fcc_notice_entry`, dataset `fcc_filings`. Record: [D-140](decisions/D-140-fcc-satellite-filings.md).
+
+**Decision.** Once a day the pipeline reads the US regulator's new document numbers in order and keeps its satellite notices: requests, decisions
+and rulings since January 2026. Fixed rules read them, and the file number joins a decision to its request. A satellite count is given only
+where the FCC states one for a new system; otherwise its own sentence stands alone. Changes to licences never count as new fleets. A
+failure keeps what was read and holds nothing else up. One optional dataset; no page shows it yet.
+
+## D-141 The visits dashboard is one private page the pipeline builds
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `infra/state/visits_page.py`, `infra/state/sattrack_state.py`. Record: [D-141](decisions/D-141-private-visits-dashboard.md).
+The pipeline builds `reports/visits.html` in the private bucket from the site's daily totals, laid out like Google Analytics: overall views and
+growth by page, sources, clicks and devices. `python infra/state/visits_page.py` builds and opens it from the newest totals.
+
+## D-142 Count how often a few actions are used, without cookies
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `assets/12_click_count.js`, `app/core/visit_count.py`. Record: [D-142](decisions/D-142-count-a-few-actions.md).
+Pages tell the server when one of a closed list of actions is done; it adds one to the day's total. Only the action's name is sent.

@@ -5,7 +5,8 @@ section (/fleets, /fleets/<slug>, app/core/fleet_pages.py). D-062's revisit trig
 page" fired with the Fleets section, so the head, the top bar and the cached HTML response live here, once.
 
 - The head carries the app's own stylesheets (assets/*.css, each with a content version) and one page script from
-  static/pages/. Nothing comes from another site (D-137).
+  static/pages/. Nothing comes from another site unless the visitor allows Google Analytics
+  (assets/12_analytics_choice.js, D-139).
 - The top bar is the Dash bar's twin (owner, 23 Dec 2026: the bar must not change between pages): the same five labels
   and ids, drawn from the one definition both use (app/layouts/layout_navbar.py, D-121: no menus), the same search box
   (assets/13_topsearch.js, which needs no Dash) and the same "Data updated" time. The footer is the Dash pages' too
@@ -27,7 +28,7 @@ TRACKER = "/sat_visualisation"
 
 # The script every server-written page loads besides its own: the top search box (the Dash pages load the same file
 # from assets/)
-BAR_SCRIPTS = (("/assets/13_topsearch.js", REPO_ROOT / "assets" / "13_topsearch.js"),)
+BAR_SCRIPTS = tuple((f"/assets/{name}", REPO_ROOT / "assets" / name) for name in ("12_analytics_choice.js", "12_click_count.js", "13_topsearch.js"))
 
 
 def skip_link(main_id):
