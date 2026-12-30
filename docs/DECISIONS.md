@@ -3164,3 +3164,8 @@ recommendation is write-only access to one new S3 prefix. The privacy page follo
 
 **Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
 totals only, and saves them to a write-only S3 prefix once it is switched on.
+
+## D-142 Count how often a few actions are used, without cookies
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `assets/12_click_count.js`, `app/core/visit_count.py`. Record: [D-142](decisions/D-142-count-a-few-actions.md).
+Pages tell the server when one of a closed list of actions is done; it adds one to the day's total. Only the action's name is sent.

@@ -28,7 +28,7 @@ TRACKER = "/sat_visualisation"
 
 # The script every server-written page loads besides its own: the top search box (the Dash pages load the same file
 # from assets/)
-BAR_SCRIPTS = tuple((f"/assets/{name}", REPO_ROOT / "assets" / name) for name in ("12_analytics_choice.js", "13_topsearch.js"))
+BAR_SCRIPTS = tuple((f"/assets/{name}", REPO_ROOT / "assets" / name) for name in ("12_analytics_choice.js", "12_click_count.js", "13_topsearch.js"))
 
 
 def _versioned(url, path):

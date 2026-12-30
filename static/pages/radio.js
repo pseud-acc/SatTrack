@@ -126,6 +126,7 @@
     if (!c) return;
     S.place = { lat: c.lat, lon: c.lon, name: p.name || null }; S.guess = !!guess; S.setting = false; S.next = {};
     obs = eng.observer(c.lat, c.lon);
+    if (!guess && window.sattrackDidOnce) window.sattrackDidOnce("radio_passes_found");   // a place they chose, never which
     drawPlace(); compute();
   }
   function drawPlace() {

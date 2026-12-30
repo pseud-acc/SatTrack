@@ -445,6 +445,7 @@
   // ---- a row opens the object on the globe ------------------------------------------------------------------------
   function openOnGlobe(id) {
     id = Number(id); if (!id) return;
+    if (window.sattrackDid) window.sattrackDid("satellite_opened_list");
     if (window.dash_clientside && window.dash_clientside.set_props) window.dash_clientside.set_props("sat-viz-tabs", { active_tab: "globe" });
     var tries = 0;
     var go = function () {

@@ -55,6 +55,12 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.51.0] - 2026-12-30
+
+### Added
+- SatTrack's own count can include how often a few actions are used, such as following a satellite, finding passes or downloading a list. Only the
+  action is counted, never what you typed or picked, or where you are. The Privacy page says so whenever the count is on.
+
 ## [2.50.0] - 2026-12-30
 
 ### Added
