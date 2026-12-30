@@ -1,5 +1,7 @@
 """What the privacy page says, measured in a browser (D-137): no cookie, no other site contacted, nothing kept beyond the
-list on the page; cookies left by the old analytics tag go; the page's text fits every width."""
+list on the page; cookies left by the old analytics tag go; the page's text fits every width.
+That a place is kept only while "Remember on this device" is ticked: test_passes.py's test_remember_keeps_the_place_on_
+this_device_only_while_ticked."""
 import pytest
 from playwright.sync_api import expect
 
@@ -26,22 +28,6 @@ def test_a_visit_sets_no_cookie_contacts_no_other_site_and_keeps_only_what_the_p
         assert [k for k in local if not k.startswith(KEYS)] == [] and session == [] and cookie == "", path
     assert page.context.cookies() == [] and set_by_server == []
     assert page.offsite == []
-
-
-def test_the_place_is_kept_only_when_asked_and_goes_when_unticked(page, base_url):
-    page.goto(base_url + "/passes")
-    page.locator("#p-tile-dials, #p-place-change").first.wait_for(timeout=TIMEOUT)
-    remember = page.locator("#p-remember")
-    if not remember.is_visible():
-        page.locator("#p-place-change").click()
-    page.locator("#p-city-0").click()
-    assert kept(page)[0] == []
-    if not remember.is_visible():
-        page.locator("#p-place-change").click()
-    remember.check()
-    assert kept(page)[0] == ["sattrack.passes.v1"]
-    remember.uncheck()
-    assert kept(page)[0] == []
 
 
 def test_cookies_from_the_old_analytics_tag_are_removed_and_no_others(page, base_url):
