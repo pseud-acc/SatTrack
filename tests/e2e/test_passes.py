@@ -20,7 +20,7 @@ import pytest
 from playwright.sync_api import expect
 
 import _passes_reference as reference
-from _passes_support import (DAWN_MS, DAY, GA_HOSTS, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, big_cities, clock,
+from _passes_support import (DAWN_MS, DAY, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, big_cities, clock,
                              expected, firm, low_orbit_ids, nearest_place_name, place_list, records, star, stations,
                              which, without_brightness)
 from test_journeys import open_pane
@@ -495,7 +495,8 @@ def test_no_chips_where_the_time_zone_has_no_country_in_the_list(visit):
 def test_remember_keeps_the_place_on_this_device_only_while_ticked(visit):
     v = visit()
     page = v.open_star()
-    stored = lambda: page.evaluate("Object.fromEntries(Object.entries(localStorage))")
+    # but for the answer to the Google Analytics question, which conftest.py gives every context (D-139)
+    stored = lambda: page.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([k]) => k !== 'sattrack-analytics'))")
     assert stored() == {} and not page.locator("#p-remember").is_checked()   # nothing is kept unless asked
     assert page.evaluate("Object.keys(sessionStorage).length + document.cookie.length") == 0
     page.locator("#p-remember").check()
@@ -570,10 +571,9 @@ def test_the_page_adds_no_csp_violation_and_calls_no_other_host(visit):
     page.locator("#p-tile-map").click()
     v.wait("[...document.querySelectorAll('#p-map img')].every(e => e.complete)")
     page.wait_for_timeout(500)
-    ours = [c for c in page.evaluate("window.__csp") if "googletagmanager" not in c and "google-analytics" not in c]
-    assert ours == [], ours
+    assert page.evaluate("window.__csp") == []
     offsite = {u for _, u, _ in v.requests if not u.startswith(v.base) and not u.startswith(("data:", "blob:"))}
-    assert all(u.startswith(GA_HOSTS) for u in offsite), offsite   # only the page shell's analytics tag, as on every page
+    assert offsite == set(), offsite
     # the reference datasets (D-082, amended) come from the app's own routes, like the orbit data
     asked = {u for _, u, _ in v.requests}
     assert {f"{v.base}/data/zones.json", f"{v.base}/data/places.json", f"{v.base}/data/wmm.json"} <= asked

@@ -155,7 +155,7 @@ still runs, with the "map isn't available" message in place of the globe.
 
 | Path | What |
 |---|---|
-| `../run_app.py` | Production entry point: creates the Dash app (`server` for gunicorn), page template with analytics, URL routing (with a `validation_layout` covering both pages), registers callbacks |
+| `../run_app.py` | Production entry point: creates the Dash app (`server` for gunicorn), page template, URL routing (with a `validation_layout` covering both pages), registers callbacks |
 | `../run_app_dev.py` | Local development server with hot reload |
 | `core/state.py` | Loads the data (S3 or local folder), builds filters and the list's rows, caches them (`get_app_data`) |
 | `core/list_view.py` | The List tab's columns, rows and its own rules (search, column filters), shared with the download (D-105); the browser half is `assets/14_list.js` |
@@ -178,6 +178,7 @@ still runs, with the "map isn't available" message in place of the globe.
 | `/radio`, `/radio/signals.json` | Radio satellites (D-128): which are being heard, where to tune, when they next pass. Written on the server (`core/radio.py`); `static/pages/radio.js` adds passes, Doppler and the filters. No callbacks |
 | `/satellite/<SATCAT number>` | One object's page (D-062): the details card's facts with sources and a citation. Not a Dash page: `core/satellite_page.py` writes the whole HTML document on the server, so search engines and link previews can read it; `static/pages/satellite.js` adds the copy buttons |
 | `/fleets`, `/fleets/<slug>`, `/fleets/<slug>.csv` | The Fleets section (D-120): league tables of constellations, satellite systems and operators, and a page per fleet with tabs Now, Over time and Data (a CSV of its yearly figures). Written on the server like the object page: `core/fleet_pages.py` (figures kept from the start-up parse of objects, history_yearly and groupings; each page rendered on first request, then cached), `static/pages/fleets.js` (tabs, sorting, the chart, copy buttons), `assets/08_fleets.css`. Both kinds of page share `core/page_shell.py` (head, top bar, ETag responses); the top bar and the footer are drawn from the same definition as the Dash ones (`layouts/layout_navbar.py`, D-121: five labels, no menus) |
+| `/privacy` | What is counted, what stays in the browser, what the server and the hosting company handle (D-137). A new localStorage key must be added to `layouts/layout_pages.py` `KEPT_IN_BROWSER` (a test checks) |
 | `/llms.txt` | A plain-text guide to the pages (D-132). `core/page_intro.py` also writes every Dash page's title, description and first words, and the 404 for unknown addresses |
 | `/sitemap.xml`, `/robots.txt` | Every page the menus lead to, the Data section, the Fleets pages and every object's page; robots names the sitemap (`core/satellite_page.py`) |
 
@@ -244,6 +245,7 @@ stops with an error naming both.
 | `SATTRACK_VENDOR_DIR` | Local runs and tests only: where `vendor/fetch.py` put the vendor files (default `static/vendor`) |
 | `SATTRACK_DATA_CHECK_SECONDS` | How often each worker checks for a newly published run, in seconds (default 300; `0` turns checks off). The check is one small GET of `app/current.json` at request time, in the background (D-069) |
 | `SATTRACK_DATA_RELOAD` | How a new run is loaded: `auto` (default: `restart` under gunicorn with S3, `swap` otherwise), `restart` (the worker restarts gracefully, one worker at a time), `swap` (built in the worker and swapped in; needs memory for two copies), `off` (D-069) |
+| `SATTRACK_VISIT_COUNT` | The cookie-free visitor count (`core/visit_count.py`, D-137). Not set: nothing is counted. `memory` counts in the worker and saves nowhere, for local runs. A store that lasts waits for the owner's choice; the `/privacy` page follows this setting |
 | `SATTRACK_RELOAD_STATE_DIR` | Where the workers of one dyno share their reload state (slot, refused runs, last good pointer); default the system temp folder |
 | `PORT`, `WEB_CONCURRENCY` | Set by Heroku: gunicorn's port and worker count (each worker runs 8 threads: `--threads 8` in the Procfile, so a slow download of a data file holds one thread, not the worker; D-012, D-068) |
 

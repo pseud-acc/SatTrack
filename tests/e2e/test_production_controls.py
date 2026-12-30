@@ -658,6 +658,7 @@ BAR_CONTROLS = {
     "foot-sources": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
     "foot-faq": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
     "foot-about": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
+    "foot-privacy": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
     "foot-data-docs": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
     "foot-changelog": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
     "foot-issues": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
