@@ -184,6 +184,12 @@ Resources:
             Resource:
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/orbit_history/*"
               - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/source_archive/spacetrack_gp_history/*"
+          - Sid: ReadVisitTotals
+            # D-139: the site's daily visit totals, for the private dashboard. The app writes them; this role only reads.
+            Effect: Allow
+            Action:
+              - s3:GetObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/site_stats/*"
           - Sid: WriteOwnPrefixesNoDelete
             # No s3:DeleteObject*: retention is done by lifecycle rules, rollback by versioning.
             Effect: Allow
@@ -234,6 +240,12 @@ Resources:
                   - s3:GetObject
                   - s3:GetObjectVersion
                 Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/app/*"
+              - Sid: AddVisitTotalsOnly
+                # D-139: daily totals of page loads (app/core/visit_count.py). It can't read, list or delete them.
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/site_stats/*"
       Tags:
         - Key: project
           Value: sattrack
@@ -305,6 +317,12 @@ Resources:
             Prefix: orbit_history/
             NoncurrentVersionExpiration:
               NoncurrentDays: 1
+          - Id: site-stats-superseded-copies
+            # D-139: each file is rewritten through its day. The last copy is kept; earlier ones go after a day.
+            Status: Enabled
+            Prefix: site_stats/
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
           - Id: logs-retention
             Status: Enabled
             Prefix: logs/
@@ -367,7 +385,23 @@ Resources:
             Principal:
               AWS: !GetAtt AppReaderUser.Arn
             Action: s3:*
-            NotResource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/app/*"
+            NotResource:
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/app/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/site_stats/*"
+          - Sid: DenyAppReaderWritingPublishedData
+            Effect: Deny
+            Principal:
+              AWS: !GetAtt AppReaderUser.Arn
+            NotAction:
+              - s3:GetObject
+              - s3:GetObjectVersion
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/app/*"
+          - Sid: DenyAppReaderAllButAddingVisitTotals
+            Effect: Deny
+            Principal:
+              AWS: !GetAtt AppReaderUser.Arn
+            NotAction: s3:PutObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/site_stats/*"
           - Sid: ManifestWritesMustBeConditional
             # The manifest is the commit point: every write is a compare-and-swap (If-Match) or a
             # create-only (If-None-Match), so two runs can never both "win".

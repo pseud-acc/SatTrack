@@ -11,6 +11,19 @@ Heroku turns the access log on (its Python buildpack) in gunicorn's own format, 
 access_log_format = '"%(m)s %(U)s" %(s)s %(B)s bytes %(M)s ms'
 
 
+visit_tally = None   # set in gunicorn's own process; each worker it forks inherits the same memory
+
+
+def on_starting(server):
+    """The day's visitor tally outlives a worker (app/core/visit_count.py, D-139): made here, before any worker starts."""
+    from app.core.visit_count import shared_tally
+    global visit_tally
+    visit_tally = shared_tally()
+
+
 def post_worker_init(worker):
     from app.core import data_reload
     data_reload.set_gunicorn_worker(worker)
+    count = getattr(getattr(worker, "wsgi", None), "extensions", {}).get("visit_count")
+    if count is not None and visit_tally is not None:
+        count.share(visit_tally)
