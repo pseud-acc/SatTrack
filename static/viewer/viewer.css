@@ -362,7 +362,7 @@
    Android phone reports its camera cut-out as a top safe area (about 34 px): the view must give that height up, or it
    runs off the bottom of the screen by as much and takes the time bar with it (owner, 18 Dec 2026; the look refresh,
    #164, had dropped this subtraction). tests/e2e/test_bottom_controls_on_screen.py checks it with the insets emulated. */
-body.st-fullwindow { overflow: hidden;
+body.st-fullwindow { overflow: hidden; --st-title-h: 0px;
   --st-viz-h: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 body.st-fullwindow .st-tracker {
   position: fixed; inset: 0; z-index: 1040; background: var(--st-bg);
@@ -370,6 +370,8 @@ body.st-fullwindow .st-tracker {
            env(safe-area-inset-left, 0px);
 }
 body.st-fullwindow .st-credits { display: none; }
+/* the page's name gives its line to the globe, but still names the page for screen readers */
+body.st-fullwindow .st-tracker-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 /* Touch screens in full screen fill the whole display, rounded corners and all, and phones don't report their
    corners as a safe area: keep the bottom panels clear of them (owner, 6 Dec 2026) */
 @media (pointer: coarse) {   /* 22 px from the screen's edge; the view already ends above the bottom safe area */

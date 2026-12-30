@@ -32,6 +32,13 @@ TRACKER = "/sat_visualisation"
 BAR_SCRIPTS = (("/assets/13_topsearch.js", REPO_ROOT / "assets" / "13_topsearch.js"),)
 
 
+def skip_link(main_id):
+    """"Skip to content": the first thing Tab reaches on every page, seen only while it has the focus
+    (assets/04_shell.css). A link to the page's main part, so it works with scripts off; assets/13_topsearch.js moves
+    the focus itself, which leaves the address alone (the tracker keeps its state there)."""
+    return f'<a class="st-skip" href="#{html.escape(main_id)}">Skip to content</a>'
+
+
 def _versioned(url, path):
     return f"{url}?v={hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]}"
 
@@ -79,6 +86,11 @@ class Shell:
         from app.layouts.components.footer import footer_html
         return footer_html()
 
+    @staticmethod
+    def main_id(body):
+        """The id of the page's <main>. Every server-written page has exactly one; a page without it is a mistake."""
+        return body.split("<main ", 1)[1].split(' id="', 1)[1].split('"', 1)[0]
+
     def document(self, title, body, description=None, canonical=None, index=True, script=None, current=None):
         esc = html.escape
         meta = [f"<title>{esc(title)}</title>"]
@@ -96,7 +108,7 @@ class Shell:
                 f'{self.analytics}<meta charset="UTF-8">'
                 '<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">'
                 f'{"".join(meta)}<link rel="icon" type="image/x-icon" href="/_favicon.ico">{self.css}</head>'
-                f'<body>{self.topbar(current)}{body}{self.footer()}{self.bar_scripts}{self.script_tag(script or self.default_script)}</body></html>')
+                f'<body>{skip_link(self.main_id(body))}{self.topbar(current)}{body}{self.footer()}{self.bar_scripts}{self.script_tag(script or self.default_script)}</body></html>')
 
 
 def html_response(text, if_none_match=None, status=200, mimetype="text/html", extra_headers=None):

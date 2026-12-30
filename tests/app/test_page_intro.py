@@ -57,8 +57,9 @@ def test_no_two_pages_share_a_title_or_description(client):
 
 
 def test_every_link_leads_to_a_page(client):
-    for href in set(re.findall(r'<li><a href="([^"]+)"', get(client, "/")[1])):
-        assert client.get(href).status_code == 200, href
+    links = {html.unescape(h) for h in re.findall(r'<li><a href="([^"]+)"', get(client, "/")[1])}
+    for href in {h for h in links if h.startswith("/")}:   # the rest are the footer's links to GitHub and the documentation
+        assert client.get(href, follow_redirects=True).status_code == 200, href
 
 
 def test_the_figures_are_the_datas_own(client):
@@ -124,4 +125,4 @@ def test_llms_txt_lists_real_pages(client):
     listed = re.findall(rf"\({SITE}(/[^)]*)\)", text)
     assert {"/sat_visualisation", "/fleets", "/data"} <= set(listed)
     for path in listed:
-        assert client.get(path).status_code == 200, path
+        assert client.get(path, follow_redirects=True).status_code == 200, path

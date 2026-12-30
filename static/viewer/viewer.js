@@ -337,6 +337,7 @@ class Viewer {
     });
     if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) this.widget.targetFrameRate = 30;  // D-027
     const scene = this.widget.scene;
+    this.describe("3d");
     scene.requestRenderMode = true;
     scene.maximumRenderTimeChange = RENDER_STEP_S;
     scene.globe.baseColor = Cesium.Color.fromCssColorString(token(GLOBE_BASE));
@@ -1188,6 +1189,14 @@ class Viewer {
     else if (!el2.isConnected) this.container.append(el2);
   }
 
+  // What the picture is, for a visitor who can't see it; the List tab says the same thing in words
+  describe(mode) {
+    const canvas = this.widget.scene.canvas;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", `${mode === "2d" ? "Flat map of the world" : "Globe of the Earth"} with a dot for each satellite or `
+      + "other object, where it is at the time shown. The filters choose which are drawn. The List tab has the same objects as a table.");
+  }
+
   // Morph between the globe and the flat map (D-079). Follow differs between the two, so it goes off first; the
   // scene draws every frame while it morphs, then on demand again.
   setMode(mode) {
@@ -1205,6 +1214,7 @@ class Viewer {
     });
     if (mode === "2d") scene.morphTo2D(1); else scene.morphTo3D(1);
     S.sceneMode = mode;
+    this.describe(mode);
     S.morphing = true;
     this.container.dataset.mode = mode;
     this.clearHoverOrbit();

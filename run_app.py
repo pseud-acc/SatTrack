@@ -121,7 +121,7 @@ def serve_layout():
         create_navbar(),  # Persistent navigation bar
         page_title(),  # the browser tab's title as pages change without a reload (D-132)
         html.Div(id='navbar-content'),  # Container for navbar state updates
-        html.Div(id='page-content'),  # Main content area (dynamically updated)
+        html.Main(id='page-content'),  # Main content area (dynamically updated): the page's one main landmark
         create_footer(),  # Version and build, on every page (D-066)
     ])
 

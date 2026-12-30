@@ -1241,7 +1241,7 @@ export async function mount(root) {
     return (p._enc = cg);
   }
   function replay() {
-    const cv = h("canvas", { tabindex: 0 }), el = h("div", { class: "x-cp-replay" }, cv);
+    const cv = h("canvas", { role: "img", tabindex: 0 }), el = h("div", { class: "x-cp-replay" }, cv);
     let names = {}, namesKey = "", lab = null, labKey = "", p = null, cg = null, t = 0, yaw = 0, pitch = 14 * RAD, yaw0 = 0, pitch0 = 14 * RAD, Dnear = 5, W = 0, H = 0, bg = null, tiny = null, bgKey = "", playing = false, raf = 0, last = 0, r0 = 0.01, Tp = 3, slow = true, viewPending = false, drag = null;
     const dprOf = () => Math.min(2, devicePixelRatio || 1);
     const cl = (k) => k === "a" ? COL[p.ca] : k === "b" ? COL[p.cb] : COL.gap;

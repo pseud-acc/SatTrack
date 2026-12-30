@@ -320,6 +320,6 @@ Set and measure download and memory budgets for heavy pages (e.g. 30 days of clo
 - *Owner:* performance, trust and accessibility gate every tool — 11 Dec
 
 ### E3 · Keyboard and touch work as well as a mouse
-Menus, bubbles and toggles open by tap and keyboard, with Esc to close.
+Menus, bubbles and toggles open by tap and keyboard, with Esc to close. Every page has one main part, one heading in it and "Skip to content" as Tab's first stop (tests/e2e/test_accessibility.py checks each menu page).
 - *Check:* Tab through the page; tap on a phone profile.
 - *Owner:* from the ⓘ bubble bug and the preview menus — 24 Dec

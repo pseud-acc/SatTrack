@@ -55,6 +55,24 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.49.1] - 2026-12-30
+
+### Added
+- "Skip to content": press Tab on any page and the first stop is a link past the menu.
+- The tracker has a heading, in a small line above the globe. The globe and the flat map now describe themselves to screen readers.
+- What each page says while it loads, and to search engines and assistants, now explains its globe, pictures and tools, and says that the code
+  is open source and the site independent.
+
+### Changed
+- Every page marks its main part, so a screen reader can jump straight to it.
+- The menu arrows and the SatTrack name have a larger area to press. They look the same.
+- The links shown while a page loads are the menu's own, in the same groups.
+
+### Fixed
+- Search suggestions stayed open over the page after Tab moved on from the box.
+- "Zoom" on the Passes map, and other buttons that can't be used yet, are easier to read.
+- The tracker's Globe, Flat map and List buttons show a clear outline when reached by keyboard.
+
 ## [2.48.1] - 2026-12-30
 ### Fixed
 - Search engines are now told about every page: the sitemap had left out Close passes, both re-entry pages, Orbit changes, Orbit history

@@ -12,6 +12,9 @@ engine, link preview or AI assistant that runs no scripts saw nothing at all. in
 - an address the site doesn't have answers 404 with a short page of its own, instead of the front page and a 200.
 - /llms.txt: the same page list as plain text, for tools that look for it.
 
+The links are the top bar's own menus and the footer's links, read from their one definition each time (menu()), so a
+page added to a menu is listed here too and a page the data doesn't have is not.
+
 The words are the page's own subject: what it shows, why it matters, how it works. Figures come from the data in use,
 never typed in; a sentence whose figure the data can't give is left out.
 """
@@ -21,15 +24,12 @@ import re
 
 from flask import Response, has_request_context, request
 
-from app.core.page_shell import SITE, Shell, html_response
+from app.core.page_shell import SITE, Shell, html_response, skip_link
 from app.core.state import get_app_data
 
 NAME = "SatTrack"
-# (address, words): the links under every intro; the same sections as the top bar, plus the pages behind them
-LINKS = (("/sat_visualisation", "Live tracker"), ("/passes", "Passes over me"), ("/events", "Events"),
-         ("/events/launches", "Upcoming launches"), ("/events/reentries/soon", "Coming down soon"),
-         ("/events/close-passes", "Close passes"), ("/fleets", "Fleets"), ("/radio", "Satellite radio"),
-         ("/explore", "History"), ("/data", "Data and API"), ("/sources", "Sources"), ("/faq", "Questions"), ("/about", "About"))
+WORDS_ID = "st-words"   # the intro's main part, where "Skip to content" leads with scripts off
+WAYS_BACK = (("/sat_visualisation", "Live tracker"), ("/passes", "Passes over me"), ("/events", "Events"))   # on "no page at this address"
 CAUTION = "This is a screening of public data, not a collision warning, and must not be used to assess collision risk."
 
 
@@ -45,6 +45,24 @@ def _groups(d, key):
     return (((d.get("summary") or {}).get("views") or {}).get(key) or {}).get("groups")
 
 
+def menu():
+    """[(label, address or None, [(label, address)])]: the bar's labels in order, each with the pages its menu lists,
+    then the footer's links under "This site". A page is listed once, where it comes first; the "All ..." entries are
+    the label's own page. Tools has no page of its own."""
+    from app.layouts.layout_navbar import FOOTER_LINKS, bar_model
+    out, seen = [], set()
+    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", [])]) for s in bar_model()] + [
+            ("This site", None, [(label, href) for _, label, href, _ in FOOTER_LINKS])]:
+        seen.add(href)
+        under = []
+        for words, to in items:
+            if to not in seen:
+                seen.add(to)
+                under.append((words, to))
+        out.append((label, href, under))
+    return out
+
+
 def _say(value, words):
     """`words` with {n} filled in, or nothing when the data has no figure."""
     return words.format(n=_n(value)) if value else ""
@@ -55,6 +73,12 @@ def _join(*parts):
 
 
 # ---- the pages: each gives (title, description, heading, paragraphs) --------------------------------------------------
+def _independent():
+    """The About page's own sentence, so the two never say it differently."""
+    from app.layouts.layout_pages import INDEPENDENT
+    return INDEPENDENT.replace("'", "’")
+
+
 def home(d):
     figures = d.get("home_figures") or {}
     tracked, working = figures.get("tracked"), figures.get("working")
@@ -65,11 +89,15 @@ def home(d):
             "See what’s up there, and what it’s doing.",
             [f"SatTrack shows {counts}, live on a 3D globe. The rest is mostly dead satellites, spent rockets and debris." if tracked and working
              else "SatTrack shows every publicly tracked object in orbit, live on a 3D globe.",
+             "The globe on the front page shows them all, and turns to one story at a time, such as "
+             + "".join(words for key, words in (("launches", "the next launch, "), ("forecasts", "what is coming down, ")) if d.get(key) is not None)
+             + "how fleets work together or how orbit filled up. Choose a story to see it there, or search for a satellite, a fleet or a page.",
              "It answers everyday questions: when does the space station come over, what launches next, what is about to "
              "fall back to Earth. It also has the detail a reporter or researcher needs: who runs each satellite, how fleets have grown, and "
              "files to download.",
              "Orbits are updated every six hours from the US Space Force’s public catalogue, and your browser works out where everything is now. "
-             "It’s free and open source, needs no account, and names the source of its figures."])
+             "It’s free, needs no account, and names the source of its figures.",
+             f"The code is open source (AGPL-3.0). {_independent()}"])
 
 
 def tracker(d):
@@ -81,7 +109,7 @@ def tracker(d):
             [_join("Watch satellites move in real time on a 3D globe or a flat map.",
                    _say(figures.get("tracked"), "All {n} tracked objects can be shown, dead satellites, rocket bodies and debris included.")),
              "Choose any of them to see what it is, who runs it, when it was launched and the path it follows. Filter by owner, purpose, "
-             "constellation or orbit, move the clock to see where things were or will be, or open the list and download it.",
+             "constellation or orbit, and move the clock to see where things were or will be. The list has the same objects as a table you can download.",
              "Positions are worked out in your browser from public orbits updated every six hours. Each object shows how old its orbit data is, "
              "so you can judge how far to trust it."])
 
@@ -92,6 +120,7 @@ def passes(d):
             "Passes over me",
             ["Find out when the International Space Station, or any other satellite in the catalogue, next passes over you: when to go outside, "
              "which way to face, how high to look and how long you have.",
+             "Say where you are with your device’s location, a tap on a map, coordinates or a big city. Open a pass for a chart of its path across your sky, from where it rises to where it sets.",
              "Most satellites are easiest to see just after dusk or before dawn, when you are in the dark and they are still in sunlight. "
              "SatTrack works out that lighting for each pass, so it can tell you which ones you should be able to see.",
              "On a phone, Look now uses the compass to show which way to turn and how far to look up. Times are worked out in your browser, "
@@ -105,6 +134,7 @@ def events(d):
             ["What is going up, what is coming down, what is passing close, and which satellites changed orbit.",
              "Orbit changes every day. Rockets add satellites, old ones fall back, and objects cross paths at several kilometres a second. "
              "These pages gather that in one place, so you can see what is happening now and what is expected next.",
+             "Each kind of event has a row with its latest figure, and opens a page of its own with a globe, map or picture and the full list.",
              "Forecasts are shown with how sure they are, and each page explains where its figures come from."])
 
 
@@ -139,6 +169,7 @@ def soon(d):
             "Coming down soon",
             [_join(_say(count, "{n} objects are" if count != 1 else "{n} object is") + " forecast to fall back into the atmosphere soon." if count else "",
                    "See when each is expected, and the stretch of its path where it could come down."),
+             "A world map marks the forecast point for each object. Choose one to see the band of the Earth and the path it could come down along.",
              "Most burn up completely, but large pieces sometimes reach the ground. Nobody can say exactly where in advance: an object circles the "
              "Earth in about an hour and a half, so being a few hours out can mean the other side of the world.",
              "The forecasts are Space-Track’s own. Each is shown with its margin of error and how it has changed."])
@@ -151,6 +182,7 @@ def reentered(d):
             "Re-entered objects",
             [_join(_say(d.get("reentry_recent_count"), "{n} objects came back down from orbit in the last 12 months."),
                    "See what each one was, how it came down and, when the place is on record, where."),
+             "The globe marks the places on record, and the list under it has every object, newest first. The filters change both.",
              "Some were steered into an empty stretch of ocean. Most fell on their own as the thin upper air slowed them.",
              "The records are from GCAT, Jonathan McDowell’s catalogue of everything launched into space."])
 
@@ -164,6 +196,7 @@ def numbers(d):
             _join(said, "See how many fall each year, how long they lasted, and whether they came down over land or sea."),
             "Re-entries in numbers",
             [_join(said, "See how that has changed year by year, how long objects stay up, and how much comes down over land or sea."),
+             "Charts show the count for each year and how long objects stayed up. A map shows where the recorded ones came down.",
              "Re-entry is how low orbits clean themselves. As more satellites go up, more come down, which makes it worth counting.",
              "Figures are from GCAT’s records, and you can download them."])
 
@@ -177,6 +210,8 @@ def close(d):
             _join(said, "See which objects meet, when, how close and how sure that is. Not a collision warning."),
             "Close passes",
             [_join(said, "See which two objects are involved, when they meet, how close they come and how fast they pass."),
+             "One picture places every pass by its height above the ground and how far north or south it happens; another puts them on a globe. "
+             "Choose the days and the kinds of object, and the list follows. A replay shows how two objects cross.",
              "Objects in low orbit can meet at 10 km a second or more, so even a small piece of debris can destroy a satellite. "
              "This shows where orbit is crowded, and who is sharing it.",
              f"SatTrack compares the public orbits itself and shows the likely error beside each distance. {CAUTION}"])
@@ -208,15 +243,17 @@ def summary(d):
             f"Everything put in orbit since {first or 1957}, and what became of it",
             [said, "See how orbit filled up: who owns the satellites, what they are for, which rockets carried them, how high they fly and how much is "
              "now junk. Most pages show both today and the change over time.",
+             "The main picture grows year by year, split into working satellites, dead ones, rocket stages, debris and what has come down. "
+             "Choose a year to see its figures.",
              "The history comes from GCAT, Jonathan McDowell’s catalogue of space objects, and today’s orbits from Space-Track. "
              "The figures can be downloaded."])
 
 
-def _view(title, heading, what, why, figure=None):
+def _view(title, heading, what, why, shows, figure=None):
     def page(d):
         said = figure(d) if figure else ""
         return (f"{title} · SatTrack", _join(what, said), heading,
-                [_join(what, said), why, "Counts are of objects in orbit now, from Space-Track and GCAT, with the change over the years on a tab of its own."])
+                [_join(what, said), why, shows, "Counts are of objects in orbit now, from Space-Track and GCAT, with the change over the years on a tab of its own."])
     return page
 
 
@@ -224,29 +261,36 @@ VIEWS = {
     "constellations": _view("Satellite constellations: Starlink, OneWeb and more", "Satellite constellations",
                             "See the groups of near-identical satellites that work together, such as Starlink, and how many of each are working.",
                             "A few constellations now make up a large share of all working satellites, so they shape how busy orbit is.",
+                            "Each one is drawn as dots around the Earth, one dot for every ten satellites, beside what it is for, how high it flies and who runs it.",
                             lambda d: _say(_groups(d, "constellations"), "{n} have working satellites.")),
     "systems": _view("Satellite systems: GPS, Galileo, weather and more", "Satellite systems",
                      "See the satellites of different kinds that work together on one service, such as GPS, Galileo or weather forecasting.",
                      "Phones, aircraft, ships and forecasts all rely on them.",
+                     "Each one is drawn with a dot for every working satellite, on the ring of its orbit.",
                      lambda d: _say(_groups(d, "systems"), "{n} have working satellites.")),
     "countries": _view("Which countries own the most satellites?", "Ownership by country",
                        "See which countries own the satellites in orbit, and the debris.",
                        "Ownership shows who depends on space, and who is answerable for what is left there.",
+                       "Four world maps shade each country by what it owns: working satellites, dead ones, rocket bodies and debris.",
                        lambda d: _say(_groups(d, "countries"), "{n} countries and organisations own working satellites.")),
     "missions": _view("What are satellites for, and who runs them?", "Missions and operators",
                       "See what working satellites do, from communications to science, and which companies, governments and universities run them.",
                       "Most people use satellites every day without noticing. This shows which jobs they do.",
+                      "A grid sets the largest operators against the jobs their satellites do, with a bigger dot for more satellites.",
                       lambda d: _say(_groups(d, "operators"), "{n} operators have working satellites.")),
     "orbits": _view("How high do satellites fly? Orbits explained", "Orbits and altitudes",
                     "See how high satellites fly, from a few hundred kilometres up to 36,000 km and beyond, and how many are in each kind of orbit.",
                     "Height decides what a satellite can do: low ones see detail and answer quickly, high ones can stay over one place.",
+                    "A drawing to scale shows each band of orbits around the Earth, with the number of working satellites in it.",
                     lambda d: _say(_working(d), "{n} working satellites are counted.")),
     "launches": _view("Which rockets and launch sites put satellites in orbit?", "Launch sites and vehicles",
                       "See which rockets and launch sites put today’s satellites in orbit.",
-                      "A handful of rockets now carry most satellites, which shows who can reach space and how often."),
+                      "A handful of rockets now carry most satellites, which shows who can reach space and how often.",
+                      "A world map sizes each launch site by how much of what it launched is still up there."),
     "junk": _view("How much space junk is there?", "Space junk",
                   "See how much of what circles the Earth is junk: dead satellites, spent rockets and debris, who left it and how high it is.",
                   "Junk can’t steer, and high up it can stay for centuries, so working satellites have to dodge it.",
+                  "Rows of squares, one for every 100 objects, show which orbits hold the most junk and what kind it is.",
                   lambda d: _say(((d.get("home_figures") or {}).get("tracked") or 0) - ((d.get("home_figures") or {}).get("working") or 0),
                                  "{n} tracked objects are not working satellites.")),
 }
@@ -273,12 +317,14 @@ def faq(d):
 
 
 def about(d):
+    from app.layouts.layout_pages import CREATOR, CREATOR_ROLE, LICENCE, REPO
     return ("About SatTrack: a free, open-source satellite tracker",
             "SatTrack is a free, independent and open-source satellite tracker. Who made it, where the code is, and how to report a problem.",
             "About SatTrack",
             ["SatTrack shows every publicly tracked object in Earth orbit on one live globe: working satellites, dead ones, rocket bodies and debris.",
-             "It is an independent, open-source project, not affiliated with any space agency or operator. Anyone can read the code, report a "
-             "mistake or suggest an idea on GitHub."])
+             f"Who made it: {CREATOR}. {CREATOR_ROLE}. {_independent()}",
+             f"The code is open source, under the {LICENCE} (AGPL-3.0). Anyone can read it, report a mistake or suggest an idea on GitHub: "
+             f"{REPO.split('//')[1]}."])
 
 
 PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/events": events, "/events/launches": launches,
@@ -342,12 +388,23 @@ def head_html(p):
     return "\n        ".join(out)
 
 
+def _group_html(label, href, items, here):
+    """One label of the menu and the pages under it; the page the words belong to is left out."""
+    esc = html.escape
+    def link(words, to):
+        out = ' target="_blank" rel="noopener noreferrer"' if to.startswith("http") else ""
+        return f'<a href="{esc(to)}"{out}>{esc(words)}</a>'
+    under = "".join(f"<li>{link(words, to)}</li>" for words, to in items if to != here)
+    top = link(label, href) if href and href != here else f"<span>{esc(label)}</span>"
+    return f"<li>{top}{f'<ul>{under}</ul>' if under else ''}</li>" if under or top[:2] == "<a" else ""
+
+
 def intro_html(p):
     esc = html.escape
     here = p["address"][len(SITE):]
-    links = "".join(f'<li><a href="{href}">{esc(words)}</a></li>' for href, words in LINKS if href != here)
+    links = "".join(_group_html(*group, here) for group in menu())
     front = here == "/"
-    return (f'<div id="st-intro" class="st-intro{" st-intro-front" if front else ""}"><div class="st-home st-page"><main>'
+    return (f'<div id="st-intro" class="st-intro{" st-intro-front" if front else ""}"><div class="st-home st-page"><main id="{WORDS_ID}">'
             f'<h1 class="st-page-title">{esc(p["heading"])}</h1>'
             + "".join(f"<p>{esc(t)}</p>" for t in p["text"])
             + '<noscript><p>The live parts of this page need JavaScript, which is switched off in your browser.</p></noscript>'
@@ -355,29 +412,40 @@ def intro_html(p):
 
 
 def missing_html():
-    links = "".join(f'<a class="x-chip" href="{href}">{html.escape(words)}</a>' for href, words in LINKS[:3])
+    links = "".join(f'<a class="x-chip" href="{href}">{html.escape(words)}</a>' for href, words in WAYS_BACK)
     return ('<div class="x-frame"><main class="x-page" id="page-missing"><h1 class="x-ptitle">There’s no page at this address</h1>'
             '<p class="x-plede">It may have moved, or the link may have a mistake in it. Try the search box above, or one of these.</p>'
             f'<div class="x-sat-actions"><a class="x-cta" href="/">Go to the front page</a>{links}</div></main></div>')
 
 
 def llms_txt(d):
-    lines = [f"# {NAME}", "", f"> {home(d)[1]}", "", *[t + "\n" for t in home(d)[3]], "## Pages", ""]
-    lines += [f"- [{page(d)[2].rstrip('.')}]({SITE}{path}): {page(d)[1]}" for path, page in PAGES.items() if _published(path, d) and path != "/"]
-    lines += [f"- [Fleets]({SITE}/fleets): Constellations, satellite systems and operators, each with its satellites and how it has grown.",
-              f"- [Satellite radio]({SITE}/radio): Amateur radio satellites, their frequencies and when they pass over you." if d.get("radio") is not None else "",
-              f"- [Data and API]({SITE}/data): Every dataset as CSV or JSON, with definitions and an open API."]
-    return "\n".join(x for x in lines if x is not None).rstrip() + "\n"
+    """The menu again as a list, each page with its own description, then the pages the menus leave out, under the label
+    they belong to."""
+    from app.callbacks.callback_navbar import section_for
+    from app.core.satellite_page import site_paths
+    from app.layouts.layout_navbar import SECTIONS
+    say = {path: page(d) for path, page in PAGES.items()}
+    say = {path: (heading.rstrip("."), description) for path, (_, description, heading, _) in say.items()}
+    groups = [(label, ([(label, href)] if href else []) + under) for label, href, under in menu()]
+    listed = {to for _, links in groups for _, to in links}
+    label_of = {section: label for _, label, _, section in SECTIONS}
+    for path in site_paths():
+        if path != "/" and path not in listed and path in say:
+            label = label_of.get(section_for(path), "This site")
+            next(links for name, links in groups if name == label).append((say[path][0], path))
+    lines = [f"# {NAME}", "", f"> {home(d)[1]}", "", *[t + "\n" for t in home(d)[3]]]
+    for label, links in groups:
+        lines += [f"## {label}", ""]
+        lines += [f"- [{words}]({to if to.startswith('http') else SITE + to})" + (f": {told}" if (told := say.get(to, ("", SERVER_PAGES.get(to)))[1]) else "")
+                  for words, to in links] + [""]
+    return "\n".join(lines).rstrip() + "\n"
 
 
-def _published(path, d):
-    """Whether the data for an optional page is there (its address still answers without it, but nothing points to it)."""
-    drawn = d.get("explore_html") or {}
-    need = {"/events/launches": d.get("launches") is not None, "/events/close-passes": "close-passes" in drawn,
-            "/events/orbit-changes": "orbit-changes" in drawn, "/events/orbit-history": "orbit-history" in drawn,
-            "/events/reentries/soon": d.get("forecasts") is not None, "/events/reentries/history": "reentries" in drawn,
-            "/explore/reentries": "reentries" in drawn}
-    return need.get(path, True)
+# What the pages the server writes in full are, for /llms.txt (their own HTML says the rest)
+SERVER_PAGES = {"/fleets": "Constellations, satellite systems and operators, each with its satellites and how it has grown.",
+                "/radio": "Amateur radio satellites, their frequencies and when they pass over you.",
+                "/data": "Every dataset as CSV or JSON, with definitions and an open API.",
+                "/data/dictionary": "What each column of the datasets means."}
 
 
 FONT = "fonts/ibm-plex-sans-latin-wght-normal.woff2"   # the text's own font (assets/02_ibm-plex-sans.css)
@@ -397,6 +465,7 @@ def install(app):
             kwargs["title"] = html.escape(p["title"])
             kwargs["metas"] = kwargs.get("metas", "") + "\n        " + head_html(p) + font
             kwargs["app_entry"] = intro_html(p) + kwargs.get("app_entry", "")
+        kwargs["app_entry"] = skip_link(WORDS_ID) + kwargs.get("app_entry", "")
         return original(**kwargs)
 
     app.interpolate_index = interpolate_index
