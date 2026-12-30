@@ -1,0 +1,23 @@
+/* The question about Google Analytics (assets/12_analytics_choice.js, D-139): a strip under the menu with two buttons of equal
+   weight (owner's pick, 30 Dec 2026). It covers nothing: page heights and sticky parts follow --st-bar-h, so while the question
+   is open everything sits lower by the strip's own height, which the script measures. */
+html[data-ask] { --st-bar-h: calc(48px + var(--st-ask-h, 0px)); }
+html[data-ask] .st-topbar { min-height: 48px; margin-bottom: var(--st-ask-h, 0px); }
+html[data-ask] .st-topbar-inner { min-height: 47px; }
+.st-ask { position: fixed; z-index: 1025; top: 48px; left: 0; right: 0; box-sizing: border-box; display: flex; align-items: center;
+  justify-content: center; gap: 6px 20px; padding: 6px 16px; border-bottom: 1px solid var(--st-line); background: var(--st-panel);
+  color: var(--st-fg); font-size: 14px; line-height: 1.45; }
+.st-ask p { margin: 0; }
+.st-ask a { color: var(--st-accent-hi); }
+.st-ask div { display: grid; grid-template-columns: repeat(2, 104px); gap: 8px; flex: none; }
+.st-ask .st-btn { min-height: 32px; padding: 0 10px; font-size: 13px; }
+@media (max-width: 767.98px) {
+  .st-ask { padding: 8px 12px; gap: 10px; font-size: 13px; line-height: 1.35; }
+  .st-ask div { grid-template-columns: 88px; gap: 6px; }
+}
+body:has(#page-privacy) .st-ask { display: none; }   /* that page has the same two buttons */
+/* /privacy: one of three lines shows, by the state the script put on <html> */
+.st-ask-state [data-when] { display: none; }
+html[data-analytics="yes"] .st-ask-state [data-when="yes"], html[data-analytics="no"] .st-ask-state [data-when="no"],
+html:not([data-analytics="yes"]):not([data-analytics="no"]) .st-ask-state [data-when="ask"] { display: inline; }
+.st-ask-set { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
