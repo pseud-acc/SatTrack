@@ -1,6 +1,6 @@
 """
-The tracker's credits line (D-044, roadmap 3.12). The big "Live Tracker" heading is gone: the page name is in the top
-bar, and the data's update time moved there too (app/layouts/layout_navbar.py). The credits stay on the page, in a
+The tracker's credits line (D-044, roadmap 3.12). The big "Live Tracker" heading is gone: the page's name is a small line
+above the views (layout_sat_visualisations.py), and the data's update time is in the top bar (layout_navbar.py). The credits stay on the page, in a
 slim footer under the views, with Space-Track's conjunction caution (CLAUDE.md: public outputs carrying Space-Track
 fields cite USSPACECOM and keep the caution).
 """

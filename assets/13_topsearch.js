@@ -184,10 +184,11 @@
     }
 
     var loadFailed = false;
+    function draw() { if (document.activeElement === input) render(); }   // the list or the last letter can arrive after the focus has moved on
     function fetchThenRender() {
       var p = load(src);
-      render();
-      if (!records) p.then(function () { loadFailed = false; render(); }, function () { loadFailed = true; render(); });
+      draw();
+      if (!records) p.then(function () { loadFailed = false; draw(); }, function () { loadFailed = true; draw(); });
     }
     input.addEventListener("focus", fetchThenRender);
     input.addEventListener("input", function () { clearTimeout(timer); clearTimeout(empty); timer = setTimeout(fetchThenRender, 120); });
@@ -209,7 +210,23 @@
       if (on) input.focus(); else close();
     });
     document.addEventListener("click", function (e) { if (!el.contains(e.target)) close(); });
+    // Tab moves on from the box: the list goes too, so it never stays open over the globe. Only when the focus went
+    // somewhere (a finger on a row, or another window, takes it nowhere)
+    el.addEventListener("focusout", function (e) { if (e.relatedTarget && !el.contains(e.relatedTarget)) close(); });
   }
+
+  // "Skip to content" (app/core/page_shell.py skip_link): the focus goes to the page's main part, past the bar. The
+  // address is left alone, because the tracker keeps its state after the #.
+  document.addEventListener("click", function (e) {
+    if (!(e.target.closest && e.target.closest(".st-skip"))) return;
+    var main = document.getElementById("page-content") || document.querySelector("main");
+    if (!main) return;
+    e.preventDefault();
+    main.tabIndex = -1;   // only while it holds the focus, so a click on the page's words never lands on it
+    main.addEventListener("blur", function () { main.removeAttribute("tabindex"); }, { once: true });
+    main.focus({ preventScroll: true });
+    main.scrollIntoView({ block: "start", behavior: "instant" });
+  });
 
   // Dash draws the top bar after this file runs, and again on a full page load only. The home page's hero has a second
   // box (#home-search, front-page refresh) that works the same way, with its own ids.

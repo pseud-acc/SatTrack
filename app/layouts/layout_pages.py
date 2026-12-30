@@ -234,6 +234,10 @@ def create_sources_layout():
 
 
 REPO = "https://github.com/pseud-acc/SatTrack"
+# The About page's public wording, which its first words before any script (app/core/page_intro.py) repeat as it is
+CREATOR, CREATOR_ROLE = "Francis Nwobu", "Creator and maintainer"
+INDEPENDENT = "SatTrack is an independent project and isn't affiliated with any space agency or operator."
+LICENCE = "GNU Affero General Public License, version 3 only"
 
 
 def _licence_paragraph(stamp):
@@ -249,7 +253,7 @@ def _licence_paragraph(stamp):
                         className="st-home-link", id="about-source")
         lead = "The source code is on "
     return html.P(["SatTrack is free software under the ",
-                   html.A("GNU Affero General Public License, version 3 only", href=f"{REPO}/blob/main/LICENSE",
+                   html.A(LICENCE, href=f"{REPO}/blob/main/LICENSE",
                           target="_blank", rel="noopener noreferrer", className="st-home-link", id="about-licence"),
                    ". ", lead, source, "."], id="about-licence-text")
 
@@ -263,10 +267,10 @@ def create_about_layout():
         "rocket bodies and debris. Explore them by owner, mission, constellation and orbit.",
         html.Section([
             html.H2("Who made it", className="st-home-h2"),
-            html.Article([html.H3("Francis Nwobu", className="st-home-card-title"),
-                          html.P("Creator and maintainer", className="st-home-card-text")],
+            html.Article([html.H3(CREATOR, className="st-home-card-title"),
+                          html.P(CREATOR_ROLE, className="st-home-card-text")],
                          className="st-home-card", id="about-creator"),
-            html.P("SatTrack is an independent project and isn't affiliated with any space agency or operator."),
+            html.P(INDEPENDENT),
         ], className="st-home-section"),
         html.Section([
             html.H2("The code", className="st-home-h2"),
