@@ -139,7 +139,7 @@ jobs:
           "$SATTRACK_DBT_BIN" deps >> "$PRIVATE_LOG" 2>&1
 
       - name: AWS credentials (pull + run, 15 min)
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_PIPELINE_ROLE_ARN }}
           role-session-name: sattrack-run-${{ github.run_id }}
@@ -186,7 +186,7 @@ jobs:
 
       - name: AWS credentials (push, fresh 15 min)
         if: always() && steps.gate.outputs.run == 'true'
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_PIPELINE_ROLE_ARN }}
           role-session-name: sattrack-push-${{ github.run_id }}

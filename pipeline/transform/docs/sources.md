@@ -82,3 +82,15 @@ One row per AMSAT status listing and report value over the last 30 days (`/api/v
 {% docs tbl__sattrack__manual_amateur_satellite_band %}
 SatTrack's ad-hoc seed of the frequency bands allocated to the amateur-satellite service (`pipeline/transform/seeds/manual_amateur_satellite_band.csv`, D-128), copied from Annex III of the [IARU's guide for satellite developers](https://www.iaru.org/wp-content/uploads/2019/12/iarusatspec_rev15.7.pdf), which lists the ITU Radio Regulations' allocations. Used only to put a SatNOGS DB entry whose service is Unknown in the amateur or the other group. The allocations change only at a World Radiocommunication Conference, every few years.
 {% enddocs %}
+
+{% docs src__fcc %}
+The US [Federal Communications Commission](https://www.fcc.gov/) (FCC), which licenses satellites for the United States and foreign ones that serve it. SatTrack reads its public satellite notices (D-140): the weekly lists of requests ("Applications Accepted for Filing") and decisions ("Actions Taken"), and rulings. The FCC has no list a program can read, so its document numbers are read in order from January 2026, once a day, one at a time. These are filings with one country's regulator: permission asked for or given, not satellites built or launched.
+{% enddocs %}
+
+{% docs tbl__fcc__notice %}
+One row per FCC document number that holds a document, appended once and never changed. The text is kept, as published, for satellite notices only; any other document keeps its number, so it is not read again.
+{% enddocs %}
+
+{% docs tbl__fcc__read_progress %}
+How far each numbered series has been read: one row per series and year with the last number found, where to read on from and whether the reading has caught up. Replaced by every run the FCC answered, so its load time is when the FCC was last read.
+{% enddocs %}

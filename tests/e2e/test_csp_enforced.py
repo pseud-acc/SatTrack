@@ -31,7 +31,7 @@ def settle(page):
 def assert_clean(page, response):
     headers = response.all_headers()
     assert "content-security-policy" in headers and "content-security-policy-report-only" not in headers
-    check_security(page)   # no CSP violation (KNOWN_CSP is empty) and no off-site request beyond analytics
+    check_security(page)   # no CSP violation (KNOWN_CSP is empty) and no off-site request
     assert page.errors == []
 
 
@@ -67,8 +67,9 @@ def test_tracker_globe_flat_map_and_list_with_no_csp_violation(page, base_url):
 
 def test_reentry_object_page_with_no_csp_violation(page, base_url):
     """One object's forecast page, reached from the table as a visitor does."""
+    page.route("**/data/history/*.json", lambda r: r.fulfill(json=None))   # the sample has no height history
     response = open_page(page, base_url, "/events/reentries/soon")
-    link = page.locator("#fx-every a").first
+    link = page.locator("#fx-list a.x-re-go").first
     expect(link).to_be_visible(timeout=TIMEOUT_S * 1000)
     link.click()
     expect(page.locator("#fx-name")).to_be_visible(timeout=TIMEOUT_S * 1000)

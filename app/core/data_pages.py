@@ -37,6 +37,7 @@ import html
 import json
 import re
 import zipfile
+import zlib
 from collections import Counter, OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -921,6 +922,8 @@ def file_name(name, now, ext, filtered):
 
 # ------------------------------------------------------------------------------------------------------- routes
 class PageCache:
+    """The last PAGE_CACHE pages, kept compressed: as text a page takes about 500 KB, compressed about 25."""
+
     def __init__(self, size=PAGE_CACHE):
         self.size, self.pages, self.lock = size, OrderedDict(), Lock()
 
@@ -928,13 +931,22 @@ class PageCache:
         with self.lock:
             if key in self.pages:
                 self.pages.move_to_end(key)
-                return self.pages[key]
+                return zlib.decompress(self.pages[key]).decode("utf-8")
         page = make()
+        packed = zlib.compress(page.encode("utf-8"), 6)
         with self.lock:
-            self.pages[key] = page
+            self.pages[key] = packed
             while len(self.pages) > self.size:
                 self.pages.popitem(last=False)
         return page
+
+
+def page_paths():
+    """The section's addresses, for the sitemap: the pages that answer here, not the ones that only redirect."""
+    names = [n for n in sources() if n in TITLES and n != "object_detail"]
+    _dictionary()
+    return ([ROUTE] + [f"{ROUTE}/{n}" for n in names] + [f"{ROUTE}/dictionary/{n}" for n in names if n in _dictionary.by]
+            + [f"{ROUTE}/api", f"{ROUTE}/cite"])
 
 
 def register_data_pages(app):

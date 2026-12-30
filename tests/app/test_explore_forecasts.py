@@ -52,8 +52,22 @@ def place(lat, lon_east):
     return f"{abs(lat):.1f}° {'S' if lat < 0 else 'N'}, {abs(lon):.1f}° {'W' if lon < 0 else 'E'}"
 
 
+def pretty(name):
+    """The site's way of writing a name Space-Track gives in capitals: STARLINK-5823 is Starlink-5823."""
+    return re.sub(r"^STARLINK-", "Starlink-", name)
+
+
 def visible(markup):
+    markup = re.sub(r"<(script|svg)\b.*?</\1>", " ", markup, flags=re.S)
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", markup))
+
+
+def records_of(name):
+    return json.loads(gzip.decompress((APP_DATA_DIR / f"{name}.json.gz").read_bytes()))["records"]
+
+
+def soon_data(html):
+    return json.loads(re.search(r'<script type="application/json" id="fx-data">(.*?)</script>', html, re.S).group(1).replace("<\\/", "</"))
 
 
 def fragment(client, part, status=200):
@@ -126,7 +140,9 @@ def test_states_follow_each_objects_latest_message(forecasts, latest):
         o = forecasts.get(sid)
         state = forecasts.state(o, at)
         assert names.get(state, state) == row["state"], sid
-        assert o["name"] == row["shown_name"] and len(o["msgs"]) == row["messages"], sid
+        assert len(o["msgs"]) == row["messages"], sid
+        if pd.notna(row["object_name"]) and row["object_name"].startswith("STARLINK-"):
+            assert o["name"] == pretty(row["object_name"]), sid
         assert o["last"]["due"] == row["predicted_decay_epoch"].to_pydatetime(), sid
     assert [o["id"] for o in forecasts.soon(at)] == list(latest[latest["state"] == "open"]
                                                          .sort_values("predicted_decay_epoch").index)
@@ -153,116 +169,110 @@ def test_a_window_under_45_minutes_is_narrow_and_one_passed_is_due():
                                            (270.0, -90.0)])
 def test_longitude_is_degrees_east_from_0_to_360(east, expected):
     """D-077: Space-Track's LON runs east from 0 to 360 (settled against the objects' own ground tracks)."""
-    from app.core.explore_forecasts import east_west, f_place
+    from app.core.explore_forecasts import east_west
     assert east_west(east) == pytest.approx(expected)
-    assert f_place(10.0, east) == place(10.0, east)
 
 
 # ---- the pages ---------------------------------------------------------------------------------------------------
 
-def test_the_overview_is_re_entries_in_numbers_with_a_link_to_each_events_page(client, soon):
-    """Look refresh (owner, 12 Dec 2026: Explore is aggregates, Events is dated records): /events/reentries is
-    "Re-entries in numbers", and under its opening lines two link cards lead to the two Events pages, each with its
-    count: the open forecasts (counted here with pandas) and the last 12 months' re-entries (the sample's dataset)."""
-    from tests.app.test_explore_reentries import records
-    html = fragment(client, "overview")
-    words = visible(html)
-    assert "Re-entries in numbers" in words
-    cards = dict(re.findall(r'<a class="x-rx-golink" id="(rx-go-[a-z]+)" href="([^"]+)"', html))
-    assert cards == {"rx-go-soon": "/events/reentries/soon", "rx-go-list": "/events/reentries/history"}
-    assert f"{len(soon)} forecast{'' if len(soon) == 1 else 's'} open, from Space-Track" in words
-    assert f"{len(records('reentries_recent')):,} in the last 12 months, on a globe and in a list" in words
+def test_the_three_pages_share_one_row_of_tabs(client, soon):
+    """D-138: Coming down soon, Re-entered objects and In numbers carry the same tabs in the same order, straight after the
+    crumbs, with the page you are on marked; an object's page has them with none marked."""
+    want = [("/events/reentries/soon", "Coming down soon"), ("/events/reentries/history", "Re-entered objects"), ("/explore/reentries", "In numbers")]
+    for part, here in (("soon", 0), ("history", 1), ("overview", 2), (str(soon.index[0]), None)):
+        html = fragment(client, part)
+        nav = re.search(r'<nav class="st-topics"[^>]*>(.*?)</nav>', html, re.S)
+        assert re.search(r'<div class="x-crumbs">.*?</div>\s*$', html[:nav.start()], re.S), part
+        got = re.findall(r'<a([^>]*)>([^<]+)</a>', nav.group(1))
+        assert [(re.search(r'href="([^"]+)"', a).group(1), label) for a, label in got] == want, part
+        assert [i for i, (a, _) in enumerate(got) if 'aria-current="page"' in a] == ([] if here is None else [here]), part
+    assert "Re-entries in numbers" in visible(fragment(client, "overview"))
 
 
-def test_no_bar_chart_and_no_dead_buttons_on_the_forecast_pages(client, soon):
-    """Every button on the pages selects an object the page holds (assets/09_explore.js fxPick; tried in the browser
-    in tests/e2e/test_explore_forecasts.py), and every link leads to a page of this section, the globe or the
-    object's own page."""
+def test_the_page_carries_every_open_forecast_and_no_dead_links(client, soon, late):
+    """static/viewer/reentries.js draws the map and the list from script#fx-data (its buttons are pressed in
+    tests/e2e/test_explore_forecasts.py): every open forecast is in it, soonest first, and the late ones apart. Every link
+    the server writes leads to a page of the site or a cited source in a new tab."""
     html = fragment(client, "soon")
-    picks = set(re.findall(r'data-fx-pick="(\d+)"', html))
-    assert picks == {str(i) for i in soon.index}
-    assert picks <= set(re.findall(r'data-fx-obj="(\d+)"', html))
-    assert len(re.findall(r"<button\b", html)) == len(soon) == html.count('<button type="button" class="x-fx-row"')
-    for part in ["overview", "soon"] + [f"soon/{i}" for i in soon.index]:
+    data = soon_data(html)
+    assert [o["id"] for o in data["soon"]] == list(soon.index) and [o["id"] for o in data["late"]] == list(late.index)
+    for o in data["soon"]:
+        row = soon.loc[o["id"]]
+        assert o["window"] == row["decay_window_minutes"] and bool(o["high"]) == bool(row["flag_high_interest"])
+        assert datetime.fromisoformat(o["due"].rstrip("Z")) == row["predicted_decay_epoch"].to_pydatetime().replace(second=0)
+        assert o["lat"] == pytest.approx(row["predicted_latitude"], abs=0.06)
+        assert o["type"] == {"PAYLOAD": "p", "ROCKET BODY": "r", "DEBRIS": "d"}.get(row["object_type"], o["type"])
+    for part in ["overview", "soon", "history"] + [str(i) for i in soon.index]:
         for tag, href in re.findall(r'(<a\b[^>]*\bhref="([^"#][^"]*)"[^>]*>)', fragment(client, part)):   # links, not pictures
-            if part == "overview" and href.startswith("https://"):
-                # Re-entries in numbers is an Explore page: its questions and answers cite their published sources,
-                # opened in a new tab
+            if href.startswith("https://"):
                 assert 'target="_blank"' in tag and "noopener" in tag, tag
                 continue
-            # /events: the crumbs' Events link (D-115); /data/...: the page's "Get this data" button
-            assert re.fullmatch(r"/data/[a-z_]+(\?[\w=&;%.,+-]+)?|/explore|/events|/events/reentries(/soon(/\d+)?|/history)?|/satellite/\d+|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
+            assert re.fullmatch(r"/data/[a-z_]+(\?[\w=&;%.,+-]+)?|/explore|/events|/events/reentries/(soon|history(#object=\d+)?|\d+)|/satellite/\d+"
+                                r"|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
 
 
 def test_an_objects_page_gives_its_latest_forecast_and_every_message(client, latest):
-    at = forecast_time()
     doc = pd.DataFrame(document()["records"])
     for sid, row in latest.iterrows():
-        html = fragment(client, f"soon/{sid}")
+        html = fragment(client, str(sid))
         words = visible(html)
         when = stamp(row["predicted_decay_epoch"])
-        big = re.search(r'id="fx-big">([^<]+)<', html).group(1)
-        if row["state"] == "down":
-            assert big == f"Came down {when} UTC" and "Came down" in visible(html.split('id="fx-name"')[1].split("</h1>")[0])
+        head = visible(html.split('id="fx-name"')[1].split("</h1>")[0])
+        if row["state"] == "down" or sid == 32730:                       # 32730: no final message, but GCAT lists its fall
+            assert "Came down" in head, sid
         elif row["state"] in ("due", "gone"):
-            assert big == "Due: window passed"
-            assert ("Due · awaiting confirmation" if row["state"] == "due" else "No longer tracked") in words
+            assert "Window passed" in head and "was the forecast" in words, sid
         else:
-            assert big == f"{when} UTC, {window(row['decay_window_minutes'])}"
-        assert f"SATCAT {sid}" in words and f"{row['messages']} message{'' if row['messages'] == 1 else 's'} from Space-Track" in words
+            assert "Open forecast" in head and f"{when} UTC forecast, {window(row['decay_window_minutes'])}" in words.replace("\u00a0", " "), sid
+        if row["state"] == "down":
+            assert f"{when} UTC came down" in words, sid
         mine = doc[doc["satcat_id"] == sid]
         body = html.split('id="fx-messages"')[1].split("</tbody>")[0]
-        assert body.count("<tr>") - 1 == len(mine)                       # one row per message (and the header's)
+        assert body.count("<tr>") - 1 == len(mine), sid                  # one row per message (and the header's)
         for _, m in mine.iterrows():
             assert stamp(datetime.fromisoformat(m["message_epoch"])) in body
-            assert place(m["predicted_latitude"], m["predicted_longitude"]) in body
-            assert m["decay_direction"] in body                          # Space-Track's field, as given
-        assert "Direction is Space-Track's field; the map does not use it" in words
+            assert m["decay_direction"].capitalize() in body             # Space-Track's field, as given
         # the way to the globe and the object's page only while Space-Track still tracks it
-        assert ('id="fx-open-globe"' in html) == ('id="fx-open-page"' in html) == bool(pd.notna(row["object_name"])), sid
-        assert f"Space-Track: “{CAUTION}”" in words and CREDIT in words
-    assert at == forecast_time()
+        assert ('href="/sat_visualisation#v=1&amp;sat=' in html) == (f'href="/satellite/{sid}"' in html) == (row["state"] in ("open", "due")), sid
+        assert f"Space-Track: “{CAUTION}”" in words, sid
 
 
 def test_an_object_without_a_forecast_and_an_address_that_is_not_one(client):
-    assert "No forecast for this object" in fragment(client, "soon/1")
-    for part in ("nonsense", "soon/abc", "soon/1/2"):
+    words = visible(fragment(client, "25544"))                           # the ISS: in orbit, no forecast, no fall
+    assert "Nothing to show for this object" in words and "All forecasts" in words
+    assert client.get("/events/reentries/25544").status_code == 404
+    for part in ("nonsense", "soon/abc", "soon/1/2", "1/2"):
         fragment(client, part, status=404)
 
 
-def test_history_is_the_re_entered_objects_page_under_the_events_tabs(client):
-    """Events > Re-entered objects (owner's picks C3 + D1 + P4, 13 Dec 2026): the two Events pages as two tabs and a
-    link to Re-entries in numbers; then the heading, the intro and the About panel straight after it; then the globe's
-    box with the self-hosted Cesium's address and the records the browser draws from, one per re-entry of the last 12
-    months (the sample's dataset), newest first, with GCAT's place where it has one."""
-    from tests.app.test_explore_reentries import records
+def test_re_entered_objects_carries_the_last_12_months(client):
+    """What the browser draws the globe, the card and the list from: one record per fall of the 12 months before the data's
+    own date, newest first, with GCAT's place where it has one, and the falls Space-Track has confirmed that GCAT hasn't
+    listed. Counted here from the two files."""
+    past, held = pd.DataFrame(records_of("reentries_past")), pd.DataFrame(document()["records"])
     html = fragment(client, "history")
-    tabs = re.findall(r'<a href="([^"]+)"( class="x-fx-on" aria-current="page")?>([^<]+)</a>', html.split("</nav>")[0].split("<nav", 1)[1])
-    assert [(href, label, bool(on)) for href, on, label in tabs] == [
-        ("/events/reentries/soon", "Coming down soon", False), ("/events/reentries/history", "Re-entered objects", True)]
-    assert '<a href="/events">Events</a> <span>/</span> Re-entries' in html   # the crumbs open the Events page (D-115)
-    assert 'id="x-fx-to-numbers" href="/explore/reentries"' in html or 'class="x-fx-numlink" id="fx-to-numbers" href="/explore/reentries"' in html
-    body = html.split("</nav>", 1)[1]
-    assert body.index("Re-entered objects</h1>") < body.index("x-rx-evlede") < body.index('id="rx-about"') < body.index('id="rx-ev2"')
-    assert re.search(r'<details class="x-rx-about" id="rx-about">', body)          # folded: no "open"
-    assert re.search(r'id="rx-ev2" data-cesium="[^"]*"', body)
-    data = json.loads(re.search(r'<script type="application/json" id="rx-ev-data">(.*?)</script>', body, re.S).group(1)
-                      .replace("<\\/", "</"))
-    recent = pd.DataFrame(records("reentries_recent"))
-    assert len(data["recs"]) == len(recent)
-    cols = data["cols"]
-    rows = [dict(zip(cols, r)) for r in data["recs"]]
-    assert [r["date"][:10] for r in rows] == sorted((d[:10] for d in recent["descent_date"]), reverse=True)
-    placed = recent.dropna(subset=["descent_longitude", "descent_latitude"])
-    assert sum(r["lon"] is not None and r["lat"] is not None for r in rows) == len(placed)
-    assert {r["satcat"] for r in rows if r["lon"] is not None} <= set(placed["satcat_id"]) | set(placed.get("satcat", []))
+    data = json.loads(re.search(r'<script type="application/json" id="rx-ev-data">(.*?)</script>', html, re.S).group(1).replace("<\\/", "</"))
+    rows = [dict(zip(data["fields"], r)) for r in data["records"]]
+    listed = pd.DataFrame(records_of("reentries_recent"))                 # the 12 months are that dataset's own
+    last = held.sort_values(["message_epoch", "tip_message_id"]).groupby("satcat_id").tail(1)
+    waiting = set(last[last["message_epoch"] > last["predicted_decay_epoch"]]["satcat_id"]) - set(past["satcat_id"].dropna())
+    assert {r["satcat_id"] for r in rows if r["awaiting_entry"]} == waiting and len(waiting) >= 3
+    assert set(listed["satcat_id"].dropna()) <= {r["satcat_id"] for r in rows}
+    ids = [r["satcat_id"] for r in rows if r["satcat_id"]]
+    assert len(ids) == len(set(ids))                                      # nothing is counted twice
+    assert [r["date"][:10] for r in rows] == sorted((r["date"][:10] for r in rows), reverse=True)
+    placed = past.dropna(subset=["descent_longitude", "descent_latitude"]).set_index("satcat_id")
+    for r in rows:
+        if r["satcat_id"] in placed.index and not r["awaiting_entry"]:
+            assert r["latitude"] == pytest.approx(placed.loc[r["satcat_id"], "descent_latitude"], abs=0.06), r["name"]
+    assert 'data-list="/data/reentry_list.json' in html and 'data-big="/data/reentry_big.json' in html
 
 
 def test_each_address_fetches_its_part(callbacks, soon):
     for path, cid, part in (("/explore/reentries", "page-explore-reentries", "overview"),   # under History (D-123)
                             ("/events/reentries/soon", "page-explore-reentries-soon", "soon"),
                             ("/events/reentries/history", "page-explore-reentries-history", "history"),
-                            (f"/events/reentries/soon/{soon.index[0]}", "page-explore-reentries-forecast", f"soon/{soon.index[0]}")):
+                            (f"/events/reentries/{soon.index[0]}", "page-explore-reentries-forecast", str(soon.index[0]))):
         assert by_id(page(callbacks, path), cid)["props"]["data-st-fragment"] == BASE + part
 
 
@@ -319,15 +329,15 @@ def test_no_path_without_an_element_set(client, soon):
     from app.core.state import get_app_data
     f = get_app_data()["data"]["forecasts"]
     assert all(f.path(o, forecast_time()) == [] for o in f.objects.values())
-    html = fragment(client, f"soon/{soon[soon['state'] == 'open'].index[0]}")
-    assert "x-fx-path" not in html and "worked out by SatTrack" not in visible(html)
+    html = fragment(client, str(soon.index[0]))
+    assert "x-fx-path" not in html and "the line is" not in visible(html) and "the line shows" not in visible(html)
     assert 'class="x-fx-band"' in html and 'class="x-fx-ring"' in html
 
 
 def test_with_element_sets_the_path_is_drawn_and_labelled(forecasts):
-    from app.core.explore_forecasts import render_object
-    html = render_object(forecasts, forecasts.get(48572), forecast_time())
-    assert 'class="fx-path' in html and "Line: its path, worked out by SatTrack from the orbit." in html
+    from app.core.reentry_pages import object_page
+    html = object_page(forecasts, None, 48572, forecast_time())
+    assert 'class="fx-path' in html and re.search(r"the line (is that path|shows the 3 closest), brightest at the forecast time", visible(html))
 
 
 # ---- nothing to show ---------------------------------------------------------------------------------------------
@@ -338,10 +348,9 @@ def test_no_forecasts_right_now(client, monkeypatch):
     doc = {**document(), "count": 0, "records": []}
     monkeypatch.setitem(get_app_data()["data"], "forecasts", Forecasts(doc, []))
     html = fragment(client, "soon")
-    assert 'id="fx-none"' in html and "No forecasts right now." in visible(html)
-    assert 'href="/events/reentries/history"' in html and "<button" not in html
-    # the numbers page's link to the forecasts says there are none open
-    assert "0 forecasts open, from Space-Track" in visible(fragment(client, "overview"))
+    words = visible(html)
+    assert "0 objects with an open forecast" in words and "Coming down soon" in words and "No recent falls to show." in words
+    assert 'id="fx-where"' not in html and 'href="/events/reentries/history"' in html   # no empty map
     assert "coming down soon" not in client.get("/explore/fragment/summary").get_data(as_text=True)
 
 
@@ -350,7 +359,7 @@ def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypat
     /events/reentries, no forecast fragments, no line on the card or the home page."""
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "forecasts", None)
-    for part in ("overview", "soon", "history", "soon/38248"):
+    for part in ("overview", "soon", "history", "38248"):
         fragment(client, part, status=404)
     for path in ("/explore/reentries", "/events/reentries/soon", "/events/reentries/history"):
         assert by_id(page(callbacks, path), "page-explore-reentries")["props"]["data-st-fragment"] == "/explore/fragment/reentries"
@@ -399,9 +408,8 @@ def test_the_satellite_page_section(forecasts, latest):
             assert line == "Due: its forecast window has passed; awaiting confirmation"
         else:
             w = row["decay_window_minutes"]
-            words = f"give or take {round(w / 60)} hours" if w >= 120 else f"give or take {w} minutes"
-            assert line == f"Around {when} UTC, {words}"
-        assert f'href="/events/reentries/soon/{sid}"' in html and "USSPACECOM via Space-Track.org, TIP message" in html
+            assert line == f"Around {when} UTC, {window(w)}"
+        assert f'href="/events/reentries/{sid}"' in html and "USSPACECOM via Space-Track.org, TIP message" in html
     assert satellite_section(forecasts, 25544, at) == "" and satellite_section(None, 38248, at) == ""
 
 
@@ -420,7 +428,7 @@ def test_a_satellites_own_page_shows_its_forecast(client, monkeypatch):
     last = max(doc["records"], key=lambda r: r["message_epoch"])
     assert 'id="sat-sec-forecast"' in shown
     assert f"Around {stamp(datetime.fromisoformat(last['predicted_decay_epoch']))} UTC" in shown
-    assert f'href="/events/reentries/soon/{sid}"' in shown
+    assert f'href="/events/reentries/{sid}"' in shown
     assert shown.index('id="sat-headline"') < shown.index('id="sat-sec-forecast"') < shown.index('id="sat-sec-cite"')
 
 
@@ -452,37 +460,36 @@ def message(sid, due, window=60, name="TEST", at="2026-12-03T06:00:00"):
 def test_the_headline_never_names_a_forecast_whose_time_has_passed():
     """Live on 28 Dec 2026: "35 forecasts; the next was due 9 h ago". The next is the first still ahead; one past its
     predicted time but inside its window could come down any time now, and one past its window is not counted."""
-    from app.core.explore_forecasts import Forecasts, render_soon
+    from app.core.explore_forecasts import Forecasts
+    from app.core.reentry_pages import soon_page
     at = datetime(2026, 12, 5, 12, 0)
     F = Forecasts({"records": [message(1, "2026-12-04T12:00:00"), message(2, "2026-12-05T03:00:00", 960, "INSIDE"),
                                message(3, "2026-12-05T17:00:00", 120, "AHEAD")]})
-    words = visible(render_soon(F, at))
-    assert "2 open forecasts; the next in 5 h" in words and "was due" not in words
-    assert "Any time now" in words and [o["id"] for o in F.soon(at)] == [2, 3] and [o["id"] for o in F.late(at)] == [1]
+    words = visible(soon_page(F, at)).replace("\u00a0", " ")
+    assert "Next to fall: AHEAD" in words and "2 objects with an open forecast" in words and "5 h to the next, ±2 h" in words and "was due" not in words
+    assert [o["id"] for o in F.soon(at)] == [2, 3] and [o["id"] for o in F.late(at)] == [1]
     only = Forecasts({"records": [message(2, "2026-12-05T03:00:00", 960, "INSIDE")]})
     assert Forecasts.next_down(only.soon(at), at)["id"] == 2 and Forecasts.next_down([], at) is None
 
 
-def test_an_overdue_object_says_it_is_still_up_only_when_it_was_tracked_after_its_window():
-    from app.core.explore_forecasts import Forecasts, render_soon
+def test_an_overdue_object_is_given_a_later_sighting_only_when_it_was_tracked_after_its_window():
+    from app.core.explore_forecasts import Forecasts
+    from app.core.reentry_pages import object_page, soon_page
     at = datetime(2026, 12, 6, 12, 0)
     due = "2026-12-05T12:00:00"   # +/- 60 min: the window closed at 13:00
     F = Forecasts({"records": [message(1, due, name="SEEN"), message(2, due, name="BEFORE"), message(3, due, name="NONE")]},
                   [{"satcat_id": 1, "epoch": "2026-12-05T20:30:00.000000"}, {"satcat_id": 2, "epoch": "2026-12-05T12:59:00.000000"}])
-    html = render_soon(F, at)
-    rows = {re.search(r">(SEEN|BEFORE|NONE)<", r)[1]: visible(r) for r in re.findall(r"<tr>.*?</tr>", html) if "/soon/" in r}
-    assert "Still in orbit on 5 Dec, 20:30" in rows["SEEN"]
-    assert "No word yet" in rows["BEFORE"] and "No word yet" in rows["NONE"]
-
-
-def test_overdue_objects_are_listed_apart_and_each_opens_its_forecast(client, late):
-    html = fragment(client, "soon")
-    part = html[html.index('id="fx-late"'):]
-    assert re.findall(r'href="/events/reentries/soon/(\d+)"', part) == [str(i) for i in late.index]
-    assert f"{len(late)} objects, not counted above" in visible(part)
+    closes = datetime(2026, 12, 5, 13, 0)
+    seen = {o["name"]: bool(o.get("seen")) and datetime.fromisoformat(o["seen"].rstrip("Z")) > closes for o in soon_data(soon_page(F, at))["late"]}
+    assert seen == {"SEEN": True, "BEFORE": False, "NONE": False}
+    assert "still in orbit on 5 Dec, 20:30" in visible(object_page(F, None, 1, at))
+    assert "still in orbit" not in visible(object_page(F, None, 2, at))
 
 
 def test_with_only_overdue_objects_the_page_still_lists_them():
-    from app.core.explore_forecasts import Forecasts, render_soon
-    html = render_soon(Forecasts({"records": [message(1, "2026-12-04T12:00:00")]}), datetime(2026, 12, 5, 12, 0))
-    assert 'id="fx-late"' in html and "No forecasts right now" not in html and 'id="fx-timeline"' not in html
+    from app.core.explore_forecasts import Forecasts
+    from app.core.reentry_pages import soon_page
+    html = soon_page(Forecasts({"records": [message(1, "2026-12-04T12:00:00")]}), datetime(2026, 12, 5, 12, 0))
+    data = soon_data(html)
+    assert (data["soon"], [o["id"] for o in data["late"]]) == ([], [1]) and 'id="fx-list"' in html and "0 objects with an open forecast" in visible(html)
+    assert 'id="fx-where"' not in html

@@ -15,7 +15,7 @@ Todo:
 
 ## Packages
 import sys
-from dash import dcc
+from dash import dcc, html
 import dash_bootstrap_components as dbc
 
 ## Internal Modules
@@ -93,6 +93,9 @@ def create_dash_layout(app, search=None):
         # The filter spec (D-031) every view reads: the globe, the flat map and the list (roadmap 3.3a, Q7)
         dcc.Store(id='filter-spec', data=start_spec),
         dcc.Store(id='list-shown-spec', data=None),   # the spec the list was last built for (callback_table)
+
+        # The page's name: a small line of its own above the views, so it never covers the globe
+        html.H1("Live satellite tracker", className="st-tracker-title", id="tracker-title"),
 
         # The views fill the window under the top bar, edge to edge (look refresh, 11 Dec 2026). The tool rail and
         # its drawer (the filter panel) float over the globe's left edge.

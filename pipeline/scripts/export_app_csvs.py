@@ -19,7 +19,8 @@ last good files stay in place.
 A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary, history_yearly,
 fleet_yearly, fleet_daily, fleet_names, debris_breakups and satellite_lifecycle) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
-the manifest's `skipped_datasets` with the reason and reported on stderr.
+the manifest's `skipped_datasets` with the reason and reported on stderr. fcc_filings (D-140), read from free text, goes one
+step further (`leave_out_bad_records`): a record that breaks its contract is left out alone and counted in the manifest.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
 the warehouse (sattrack_ingest/reference_data.py), not from an analysis: each is turned into records, wrapped in the
 same envelope plus a `source` block (publisher, version, address, SHA-256, licence), validated against its contract and
@@ -31,7 +32,8 @@ reentries_recent.json.{br,gz}, reentry_summary.json.{br,gz}, reentry_launch_coho
 reentry_predictions.json.{br,gz}, groupings.json.{br,gz}, history_summary.json.{br,gz}, history_yearly.json.{br,gz},
 fleet_yearly.json.{br,gz}, fleet_daily.json.{br,gz}, fleet_names.json.{br,gz}, debris_breakups.json.{br,gz}, satellite_lifecycle.json.{br,gz} and
 satellite_lifecycle.csv.zip (the same records as a CSV with their definitions), zones.json.{br,gz}, places.json.{br,gz},
-wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), launches_past.json.{br,gz} (D-133, D-135; optional), close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
+wmm.json.{br,gz}, launches_upcoming.json.{br,gz} (D-118; optional), launches_past.json.{br,gz} (D-133, D-135; optional), fcc_filings.json.{br,gz} (D-140; optional),
+close_passes.json.{br,gz} (from the screen stored by scripts/screen_close_passes.py --stage, D-097;
 optional), close_pass_history_index.json.{br,gz} (D-111: one record per close-pass history day, from
 screen.close_pass_history_day; optional until the first day exists, then published by every run, as the app refuses
 a reload that drops it), manifest.json. The history's day files themselves are written before the swap by
@@ -95,6 +97,7 @@ GCAT_ATTRIBUTION = ["Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY
 #   attribution, caution: the header's citation and caution (default: ATTRIBUTION and CAUTION);
 #   run: whose run id the header carries, "tracking" (default) or "details" (the enrichment unit's);
 #   optional: a feature dataset that is left out, not fatal, when its marts are missing or its checks fail;
+#   leave_out_bad_records: leave out a record that fails the contract (up to MAX_BAD_RECORDS of them all), not the dataset;
 #   rows_of: a mart the dataset has one record per row of: the record count must equal its row count;
 #   brotli_quality: Brotli's quality for this dataset (default 11, the smallest file; a large file may take a faster one);
 #   csv_zip: also publish <name>.csv.zip: the same records as a CSV, with their definitions (build_csv_zip).
@@ -143,12 +146,19 @@ LAUNCHES_ATTRIBUTION = ["Upcoming launches: Launch Library 2 (The Space Devs)"]
 PAST_LAUNCHES_ATTRIBUTION = ["Past launches: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
                              "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
 
+# US satellite filings (D-140): the FCC's own notices, a US government work. No Space-Track field, so no caution (null).
+FCC_ATTRIBUTION = ["Satellite filings: US Federal Communications Commission (FCC)"]
+MAX_BAD_RECORDS = 0.1   # leave_out_bad_records: more than this share failing is a break, not a few odd notices
+
 # Radio (D-126, D-128): three datasets, one per licence. transmitters holds SatNOGS DB's data alone and keeps its CC BY-SA
 # 4.0; amateur_reports is AMSAT's (CC BY 4.0, its own credit wording); amateur_names takes names from AMSAT and CelesTrak.
 # No Space-Track field but the catalogue number, so no caution (null).
 TRANSMITTERS_ATTRIBUTION = ["Radio frequencies: SatNOGS DB (db.satnogs.org), CC BY-SA 4.0"]
 AMSAT_ATTRIBUTION = ["Satellite status data: AMSAT, https://status.amsat.org"]
 AMATEUR_NAMES_ATTRIBUTION = [*AMSAT_ATTRIBUTION, "Amateur radio satellite names: CelesTrak (Dr T.S. Kelso)"]
+
+# Everything that has come down since 1957 (D-138): GCAT's records with CelesTrak's constellation names.
+PAST_REENTRIES_ATTRIBUTION = [*GCAT_ATTRIBUTION, "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
 
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
@@ -163,6 +173,17 @@ DATASETS = {
     # No floor: on a day without forecasts the file is published with no records, so the app shows none.
     "reentry_predictions": {"schema": 1, "key": "tip_message_id", "min_records": 0, "attribution": TIP_ATTRIBUTION,
                             "caution": TIP_CAUTION, "optional": True},
+    # Everything that has come down since 1957 (D-138, the Re-entered objects page): one record per object, by
+    # reentry_summary's rule. 35,630 on GCAT's 24 Dec 2026 files: fewer than 20,000 means a break.
+    "reentries_past": {**REENTRY, "key": "jcat", "min_records": 20_000, "attribution": PAST_REENTRIES_ATTRIBUTION,
+                       "brotli_quality": 9},
+    # The re-entry forecasts of the last 12 months, for the page each re-entry keeps after its messages have left
+    # reentry_predictions (D-138). Same source, credit and caution; no floor, as there.
+    "reentry_messages": {"schema": 1, "key": "tip_message_id", "min_records": 0, "attribution": TIP_ATTRIBUTION,
+                         "caution": TIP_CAUTION, "optional": True},
+    # What each object in reentry_messages is (D-138): its name and facts before GCAT lists its fall, and after.
+    "reentry_objects": {**REENTRY, "key": "satcat_id", "min_records": 0,
+                        "attribution": [*PAST_REENTRIES_ATTRIBUTION, *TIP_ATTRIBUTION]},
     # Constellations and satellite systems (3.14b): one record per grouping, keyed by kind and name together, built by
     # the enrichment unit. Optional: a missing mart or a failed check leaves only this dataset out.
     "groupings": {"schema": 1, "key": ["grouping_kind", "grouping_name"], "min_records": 10,
@@ -229,6 +250,10 @@ DATASETS = {
     # 21 Dec 2026: fewer than 5,000 means a break.
     "launches_past": {"schema": 1, "key": "launch_tag", "min_records": 5_000, "attribution": PAST_LAUNCHES_ATTRIBUTION,
                       "caution": None, "run": "details", "optional": True},
+    # Satellite filings with the US FCC since January 2026 (D-140), built by the enrichment unit. Optional, no floor (a first
+    # run may get nothing). Read from free text: a record that breaks the contract is left out alone.
+    "fcc_filings": {"schema": 1, "key": "fcc_file_number", "min_records": 0, "attribution": FCC_ATTRIBUTION,
+                    "caution": None, "run": "details", "optional": True, "leave_out_bad_records": True},
     # Radio (D-126, D-128): SatNOGS DB's active signals, AMSAT's report counts and the names operators use, built by the
     # enrichment unit. Optional, no floor (a first run may get nothing): a missing mart or a failed check leaves only that
     # dataset out. 2,624 signals, 47 listings and 37 names on the 26 Dec 2026 data.
@@ -468,6 +493,25 @@ def build_history_index(con, generated_at: str, run_id: str | None, copy_run: st
     return check_envelope(HISTORY_INDEX, envelope, "day", 0), len(records)
 
 
+def drop_bad_records(name: str, records: list[dict]) -> tuple[list[dict], int]:
+    """(the records valid under the contract's $defs/record, how many were left out). Raises ExportError when more than
+    MAX_BAD_RECORDS of them fail: then the source or the rules broke, and the last good file is the better answer."""
+    schema = json.loads((CONTRACTS_DIR / f"{name}.schema.json").read_text(encoding="utf-8"))
+    validator = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/record"})
+    good, problems = [], []
+    for record in records:
+        error = next(validator.iter_errors(record), None)
+        if error is None:
+            good.append(record)
+        else:
+            problems.append(f"{'/'.join(map(str, error.absolute_path)) or '(record)'}: {error.message[:200]}")
+    if len(problems) > MAX_BAD_RECORDS * len(records):
+        raise ExportError(f"{name}: {len(problems)} of {len(records)} records break the contract, e.g. {problems[0]}")
+    if problems:
+        print(f"app export: {name}: {len(problems)} of {len(records)} records left out, e.g. {problems[0]}", file=sys.stderr)
+    return good, len(problems)
+
+
 def query_records(con, sql: str, name: str) -> list[dict]:
     """A dataset analysis's rows as records, after checking (rows_of) one record per row of its mart."""
     spec = DATASETS[name]
@@ -617,10 +661,12 @@ def export(out_dir: Path, db: Path, copy_run_id: str | None = None) -> Path:
                 spec = DATASETS.get(output, {})
                 try:
                     sql = resolve_refs(con, raw)
-                    zipped = None
+                    zipped, left_out = None, 0
                     if output in DATASETS:
                         run_id = det[1] if spec.get("run") == "details" else pos[1]
                         records = query_records(con, sql, output)
+                        if spec.get("leave_out_bad_records"):
+                            records, left_out = drop_bad_records(output, records)
                         body, rows = build_dataset(con, sql, output, run_id, generated_at, records=records,
                                                    copy_run=copy_run)
                         if spec.get("csv_zip"):
@@ -650,7 +696,8 @@ def export(out_dir: Path, db: Path, copy_run_id: str | None = None) -> Path:
                         temps[file_name] = tmp
                         tmp.write_bytes(data)
                         files.append({"file": file_name, "rows": rows, "sha256": sha256(tmp), "dataset": output,
-                                      "schema": DATASETS[output]["schema"], "analysis": analysis})
+                                      "schema": DATASETS[output]["schema"], "analysis": analysis,
+                                      **({"records_left_out": left_out} if left_out else {})})
                     continue
                 tmp = out_dir / f".{output}.tmp"
                 temps[output] = tmp

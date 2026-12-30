@@ -490,16 +490,28 @@ ROBOTS = ("User-agent: *\nAllow: /\nDisallow: /data/v1/*/runs/\nDisallow: /data/
           f"Disallow: /data/v1/*/monthly/\nSitemap: {SITE}/sitemap.xml\n")
 
 
+def site_paths():
+    """The site's own pages for the sitemap, each once. They come from the menus' own definitions, which list only the
+    pages the data in use has, so a page added to a menu is in the sitemap too. Worked out per request: a data reload
+    can add or remove a page."""
+    from app.core.data_pages import page_paths
+    from app.layouts.layout_navbar import SECTIONS, close_pass_links, events_links, launch_links, orbit_change_links
+    from app.layouts.layout_pages import explore_links
+    data = get_app_data()["data"]
+    changes = orbit_change_links()
+    paths = (["/"] + [href for _, _, href, _ in SECTIONS if href != "/data"] + ["/passes"]
+             + (["/radio"] if data.get("radio") is not None else [])
+             + [href for _, _, href in launch_links() + close_pass_links() + events_links() + changes]
+             + (["/events/orbit-history"] if changes else [])   # the second tab of Orbit changes (D-107)
+             + [href for _, _, href, _ in explore_links()] + page_paths() + ["/sources", "/faq", "/about", "/privacy"])
+    return list(dict.fromkeys(paths))
+
+
 def register_satellite_routes(app):
     """Add GET /satellite/<SATCAT number>, /sitemap.xml and /robots.txt to the Flask server behind the Dash app.
     These are more specific than Dash's catch-all route, so they take these addresses."""
-    from app.layouts.layout_pages import explore_links
     server = app.server
     shell = Shell(app)
-    # Events > Upcoming launches (D-118) is listed while the launches dataset is held
-    launches = ["/events/launches"] if get_app_data()["data"].get("launches") is not None else []
-    site_paths = (["/", TRACKER, "/passes", "/events"] + launches + [href for _, _, href, _ in explore_links()]
-                  + ["/sources", "/faq", "/about"])
 
     def store():
         return get_app_data()["data"]["satellite_pages"]
@@ -511,10 +523,14 @@ def register_satellite_routes(app):
 
     @server.route("/sitemap.xml")
     def sitemap():
-        fleets = get_app_data()["data"].get("fleet_pages")   # the Fleets section (D-120); absent in old test data
-        radio = ["/radio"] if get_app_data()["data"].get("radio") is not None else []
-        return Response(sitemap_xml(store(), site_paths + radio, fleets.paths() if fleets else ()), mimetype="application/xml",
-                        headers={"Cache-Control": "no-cache"})
+        data = get_app_data()["data"]
+        fleets = data.get("fleet_pages")   # the Fleets section (D-120); absent in old test data
+        site = site_paths()
+        more = [p for p in fleets.paths() if p not in site] if fleets else []
+        if data.get("forecasts") is not None:   # a page for each re-entry with a forecast held or in the last 12 months (D-138)
+            from app.core.reentry_pages import BASE, page_ids
+            more += [f"{BASE}/{i}" for i in page_ids(data["forecasts"], data.get("reentry_records"))]
+        return Response(sitemap_xml(store(), site, more), mimetype="application/xml", headers={"Cache-Control": "no-cache"})
 
     @server.route("/robots.txt")
     def robots():

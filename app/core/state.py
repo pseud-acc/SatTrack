@@ -20,9 +20,11 @@ Todo:
 """
 ## Packages
 import pandas as pd
+import gc
 import hashlib
 import io
 import json
+import zlib
 from pathlib import Path
 import os
 import sys
@@ -66,9 +68,9 @@ def _detail_records(dataset, name="object_detail"):
     '''A dataset's records from the app's copy ({encoding: {"body", "sha256"}}), or None when the dataset isn't
     published or can't be read: the pages then leave out what needs it (object_detail: D-059; the re-entry
     datasets: D-064, D-075).'''
-    import gzip
+    from app.core import shared_json
     try:
-        doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
+        doc = shared_json.load(dataset["gzip"]["body"])
         return doc["records"] if doc.get("dataset") == name else None
     except Exception:   # absent or unreadable: optional
         return None
@@ -77,9 +79,9 @@ def _detail_records(dataset, name="object_detail"):
 def _dataset_doc(dataset, name):
     '''A dataset's whole document (its records and its envelope: generated_at, attribution, caution), or None when
     it isn't published or can't be read.'''
-    import gzip
+    from app.core import shared_json
     try:
-        doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
+        doc = shared_json.load(dataset["gzip"]["body"])
         return doc if doc.get("dataset") == name and isinstance(doc.get("records"), list) else None
     except Exception:   # absent or unreadable: optional
         return None
@@ -343,12 +345,32 @@ def initialise_app_data(raw=None, source=None, origin=None):
         try:
             forecast_doc = _dataset_doc(datasets.get("reentry_predictions"), "reentry_predictions")
             if forecast_doc is not None:
-                forecasts = explore_forecasts.Forecasts(forecast_doc, objects_doc["records"])
+                # every message of the last 12 months' objects and what each object is, so a re-entry's page outlives the
+                # 10 days its messages stay in reentry_predictions (D-138); both optional
+                facts = {r["satcat_id"]: r for r in _detail_records(datasets.get("reentry_objects"), "reentry_objects") or []}
+                forecasts = explore_forecasts.Forecasts(forecast_doc, objects_doc["records"],
+                                                        _detail_records(datasets.get("reentry_messages"), "reentry_messages"), facts)
                 history_figures = explore_forecasts.history_figures(reentry.get("reentries_recent"))
                 print(f" - Re-entry forecasts: {len(forecast_doc.get('records') or []):,} messages of {len(forecasts):,} objects")
         except (KeyError, TypeError, ValueError) as error:
             print(f" - Re-entry forecasts not shown ({type(error).__name__}: {error})")
             forecasts = None
+    # Everything that has come down since 1957 (D-138), with the falls Space-Track confirms and GCAT hasn't listed yet: the
+    # Re-entered objects page, each object's own page, and the totals the Events and front pages show. Read a record at a
+    # time and kept compressed; without reentries_past the pages have the last 12 months
+    reentry_records = None
+    if "reentries" in explore_html:
+        from app.core import reentry_records as fallen
+        try:
+            past = (datasets.get("reentries_past") or {}).get("gzip")
+            reentry_records = fallen.load(past["body"] if past else None, reentry.get("reentries_recent"), forecasts,
+                                          forecasts.facts if forecasts is not None else {}, objects_doc.get("generated_at"))
+            if reentry_records is not None:
+                print(f" - Re-entries: {reentry_records.total:,} objects since {reentry_records.first_year}, "
+                      f"{len(reentry_records.pending)} awaiting their catalogue entry, {reentry_records.big_count:,} of a tonne or more")
+        except (KeyError, TypeError, ValueError, zlib.error) as error:
+            print(f" - Re-entries since 1957 not shown ({type(error).__name__}: {error})")
+            reentry_records = None
     # Upcoming launches (D-118): Launch Library 2's list, for the Events page's Coming up strip and Events > Upcoming
     # launches. Optional; what is still to come, and whether the list is too old to show, is worked out per request
     from app.core import launches as launch_list
@@ -389,6 +411,11 @@ def initialise_app_data(raw=None, source=None, origin=None):
     except (KeyError, TypeError, ValueError, IndexError) as error:
         print(f" - Past launches not shown ({type(error).__name__}: {error})")
         launch_records = None
+    if reentry_records is not None:   # served at /data/reentry_list.json and reentry_big.json, each with ?v=
+        for name, encoded in reentry_records.files.items():
+            datasets[name] = _dataset_entry(name, encoded)
+        dataset_versions.update(reentry_records.versions)
+        reentry_records.files = {}   # held once, with the other datasets
     print(f" - Home globe: {len(datasets['home_globe']['br']['body']):,} bytes (Brotli), version {home_version}")
     # The home page's Close passes card (front-page refresh): each pass's closest moment and pair type, read once from
     # the close_passes dataset when it is published (D-097/D-098); the card also needs its page drawn (app/core/home_now.py)
@@ -454,7 +481,10 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['fleets'] = fleets   # PREVIEW ONLY: the top bar's Fleets menu (app/core/fleet_menu.py)
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
     # The home page's "New: Re-entries" row (D-075): the last 12 months' count, only when the view was drawn
-    app_data['data']['reentry_recent_count'] = (len(reentry["reentries_recent"] or [])
+    # every page's count is the same one, with the falls awaiting GCAT's entry (D-138)
+    app_data['data']['reentry_records'] = reentry_records   # app/core/reentry_records.py (None: not published)
+    app_data['data']['reentry_recent_count'] = (reentry_records.recent_count if reentry_records is not None
+                                               else len(reentry["reentries_recent"] or [])
                                                if "reentries" in explore_html and reentry.get("reentries_recent") else None)
     app_data['data']['close_pass_summary'] = close_summary   # app/core/home_now.py (None: not published)
     app_data['data']['orbit_change_summary'] = orbit_summary   # app/core/home_now.py (None: off or not published)
@@ -469,7 +499,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
     # numbers adds them up; only while that page is drawn
     from app.core.events_entry import reentry_totals
-    app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"))
+    app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"), reentry_records)
                                           if "reentries" in explore_html else None)
     app_data['data']['records'] = records
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
@@ -546,6 +576,10 @@ def _load():
     source = data_reload.source_from_env()
     shared = data_reload.SharedState(source.identity())
     data = data_reload.load_initial(initialise_app_data, source, shared)
+    data_reload.release_memory()
+    if data_reload.choose_mode(source) == "restart":
+        # The start-up data lives as long as the worker: the collector need not walk it again (and read it back from swap)
+        gc.freeze()
     _reloader = data_reload.Reloader(source, initialise_app_data, current=lambda: _app_data_cache, install=set_app_data,
                                      mode=data_reload.choose_mode(source), interval=data_reload.check_seconds(),
                                      shared=shared, after_swap=_keep_current_satrecs)

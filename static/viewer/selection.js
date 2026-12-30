@@ -831,6 +831,7 @@ export class Selection {
     }
     this.mark(key, on);
     this.publish();
+    if (on && (key === "follow" || key === "orbit") && window.sattrackDid) window.sattrackDid(`satellite_${key}`);
   }
 
   async copy(key, button) {
@@ -839,6 +840,7 @@ export class Selection {
                                 : citation(this.record, this.detail, this.S.generatedAt);
     const ok = await copyText(text);
     this.S.copied = { key, text, ok };
+    if (ok && window.sattrackDid) window.sattrackDid(key === "link" ? "link_copied" : "data_taken");
     const label = key === "link" ? "Link" : "Cite";
     const target = button.querySelector(".sattrack-select-al") || button;   // the label only, not the hint
     target.textContent = ok ? "Copied" : "Copy failed";

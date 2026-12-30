@@ -337,6 +337,7 @@ class Viewer {
     });
     if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) this.widget.targetFrameRate = 30;  // D-027
     const scene = this.widget.scene;
+    this.describe("3d");
     scene.requestRenderMode = true;
     scene.maximumRenderTimeChange = RENDER_STEP_S;
     scene.globe.baseColor = Cesium.Color.fromCssColorString(token(GLOBE_BASE));
@@ -946,7 +947,7 @@ class Viewer {
       const picked = scene.pick(c.position);
       const i = picked && picked.collection === this.points && Number.isInteger(picked.id) ? picked.id : null;
       hide();
-      if (i !== null && (this.mask[i] || i === this.pinned) && this.selection) this.selection.select(i);
+      if (i !== null && (this.mask[i] || i === this.pinned) && this.selection) { this.selection.select(i); did("satellite_opened_globe"); }
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
     scene.camera.moveStart.addEventListener(hide);
     // For the browser tests: point at a canvas position; where an object is on the canvas (null if not shown)
@@ -1188,6 +1189,14 @@ class Viewer {
     else if (!el2.isConnected) this.container.append(el2);
   }
 
+  // What the picture is, for a visitor who can't see it; the List tab says the same thing in words
+  describe(mode) {
+    const canvas = this.widget.scene.canvas;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", `${mode === "2d" ? "Flat map of the world" : "Globe of the Earth"} with a dot for each satellite or `
+      + "other object, where it is at the time shown. The filters choose which are drawn. The List tab has the same objects as a table.");
+  }
+
   // Morph between the globe and the flat map (D-079). Follow differs between the two, so it goes off first; the
   // scene draws every frame while it morphs, then on demand again.
   setMode(mode) {
@@ -1205,6 +1214,7 @@ class Viewer {
     });
     if (mode === "2d") scene.morphTo2D(1); else scene.morphTo3D(1);
     S.sceneMode = mode;
+    this.describe(mode);
     S.morphing = true;
     this.container.dataset.mode = mode;
     this.clearHoverOrbit();
@@ -1562,11 +1572,21 @@ S.setMode = (mode) => {
   if (current && S.ready) current.setMode(S.wantMode);
   return S.wantMode;
 };
+// Which kinds of filter are used (D-142): the kind only, never the choice. Clearing one is not counted.
+const did = (name) => { if (window.sattrackDid) window.sattrackDid(name); };
+const FILTER_KIND = { object_type: "type", operational_status: "status", orbit_class: "orbit", owner_country: "owner",
+  current_operator_group_name: "owner", launch_vehicle_brand: "launch", launch_year: "launch", mission_category_labels: "purpose",
+  satellite_constellation_name: "fleet", primary_satellite_system_name: "fleet", satellite_system_names: "fleet", flag_space_station: "purpose" };
+function countFilters(was, now) {
+  const of = (spec) => new Map(((spec && spec.clauses) || []).map((c) => [c.field, JSON.stringify(c)])), a = of(was);
+  const kinds = new Set([...of(now)].filter(([field, c]) => FILTER_KIND[field] && a.get(field) !== c).map(([field]) => FILTER_KIND[field]));
+  kinds.forEach((kind) => did(`filter_${kind}`));
+}
 S.mount = (config, filters) => {
   const container = document.getElementById("globe");
   if (!container || !config) { S.filters = filters; return "no-container"; }
   if (current && current.container === container) {
-    if (JSON.stringify(filters) !== JSON.stringify(S.filters)) current.setFilters(filters);
+    if (JSON.stringify(filters) !== JSON.stringify(S.filters)) { countFilters(S.filters, filters); current.setFilters(filters); }
     return "mounted";
   }
   S.filters = filters;

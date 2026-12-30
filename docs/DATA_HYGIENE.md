@@ -43,3 +43,5 @@ exception needs the owner's yes first. The fleets' facts were once kept in the r
 - `pipeline/scripts/watch_fleet_sources.py`, weekly by `.github/workflows/fleet-sources-watch.yml`: new FCC rulings that name an operator
   we follow, new company filings, and whether the words quoted in the `fleet_facts` dataset still stand. It changes no fact; what is new
   goes to the GitHub issue labelled `fleet-sources`.
+- `pipeline/ingestion/sattrack_ingest/fcc_notices.py`, inside the pipeline: US regulator (FCC) satellite requests, decisions and rulings, read by
+  document number (D-140). Once it has caught up on 2026 it can take over the watcher's ruling check.

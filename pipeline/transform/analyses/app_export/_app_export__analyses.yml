@@ -408,6 +408,33 @@ analyses:
       launch's NET and how exact it is, its window, LL2's status, provider, rocket, mission, target orbit, pad and its
       latitude and longitude, site and country, whether the payload is announced and whether the date is confirmed, and fetched_at, when SatTrack
       fetched the list. Times are UTC. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
+  - name: app__fcc_filings
+    description: >-
+      The fcc_filings dataset for the app (fcc_filings.json.br / .gz; docs/app-data-contract.md, decision D-140): one record
+      per US Federal Communications Commission satellite file number named in its notices since January 2026, keyed by
+      fcc_file_number: the request, its latest outcome, and every notice that names it with the FCC's own sentence and
+      address. A satellite count only where the FCC states one for a new system. Credit: "Satellite filings: US Federal
+      Communications Commission (FCC)".
+  - name: app__reentries_past
+    description: >-
+      The reentries_past dataset for the app (reentries_past.json.br / .gz; docs/app-data-contract.md, decision D-138): one
+      record per object of GCAT's standard catalogue that has come down to Earth on its own since 1957, by reentry_summary's
+      rule, keyed by jcat, with the marts' own column names: when, how and where it came down, whose it was, its weight, size
+      and listed orbit, its rocket and launch site, and what its launch carried. Credit: "Re-entry history: GCAT (J. McDowell,
+      planet4589.org), CC BY 4.0"; constellation names: CelesTrak.
+  - name: app__reentry_messages
+    description: >-
+      The reentry_messages dataset for the app (reentry_messages.json.br / .gz; docs/app-data-contract.md, decision D-138):
+      Space-Track's TIP messages about every object whose latest message was sent in the last 12 months, as issued, keyed by
+      tip_message_id, so a re-entry's page keeps its forecasts after they leave reentry_predictions. Credit: "Re-entry
+      forecasts: USSPACECOM via Space-Track.org (TIP messages)".
+  - name: app__reentry_objects
+    description: >-
+      The reentry_objects dataset for the app (reentry_objects.json.br / .gz; docs/app-data-contract.md, decision D-138):
+      what each object in reentry_messages is, one record per object keyed by satcat_id, so its page has a name, a weight, a
+      size and an orbit between the day it leaves the element sets and the day GCAT lists its fall, and afterwards. Credit:
+      "Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0"; constellation names: CelesTrak; which objects are
+      listed: USSPACECOM via Space-Track.org.
   - name: app__launches_past
     description: >-
       The launches_past dataset for the app (launches_past.json.br / .gz; docs/app-data-contract.md, decisions D-133 and

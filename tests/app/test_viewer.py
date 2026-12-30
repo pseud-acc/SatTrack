@@ -96,10 +96,9 @@ def test_viewer_code_loads_only_through_the_bridge(served):
 EXPECTED_CSP = {
     "default-src": "'self'",
     "style-src": "'self' 'unsafe-inline'",   # Dash writes style attributes and <style> elements
-    "img-src": "'self' data: blob: https://www.googletagmanager.com https://*.google-analytics.com",
+    "img-src": "'self' data: blob:",
     "font-src": "'self' data:",
-    "connect-src": "'self' https://www.googletagmanager.com https://*.google-analytics.com "
-                   "https://*.analytics.google.com",
+    "connect-src": "'self'",
     "worker-src": "'self'",
     "object-src": "'none'",
     "base-uri": "'self'",
@@ -121,11 +120,15 @@ def test_sends_enforced_csp_and_hsts(served):
     headers = served["pages"]["/sat_visualisation"]["headers"]
     policy = parse_policy(headers["Content-Security-Policy"])
     script_src = policy.pop("script-src").split()
+    google = viewer_mod.ANALYTICS_HOSTS   # for visitors who allow it (D-139); no other site, and nowhere but these three
+    assert {k: v for k, v in policy.items() if "http" in v}.keys() == google.keys() - {"script-src"}
+    for name in ("img-src", "connect-src"):
+        policy[name] = " ".join(s for s in policy[name].split() if s not in google[name])
     assert policy == EXPECTED_CSP
+    script_src = [s for s in script_src if s not in google["script-src"]]
     # D-041 option B: WebAssembly allowed (Cesium's meshoptimizer now, satellite.js's engine in 3.11), string eval never
     assert script_src[:3] == ["'self'", "'wasm-unsafe-eval'", "'report-sample'"]
-    assert script_src[-1] == "https://www.googletagmanager.com"
-    others = script_src[3:-1]
+    others = script_src[3:]
     assert others and all(s.startswith("'sha256-") for s in others)   # inline scripts by hash only
     for banned in ("'unsafe-eval'", "'unsafe-inline'", "'unsafe-hashes'", "'strict-dynamic'", "blob:", "data:", "*"):
         assert banned not in script_src
@@ -136,7 +139,7 @@ def test_sends_enforced_csp_and_hsts(served):
 
 
 def test_csp_hashes_every_inline_script(served):
-    """Each inline script on the page (Dash's renderer and clientside callbacks, the analytics snippet) is allowed by
+    """Each inline script on the page (Dash's renderer and clientside callbacks) is allowed by
     its hash, so the policy reports nothing for the page's own scripts."""
     import base64
     import re

@@ -64,6 +64,7 @@ Read the records a feature touches before scoping it.
 | [D-049](#d-049-the-tracker-opens-on-every-active-satellite-space-junk-mode-adds-inactive) | The tracker opens on every active satellite; Space junk mode adds Inactive | Accepted | 2026-11-26 | [record](decisions/D-049-tracker-defaults-active-satellites-junk-mode-adds-inactive.md) |
 | [D-050](#d-050-the-globe-is-coloured-by-status-by-default-with-no-point-outline) | The globe is coloured by status by default, with no point outline | Accepted | 2026-11-26 | [record](decisions/D-050-globe-coloured-by-status-no-outline.md) |
 | [D-051](#d-051-the-filter-panel-shows-its-own-state-count-segments-rows-and-chips) | The filter panel shows its own state: count, segments, rows and chips | Accepted | 2026-11-26 | [record](decisions/D-051-filter-panel-behaviour.md) |
+| [D-137](#d-137-google-analytics-removed-a-privacy-page-a-cookie-free-count-off-until-it-can-save) | Google Analytics removed; a privacy page; a cookie-free count, off until it can save | Proposed; storage open; replaces D-094's decision 1 | 2026-12-30 | [record](decisions/D-137-privacy-and-visitor-count.md) |
 
 ---
 
@@ -3150,10 +3151,52 @@ every rocket still flying ranked by a cautious failure rate, and every failed la
 pipeline publishes one optional dataset of past launches; the app works out the records from it. Without it the page is the list alone.
 
 ## D-136 SatTrack's own reference files are kept in the bucket, not in the repository
-**Status:** Proposed, 2026-12-29 (the owner approved the move and the upload; the files are in the bucket; the merge waits for their yes). Amends D-099, D-106, D-119 and D-134.
+**Status:** Accepted, 2026-12-30 (the owner approved the move, the upload and the merge; the files are in the bucket). Amends D-099, D-106, D-119 and D-134.
 **Component:** `pipeline/reference/files.json`, `warehouse/reference/`, dataset `fleet_facts`. Record: [D-136](decisions/D-136-own-reference-files-in-the-bucket.md).
 
 **Decision.** The fleets' facts and two measured tables move from the repository to the private bucket. The repository keeps a pin for
 each: its version and SHA-256. A run fetches the pinned version, checks it and keeps it in the warehouse; when one can't be used, the
 last good copy stays and the run warns. The facts reach the site as a dataset. Keeping them in the repository (D-134) was an exception
 to "no data in the repo" that the owner had not been asked about; it is closed.
+
+## D-137 Google Analytics removed; a privacy page; a cookie-free count, off until it can save
+**Status:** Proposed, 2026-12-30 (the owner approved the change; where the totals are saved is open). Replaces decision 1 of D-094 (PR #175).
+**Component:** every page's head, `/privacy`, `app/core/visit_count.py`. Record: [D-137](decisions/D-137-privacy-and-visitor-count.md).
+
+**Decision.** No page contacts another site or sets a cookie, and the old `_ga` cookies are cleared as visitors return. A server-side count of
+page loads keeps daily totals only, with no address, User-Agent or hash stored or logged. It stays off until the owner picks a store; the
+recommendation is write-only access to one new S3 prefix. The privacy page follows that setting.
+
+## D-138 Re-entries: one subject with shared tabs, and a page for every re-entry
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the build from a local preview). Replaces the layouts of D-077 and D-115.
+**Component:** `/events/reentries/*`, `/explore/reentries`, datasets `reentries_past`, `reentry_messages`, `reentry_objects`. Record: [D-138](decisions/D-138-reentries-one-subject.md).
+
+**Decision.** The three re-entry pages share one set of tabs and keep their addresses. The pipeline publishes everything that came down since 1957 and 12 months
+of forecast messages, so a re-entry's page outlives its forecast. A fall that Space-Track confirms counts at once and is marked until GCAT lists it.
+
+## D-139 Google Analytics only after a yes, beside our own cookie-free count
+**Status:** Accepted, 2026-12-30 (owner: "go for C"); the AWS and Heroku changes wait for their own approval. Replaces decisions 1 and 2 of D-137.
+**Component:** `assets/12_analytics_choice.js`, `/privacy`, `app/core/visit_count.py`, `gunicorn.conf.py`, `infra/aws/sattrack-core.yaml`. Record: [D-139](decisions/D-139-analytics-with-consent.md).
+
+**Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
+totals only, and saves them to a write-only S3 prefix once it is switched on.
+
+## D-140 US satellite filings, read from the FCC's own notices
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the merge).
+**Component:** pipeline, marts `fct__fcc_application` and `fct__fcc_notice_entry`, dataset `fcc_filings`. Record: [D-140](decisions/D-140-fcc-satellite-filings.md).
+
+**Decision.** Once a day the pipeline reads the US regulator's new document numbers in order and keeps its satellite notices: requests, decisions
+and rulings since January 2026. Fixed rules read them, and the file number joins a decision to its request. A satellite count is given only
+where the FCC states one for a new system; otherwise its own sentence stands alone. Changes to licences never count as new fleets. A
+failure keeps what was read and holds nothing else up. One optional dataset; no page shows it yet.
+
+## D-141 The visits dashboard is one private page the pipeline builds
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `infra/state/visits_page.py`, `infra/state/sattrack_state.py`. Record: [D-141](decisions/D-141-private-visits-dashboard.md).
+The pipeline builds `reports/visits.html` in the private bucket from the site's daily totals, laid out like Google Analytics: overall views and
+growth by page, sources, clicks and devices. `python infra/state/visits_page.py` builds and opens it from the newest totals.
+
+## D-142 Count how often a few actions are used, without cookies
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `assets/12_click_count.js`, `app/core/visit_count.py`. Record: [D-142](decisions/D-142-count-a-few-actions.md).
+Pages tell the server when one of a closed list of actions is done; it adds one to the day's total. Only the action's name is sent.

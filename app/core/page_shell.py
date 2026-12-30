@@ -4,9 +4,9 @@ Two kinds of page use it: the page per object (/satellite/<SATCAT number>, app/c
 section (/fleets, /fleets/<slug>, app/core/fleet_pages.py). D-062's revisit trigger "a second kind of server-written
 page" fired with the Fleets section, so the head, the top bar and the cached HTML response live here, once.
 
-- The head carries the same analytics snippet as the Dash pages, byte for byte (so the Content-Security-Policy hash
-  covers it), the app's own stylesheets (assets/*.css, each with a content version) and one page script from
-  static/pages/.
+- The head carries the app's own stylesheets (assets/*.css, each with a content version) and one page script from
+  static/pages/. Nothing comes from another site unless the visitor allows Google Analytics
+  (assets/12_analytics_choice.js, D-139).
 - The top bar is the Dash bar's twin (owner, 23 Dec 2026: the bar must not change between pages): the same five labels
   and ids, drawn from the one definition both use (app/layouts/layout_navbar.py, D-121: no menus), the same search box
   (assets/13_topsearch.js, which needs no Dash) and the same "Data updated" time. The footer is the Dash pages' too
@@ -16,7 +16,6 @@ page" fired with the Fleets section, so the head, the top bar and the cached HTM
 """
 import hashlib
 import html
-import re
 from pathlib import Path
 
 from flask import Response
@@ -29,7 +28,14 @@ TRACKER = "/sat_visualisation"
 
 # The script every server-written page loads besides its own: the top search box (the Dash pages load the same file
 # from assets/)
-BAR_SCRIPTS = (("/assets/13_topsearch.js", REPO_ROOT / "assets" / "13_topsearch.js"),)
+BAR_SCRIPTS = tuple((f"/assets/{name}", REPO_ROOT / "assets" / name) for name in ("12_analytics_choice.js", "12_click_count.js", "13_topsearch.js"))
+
+
+def skip_link(main_id):
+    """"Skip to content": the first thing Tab reaches on every page, seen only while it has the focus
+    (assets/04_shell.css). A link to the page's main part, so it works with scripts off; assets/13_topsearch.js moves
+    the focus itself, which leaves the address alone (the tracker keeps its state there)."""
+    return f'<a class="st-skip" href="#{html.escape(main_id)}">Skip to content</a>'
 
 
 def _versioned(url, path):
@@ -37,15 +43,12 @@ def _versioned(url, path):
 
 
 class Shell:
-    """Everything around the content: the head (the same analytics snippet and stylesheets as the app's other pages)
-    and the top bar, written as plain links. Built once; the bar's "Data updated" time is filled in per page, so it
+    """Everything around the content: the head (the same stylesheets as the app's other pages) and
+    the top bar, written as plain links. Built once; the bar's "Data updated" time is filled in per page, so it
     follows a data reload (D-069). script: the page script under static/pages/ that document() adds unless told
     another."""
 
     def __init__(self, app, script="satellite.js"):
-        # the snippet exactly as run_app.py's index_string has it, so the page's Content-Security-Policy hash covers it
-        found = re.search(r"<head>(.*?)\{%metas%\}", app.index_string, flags=re.S)
-        self.analytics = found.group(1).strip() if found else ""
         assets = Path(app.config.assets_folder)
         base = app.get_asset_url("")
         self.css = "".join(f'<link rel="stylesheet" href="{html.escape(_versioned(base + p.name, p))}">'
@@ -79,6 +82,11 @@ class Shell:
         from app.layouts.components.footer import footer_html
         return footer_html()
 
+    @staticmethod
+    def main_id(body):
+        """The id of the page's <main>. Every server-written page has exactly one; a page without it is a mistake."""
+        return body.split("<main ", 1)[1].split(' id="', 1)[1].split('"', 1)[0]
+
     def document(self, title, body, description=None, canonical=None, index=True, script=None, current=None):
         esc = html.escape
         meta = [f"<title>{esc(title)}</title>"]
@@ -93,10 +101,10 @@ class Shell:
         if not index:
             meta.append('<meta name="robots" content="noindex">')
         return ('<!DOCTYPE html>\n<html lang="en" data-bs-theme="dark"><head>'
-                f'{self.analytics}<meta charset="UTF-8">'
+                '<meta charset="UTF-8">'
                 '<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">'
                 f'{"".join(meta)}<link rel="icon" type="image/x-icon" href="/_favicon.ico">{self.css}</head>'
-                f'<body>{self.topbar(current)}{body}{self.footer()}{self.bar_scripts}{self.script_tag(script or self.default_script)}</body></html>')
+                f'<body>{skip_link(self.main_id(body))}{self.topbar(current)}{body}{self.footer()}{self.bar_scripts}{self.script_tag(script or self.default_script)}</body></html>')
 
 
 def html_response(text, if_none_match=None, status=200, mimetype="text/html", extra_headers=None):

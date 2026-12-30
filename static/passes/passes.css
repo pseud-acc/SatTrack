@@ -38,7 +38,7 @@
 a.p-btn { text-decoration: none; color: inherit; white-space: nowrap; }   /* a link that looks like the buttons beside it */
 .p-btn.is-wide { flex: 2 1 0; }
 .p-btn.is-small { font-size: var(--st-fs-sm); }
-.p-btn:disabled { color: var(--st-faint); border-style: dashed; background: transparent; cursor: not-allowed; }
+.p-btn:disabled { color: var(--st-muted); border-style: dashed; background: transparent; cursor: not-allowed; }
 .p-chip { display: inline-flex; align-items: center; min-height: var(--p-touch); padding: 4px var(--st-3);
   border: 1px solid var(--st-control); border-radius: var(--st-r-pill); background: var(--st-raised); color: var(--st-fg);
   font: 400 var(--st-fs-sm) var(--st-font); white-space: nowrap; }

@@ -34,6 +34,7 @@ manifest_checks:
       - ll2
       - satnogs
       - amsat
+      - fcc
       - sattrack
 
   - name: check_model_directories
@@ -45,6 +46,7 @@ manifest_checks:
       - geography
       - organisation
       - launch
+      - licensing
       - radio
 
   - name: check_model_directories
@@ -56,6 +58,7 @@ manifest_checks:
       - geography
       - organisation
       - launch
+      - licensing
       - radio
 
   - name: check_model_names
@@ -97,6 +100,12 @@ manifest_checks:
     description: "[NAM-04] Staging models are stg__<source>__<table>."
     include: "^models/staging/ll2/"
     model_name_pattern: "^stg__ll2__[a-z0-9_]+$"
+
+  - name: check_model_names
+    description: "[NAM-04] Staging models are stg__<source>__<table>."
+    include: "^models/staging/fcc/"
+    model_name_pattern: "^stg__fcc__[a-z0-9_]+$"
+
   - name: check_model_names
     description: "[NAM-04] Staging models are stg__<source>__<table>."
     include: "^models/staging/sattrack/"

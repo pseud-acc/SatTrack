@@ -227,7 +227,7 @@ def down_story(data, at):
     return {"key": "down", "section": "next", "title": "Coming down", "fact": _many(len(soon), "forecast"),
             "heading": f"{o['name']} is due to fall back to Earth",
             "text": f"Expected at about **{due:%H:%M} UTC {'today' if today else f'on {due.day} {due:%B}'}**"
-                    + (f", give or take **{give}**." if window else ".") + why,
+                    + (f", **±{give}**." if window else ".") + why,
             "go": f"See all {_many(len(soon), 're-entry forecast')}" if len(soon) > 1 else "See the re-entry forecast",
             "href": "/events/reentries/soon", "globe": {"satcat_id": o["id"], "label": o["name"]}}
 

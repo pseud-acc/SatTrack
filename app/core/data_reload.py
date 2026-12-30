@@ -52,8 +52,8 @@ DEFAULT_CHECK_SECONDS = 300
 SLOT_SECONDS = 300          # a reload slot older than this is stale (its holder died): taken over
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 REQUIRED_FILES = ("satcat_tle.csv", "last_data_update.csv", "objects.json.gz")
-BUILT_BY_APP = {"search", "home_globe", "launch_records"}   # datasets the app derives itself (app/core/search_index.py,
-#                                          home_globe_data.py, launch_records.py): no published contract
+BUILT_BY_APP = {"search", "home_globe", "launch_records", "reentry_list", "reentry_big"}   # datasets the app derives itself (app/core/search_index.py,
+#                                          home_globe_data.py, launch_records.py, reentry_records.py): no published contract
 # Datasets the app only serves as files (/data/<name>.json, app/core/data_files.py) and never parses (D-086 as built,
 # 23 Dec 2026): satellite_lifecycle, "Full history", is about 140 MB of JSON, which takes about 400 MB at its peak to
 # parse in Python, against 512 MB for the dyno's two workers. Their check streams the gzip copy instead: the envelope's
@@ -62,7 +62,8 @@ BUILT_BY_APP = {"search", "home_globe", "launch_records"}   # datasets the app d
 # each record's first field (the contract lists it first; tests/app/test_data_reload.py checks), right after the brace
 # as the pipeline writes every dataset (an indented file counts none, so it is refused). The pipeline validated
 # every record before publishing, and the pointer pins the file's SHA-256.
-SERVED_ONLY = {"satellite_lifecycle"}
+# reentries_past (D-138) is about 31 MB of JSON: read a record at a time at start-up (reentry_records.py), so checked this way too.
+SERVED_ONLY = {"satellite_lifecycle", "reentries_past"}
 STREAM_CHUNK = 1 << 16       # compressed bytes per step of a streamed check
 HEADER_LIMIT = 1 << 20       # an envelope whose fields before `records` run past this is refused
 

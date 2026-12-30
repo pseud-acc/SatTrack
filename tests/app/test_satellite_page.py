@@ -364,10 +364,11 @@ def test_wording_avoids_the_words_the_owner_ruled_out(client, objects):
 def test_every_link_leads_somewhere(client, objects):
     for sid in list(objects.index[:40]) + [int(objects.index[-1])]:
         page = get(client, sid)
-        # the page's own links; the top bar's (ids nav-*) and the footer's (foot-*, app-version) are the Dash pages',
-        # checked in tests/app/test_fleet_pages.py and tests/app/test_top_bar.py
+        # the page's own links; the top bar's (ids nav-*) and the footer's (foot-*, app-version) and "Skip to content" are every page's,
+        # checked in tests/app/test_fleet_pages.py, test_top_bar.py and test_accessibility.py
         hrefs = [a.get("href") for a in page.links
-                 if not (a.get("id") or "").startswith(("nav-", "foot-")) and a.get("id") != "app-version"]
+                 if not (a.get("id") or "").startswith(("nav-", "foot-")) and a.get("id") != "app-version"
+                 and a.get("class") != "st-skip"]
         assert f"/sat_visualisation#v=1&sat={sid}" in hrefs, sid   # into the tracker with this object selected
         for href in hrefs:
             assert href and not href.startswith("#"), (sid, href)
@@ -404,18 +405,16 @@ def test_every_button_is_wired_by_the_pages_script(client, objects):
     assert "button[data-copy], button[data-copy-from]" in script and "button.hidden = false" in script
 
 
-def test_the_analytics_snippet_is_the_app_shells_own(client, app_module, objects):
-    """Byte for byte the inline script of run_app.py's page template, so the Content-Security-Policy hash that
-    covers the app's pages covers this one, and no other inline script or third party is added."""
+def test_the_page_has_no_inline_script_and_loads_nothing_from_another_site(client, objects):
+    """The Content-Security-Policy allows inline scripts by hash only, and no other site for anything (D-137)."""
     text = client.get(f"/satellite/{int(objects.index[0])}").get_data(as_text=True)
     inline = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", text, flags=re.S)
-    shell = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", app_module.app.index_string, flags=re.S)
-    assert inline == shell and len(inline) == 1
+    assert inline == []
     from app.core.version import CHANGELOG_URL
     from app.layouts.layout_navbar import FOOTER_LINKS
     bar = {href for _, _, href, new_tab in FOOTER_LINKS if new_tab} | {CHANGELOG_URL}
     outside = [s for s in re.findall(r'(?:src|href)="(https?://[^"]+)"', text) if not s.startswith(SITE) and s not in bar]
-    assert outside == re.findall(r'src="(https?://[^"]+)"', app_module.app.index_string)   # the footer's own links aside
+    assert outside == []   # the footer's own links aside
 
 
 # ---- escaping ---------------------------------------------------------------------------------------------------------
@@ -459,7 +458,7 @@ def test_names_from_the_data_are_escaped(app_module):
     assert page.terms["sat-sec-launch"]["Site"].startswith(HOSTILE)
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
-        "inline", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
+        "/assets/12_analytics_choice.js", "/assets/12_click_count.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
     assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {
         "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
     assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "title", "role", "aria-controls",
@@ -548,12 +547,42 @@ def test_the_sitemap_lists_every_page_once_and_robots_names_it(client, objects):
     for url in others:
         assert url.startswith(SITE)
         path = url[len(SITE):]
-        assert path == "/" or path.startswith("/fleets") or path == "/radio" or page_for(path) != "home", url   # server pages (D-120, D-128)
+        assert path == "/" or path.startswith(("/fleets", "/data")) or path == "/radio" or page_for(path) != "home", url   # server pages (D-120, D-122, D-128)
     robots = client.get("/robots.txt")
     assert robots.status_code == 200 and robots.mimetype == "text/plain"
     assert robots.get_data(as_text=True).splitlines() == [
         "User-agent: *", "Allow: /", "Disallow: /data/v1/*/runs/", "Disallow: /data/v1/*/daily/",
         "Disallow: /data/v1/*/monthly/", f"Sitemap: {SITE}/sitemap.xml"]
+
+
+def test_the_sitemap_lists_every_page_a_visitor_can_reach_from_the_menus(client):
+    """Close passes, both re-entry pages, Orbit changes, Orbit history and the Data section were missing until 2.48.1:
+    the list was kept by hand. Every internal address the bar and the search box offer must be listed, and every listed
+    page must answer itself: a search engine drops an address that redirects."""
+    locs = [u[len(SITE):] for u in re.findall(r"<loc>([^<]+)</loc>", client.get("/sitemap.xml").get_data(as_text=True))]
+    pages = [p for p in locs if not p.startswith(("/satellite/", "/fleets/"))]
+    for path in ("/events/close-passes", "/events/reentries/soon", "/events/reentries/history", "/events/launches",
+                 "/data", "/data/objects", "/data/dictionary/objects", "/data/api", "/data/cite"):
+        assert path in pages, path
+    from app.layouts.layout_navbar import _page_entries, data_links
+    offered = {e["href"] for e in _page_entries()} | {i["href"] for i in data_links()}
+    offered = {h.split("#")[0].split("?")[0] for h in offered if h.startswith("/")} - {"/data/dictionary"}   # redirects to a listed page
+    assert len(offered) > 15 and offered <= set(pages), sorted(offered - set(pages))
+    for path in pages:
+        assert client.get(path).status_code == 200, path
+
+
+def test_the_sitemap_follows_the_pages_the_data_has(client, monkeypatch):
+    """Orbit changes (two addresses) and Close passes come and go with their data, without a restart."""
+    from app.core.satellite_page import site_paths
+    from app.core.state import get_app_data
+    data = get_app_data()["data"]
+    pages = {k: v for k, v in data["explore_html"].items() if k not in ("orbit-changes", "orbit-history", "close-passes")}
+    monkeypatch.setitem(data, "explore_html", pages)
+    without = site_paths()
+    assert not {"/events/orbit-changes", "/events/orbit-history", "/events/close-passes"} & set(without)
+    monkeypatch.setitem(data, "explore_html", {**pages, "orbit-changes": "x", "orbit-history": "x", "close-passes": "x"})
+    assert set(site_paths()) - set(without) == {"/events/orbit-changes", "/events/orbit-history", "/events/close-passes"}
 
 
 def test_get_this_satellites_data_opens_its_addresses_in_place(client, objects):

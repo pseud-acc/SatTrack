@@ -1,0 +1,51 @@
+version: 2
+
+sources:
+  - name: fcc
+    description: '{{ doc("src__fcc") }}'
+    schema: raw_fcc
+    loader: sattrack_ingest
+    config:
+      meta:
+        owner: "US Federal Communications Commission (fcc.gov)"
+        pipeline_owner: "SatTrack maintainer"
+        origin_type: http_file
+        endpoint: "https://docs.fcc.gov/public/attachments/<notice id>A1.txt"
+        auth: none
+        format: "plain text, one document per number"
+        update_frequency: "The FCC's satellite lists come out weekly, usually on Fridays, and rulings on any working day; SatTrack reads the new numbers once a day (every run while catching up)"
+        licence_terms: "Work of the United States Government: no copyright in the US (17 U.S.C. 105). No reuse statement specific to these notices was found (D-140)"
+        rate_limits: "None published. One request at a time with a pause of half a second, at most 500 numbers and 8 minutes a run; a refusal (403, 429) stops requests for 20 hours"
+        ingestion_module: "sattrack_ingest.fcc_notices.ingest_fcc"
+        known_quirks:
+          - "There is no list to read: documents are found by asking for each number. A number without a document answers HTTP 200 with a '404' web page"
+          - "Numbers are skipped (up to 94 in a row, October to December 2026) and documents can come out behind the latest number"
+          - "Only satellite notices keep their text; other documents keep their number only"
+      loaded_at_field: "cast(_loaded_at as timestamp)"
+      freshness:
+        warn_after: {count: 72, period: hour}   # D-140: read once a day; never an error
+    tables:
+      - name: notice
+        description: '{{ doc("tbl__fcc__notice") }}'
+        config:
+          tags: ["enrichment"]   # selects the table and its schema-drift guard with its swap unit
+          meta: {natural_key: notice_id}
+          freshness:
+            warn_after: {count: 10, period: day}   # appended: moves only when a new document is found
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__fcc__notice
+              config: {severity: warn}   # D-140: this source never holds a unit
+              arguments:
+                column_list: [notice_id, series, series_year, number, flag_satellite_notice, notice_text]
+      - name: read_progress
+        description: '{{ doc("tbl__fcc__read_progress") }}'
+        config:
+          tags: ["enrichment"]
+          meta: {natural_key: "series, series_year"}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__fcc__read_progress
+              config: {severity: warn}   # D-140: this source never holds a unit
+              arguments:
+                column_list: [series, series_year, last_number, next_number, flag_caught_up, read_to_end_at]
