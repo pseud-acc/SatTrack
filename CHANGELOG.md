@@ -55,6 +55,12 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.51.0] - 2026-12-30
+
+### Added
+- SatTrack's own count can include how often a few actions are used, such as following a satellite, finding passes or downloading a list. Only the
+  action is counted, never what you typed or picked, or where you are. The Privacy page says so whenever the count is on.
+
 ## [2.50.1] - 2026-12-30
 ### Fixed
 - The site holds less in memory, so pages should slow down less often when it is busy. No page or download changes.
@@ -1482,6 +1488,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-30: Pipeline: a private dashboard of the site's own visit totals, built by the pipeline (`chore/visits-dashboard`, D-141).
 - 2026-12-29: Tests: the Close passes row test waits for the page to reach the picture before pressing the card, so it no longer fails at random
 - 2026-12-28: Pipeline: GCAT's full launch list, with why each failed launch failed, and the payloads that never reached orbit (D-133)
 - 2026-12-26: Decision record D-126: amateur radio frequencies from SatNOGS DB (fourth source exception) and "last heard" from AMSAT's reports (#267)
