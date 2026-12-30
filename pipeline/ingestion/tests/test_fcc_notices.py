@@ -40,6 +40,7 @@ class Site:
         nid = re.search(r"attachments/(.+)A1\.txt$", request.full_url)[1]
         self.asked.append(nid)
         self.agents.add(request.get_header("User-agent"))
+        assert request.get_header("Accept") is None     # the site answers 406 to "Accept: text/plain" (30 Dec 2026)
         answer = self.fail_at.get(nid, self.documents.get(nid, MISSING))
         if isinstance(answer, Exception):
             raise answer

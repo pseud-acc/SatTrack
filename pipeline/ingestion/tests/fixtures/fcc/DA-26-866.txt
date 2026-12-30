@@ -38,22 +38,3 @@ o 50.4-52.4 GHz (Earth-to space)
 · TT&C The Amazon Leo D2D System will also use the 19.25-19.4 GHz and 40.0-40.1 GHz bands for TT&C beacon during launch and early operations, anomalies, and de-commissioning.  See Application, Exhibit C, Technical Attachment at 5. 
 : 
 o 19.25-19.4 GHz (space-to-Earth)
-o 27.5-28.05 GHz (Earth-to space)
-o 28.6-29.1 GHz (Earth-to space)
-o 40.0-40.1 GHz (space-to-Earth)
-o 47.2-47.3 GHz (Earth-to space)
-In connection with the Application, Amazon Leo requests the following waivers of the Commission’s rules:
-· Section 2.106 for non-conforming use of the 42-42.5 GHz band and 51.4-52.6 GHz band;
-· Sections 25.102(a) and 25.115(a)(1)(i) and (d) regarding licensing requirements for D2D-compatible consumer handsets;
-· Sections 25.114(c)(4) and (c)(6) requiring space station beam information and information for each satellite;
-· Section 25.146(a)(1) establishing the required power flux-density (PFD) limits under with respect to TT&C links in the 10.7-30.0 GHz range, including in the 19.25-19.4 GHz band;
-· Section 25.146(a)(2) and (c) establishing the required equivalent power flux-density (EPFD) limits with respect to TT&C in the 10.7-30.0 GHz range;
-· Sections 25.156(d) and 25.157(c) of the NGSO system processing round procedures, as applied to Amazon’s proposed feeder link and TT&C link operations in the Ka-band and V-band.
-Comment Period and Filing Procedures.  Interested parties may file comments and reply comments on or before the dates indicated on the first page of this document. 47 CFR §§ 1.2, 1.405, and 1.419.
-  All filings must be filed in the International Communications Filing System (ICFS) in accordance with section 25.154 of the Commission’s rules and refer to ICFS File No. SAT-LOA-20260601-00224.  
-People with Disabilities.  To request materials in accessible formats for people with disabilities (braille, large print, electronic files, audio format), send an e-mail to fcc504@fcc.gov or call the Consumer & Governmental Affairs Bureau at 202-418-0530 (voice). 
-Availability of Documents.  Comments, reply comments, and ex parte submissions will be available via ICFS.  Documents will be available electronically in ASCII, Microsoft Word, and/or Adobe Acrobat.
-Additional Information.  For further information, contact Alyssa Roberts, Space Bureau, at (202) 418-7276 or alyssa.roberts@fcc.gov. 
-
-– FCC –
-2

@@ -99,7 +99,7 @@ def _open(request, timeout):
 def get(nid: str, opener=_open) -> str | None:
     """The document's text, or None when the number holds none. The FCC answers an unused number with its "404 - The
     page not found" web page, usually under status 200. Raises Unusable on anything else."""
-    request = urllib.request.Request(URL.format(notice_id=nid), headers={"User-Agent": USER_AGENT, "Accept": "text/plain"})
+    request = urllib.request.Request(URL.format(notice_id=nid), headers={"User-Agent": USER_AGENT})
     try:
         with opener(request, timeout=TIMEOUT_S) as response:
             status = getattr(response, "status", 200)
