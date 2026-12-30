@@ -523,9 +523,13 @@ def register_satellite_routes(app):
 
     @server.route("/sitemap.xml")
     def sitemap():
-        fleets = get_app_data()["data"].get("fleet_pages")   # the Fleets section (D-120); absent in old test data
+        data = get_app_data()["data"]
+        fleets = data.get("fleet_pages")   # the Fleets section (D-120); absent in old test data
         site = site_paths()
-        more = [p for p in fleets.paths() if p not in site] if fleets else ()
+        more = [p for p in fleets.paths() if p not in site] if fleets else []
+        if data.get("forecasts") is not None:   # a page for each re-entry with a forecast held or in the last 12 months (D-138)
+            from app.core.reentry_pages import BASE, page_ids
+            more += [f"{BASE}/{i}" for i in page_ids(data["forecasts"], data.get("reentry_records"))]
         return Response(sitemap_xml(store(), site, more), mimetype="application/xml", headers={"Cache-Control": "no-cache"})
 
     @server.route("/robots.txt")

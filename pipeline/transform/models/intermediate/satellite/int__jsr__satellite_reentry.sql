@@ -127,6 +127,7 @@ with cte_int__jsr__satellite_current as (
         , l.descent_location
         -- GCAT phases.html: a location is free text ("W Atlantic") or "longitude/latitude coordinates (e.g. 74W 22S)"
         -- GCAT also writes longitudes past 180 ("191E 53S", "184W 28S"); they are brought into -180..180
+        -- About 130 objects, Skylab and Mir among them, have the latitude first ("31S 124E", "26.22S 175.88W"; D-138)
         , case
             when regexp_full_match(l.descent_location, '\d+(\.\d+)?[EW] \d+(\.\d+)?[NS]\??')
                 then (
@@ -134,11 +135,20 @@ with cte_int__jsr__satellite_current as (
                     * (case when regexp_matches(l.descent_location, '^[\d.]+W') then -1 else 1 end)
                     + 540
                 ) % 360 - 180
+            when regexp_full_match(l.descent_location, '\d+(\.\d+)?[NS] \d+(\.\d+)?[EW]\??')
+                then (
+                    cast(regexp_extract(l.descent_location, ' (\d+(\.\d+)?)[EW]', 1) as double)
+                    * (case when regexp_matches(l.descent_location, 'W\??$') then -1 else 1 end)
+                    + 540
+                ) % 360 - 180
         end as descent_longitude
         , case
             when regexp_full_match(l.descent_location, '\d+(\.\d+)?[EW] \d+(\.\d+)?[NS]\??')
                 then cast(regexp_extract(l.descent_location, ' (\d+(\.\d+)?)[NS]', 1) as double)
                     * (case when regexp_matches(l.descent_location, 'S\??$') then -1 else 1 end)
+            when regexp_full_match(l.descent_location, '\d+(\.\d+)?[NS] \d+(\.\d+)?[EW]\??')
+                then cast(regexp_extract(l.descent_location, '^(\d+(\.\d+)?)[NS]', 1) as double)
+                    * (case when regexp_matches(l.descent_location, '^[\d.]+S') then -1 else 1 end)
         end as descent_latitude
         , case
             when l.descent_location is not null then cast(l.descent_location like '%?' as integer)

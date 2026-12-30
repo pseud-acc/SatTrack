@@ -3158,6 +3158,13 @@ pipeline publishes one optional dataset of past launches; the app works out the 
 page loads keeps daily totals only, with no address, User-Agent or hash stored or logged. It stays off until the owner picks a store; the
 recommendation is write-only access to one new S3 prefix. The privacy page follows that setting.
 
+## D-138 Re-entries: one subject with shared tabs, and a page for every re-entry
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the build from a local preview). Replaces the layouts of D-077 and D-115.
+**Component:** `/events/reentries/*`, `/explore/reentries`, datasets `reentries_past`, `reentry_messages`, `reentry_objects`. Record: [D-138](decisions/D-138-reentries-one-subject.md).
+
+**Decision.** The three re-entry pages share one set of tabs and keep their addresses. The pipeline publishes everything that came down since 1957 and 12 months
+of forecast messages, so a re-entry's page outlives its forecast. A fall that Space-Track confirms counts at once and is marked until GCAT lists it.
+
 ## D-139 Google Analytics only after a yes, beside our own cookie-free count
 **Status:** Accepted, 2026-12-30 (owner: "go for C"); the AWS and Heroku changes wait for their own approval. Replaces decisions 1 and 2 of D-137.
 **Component:** `assets/12_analytics_choice.js`, `/privacy`, `app/core/visit_count.py`, `gunicorn.conf.py`, `infra/aws/sattrack-core.yaml`. Record: [D-139](decisions/D-139-analytics-with-consent.md).

@@ -59,3 +59,27 @@ def test_copying_a_link_and_taking_data_on_a_satellite_page(page, base_url, sent
     page.click("#sat-copy-cite")   # a double press is one action
     page.wait_for_timeout(300)
     assert sent == ["link_copied", "data_taken"]
+
+
+def test_opening_a_re_entry_counts_but_a_link_to_one_does_not(page, base_url, sent):
+    page.goto(base_url + "/events/reentries/soon")
+    page.wait_for_function("() => window.sattrackReentries && document.querySelector('.x-re button[data-id]')", timeout=TIMEOUT)
+    page.wait_for_timeout(300)
+    assert sent == []   # the one shown at first is the page's choice
+    page.locator(".x-re button[data-id]").last.click()
+    page.wait_for_timeout(300)
+    assert sent == ["reentry_opened"]
+    sent.clear()
+    page.goto(base_url + "/events/reentries/history")
+    page.wait_for_function("() => window.sattrackReentries && window.sattrackReentries.ready", timeout=TIMEOUT)
+    row = page.locator("#rx-list button[data-key]").first
+    row.click()
+    page.wait_for_timeout(300)
+    assert sent == ["reentry_opened"]
+    key = page.locator("#rx-card a[href^='/events/reentries/']").first.get_attribute("href").rsplit("/", 1)[1]
+    sent.clear()
+    page.goto("about:blank")
+    page.goto(f"{base_url}/events/reentries/history#object={key}")
+    page.wait_for_function("() => window.sattrackReentries && window.sattrackReentries.ready && window.sattrackReentries.selected", timeout=TIMEOUT)
+    page.wait_for_timeout(300)
+    assert sent == []

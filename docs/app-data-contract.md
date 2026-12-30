@@ -20,6 +20,9 @@ to the same envelope.
 | `reentry_summary` | Feature | Re-entries per year by kind of object and how they came down, with the median time in orbit (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_launch_cohorts` | Feature | Objects by decade of launch: still in orbit, came down, ended another way (GCAT) | Whole file | **Published** (plan 7.5b, D-064); no page reads it yet |
 | `reentry_predictions` | Feature | Space-Track's re-entry forecasts (TIP messages) for objects forecast in the last 10 days | Whole file | **Published** (plan 7.5, D-076); no page reads it yet |
+| `reentries_past` | Feature | Everything that has come down on its own since 1957: when, how, where, what it was, its size and its launch (GCAT) | By the app's server; the browser gets a shorter list on demand | **Published** (D-138) |
+| `reentry_messages` | Feature | Every re-entry forecast message for objects with one in the last 12 months | By the app's server | **Published** (D-138) |
+| `reentry_objects` | Feature | What each object in `reentry_messages` is (GCAT) | By the app's server | **Published** (D-138) |
 | `groupings` | Feature | Every constellation and satellite system: kind, definition and source where its publisher gives one, member and working counts (CelesTrak groups and the ad-hoc seed, D-047) | Whole file | **Published** (plan 3.14b); no page reads it yet (the filter popovers and Explore pages follow the look refresh, #164) |
 | `history_summary` | Feature | Every object catalogued since Sputnik 1, counted by kind of object and how its time in orbit ended (in orbit, lost, came down, other end), with launch date range, CelesTrak constellation counts and the working payloads with and without a public Space-Track orbit by owner (GCAT, D-086) | Whole file, with the home page | **Published** (D-086, home page History card); the app PR that reads it follows |
 | `history_yearly` | Feature | Yearly counts since 1957: objects in Earth orbit at each year end, entering orbit and coming down each year (by type, payloads working or inactive; every object by owner at launch and orbit class; payloads by mission group, CelesTrak constellation, satellite system, ownership class and the 30 biggest operator groups) and orbital launches (by site, site country, vehicle brand) (GCAT, D-086) | Whole file, with the History pages | **Published** (D-086, History "Over time" tabs); the app PR that reads it follows |
@@ -339,6 +342,19 @@ enrichment unit's run. Names are GCAT's own, so Long March rockets are Chang Zhe
 score: below 0.75 is a failure. `launch_failure_meaning` is GCAT's sentence with its letters n and m, which
 `launch_failure_stage` and `launch_failure_burn` fill. `payloads` is filled for a failed launch or a pad explosion only,
 and is null for the rest; `payload_count` is given for every launch. A GCAT height marked `?` is an estimate.
+
+## `reentries_past`, `reentry_messages`, `reentry_objects` (published, D-138)
+
+`reentries_past` holds one record per object that came down on its own, by the rule `reentry_summary` counts by, so the two agree. Key `jcat`, schema 1,
+optional, at least 20,000 records. `mass_kg` is the weight without fuel where GCAT gives one. `launch_payload_names` holds the first two other payloads.
+
+`reentry_messages` has the fields of `reentry_predictions` without the object's name and type, for every object whose latest message is under 12 months old.
+Key `tip_message_id`, schema 1, optional; it may hold no records. The same `caution` applies wherever a forecast is shown.
+
+`reentry_objects` says what each of those objects is. Key `satcat_id`, schema 1, optional. It keeps a name on the page between the day an object leaves the
+element sets and the day GCAT lists its fall.
+
+Queries: `analyses/app_export/app__<name>.sql`; contracts: `app/contracts/<name>.schema.json`.
 
 ## `reentry_predictions` (published, plan 7.5, D-076)
 

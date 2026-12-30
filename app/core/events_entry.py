@@ -27,7 +27,7 @@ from app.core.home_now import _dist, _km, _n, _when
 RUN_EVERY_HOURS = 6
 
 
-def reentry_totals(records):
+def reentry_totals(records, fallen=None):
     """What the Re-entries card needs from the reentry_summary dataset (GCAT's re-entries by year, type and how they
     came down), worked out once at start-up: every object that has come back down, the first year and the count per
     year, as Re-entries in numbers adds them up (app/core/explore_reentries.build). None without usable rows."""
@@ -41,6 +41,9 @@ def reentry_totals(records):
         return None
     if not by_year:
         return None
+    # ... with the falls Space-Track confirms that GCAT hasn't listed yet, as Re-entered objects counts them (D-138)
+    for x in fallen.pending if fallen is not None else ():
+        by_year[int(x["date"][:4])] += 1
     return {"total": sum(by_year.values()), "first_year": min(by_year), "by_year": dict(by_year)}
 
 

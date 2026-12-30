@@ -153,19 +153,24 @@ def test_re_entries_reads_the_forecasts_and_gcats_history(callbacks, soon, histo
     future = soon[soon["predicted_decay_epoch"] >= at]
     first = future.iloc[0]
     when = expected_when(first["predicted_decay_epoch"].to_pydatetime(), at)
-    assert line(r) == f"Objects forecast to come down soon. Next down: {first['object_name']}, around {when}."
-    assert [text(n) for n in walk(r) if n.get("type") == "Strong"] == [first["object_name"]]
+    name = first["object_name"].replace("STARLINK-", "Starlink-")   # Space-Track writes names in capitals
+    assert line(r) == f"Objects forecast to come down soon. Next down: {name}, around {when}."
+    assert [text(n) for n in walk(r) if n.get("type") == "Strong"] == [name]
     # the old card's small figures, from the data, and their pages on the Also line
     year = at.year - 1
+    # Space-Track's final messages confirm falls GCAT hasn't listed: counted too, once each (D-138)
+    last = pd.DataFrame(sample_doc("reentry_predictions")["records"]).sort_values(["message_epoch", "tip_message_id"]).groupby("satcat_id").tail(1)
+    waiting = set(last[last["message_epoch"] > last["predicted_decay_epoch"]]["satcat_id"]) - {r["satcat_id"] for r in sample_doc("reentries_past")["records"]}
+    total = int(history.sum()) + len(waiting)
     small = events_entry.reentries_card(get_app_data()["data"], at)["small"]
     assert [(f["figure"], f["words"], f["href"]) for f in small] == [
-        (f"{int(history.sum()):,}", f"objects have come back down since {int(history.index.min())}",
+        (f"{total:,}", f"objects have come back down since {int(history.index.min())}",
          "/events/reentries/history"),   # Re-entered objects (D-115)
         (f"{int(history[year]):,}", f"came down in {year}", "/explore/reentries")]   # in numbers, under History (D-122)
     # Re-entered objects is a row of its own (owner, 24 Dec 2026: equal billing); the numbers page is History's (D-122)
     h = row(p, "history")
     assert h["props"]["href"] == "/events/reentries/history"
-    assert figure(h) == (f"{int(history.sum()):,}", f"since {int(history.index.min())}")
+    assert figure(h) == (f"{total:,}", f"since {int(history.index.min())}")
     assert "events-card-numbers" not in cards(p)
     assert not {"/events/reentries/history", "/events/reentries", "/explore/reentries"} & set(also(p))
 

@@ -154,7 +154,7 @@ def test_every_story_is_short_and_no_mark_up_shows(callbacks):
     assert "**" not in json.dumps(home)
 
 
-LANDS = {"/explore": "Everything put in orbit since 1957", "/events/reentries/soon": "forecasts",
+LANDS = {"/explore": "Everything put in orbit since 1957", "/events/reentries/soon": "Next to fall",
          "/events/close-passes": "close passes in", "/events/launches": "A rocket sets off for orbit"}
 SERVED = ("/fleets", "/radio")   # server-written pages, not the router's
 PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)
@@ -328,15 +328,15 @@ def forecast(sid, name, due, window=60):
 
 
 @pytest.mark.parametrize("window,said", [
-    (1320, "give or take 22 hours. That’s about 29 trips round the Earth, so nobody can say where yet."),   # 2 x 1320 / 90
-    (40, "give or take 40 minutes."), (0, "on 28 December.")])
+    (1320, "±22 hours. That’s about 29 trips round the Earth, so nobody can say where yet."),   # 2 x 1320 / 90
+    (40, "±40 minutes."), (0, "on 28 December.")])
 def test_the_re_entry_story_says_how_sure_the_forecast_is(window, said):
     from app.core.explore_forecasts import Forecasts
     data = {"forecasts": Forecasts({"records": [forecast(1, "PAST", AT - timedelta(minutes=10), 120),
                                                 forecast(2, "STARLINK-31271", AT + timedelta(hours=20), window)]}),
             "explore_html": {"reentries": "x"}}
     s = home_stories.down_story(data, AT)
-    assert s["heading"].startswith("STARLINK-31271") and words(s).startswith("Expected at about 10:00 UTC on 28 December")
+    assert s["heading"].startswith("Starlink-31271") and words(s).startswith("Expected at about 10:00 UTC on 28 December")
     assert words(s).endswith(said), words(s)
     assert home_stories.down_story({**data, "explore_html": {}}, AT) is None
 

@@ -1,0 +1,12 @@
+/* One subject's pages as one row of tabs (app/core/topic_tabs.py; D-138): the first level, so it runs the page's width and its
+   words are larger than a page's own Now | Over time switch under it. Equal columns on phones, so every tab stays in sight. */
+.st-topics { display: flex; gap: 0 30px; margin: 4px 0 16px; border-bottom: 1px solid var(--st-line); }
+.st-topics a { display: inline-flex; align-items: center; min-height: 46px; margin-bottom: -1px; border-bottom: 2px solid transparent;
+  color: var(--st-muted); font-size: 16px; text-decoration: none; }
+.st-topics a:hover { color: var(--st-fg); }
+.st-topics a[aria-current="page"] { color: var(--st-fg); font-weight: 600; border-bottom-color: var(--st-accent); }
+.st-topics a:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; border-radius: 4px; }
+@media (max-width: 767.98px) {
+  .st-topics { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
+  .st-topics a { justify-content: center; min-height: 48px; padding: 4px 1px; font-size: 14px; line-height: 1.2; text-align: center; }
+}
