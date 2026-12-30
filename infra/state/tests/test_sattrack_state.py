@@ -310,6 +310,17 @@ def test_push_ok_run_promotes_everything_and_moves_the_gate(env):
     assert env.s3.body("reports/health/health.html").decode().endswith(run_id)
 
 
+@pytest.mark.parametrize("status, dry_run, made", [("ok", False, True), ("error", False, True), ("ok", True, False)])
+def test_the_visits_page_is_made_after_every_committed_run_but_not_a_dry_one(env, monkeypatch, status, dry_run, made):
+    """D-141: it is about visits, so a held build doesn't stop it."""
+    calls = []
+    monkeypatch.setattr(state.visits_page, "publish", lambda client, bucket, log, now: calls.append((bucket, now)))
+    pull()
+    run_pipeline(env, status=status)
+    push(dry_run=dry_run)
+    assert calls == ([(BUCKET, NOW)] if made else [])
+
+
 def test_a_backfill_push_promotes_and_publishes_but_leaves_the_run_gate(env):
     """The close-pass backfill (D-111, close-pass-backfill.yml) never calls Space-Track: its push promotes the warehouse
     and publishes the app data as usual, but the next scheduled run's 3-hour gate still counts from the last real run."""
