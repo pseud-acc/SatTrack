@@ -177,9 +177,11 @@ button.x-re-fr, button.x-re-rg, button.x-re-rb { cursor: pointer; }
 .x-re-wh.x-one { grid-template-columns: minmax(0, 1fr); }
 .x-re-wh .x-re-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #fx-place .x-re-wh .x-re-facts { grid-template-columns: minmax(0, 1fr); }
-.x-re-stl { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--st-muted); }
+.x-re-stl { display: grid; grid-template-columns: 20px max-content minmax(0, 1fr); gap: 8px 12px; margin: 0 0 18px; padding: 0; list-style: none; color: var(--st-muted); }
+.x-re-stl li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: start; }
 .x-re-stl b { color: var(--st-fg); font-weight: 600; }
-.x-re-stl i { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 7px; border: 1.5px solid var(--st-accent-hi); border-radius: 50%; font-size: 12px; font-style: normal; color: var(--st-fg); }
+.x-re-stl i { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-top: .1em; border: 1.5px solid var(--st-accent-hi); border-radius: 50%; font-size: 12px; font-style: normal; color: var(--st-fg); }
+.x-re-stl i:empty { width: 8px; height: 8px; margin: .5em 6px 0; border: 0; background: var(--st-muted); }
 .x-re-sk { margin: 0 0 6px; }
 .x-re-sk svg { display: block; width: 100%; max-width: 460px; height: auto; }
 .x-re-sk figcaption { margin-top: 2px; font-size: 14px; color: var(--st-muted); }
@@ -289,9 +291,10 @@ button.x-re-rb[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--st-accent)
   .x-re-c3, .x-re-c6 { grid-column: 2; }
   .x-re-c6 span, .x-re-c6 small { display: inline; }
   .x-re-c6 small::before { content: ", "; }
+  .x-re-stl { grid-template-columns: 20px minmax(0, 1fr); }
+  .x-re-stl li { row-gap: 0; }
+  .x-re-stl span { grid-column: 2; }
   .x-re-duo, .x-re-wh { grid-template-columns: minmax(0, 1fr); }
-  .x-re-stl { display: block; }
-  .x-re-stl li { margin-bottom: 4px; }
   .x-re-wt { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .x-re-wt button { padding: 8px 10px; }
   .x-re-wt span { display: block; }

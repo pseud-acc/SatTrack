@@ -286,8 +286,8 @@ function objectPage(root, A) {
       if (low && low[0] - down[0] > 5 * DAY) marks.push([low[0], low[1], `passed below 300 km, ${span(Math.max(2, Math.round(((end || NOW) - low[0]) / DAY)))} ${end ? "before the end" : "ago"}`]);
     }
     heights = v; $("#fx-life").hidden = false;
-    $("#fx-life ol").innerHTML = (A.up ? `<li><b>${dmy(ms(A.up))}</b> launched</li>` : "") + marks.map((m, i) => `<li><i>${i + 1}</i><b>${dmy(m[0])}</b> ${m[2]}</li>`).join("")
-      + `<li><b>${end ? esc(A.ended.replace(/,.*/, "")) : dmy(last[0])}</b> ${end ? `came down${A.place ? " over " + esc(A.place) : ""}` : `about ${num(Math.round(last[1]))} km up`}</li>`;
+    $("#fx-life ol").innerHTML = (A.up ? `<li><i></i><b>${dmy(ms(A.up))}</b><span>launched</span></li>` : "") + marks.map((m, i) => `<li><i>${i + 1}</i><b>${dmy(m[0])}</b><span>${m[2]}</span></li>`).join("")
+      + `<li><i></i><b>${end ? esc(A.ended.replace(/,.*/, "")) : dmy(last[0])}</b><span>${end ? `came down${A.place ? " over " + esc(A.place) : ""}` : `about ${num(Math.round(last[1]))} km up`}</span></li>`;
     height($("#fx-height"), v, marks); S0.heights = v.length;
   }).catch(() => {});
 }
