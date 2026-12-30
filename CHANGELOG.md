@@ -1502,6 +1502,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-30: Pipeline: a run that can't make one of the re-entry pages' files keeps the last one published (D-138)
 - 2026-12-30: Pipeline: satellite requests, decisions and rulings from the US regulator (FCC), read once a day from its own notices into an optional dataset; no page shows them yet (D-140)
 - 2026-12-30: Pipeline: a run that can't make the past launches or the FCC filings keeps the last ones published, as for the Fleets pages (D-135, D-140)
 - 2026-12-30: Pipeline: a private dashboard of the site's own visit totals, built by the pipeline (`chore/visits-dashboard`, D-141).
