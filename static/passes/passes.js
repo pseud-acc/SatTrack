@@ -243,6 +243,7 @@ const shownLimit = () => (S.sat ? Infinity : S.limit);   // one satellite's list
 // Ask the workers for what the page shows now. The place goes in the messages and nowhere else.
 function compute() {
   if (!S.ready || !S.place) return;
+  if (window.sattrackDidOnce) window.sattrackDidOnce("passes_found");   // that it was done, never the place
   const fromMs = Date.now(), id = ++S.req;
   S.busy = true; S.error = null; S.limit = PAGE; S.queue = []; S.tracks = {}; S.trackAsked = null;
   S.asked = { fromMs, sat: S.sat, key: selKey(), span: S.span, minAngle: S.minAngle, lat: S.place.lat, lon: S.place.lon };

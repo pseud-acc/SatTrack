@@ -328,6 +328,9 @@ def test_the_place_is_guessed_changed_and_kept_only_when_asked_and_never_sent(vi
     settled(v)
     expect(page.locator("#rd-place")).to_contain_text("For Sydney")
     for method, url, body in v.requests:
+        if url == v.base + "/_did":   # the click count: this action's bare name and nothing more (D-142)
+            assert (method, body) == ("POST", "radio_passes_found"), (method, body)
+            continue
         assert method == "GET" and not body and not re.search(r"Sydney|-33\.|151\.|51\.5", url), url
 
 

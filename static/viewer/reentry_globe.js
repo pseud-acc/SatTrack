@@ -465,7 +465,7 @@ export async function mount(root) {
   function onSelect(r, here) {
     if (!stepping) S.pcOpen = false;
     S.sel = r; S.here = here; S0.selected = r ? r.name : null;
-    showCard(r, here); markRow(r);
+    showCard(r, here); markRow(r); if (r && window.sattrackDid) window.sattrackDid("reentry_opened");
     live.textContent = r ? `Selected ${r.name}, came down ${dateText(r)}${here && here.length > 1 ? `, ${here.indexOf(r) + 1} of ${here.length} recorded at this spot` : ""}.` : "";
   }
 

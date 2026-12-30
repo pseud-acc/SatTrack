@@ -457,7 +457,7 @@ def test_names_from_the_data_are_escaped(app_module):
     assert page.terms["sat-sec-launch"]["Site"].startswith(HOSTILE)
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
-        "/assets/12_analytics_choice.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
+        "/assets/12_analytics_choice.js", "/assets/12_click_count.js", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
     assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {
         "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
     assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "title", "role", "aria-controls",

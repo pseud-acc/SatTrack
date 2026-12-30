@@ -3166,10 +3166,21 @@ recommendation is write-only access to one new S3 prefix. The privacy page follo
 totals only, and saves them to a write-only S3 prefix once it is switched on.
 
 ## D-140 US satellite filings, read from the FCC's own notices
-**Status:** Proposed, 2026-12-30 (the owner chose the design; the build awaits review).
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the merge).
 **Component:** pipeline, marts `fct__fcc_application` and `fct__fcc_notice_entry`, dataset `fcc_filings`. Record: [D-140](decisions/D-140-fcc-satellite-filings.md).
 
 **Decision.** Once a day the pipeline reads the US regulator's new document numbers in order and keeps its satellite notices: requests, decisions
 and rulings since January 2026. Fixed rules read them, and the file number joins a decision to its request. A satellite count is given only
 where the FCC states one for a new system; otherwise its own sentence stands alone. Changes to licences never count as new fleets. A
 failure keeps what was read and holds nothing else up. One optional dataset; no page shows it yet.
+
+## D-141 The visits dashboard is one private page the pipeline builds
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `infra/state/visits_page.py`, `infra/state/sattrack_state.py`. Record: [D-141](decisions/D-141-private-visits-dashboard.md).
+The pipeline builds `reports/visits.html` in the private bucket from the site's daily totals, laid out like Google Analytics: overall views and
+growth by page, sources, clicks and devices. `python infra/state/visits_page.py` builds and opens it from the newest totals.
+
+## D-142 Count how often a few actions are used, without cookies
+**Date:** 2026-12-30 · **Status:** Accepted (owner)
+**Component:** `assets/12_click_count.js`, `app/core/visit_count.py`. Record: [D-142](decisions/D-142-count-a-few-actions.md).
+Pages tell the server when one of a closed list of actions is done; it adds one to the day's total. Only the action's name is sent.
