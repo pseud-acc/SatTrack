@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.50.0] - 2026-12-30
+
+### Added
+- SatTrack now asks before using Google Analytics. Until you say yes, nothing is sent to Google and no cookie is set. "No thanks" is
+  remembered, and cookies left from before are deleted.
+- A privacy page, linked at the foot of every page: change your choice there, and see what stays in your browser and what the server handles.
+
+### Changed
+- Google no longer sees the part of a page's address that can hold a place, and its advertising features are off.
+- SatTrack's own log no longer keeps visitors' addresses or browser details.
+
 ## [2.49.1] - 2026-12-30
 
 ### Changed

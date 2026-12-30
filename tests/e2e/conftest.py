@@ -236,9 +236,8 @@ def _serve(tmp_path_factory, env, root=REPO_ROOT):
 
 
 OFFSITE = re.compile(r"^(?!http://127\.0\.0\.1[:/]).*")
-# Every request that isn't to loopback goes to a proxy nothing listens on, so it fails at the network layer: the
-# page's analytics snippet (run_app.py index_string) can never reach Google, whichever page, worker or service worker
-# makes the request and however a test opened its page. Chromium never proxies loopback, so the app is unaffected.
+# Every request that isn't to loopback goes to a proxy nothing listens on, so it fails at the network layer,
+# whichever page, worker or service worker makes the request and however a test opened its page. Chromium never proxies loopback, so the app is unaffected.
 OFFLINE_PROXY = {"server": "http://127.0.0.1:9", "bypass": "127.0.0.1,localhost"}
 
 
@@ -249,8 +248,11 @@ def launch_offline(browser_type, args):
     new_context = b.new_context
 
     def offline_context(**kwargs):
+        ask = kwargs.pop("ask_analytics", False)
         context = new_context(**kwargs)
         context.route(OFFSITE, _offline)
+        if not ask:   # the visitor has said no to analytics, so its card is never over what a test presses (D-139)
+            context.add_init_script("try { localStorage.getItem('sattrack-analytics') || localStorage.setItem('sattrack-analytics', 'no'); } catch (e) {}")
         return context
 
     def offline_page(**kwargs):
