@@ -130,13 +130,13 @@ def table_from_records(records: list[dict], key: str = "satcat_id") -> pd.DataFr
 def objects_document(dataset: dict | None) -> dict:
     """The objects dataset as the app holds it ({encoding: {"body", "sha256"}}), parsed from the gzip copy, with its
     envelope's name and count checked. Raises MissingObjectsDataset if it's absent or unusable."""
-    import gzip
+    from app.core import shared_json
     if not dataset or "gzip" not in dataset:
         raise MissingObjectsDataset(
             "objects dataset missing: the app filters satellites with it (D-035). The pipeline publishes "
             "objects.json.gz/.br with the CSVs (app/current.json on S3, or the SATTRACK_APP_DATA_DIR folder).")
     try:
-        doc = json.loads(gzip.decompress(dataset["gzip"]["body"]))
+        doc = shared_json.load(dataset["gzip"]["body"])
     except Exception as exc:   # corrupt file: name the type only
         raise MissingObjectsDataset(f"objects dataset unreadable ({type(exc).__name__})") from None
     if doc.get("dataset") != "objects" or doc.get("count") != len(doc.get("records") or []):

@@ -280,6 +280,8 @@ def test_a_row_opens_the_card_and_its_controls_work(page, base_url):
     row.click()
     expect(card).to_be_visible()
     expect(row).to_have_attribute("aria-current", "true")
+    # up at the picture before the next press: a press during the glide makes the browser scroll itself and cuts it short
+    page.wait_for_function("() => Math.abs(document.querySelector('.x-cp-stage').getBoundingClientRect().top - 64) < 2", timeout=TIMEOUT)
     expect(card.locator(".x-cp-oname a")).to_have_text(names)
     expect(card.locator(".x-cp-unc")).to_have_text(re.compile(r"^(Uncertainty ±[\d.,]+ k?m \(typical, 68%\)\.|Uncertainty not measured.*)$"))
     st = lambda: page.evaluate("window.sattrackClosePasses.replay.state()")

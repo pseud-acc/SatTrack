@@ -29,7 +29,8 @@ NAME = "SatTrack"
 LINKS = (("/sat_visualisation", "Live tracker"), ("/passes", "Passes over me"), ("/events", "Events"),
          ("/events/launches", "Upcoming launches"), ("/events/reentries/soon", "Coming down soon"),
          ("/events/close-passes", "Close passes"), ("/fleets", "Fleets"), ("/radio", "Satellite radio"),
-         ("/explore", "History"), ("/data", "Data and API"), ("/sources", "Sources"), ("/faq", "Questions"), ("/about", "About"))
+         ("/explore", "History"), ("/data", "Data and API"), ("/sources", "Sources"), ("/faq", "Questions"), ("/about", "About"),
+         ("/privacy", "Privacy"))
 CAUTION = "This is a screening of public data, not a collision warning, and must not be used to assess collision risk."
 
 
@@ -281,11 +282,21 @@ def about(d):
              "mistake or suggest an idea on GitHub."])
 
 
+def privacy(d):
+    return ("Privacy: your choice on analytics, no adverts, no account · SatTrack",
+            "Google Analytics runs only if you allow it. No adverts, no account. See what stays in your browser and what the server has to handle.",
+            "Privacy",
+            ["SatTrack uses Google Analytics only if you allow it, shows no adverts and needs no account.",
+             "Your place, if you give one, stays in your browser: passes are worked out there. The maps, globes and pictures come from "
+             "SatTrack’s own server, not from another company.",
+             "This page says what else stays in your browser, what the server has to handle to send you a page, and how to ask a question."])
+
+
 PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/events": events, "/events/launches": launches,
          "/events/reentries/soon": soon, "/events/reentries/history": reentered, "/events/close-passes": close,
          "/events/orbit-changes": orbit_changes, "/events/orbit-history": orbit_history, "/explore": summary,
          "/explore/reentries": numbers, **{f"/explore/{k}": v for k, v in VIEWS.items()},
-         "/sources": sources, "/faq": faq, "/about": about}
+         "/sources": sources, "/faq": faq, "/about": about, "/privacy": privacy}
 # one object's page under these: the parent's words, with the object's name or number in the title
 ONE = {"/events/reentries/soon": "Re-entry forecast", "/events/orbit-history": "Orbit history"}
 
