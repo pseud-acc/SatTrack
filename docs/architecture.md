@@ -32,7 +32,7 @@ flowchart LR
   end
 
   subgraph HK["Heroku · EU"]
-    APP["sattrackapp<br/>gunicorn 2 workers × 8 threads<br/>Dash + Plotly · /data/*.json"]
+    APP["sattrackapp<br/>gunicorn 1 worker × 8 threads<br/>Dash + Plotly · /data/*.json"]
   end
 
   subgraph WEB["Users' browsers"]

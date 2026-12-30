@@ -55,6 +55,10 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.50.1] - 2026-12-30
+### Fixed
+- The site holds less in memory, so pages should slow down less often when it is busy. No page or download changes.
+
 ## [2.50.0] - 2026-12-30
 
 ### Added
