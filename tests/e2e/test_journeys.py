@@ -80,7 +80,7 @@ def test_history_leads_to_each_view_and_back(page, base_url):
                          ("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("countries", "Ownership by country"),
                          ("missions", "Missions and operators"), ("orbits", "Orbits and altitudes"),
-                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers")):
+                         ("launches", "What launches left in orbit"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers")):
         page.locator("#nav-history").click()
         expect(page.locator(".x-lrow").first).to_be_visible(timeout=TIMEOUT)
         if key != "summary":
