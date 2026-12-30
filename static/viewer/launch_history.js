@@ -94,6 +94,7 @@ const pathOf = (l) => l.path || (l.path = climb(l.lat, l.lon, l.tilt_deg, l.goin
 // ---------------------------------------------------------------- every launch
 const GROUPS = { year: ["years", (l) => l.year], rocket: ["rockets", (l) => l.rocket], site: ["launch sites", (l) => l.site], by: ["countries", (l) => l.by] };
 const FRESH = () => ({ q: "", years: null, month: 0, by: "", site: "", rocket: "", for: "", outcome: "", many: false, beyond: false, group: "year" });
+const FLEW = (l) => l.outcome <= FAILED, grounded = (L) => { const n = L.filter((l) => !FLEW(l)).length; return n && n < L.length ? n : 0; };   // how many never lifted off, among others that did
 const RESULT = { reached: (l) => l.outcome <= PARTLY, failed: (l) => l.outcome === FAILED, pad: (l) => l.outcome > FAILED };
 const CREWED = "Human spaceflight", MANY = 50, MOST = 900, FIRST = 12;   // over MOST launches, those on the same path share a line
 
@@ -127,9 +128,9 @@ function everyPage(root, config, status) {
     .catch((e) => { status.error = String(e.message || e); panel.innerHTML = '<p class="st-lv-p">The list of launches could not load. Reload the page to try again.</p>'; });
 
   function start(D) {
-    let Q = fromAddress(), list = [], flown = [], sites = [], reach = [], names = null, wanted = 0, play = null, only = -1, open = null, more = {}, everyGroup = false, bundles = null, here = null, turned = false;
+    let Q = fromAddress(), list = [], flown = [], counted = [], sites = [], reach = [], names = null, wanted = 0, play = null, only = -1, open = null, more = {}, everyGroup = false, bundles = null, here = null, turned = false;
     if (globe) globe.busy = () => !!play;
-    status.shown = () => ({ ...Q, listed: list.length, flown: flown.length, playing: !!play, names: !!names });
+    status.shown = () => ({ ...Q, listed: list.length, counted: counted.length, flown: flown.length, playing: !!play, names: !!names });
 
     // ---- the choices, kept in the address so a list can be shared ----
     function fromAddress() {
@@ -152,10 +153,10 @@ function everyPage(root, config, status) {
     }
 
     // ---- which launches ----
-    const clean = (s) => s.toLowerCase().replace(/[/(,_)]/g, " "), hay = (l) => l.hay || (l.hay = ` ${clean([l.name, l.other, l.rocket, l.version, placeOf(l), l.by, l.fleet, l.tag, l.purpose, day(l.date)].filter(Boolean).join(" "))}`);
+    const clean = (s) => s.toLowerCase().replace(/[/(,_)-]/g, " "), hay = (l) => l.hay || (l.hay = ` ${clean([l.name, l.other, l.rocket, l.version, placeOf(l), l.by, l.fleet, l.tag, l.purpose, day(l.date)].filter(Boolean).join(" "))}`);
     function match(skipSite) {
-      const words = clean(Q.q).split(/\s+/).filter(Boolean), phrase = words.join(" "), base = Q.outcome === "pad" ? D.all : D.flown;
-      return base.filter((l) => {
+      const words = clean(Q.q).split(/\s+/).filter(Boolean), phrase = words.join(" ");
+      return D.all.filter((l) => {
         l.via = null;
         if ((Q.years && (l.year < Q.years[0] || l.year > Q.years[1])) || (Q.month && +l.date.slice(5, 7) !== Q.month) || (Q.by && l.by !== Q.by) || (!skipSite && Q.site && l.site !== Q.site) || (Q.rocket && l.rocket !== Q.rocket)
           || (Q.for && l.purpose !== Q.for) || (Q.many && Math.max(l.satellites, l.payloads) < MANY) || (Q.beyond && !l.beyond) || (Q.outcome && !RESULT[Q.outcome](l))) return false;
@@ -219,9 +220,10 @@ function everyPage(root, config, status) {
       return { lat: 58, lon: -5, zoom: 1 };
     }
     function update(first) {
-      play = null; only = -1; list = match(false); flown = list.filter((l) => l.outcome <= FAILED);
+      play = null; only = -1; list = match(false); flown = list.filter(FLEW);
+      counted = flown.length ? flown : list;   // one lost on the pad is listed, never counted or drawn with the launches that flew
       const count = (L) => tally(L, (l) => l.site).map(([k, n]) => [L.find((l) => l.site === k), n]).filter(([s]) => s.lat !== null);
-      sites = count(flown); reach = count(match(true)); list = match(false);   // match() marks how each was found, so the list's own run is last
+      sites = count(flown); reach = count(match(true).filter(FLEW)); list = match(false);   // match() marks how each was found, so the list's own run is last
       if (!first) toAddress();
       if (globe) {
         const ids = new Set(flown); for (const b of bundled()) b.n = flown.length === D.flown.length ? b.launches.length : b.launches.filter((l) => ids.has(l)).length;
@@ -242,7 +244,7 @@ function everyPage(root, config, status) {
       const few = list.length <= 4, going = GOING.map((g, i) => [i, flown.filter((l) => l.going === i).length]).filter((g) => g[1]);
       const key = few ? `<ul class="st-lv-kc" aria-label="Matching launches">${list.map((l) => `<li><a href="${PAGE}${slug(l.tag)}"><i style="background:${GOING[l.going][2]}"></i><span>${esc(l.name)}<small>${day(l.date, 1)}</small></span></a></li>`).join("")}</ul>`
         : D.paths && globe && going.length ? `<ul class="st-lv-kc" aria-label="Where they were going">${going.map(([i, n]) => `<li><button type="button" id="lv-going-${i}" data-going="${i}" aria-pressed="false"><i style="background:${GOING[i][2]}"></i><span>${GOING[i][0]}<small>${GOING[i][1]}</small></span><b>${num(n)}</b></button></li>`).join("")}</ul>` : "";
-      panel.innerHTML = `<h2>${title()}: ${many(list.length, "launch", "launches")}</h2><div class="st-lv-pcr">${flown.length && D.paths && globe ? '<div class="st-lv-act" id="lv-play"></div>' : ""}${one ? `<label class="st-lv-sel st-lv-mo" for="lv-month">Month<select id="lv-month"><option value="0">Whole year</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>` : ""}</div>${key}<button type="button" class="st-lv-tl" id="lv-see">${few ? "See the details" : `See the list of ${num(list.length)}`} <span aria-hidden="true">↓</span></button>`;
+      panel.innerHTML = `<h2>${title()}: ${many(counted.length, "launch", "launches")}</h2><div class="st-lv-pcr">${flown.length && D.paths && globe ? '<div class="st-lv-act" id="lv-play"></div>' : ""}${one ? `<label class="st-lv-sel st-lv-mo" for="lv-month">Month<select id="lv-month"><option value="0">Whole year</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>` : ""}</div>${key}<button type="button" class="st-lv-tl" id="lv-see">${few ? "See the details" : `See the list of ${num(counted.length)}`} <span aria-hidden="true">↓</span></button>`;
       if (one) $("#lv-month").value = Q.month; controls();
     }
     function controls() {   // the play button's place: its words change, its size and place don't
@@ -257,7 +259,7 @@ function everyPage(root, config, status) {
     // ---- the year strip ----
     const strip = $("#lv-years"), perYear = Object.fromEntries(tally(D.flown, (l) => l.year)), most = Math.max(...Object.values(perYear)), N = D.last - D.first;
     function years() {
-      const s = Q.years, mine = Object.fromEntries(tally(list, (l) => l.year)), all = !s && list.length === D.flown.length, one = s && s[0] === s[1], W = strip.clientWidth || 600, H = 76, base = 56, x = (y) => 8 + (y - D.first) / N * (W - 16), h = (n) => base - n / most * 50, top = +Object.keys(perYear).find((y) => perYear[y] === most);
+      const s = Q.years, mine = Object.fromEntries(tally(counted, (l) => l.year)), all = !s && counted.length === D.flown.length, one = s && s[0] === s[1], W = strip.clientWidth || 600, H = 76, base = 56, x = (y) => 8 + (y - D.first) / N * (W - 16), h = (n) => base - n / most * 50, top = +Object.keys(perYear).find((y) => perYear[y] === most);
       const area = (m, fill) => `<path d="M${x(D.first)} ${base}${Array.from({ length: N + 1 }, (_, i) => `L${x(D.first + i).toFixed(1)} ${h(m[D.first + i] || 0).toFixed(1)}`).join("")}L${x(D.last)} ${base}Z" fill="${fill}"/>`, decades = []; for (let y = Math.ceil(D.first / 10) * 10; y <= D.last; y += 10) decades.push(y);
       const had = strip.contains(document.activeElement) && document.activeElement.id;
       strip.innerHTML = `<div class="st-lv-yh"><span>${s ? `<b>${one ? s[0] : s.join(" to ")}</b>` : "Launches each year. Press a year, or drag across several."}</span>${s ? `${one ? `<button type="button" class="st-lv-tl" id="lv-year-before" data-year="${s[0] - 1}" ${s[0] <= D.first ? "disabled" : ""}>‹ ${s[0] - 1}</button><button type="button" class="st-lv-tl" id="lv-year-after" data-year="${s[0] + 1}" ${s[0] >= D.last ? "disabled" : ""}>${s[0] + 1} ›</button>` : ""}<button type="button" class="st-lv-tl" id="lv-year-all" data-year="0">All years</button>` : ""}</div>
@@ -281,12 +283,12 @@ function everyPage(root, config, status) {
       if (!open) open = new Set(groups.length ? [String(groups[0][0])] : []);
       for (let i = list.length - 1; i >= 0; i--) { const k = key(list[i]); if (sets.has(String(k))) sets.get(String(k)).push(list[i]); }
       const bad = list.filter((l) => l.outcome === FAILED).length;
-      $("#lv-found").innerHTML = list.length ? `<b>${num(list.length)}</b> ${list.length === 1 ? "launch" : "launches"}${Q.month ? ` in ${MONTHS[Q.month - 1]}` : ""}${!Q.outcome && bad ? `, of which <b>${num(bad)}</b> failed` : ""}` : "Nothing matches.";
-      const phrase = clean(Q.q).trim().replace(/\s+/g, " "), best = phrase ? list.filter((l) => ` ${clean(`${l.name} ${l.other || ""}`)} `.includes(` ${phrase} `) || (l.via && l.via.toLowerCase() === phrase)) : [];
+      $("#lv-found").innerHTML = list.length ? `<b>${num(counted.length)}</b> ${counted.length === 1 ? "launch" : "launches"}${Q.month ? ` in ${MONTHS[Q.month - 1]}` : ""}${!Q.outcome && bad ? `, of which <b>${num(bad)}</b> failed` : ""}${grounded(list) ? `, and <b>${num(grounded(list))}</b> that never lifted off` : ""}` : "Nothing matches.";
+      const phrase = clean(Q.q).trim().replace(/\s+/g, " "), best = phrase ? list.filter((l) => ` ${clean(`${l.name} ${l.other || ""}`)} `.includes(` ${phrase} `) || (l.via && clean(l.via) === phrase)) : [];
       const show = best.length && best.length < 9 && list.length > best.length;
       $("#lv-rows").innerHTML = (show ? `<div class="st-lv-gr"><h3>Closest match</h3>${table(best)}</div>` : "") + groups.slice(0, everyGroup ? groups.length : FIRST).map(([k], i) => {
-        const L = sets.get(String(k)), on = open.has(String(k)), n = more[k] || 10, f = L.filter((l) => l.outcome === FAILED).length, usual = tally(L, Q.group === "site" ? (l) => l.rocket : placeOf)[0], label = Q.group === "site" ? placeOf(L[0]) : k;
-        return `<div class="st-lv-gr"><button type="button" id="lv-set-${i}" data-set="${esc(k)}" aria-expanded="${on}"><i aria-hidden="true">›</i><b>${esc(label)}</b><span><b>${num(L.length)}</b> ${L.length === 1 ? "launch" : "launches"}</span><span class="st-lv-gf">${f ? `${num(f)} failed` : "None failed"}</span><span class="st-lv-gl">${L.length > 1 && usual ? `${usual[1] === L.length ? "All" : "Most"} ${Q.group === "site" ? "on" : "from"} ${esc(usual[0])}` : ""}</span></button>${on ? `<div class="st-lv-pad">${table(L.slice(0, n))}${L.length > n ? `<button type="button" class="st-lv-tl" id="lv-more-${i}" data-more="${esc(k)}">Show ${Math.min(50, L.length - n)} more of ${num(L.length)}</button>` : ""}</div>` : ""}</div>`;
+        const L = sets.get(String(k)), on = open.has(String(k)), n = more[k] || 10, f = L.filter((l) => l.outcome === FAILED).length, no = grounded(L), usual = tally(L, Q.group === "site" ? (l) => l.rocket : placeOf)[0], label = Q.group === "site" ? placeOf(L[0]) : k;
+        return `<div class="st-lv-gr"><button type="button" id="lv-set-${i}" data-set="${esc(k)}" aria-expanded="${on}"><i aria-hidden="true">›</i><b>${esc(label)}</b><span><b>${num(L.length - no)}</b> ${L.length - no === 1 ? "launch" : "launches"}</span><span class="st-lv-gf">${f ? `${num(f)} failed` : L.some(FLEW) ? "None failed" : ""}${no ? `, ${num(no)} never lifted off` : ""}</span><span class="st-lv-gl">${L.length > 1 && usual ? `${usual[1] === L.length ? "All" : "Most"} ${Q.group === "site" ? "on" : "from"} ${esc(usual[0])}` : ""}</span></button>${on ? `<div class="st-lv-pad">${table(L.slice(0, n))}${L.length > n ? `<button type="button" class="st-lv-tl" id="lv-more-${i}" data-more="${esc(k)}">Show ${Math.min(50, L.length - n)} more of ${num(L.length)}</button>` : ""}</div>` : ""}</div>`;
       }).join("") + (groups.length > FIRST ? `<div class="st-lv-gr"><button type="button" class="st-lv-tl st-lv-ga" id="lv-every-group">${everyGroup ? "Show fewer" : `Show all ${groups.length} ${plural}`}</button></div>` : "");
       for (const k of ["by", "site", "rocket", "for", "outcome"]) $(`#lv-pick-${k}`).value = Q[k];
       $$("[data-group]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.group === Q.group)));

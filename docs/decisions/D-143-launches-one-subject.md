@@ -28,8 +28,8 @@ these pages were about one thing.
 - **One size for the globe.** Its box has one height for each kind of screen, and its centre and radius come from the box alone, never from the launches drawn. A browser
   test measures it still, while playing and on several launches' pages.
 - **Heights are squeezed**, so that a low orbit can be told from a high one and every path fits. On a launch's page high orbits are drawn closer in. Both pages say so.
-- **What counts.** Launches that set off for orbit or beyond, reached or not. 17 more that were lost or stopped before lift-off have a page and a filter of their own, and
-  aren't in the totals. `history_yearly` now counts the same launches, so the two views agree (2025: 329; it said 324).
+- **What counts.** Launches that set off for orbit or beyond, reached or not. 17 more that were lost or stopped before lift-off have a page and a filter of their own.
+  They are in the list, but never on the globe or in the totals. `history_yearly` now counts the same launches, so the two views agree (2025: 329; it said 324).
 - **"Still up" counts satellites**, not rocket stages or debris. Where the launch record and the catalogue disagree on how many were aboard, both numbers are given.
 - **Launched by** is the State of the organisation GCAT names as launching, with ESA's launches under Europe and Sea Launch as itself.
 - **See it on the tracker** opens one object: the tracker has no way yet to show a launch's objects together.

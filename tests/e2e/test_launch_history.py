@@ -161,27 +161,39 @@ def test_the_globe_never_moves_from_scrolling_and_a_site_on_it_can_be_pressed(la
     expect(pg.locator("#lv-pick-site")).to_have_value("")
 
 
+def test_one_lost_on_the_pad_is_listed_but_never_counted_or_drawn(launches):
+    pg = launches(EVERY + "?q=discoverer-0")   # the list writes "Discoverer 0"
+    got = shown(pg)
+    assert got["listed"] >= 1 and got["flown"] == 0
+    expect(pg.locator("#lv-rows")).to_contain_text("Lost before lift-off")
+    expect(pg.locator("#lv-play")).to_have_count(0)   # nothing went up, so nothing to play
+    pg = launches(EVERY + "?year=all")
+    got = shown(pg)
+    assert got["listed"] > got["counted"] == got["flown"]
+    expect(pg.locator("#lv-found")).to_contain_text("never lifted off")
+
+
 def test_the_choices_drive_the_globe_and_the_list_together(launches):
     pg = launches(EVERY + "?year=all")
-    everything = shown(pg)["listed"]
+    everything = shown(pg)["counted"]
     for key in ("by", "site", "rocket", "for", "outcome"):
         select = pg.locator(f"#lv-pick-{key}")
         value, said = pg.evaluate("(k) => { const o = document.querySelector('#lv-pick-' + k).options[1]; return [o.value, o.text]; }", key)
         select.select_option(value)
         n = int(re.search(r"\(([\d,]+)\)$", said)[1].replace(",", ""))
         got = shown(pg)
-        assert got["listed"] == n and (got["flown"] == n or value == "pad")   # as the choice says; the same launches on the globe
+        assert got["counted"] == n and (got["flown"] == n or value == "pad")   # as the choice says; the same launches on the globe
         expect(pg.locator("#lv-found b").first).to_have_text(f"{n:,}")
         expect(pg.locator("#lv-panel h2")).to_contain_text(f"{n:,} launch")
         assert f"{key}=" in pg.url
         pg.locator("#lv-clear").click()
-        assert shown(pg)["listed"] == everything and select.input_value() == ""
+        assert shown(pg)["counted"] == everything and select.input_value() == ""
     # the address holds the choices, so a list can be shared; going back works
     pg.locator("#lv-pick-outcome").select_option("failed")
     pg.reload(wait_until="domcontentloaded")
     ready(pg)
     expect(pg.locator("#lv-pick-outcome")).to_have_value("failed")
-    assert 0 < shown(pg)["listed"] < everything
+    assert 0 < shown(pg)["counted"] < everything
 
 
 def test_a_search_looks_across_every_year_and_what_was_carried(launches):
