@@ -102,7 +102,7 @@ def gp_row(satcat_id, tle=FRESH, period=92.88, **kw):
 
 # The re-entry marts (D-064), as the three re-entry analyses read them. GCAT_UPDATED (15 Nov 2026) is the "now" the
 # recent dataset counts 12 months back from.
-REENTRY_COLS = ("jcat, satcat_id, flag_standard_catalogue, cospar_id, gcat_name, sat_type_class, gcat_launch_date, "
+REENTRY_COLS = ("jcat, satcat_id, flag_standard_catalogue, cospar_id, gcat_name, sat_type, sat_type_class, gcat_launch_date, "
                 "gcat_launch_date_precision, reentry_status_code, flag_reentry_status_uncertain, descent_date, "
                 "descent_date_precision, days_from_launch_to_descent, descent_location, descent_longitude, "
                 "descent_latitude, flag_descent_location_uncertain, current_owner_state_code, satellite_program, "
@@ -119,7 +119,7 @@ COHORTS = [(2010, "P", 10, 6, 3, 1), (2020, "D", 4, 1, 3, 0), (2020, "P", 50, 45
 def reentry_row(jcat, **kw):
     """A payload that re-entered on 1 Sep 2026, 100 days after launch, with a Space-Track number and no location."""
     row = dict(jcat=jcat, satcat_id=int(jcat[1:]), flag_standard_catalogue=1, cospar_id="2026-100A",
-               gcat_name=f"Sat {jcat}", sat_type_class="P", gcat_launch_date=datetime(2026, 5, 24),
+               gcat_name=f"Sat {jcat}", sat_type="P", sat_type_class="P", gcat_launch_date=datetime(2026, 5, 24),
                gcat_launch_date_precision="day", reentry_status_code="R", flag_reentry_status_uncertain=0,
                descent_date=datetime(2026, 9, 1), descent_date_precision="day", days_from_launch_to_descent=100,
                descent_location=None, descent_longitude=None, descent_latitude=None,
@@ -129,9 +129,21 @@ def reentry_row(jcat, **kw):
     return row
 
 
+# How each object is built and which launch it left on (D-138), as reentries_past and reentry_objects read it
+BUILD_TYPES = {"jcat": "varchar", "launch_tag": "varchar", "manufacturer_code": "varchar", "bus": "varchar", "dry_mass_kg": "double",
+               "length_m": "double", "diameter_m": "double", "span_m": "double", "shape": "varchar", "canonical_perigee_km": "double",
+               "canonical_apogee_km": "double", "canonical_inclination_deg": "double"}
+
+
+def add_build_mart(con, builds: list[dict]) -> None:
+    con.execute("create table marts.fct__satellite_build (" + ", ".join(f"{c} {t}" for c, t in BUILD_TYPES.items()) + ")")
+    for r in builds:
+        con.execute(f"insert into marts.fct__satellite_build values ({', '.join('?' * len(BUILD_TYPES))})", [r.get(c) for c in BUILD_TYPES])
+
+
 def add_reentry_marts(con, reentries: list[dict]) -> None:
     con.execute("""create table marts.fct__satellite_reentry (jcat varchar, satcat_id integer,
-        flag_standard_catalogue integer, cospar_id varchar, gcat_name varchar, sat_type_class varchar,
+        flag_standard_catalogue integer, cospar_id varchar, gcat_name varchar, sat_type varchar, sat_type_class varchar,
         gcat_launch_date timestamp, gcat_launch_date_precision varchar, reentry_status_code varchar,
         flag_reentry_status_uncertain integer, descent_date timestamp, descent_date_precision varchar,
         days_from_launch_to_descent integer, descent_location varchar, descent_longitude double,
@@ -505,7 +517,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
              predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
              lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES,
              upcoming: list[dict] | None = (upcoming_row(),), fleet_names: list[dict] | None = FLEET_NAMES,
-             radio: dict[str, list[dict]] = RADIO, past: dict | None = PAST) -> Path:
+             radio: dict[str, list[dict]] = RADIO, past: dict | None = PAST, builds: list[dict] = ()) -> Path:
     """reentries: rows of the re-entry fact; None leaves the three re-entry marts out, as in a warehouse whose
     enrichment unit has not built them yet. predictions: rows of the forecast fact (none by default: the mart is
     there and empty, as on a day without forecasts); None leaves the mart out. groupings: rows of the groupings mart
@@ -515,7 +527,8 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
     history_yearly reads them); None leaves both launch marts out. upcoming: rows of the upcoming-launches mart (one
     by default, D-118); None leaves it out. fleet_names: rows of the fleet names mart (three by default); None leaves it
     out. radio: rows of each radio mart (D-126); a mart not named is left out. past: the launch list's
-    marts (D-133); None leaves them out, as does launches=None."""
+    marts (D-133); None leaves them out, as does launches=None. builds: rows of the build mart (D-138), which is there
+    whenever the re-entry marts are."""
     con = duckdb.connect(str(path))
     con.execute("create schema marts; create schema marts_tracking")
     con.execute("""create table marts.fct__satellite_master (satcat_id integer, object_name varchar, object_type varchar,
@@ -541,6 +554,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
                     [r[c.strip()] for c in GP_COLS.split(",")])
     if reentries is not None:
         add_reentry_marts(con, reentries)
+        add_build_mart(con, list(builds))
     if predictions is not None:
         add_prediction_mart(con, list(predictions))
     if groupings is not None:
@@ -578,13 +592,13 @@ def run_export(tmp_path, monkeypatch):
 
     def go(master, gp, out=None, reentries=None, predictions=(), reference=None, groupings=GROUPINGS, close_passes=None,
            lifecycle=LIFECYCLE, launches=LAUNCHES, upcoming=(upcoming_row(),), fleet_names=FLEET_NAMES,
-           copy_run_id=None, radio=RADIO, past=PAST):
+           copy_run_id=None, radio=RADIO, past=PAST, builds=()):
         """reference: {dataset: publisher file bytes} the ingest step stores first (D-082); None leaves the
         reference datasets out of the export altogether, as most tests here don't concern them.
         close_passes: a function given the warehouse path, to store a screen in it first (D-097); None leaves the
         close_passes dataset out of the export altogether (test_close_pass_screen.py covers it)."""
         db = build_db(tmp_path / f"wh{len(list(tmp_path.glob('wh*')))}.duckdb", master, gp, reentries, predictions,
-                      groupings, lifecycle, launches, upcoming, fleet_names, radio, past)
+                      groupings, lifecycle, launches, upcoming, fleet_names, radio, past, builds)
         monkeypatch.setattr(export_app_csvs, "PUBLISH_CLOSE_PASSES", close_passes is not None)
         if close_passes is not None:
             close_passes(db)
@@ -735,6 +749,7 @@ def test_analyses_follow_the_export_rules():
     assert set(export_app_csvs.load_analyses()) == {"satcat_tle.csv", "last_data_update.csv", "objects",
                                                     "object_detail", "reentries_recent", "reentry_summary",
                                                     "reentry_launch_cohorts", "reentry_predictions", "groupings",
+                                                    "reentries_past", "reentry_messages", "reentry_objects",
                                                     "history_summary", "history_yearly", "satellite_lifecycle",
                                                     "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names",
                                                     "debris_breakups", "transmitters", "amateur_reports",
@@ -1014,6 +1029,7 @@ def test_object_detail_has_the_objects_keys(run_export):
 # ---- the re-entry datasets (roadmap 7.5b, D-064): GCAT only, keyed by jcat or by an aggregate's fields
 
 REENTRY_DATASETS = ("reentries_recent", "reentry_summary", "reentry_launch_cohorts")
+PAGE_DATASETS = ("reentries_past", "reentry_objects")   # D-138: they read the re-entry, build, lifecycle and launch marts
 ISS = ([master_row(25544)], [gp_row(25544)])
 
 
@@ -1122,6 +1138,7 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
     assert set(files) == {"satcat_tle.csv", "last_data_update.csv", "manifest.json", "objects.json.br",
                           "objects.json.gz", "object_detail.json.br", "object_detail.json.gz",
                           "reentry_predictions.json.br", "reentry_predictions.json.gz",   # the tracking unit's
+                          "reentry_messages.json.br", "reentry_messages.json.gz",
                           "groupings.json.br", "groupings.json.gz",
                           "history_yearly.json.br", "history_yearly.json.gz",   # reads no re-entry mart
                           "satellite_lifecycle.json.br", "satellite_lifecycle.json.gz", "satellite_lifecycle.csv.zip",
@@ -1135,21 +1152,63 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "debris_breakups.json.br", "debris_breakups.json.gz"}       # nor these (D-125)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
-        (name, "marts not built yet") for name in ["history_summary", *sorted(REENTRY_DATASETS)]]
-    assert not any(f.get("dataset") in {*REENTRY_DATASETS, "history_summary"} for f in manifest["files"])
+        (name, "marts not built yet") for name in sorted(["history_summary", *REENTRY_DATASETS, *PAGE_DATASETS])]
+    assert not any(f.get("dataset") in {*REENTRY_DATASETS, *PAGE_DATASETS, "history_summary"} for f in manifest["files"])
     assert "reentries_recent left out (marts not built yet)" in capsys.readouterr().err
 
 
+# ---- everything that came down, and what keeps a re-entry's page (D-138)
+
+def test_the_past_holds_the_objects_reentry_summary_counts(run_export):
+    """Every period, not 12 months; the same rule as reentry_summary, so the two totals agree. GCAT's 0 for a size or a
+    weight means not given: null. The weight is the one without fuel where there is one."""
+    files = run_export(*ISS, reentries=[
+        reentry_row("S00005", gcat_name="Old one", descent_date=datetime(1964, 3, 1), descent_date_precision="month", reentry_status_code="D"),
+        reentry_row("S70001"), reentry_row("S70002", reentry_status_code="L"),
+        reentry_row("S70003", reentry_status_code="AR"),                        # attached: not its own re-entry
+        reentry_row("A09999", satcat_id=None, flag_standard_catalogue=0),       # the auxiliary catalogue
+        reentry_row("S70004", descent_date=None), reentry_row("S70005", sat_type_class=None)],
+        lifecycle=[lifecycle_row("S70001", mass_kg=800.0, flag_mass_estimated=1), lifecycle_row("S70002", mass_kg=500.0)],
+        builds=[dict(jcat="S70001", launch_tag="1998-067", manufacturer_code="NASA", dry_mass_kg=730.0, length_m=0.0, span_m=9.5),
+                dict(jcat="S70002", launch_tag="1998-067", manufacturer_code="XYZ", dry_mass_kg=0.0)],
+        past={**PAST, "payloads": [("1998-067", "S25544", "Zarya", None, "NASA"), ("1998-067", "S70001", "Itself", None, "NASA"),
+                                   ("1998-067", "S80000", None, "Named before launch", "NASA"), ("1998-067", "S80001", "Third", None, "NASA")]})
+    records = read_dataset(files, "reentries_past")["records"]
+    assert [r["jcat"] for r in records] == ["S00005", "S70001", "S70002"]
+    assert len(records) == sum(r["object_count"] for r in read_dataset(files, "reentry_summary")["records"])
+    old, one, two = records
+    assert (old["descent_date"], old["descent_date_precision"], old["mass_kg"], old["launch_payload_count"]) == ("1964-03-01T00:00:00", "month", None, 0)
+    assert (one["mass_kg"], one["flag_mass_estimated"], one["length_m"], one["span_m"]) == (730.0, 1, None, 9.5)
+    assert (one["manufacturer_name"], one["launch_site_name"], one["launch_vehicle_type"]) == ("NASA", "Baikonur", "Proton-K")
+    assert (one["launch_payload_names"], one["launch_payload_count"]) == (["Zarya", "Named before launch"], 3)   # itself left out
+    assert (two["mass_kg"], two["manufacturer_name"], two["launch_payload_count"]) == (500.0, "XYZ", 4)
+
+
+def test_messages_are_kept_for_a_year_with_what_each_object_is(run_export):
+    """An object whose latest message is 11 months old has left reentry_predictions but keeps all its messages here, an
+    older one too; one whose latest is 13 months old is gone. Only a catalogued object has facts."""
+    kept = [prediction_row(1, 70001, message_epoch=datetime(2025, 10, 1), flag_latest_message=0),
+            prediction_row(2, 70001, message_epoch=datetime(2025, 12, 20)), prediction_row(4, 40589)]
+    files = run_export(*ISS, reentries=[reentry_row("S70001")], predictions=[*kept, prediction_row(3, 60000, message_epoch=datetime(2025, 10, 18))],
+                       lifecycle=[lifecycle_row("S70001", satcat_id=70001, gcat_name="Sat S70001"), lifecycle_row("S60000", satcat_id=60000)])
+    doc = read_dataset(files, "reentry_messages")
+    assert [r["tip_message_id"] for r in doc["records"]] == [1, 2, 4]
+    assert doc["caution"] == read_dataset(files, "reentry_predictions")["caution"] and doc["attribution"] == ["Re-entry forecasts: USSPACECOM via Space-Track.org (TIP messages)"]
+    assert [r["tip_message_id"] for r in read_dataset(files, "reentry_predictions")["records"]] == [4]
+    objects = read_dataset(files, "reentry_objects")["records"]
+    assert [(r["satcat_id"], r["gcat_name"], r["launch_payload_count"]) for r in objects] == [(70001, "Sat S70001", 0)]
+
+
 def test_a_reentry_dataset_that_fails_its_checks_is_left_out_alone(run_export):
-    """A record that breaks app/contracts/reentries_recent.schema.json (a latitude of 95) leaves that dataset out of
-    the export; the tracker's files and the other re-entry datasets are published."""
+    """A record that breaks app/contracts/reentries_recent.schema.json (a latitude of 95) leaves that dataset, and
+    reentries_past with the same record, out of the export; the tracker's files and the other re-entry datasets are published."""
     files = run_export(*ISS, reentries=[reentry_row("S70001", descent_location="10E 95N", descent_longitude=10.0,
                                                     descent_latitude=95.0, flag_descent_location_uncertain=0)])
     assert "reentries_recent.json.br" not in files and "reentries_recent.json.gz" not in files
     assert {"objects.json.br", "object_detail.json.br", "reentry_summary.json.br",
             "reentry_launch_cohorts.json.br", "satcat_tle.csv"} <= set(files)
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
-    assert [(s["dataset"], s["reason"]) for s in skipped] == [("reentries_recent", "failed its checks")]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("reentries_past", "failed its checks"), ("reentries_recent", "failed its checks")]
     assert "contract violations" in skipped[0]["detail"]
 
 
@@ -1157,7 +1216,7 @@ def test_a_core_dataset_is_never_optional():
     """Only the feature datasets (re-entry history and forecasts, groupings) may be left out; objects and
     object_detail still stop the export (tests above)."""
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
-        *REENTRY_DATASETS, "reentry_predictions", "groupings", "history_summary", "history_yearly",
+        *REENTRY_DATASETS, "reentry_predictions", "reentries_past", "reentry_messages", "reentry_objects", "groupings", "history_summary", "history_yearly",
         "satellite_lifecycle", "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names", "debris_breakups",
         "transmitters", "amateur_reports", "amateur_names"}
 
@@ -1252,22 +1311,22 @@ def test_a_longitude_above_180_is_published_as_space_track_gives_it(run_export):
     assert read_dataset(files, "reentry_predictions")["records"][0]["predicted_longitude"] == 215.5
 
 
-def test_without_the_forecast_mart_only_that_dataset_is_left_out(run_export, capsys):
+def test_without_the_forecast_mart_only_the_datasets_that_read_it_are_left_out(run_export, capsys):
     files = run_export(*ISS, reentries=[reentry_row("S70001")], predictions=None)
     assert "reentry_predictions.json.br" not in files and "objects.json.br" in files
     assert "reentries_recent.json.br" in files
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
-        ("reentry_predictions", "marts not built yet")]
+        (name, "marts not built yet") for name in ("reentry_messages", "reentry_objects", "reentry_predictions")]
     assert "reentry_predictions left out (marts not built yet)" in capsys.readouterr().err
 
 
-def test_a_prediction_that_breaks_the_contract_leaves_only_that_dataset_out(run_export):
+def test_a_prediction_that_breaks_the_contract_leaves_only_the_message_datasets_out(run_export):
     files = run_export(*ISS, reentries=[reentry_row("S70001")],
                        predictions=[prediction_row(5143, decay_window_minutes=-5)])   # a window can't be negative
     assert "reentry_predictions.json.br" not in files and "objects.json.br" in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
-    assert [(s["dataset"], s["reason"]) for s in skipped] == [("reentry_predictions", "failed its checks")]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [("reentry_messages", "failed its checks"), ("reentry_predictions", "failed its checks")]
 
 
 
@@ -1611,6 +1670,8 @@ def test_without_the_lifecycle_mart_only_the_history_datasets_are_left_out(run_e
                                                                ("history_summary", "marts not built yet"),
                                                                ("history_yearly", "marts not built yet"),
                                                                ("launches_past", "marts not built yet"),
+                                                               ("reentries_past", "marts not built yet"),
+                                                               ("reentry_objects", "marts not built yet"),
                                                                ("satellite_lifecycle", "marts not built yet")]
     assert "history_summary left out (marts not built yet)" in capsys.readouterr().err
 
@@ -1785,7 +1846,9 @@ def test_without_the_launch_marts_only_the_datasets_that_read_them_are_left_out(
     assert "history_yearly.json.br" not in files and "history_summary.json.br" in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [(s["dataset"], s["reason"]) for s in skipped] == [("history_yearly", "marts not built yet"),
-                                                               ("launches_past", "marts not built yet")]
+                                                               ("launches_past", "marts not built yet"),
+                                                               ("reentries_past", "marts not built yet"),
+                                                               ("reentry_objects", "marts not built yet")]
 
 
 def test_upcoming_launches_are_published_with_launch_library_2s_credit(run_export):
@@ -1850,11 +1913,12 @@ def test_past_launches_say_how_each_ended_and_what_was_lost(run_export):
     assert (vulcan["payload_count"], vulcan["launch_agency_name"], vulcan["insertion_apogee_flag"]) == (1, "ULAX", "?")
 
 
-def test_without_the_launch_list_only_launches_past_is_left_out(run_export):
+def test_without_the_launch_list_only_the_datasets_that_read_it_are_left_out(run_export):
     files = run_export(*ISS, reentries=[reentry_row("S70001")], past=None)
     assert "launches_past.json.br" not in files and "launches_upcoming.json.br" in files
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
-    assert [(s["dataset"], s["reason"]) for s in skipped] == [("launches_past", "marts not built yet")]
+    assert [(s["dataset"], s["reason"]) for s in skipped] == [
+        (name, "marts not built yet") for name in ("launches_past", "reentries_past", "reentry_objects")]
 
 
 def test_a_past_launch_that_breaks_the_contract_leaves_only_that_dataset_out(run_export):
@@ -1979,10 +2043,12 @@ def test_full_history_contract_lists_the_key_first():
 
 
 def test_full_history_brotli_takes_the_faster_quality():
-    """The owner, 23 Dec 2026: quality 9 (about 4 s, 1.81 MB) for this large file, not 11 (about 67 s, 1.64 MB)."""
+    """The owner, 23 Dec 2026: quality 9 (about 4 s, 1.81 MB) for this large file, not 11 (about 67 s, 1.64 MB). The same
+    for reentries_past (D-138), which only the app's server reads: 0.4 s and 1.09 MB, not 28 s and 0.88 MB."""
     assert export_app_csvs.DATASETS["satellite_lifecycle"]["brotli_quality"] == 9
+    assert export_app_csvs.DATASETS["reentries_past"]["brotli_quality"] == 9
     assert all("brotli_quality" not in spec for name, spec in export_app_csvs.DATASETS.items()
-               if name != "satellite_lifecycle")
+               if name not in ("satellite_lifecycle", "reentries_past"))
 
 
 # ---- satellite_lifecycle.csv.zip: the same records as a CSV, with their definitions (the owner, 23 Dec 2026) --------
@@ -2279,7 +2345,7 @@ def test_without_the_fleet_names_mart_only_that_dataset_is_left_out(run_export):
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [(s["dataset"], s["reason"]) for s in skipped if s["dataset"] == "fleet_names"] == [
         ("fleet_names", "marts not built yet")]
-    assert {s["dataset"] for s in skipped} - {"fleet_names"} == {*REENTRY_DATASETS, "history_summary"}   # as without it
+    assert {s["dataset"] for s in skipped} - {"fleet_names"} == {*REENTRY_DATASETS, *PAGE_DATASETS, "history_summary"}   # as without it
 
 
 def test_a_fleet_code_without_its_publisher_prefix_leaves_fleet_names_out(run_export):
@@ -2290,7 +2356,7 @@ def test_a_fleet_code_without_its_publisher_prefix_leaves_fleet_names_out(run_ex
     skipped = json.loads(files["manifest.json"].read_text(encoding="utf-8"))["skipped_datasets"]
     assert [(s["dataset"], s["reason"]) for s in skipped if s["dataset"] == "fleet_names"] == [
         ("fleet_names", "failed its checks")]
-    assert {s["dataset"] for s in skipped} - {"fleet_names"} == {*REENTRY_DATASETS, "history_summary"}
+    assert {s["dataset"] for s in skipped} - {"fleet_names"} == {*REENTRY_DATASETS, *PAGE_DATASETS, "history_summary"}
 
 
 def test_the_fleet_names_floor_is_set():

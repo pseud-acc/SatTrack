@@ -4,14 +4,14 @@ Re-entries in numbers (/events/reentries): every switch changes what the page sh
 labelled "median: ..." with a hover card, the land or sea switch shows the other set of figures, hovering the glow
 names the places within 500 km, and the page fits a phone.
 
-Re-entered objects (/events/reentries/history): the globe starts; the filters are multi-select (every button lit =
-shown, tap to hide) and drive the globe, the list and every count; turning off a group's last button turns the group
-back on with a message; a mark or a row opens the object's card (a corner card on a laptop, a panel under the globe on
-a phone) and Esc or x closes it; the list groups by when, type or how. Expected counts come from the sample's
-reentries_recent dataset with pandas.
+Re-entered objects (/events/reentries/history; D-138): the globe starts; the filters drive the globe, the list and the count; a mark
+or a row puts its object on the globe and in the card straight under it, in sight; the card's tabs, "To the list" and "Open its
+page" work; the list groups four ways; a search offers every year; the biggest objects have their own map, card, search and list.
+Expected counts come from the sample's own files with pandas.
 """
 import gzip
 import json
+import re
 
 import pandas as pd
 import pytest
@@ -92,85 +92,33 @@ def test_the_numbers_page_fits_a_phone(browser, base_url):
 
 # ---- Re-entered objects --------------------------------------------------------------------------------------------
 
-def open_events(pg, base_url):
-    pg.goto(base_url + "/events/reentries/history", wait_until="domcontentloaded")
-    expect(pg.locator(".x-ptitle")).to_have_text("Re-entered objects", timeout=TIMEOUT)
+def records_of(name):
+    return pd.DataFrame(json.loads(gzip.decompress((APP_DATA_DIR / f"{name}.json.gz").read_bytes()))["records"])
+
+
+@pytest.fixture(scope="module")
+def shown(recent):
+    """The page's 12 months: GCAT's, and the falls Space-Track's final messages confirm that GCAT hasn't listed."""
+    last = records_of("reentry_predictions").sort_values(["message_epoch", "tip_message_id"]).groupby("satcat_id").tail(1)
+    waiting = last[(last["message_epoch"] > last["predicted_decay_epoch"]) & ~last["satcat_id"].isin(records_of("reentries_past")["satcat_id"].dropna())]
+    return {"total": len(recent) + len(waiting), "waiting": len(waiting), "placed": int(recent["descent_longitude"].notna().sum() + waiting["predicted_latitude"].notna().sum())}
+
+
+def open_events(pg, base_url, tail=""):
+    pg.goto(base_url + "/events/reentries/history" + tail, wait_until="domcontentloaded")
     pg.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=GLOBE_TIMEOUT)
+    expect(pg.locator("#rx-card h3")).to_be_visible(timeout=TIMEOUT)
 
 
-def counts(pg, where=".x-rx-gband"):
-    return pg.evaluate(f"""Object.fromEntries([...document.querySelectorAll('{where} .x-rx-fseg button')]
-        .map(b => [b.closest('[aria-label]').getAttribute('aria-label').split(':')[0] + ':' + b.dataset.k,
-                   [b.getAttribute('aria-pressed'), (b.querySelector('.x-rx-ct') || b.closest('.x-rx-fgrp').querySelector('.x-rx-ct')).textContent]]))""")
+def in_sight(page, selector):
+    page.wait_for_timeout(700)                                      # a smooth scroll settles
+    return page.evaluate("""(s) => { const r = document.querySelector(s).getBoundingClientRect(), top = document.querySelector('.st-topbar').getBoundingClientRect().bottom,
+        low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st-tabs-h')) || 0);
+        return r.top >= top - 1 && r.bottom <= low + 1; }""", selector)
 
 
-def test_the_about_panel_comes_straight_after_the_intro_folded(page, base_url):
-    open_events(page, base_url)
-    order = page.evaluate("""[...document.querySelectorAll('.x-ptitle, .x-rx-evlede, #rx-about, .x-rx-gbox')]
-        .map(e => e.className || e.id)""")
-    assert [o.split()[0] for o in order] == ["x-ptitle", "x-plede", "x-rx-about", "x-rx-gbox"]
-    assert page.locator("#rx-about").get_attribute("open") is None
-    assert page.errors == []
-
-
-def test_the_filters_drive_the_list_and_every_count(page, base_url, recent):
-    open_events(page, base_url)
-    api = "window.sattrackReentryGlobe"
-    assert page.evaluate(f"{api}.rows()") == len(recent)
-    by_kind = recent["kind"].value_counts().to_dict()
-    c = counts(page)
-    for k, label in (("P", "Object type:P"), ("R", "Object type:R"), ("D", "Object type:D")):
-        assert c[label] == ["true", f"{by_kind.get(k, 0):,}"], label
-    # tap to hide: payloads go from the list, the globe's count and the summary
-    page.locator(".x-rx-gband button[data-k='P']").first.click()
-    expect(page.locator(".x-rx-gband button[data-k='P']").first).to_have_attribute("aria-pressed", "false")
-    rest = recent[recent["kind"] != "P"]
-    assert page.evaluate(f"{api}.rows()") == len(rest)
-    assert page.evaluate(f"{api}.shown") == int(rest[["descent_longitude", "descent_latitude"]].notna().all(axis=1).sum())
-    expect(page.locator(".x-rx-fsum")).to_contain_text(f"{len(rest):,} of {len(recent):,}")
-    expect(page.locator(".x-rx-freset")).to_be_visible()
-    # turning off the group's last lit button turns the whole group back on, and says so
-    for k in ("R", "D"):
-        page.locator(f".x-rx-gband button[data-k='{k}']").first.click()
-    assert page.evaluate(f"{api}.rows()") == len(recent)
-    expect(page.locator(".x-rx-toast")).to_contain_text("back on")
-    assert all(v[0] == "true" for k, v in counts(page).items() if k.startswith("Object type"))
-    assert page.errors == []
-
-
-def test_a_mark_opens_its_card_and_esc_closes_it(page, base_url):
-    open_events(page, base_url)
-    page.locator(".x-rx-gbox").scroll_into_view_if_needed()
-    page.locator(".x-rx-gtl button[aria-pressed]").click()        # pause the turning globe
-    page.wait_for_timeout(500)
-    point = page.evaluate("""(() => { const S = window.sattrackReentryGlobe, b = document.querySelector('.x-rx-gl').getBoundingClientRect();
-        for (let i = 0; i < S.recs; i++) { const p = S.screenOf(i);
-          if (p && p.x > b.left + 160 && p.x < b.right - 160 && p.y > b.top + 120 && p.y < b.bottom - 160) return [p.x, p.y]; }
-        return null; })()""")
-    assert point, "no mark in the clear middle of the globe"
-    page.mouse.click(*point)
-    card = page.locator(".x-rx-gcard:not(.x-rx-ppan)")
-    expect(card).to_be_visible()
-    name = page.evaluate("window.sattrackReentryGlobe.selected")
-    assert name and name in card.inner_text()
-    # its name on the globe is theme B's selection (owner, 13 Dec 2026: no flat teal box): a slate panel with light
-    # text and a blue ring, beside its mark
-    lab = page.locator(".x-rx-sellab")
-    expect(lab).to_be_visible()
-    expect(lab).to_have_text(name)
-    look = page.evaluate("""() => { const l = getComputedStyle(document.querySelector('.x-rx-sellab')), root = getComputedStyle(document.documentElement);
-        const rgb = (v) => { const e = document.createElement('i'); e.style.color = v; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
-        return { ring: l.borderTopColor, accentHi: rgb(root.getPropertyValue('--st-accent-hi')), text: l.color, fg: rgb(root.getPropertyValue('--st-fg')),
-                 bg: l.backgroundImage + ' ' + l.backgroundColor, panel: rgb(root.getPropertyValue('--st-panel')), font: l.fontFamily }; }""")
-    assert look["ring"] == look["accentHi"] and look["text"] == look["fg"], look
-    assert look["panel"] in look["bg"] and "IBM Plex Sans" in look["font"], look
-    box = lab.bounding_box()
-    gap = max(box["x"] - point[0], point[0] - (box["x"] + box["width"]), box["y"] - point[1], point[1] - (box["y"] + box["height"]), 0)
-    assert gap <= 24, (box, point)                                              # beside its mark
-    page.keyboard.press("Escape")
-    expect(card).to_be_hidden()
-    expect(lab).to_be_hidden()
-    assert page.errors == []
+def matching(page):
+    return int(page.locator("#rx-list h2").inner_text().split()[0].replace(",", ""))
 
 
 # Every label fits its button on one line, and every button fits its group (owner, 13 Dec 2026, after "Re-entered" ran
@@ -253,180 +201,243 @@ VALUES_WRAP_AT_SPACES = """(sel) => { const bad = [];
   return bad; }"""
 
 
-@pytest.mark.parametrize("width,zoom", [(1366, 1), (1024, 1), (768, 1), (360, 1), (360, 1.15)])
-def test_every_filter_label_fits_its_button_on_one_line(browser, base_url, width, zoom):
-    """The Show strip's buttons (Payload / Rocket body / Debris; Re-entered / Deorbited / Landed; Starlink), the colour
-    switch and Group by, at laptop, tablet and phone widths and with 115% text on a phone (CSS zoom stands in for
-    Android's text size, as in test_timebar.py). When the strip is short of room the summary takes a line of its own,
-    then the filters move to the Filters sheet, whose groups take aligned rows of equal cells when a row is short of
-    room. A label never shrinks, wraps or overlaps, the cells of a group are equal, no group runs out of the globe's
-    frame or the sheet, and the summary stays whole."""
-    phone = width < 600
-    pg = browser.new_page(viewport={"width": width, "height": 844 if phone else 800}, is_mobile=phone, has_touch=phone)
-    errors = []
-    pg.on("pageerror", lambda e: errors.append(str(e)))
-    if zoom != 1:
-        pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
-    open_events(pg, base_url)
-    pg.wait_for_timeout(300)
-    if pg.locator(".x-rx-fchip").is_visible():
-        pg.locator(".x-rx-fchip").click()
-        expect(pg.locator(".x-rx-fsheet")).to_be_visible()
-    out = pg.evaluate(LABELS_FIT, {"sel": ".x-rx-seg button", "within": ".x-rx-gbox, .x-rx-fsheet, .x-rx-band, .x-rx-legend"})
-    assert out["n"] >= 9 and out["bad"] == [], out
-    assert pg.locator(".x-rx-slname").first.inner_text().split()[0] == "Starlink"          # the programme's row
-    assert pg.locator(".x-rx-slpair").first.inner_text().split() == ["Shown", "Hidden"]
-    fsum = pg.evaluate("(() => { const e = document.querySelector('.x-rx-fsum'), g = document.querySelector('.x-rx-gband').getBoundingClientRect(), r = e.getBoundingClientRect();"
-                       " return [e.scrollWidth <= e.clientWidth + 0.5, r.left >= g.left - 0.5 && r.right <= g.right + 0.5, e.textContent]; })()")
-    assert fsum[0] and fsum[1] and "on the globe" in fsum[2], fsum                # the summary stays whole
-    if phone:   # finger-sized
-        sizes = pg.evaluate("[...document.querySelectorAll('.x-rx-fsheet .x-rx-fseg button, .x-rx-fchip')].map(b => b.getBoundingClientRect().height)")
-        assert sizes and min(sizes) >= 44, sizes
-    assert errors == []
-    pg.close()
-
-
-def test_a_row_turns_the_globe_and_the_list_groups_three_ways(page, base_url, recent):
+def test_the_filters_drive_the_globe_the_list_and_the_count(page, base_url, recent, shown):
     open_events(page, base_url)
-    placed_row = page.locator(".x-rx-row[title='Show it on the globe']").first
-    placed_row.click()
-    expect(page.locator(".x-rx-gcard:not(.x-rx-ppan)")).to_be_visible()
-    expect(placed_row).to_have_attribute("aria-current", "true")
-    page.get_by_role("button", name="Object type").last.click()
-    heads = page.locator(".x-rx-grp").count()
-    assert heads == recent["kind"].nunique()
-    page.get_by_role("button", name="How it came down").last.click()
-    expect(page.locator(".x-rx-grp").first).to_be_visible()
+    marks = "window.sattrackReentryGlobe.shown"
+    assert matching(page) == shown["total"] and page.evaluate(marks) == shown["placed"]
+    expect(page.locator("#rx-list > .x-hint").first).to_contain_text(f"{shown['waiting']} recent falls are")
+    assert [s for s in page.locator("#rx-where select").evaluate_all("els => els.map(e => e.value)")] == ["y1", "all", "all", "all", "all"]
+    rockets = recent[recent["kind"] == "R"]
+    page.locator("[data-f=k]").select_option("R")
+    page.wait_for_function(f"() => {marks} < {shown['placed']}")
+    assert matching(page) >= len(rockets) and page.evaluate(marks) >= int(rockets["descent_longitude"].notna().sum())
+    names = page.locator("#rx-list .x-re-c3").all_inner_texts()
+    assert names and all("satellite" not in n.lower() for n in names)
+    page.locator("[data-f=k]").select_option("all")
+    for name in ("h", "c", "m", "w"):                                # every other choice changes what is matched, or says nothing does
+        for value in page.locator(f"[data-f={name}] option").evaluate_all("els => els.slice(1).map(e => e.value)"):
+            page.locator(f"[data-f={name}]").select_option(value)
+            page.wait_for_function("() => !document.querySelector('#rx-list').textContent.includes('Loading')", timeout=TIMEOUT)
+            page.wait_for_timeout(150)
+            n = matching(page)
+            assert n != shown["total"], (name, value)
+            if n == 0:
+                page.locator("#rx-list [data-reset]").click()
+        page.locator(f"[data-f={name}]").select_option("y1" if name == "w" else "all")
+        page.wait_for_timeout(150)
+        assert matching(page) == shown["total"]
     assert page.errors == []
 
 
-def test_on_a_phone_the_card_is_a_panel_under_the_globe(browser, base_url):
-    pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    errors = []
-    pg.on("pageerror", lambda e: errors.append(str(e)))
-    open_events(pg, base_url)
-    assert pg.evaluate("document.documentElement.scrollWidth") <= 390
-    wrap = pg.locator(".x-rx-pwrap")
-    expect(wrap).to_be_hidden()                                       # no room kept until something is picked
-    pg.locator(".x-rx-row[title='Show it on the globe']").first.click()
-    expect(wrap).to_be_visible()
-    # the panel slides open in 0.22 s: read the gap once it has stopped moving (two readings 100 ms apart agree;
-    # a fixed 0.4 s wait measured mid-slide on a slow CI runner and read 3 px)
-    gap = pg.evaluate("""() => new Promise(done => {
-        const read = () => document.querySelector('.x-rx-ppan').getBoundingClientRect().top
-            - document.querySelector('.x-rx-gbox').getBoundingClientRect().bottom;
-        let last = read(), t0 = performance.now();
-        const tick = () => { const now = read();
-            if ((now === last && performance.now() - t0 > 250) || performance.now() - t0 > 5000) return done(now);
-            last = now; setTimeout(tick, 100); };
-        setTimeout(tick, 100); })""")
-    assert round(gap) == 4
-    pg.wait_for_timeout(500)                                          # past the guard against the selecting tap
-    pg.locator(".x-rx-peekbtn").click()
-    expect(pg.locator(".x-rx-ppan .x-rx-mini")).to_be_visible()
-    pg.locator(".x-rx-ppan .x-rx-x").first.click()
-    expect(wrap).to_be_hidden()
-    # the on-globe controls stay small: caption, tools and the filter band within about a fifth of the globe
-    share = pg.evaluate("""(() => { const g = document.querySelector('.x-rx-gbox').getBoundingClientRect(); let a = 0;
-        for (const s of ['.x-rx-gcap', '.x-rx-gtl', '.x-rx-gband']) { const b = document.querySelector(s).getBoundingClientRect(); a += b.width * b.height; }
-        return a / (g.width * g.height); })()""")
-    assert share <= 0.22
-    assert errors == []
-    pg.close()
+def test_a_mark_and_a_row_both_open_the_card_beside_the_globe(page, base_url):
+    open_events(page, base_url)
+    page.locator(".x-rx-gbox").scroll_into_view_if_needed()
+    page.locator(".x-rx-gtl button[aria-pressed]").click()           # pause the turning globe
+    page.wait_for_timeout(500)
+    point = page.evaluate("""(() => { const S = window.sattrackReentryGlobe, b = document.querySelector('.x-rx-gl').getBoundingClientRect(), low = Math.min(b.bottom, innerHeight);
+        for (const k of JSON.parse(document.querySelector("#rx-ev-data").textContent).records.map((r) => r[0])) { const p = S.screenOf(k);
+          if (p && p.x > b.left + 160 && p.x < b.right - 160 && p.y > b.top + 60 && p.y < low - 60) return [p.x, p.y]; }
+        return null; })()""")
+    assert point, "no mark in the clear middle of the globe"
+    page.mouse.click(*point)
+    page.wait_for_timeout(400)
+    name = page.evaluate("window.sattrackReentryGlobe.selected")
+    assert name and page.locator("#rx-card h3").inner_text().startswith(name)
+    expect(page.locator(".x-rx-sellab")).to_have_text(name)
+    row = page.locator("#rx-list [data-key]").nth(1)
+    name = row.locator("b").inner_text()
+    row.click()
+    expect(page.locator("#rx-card h3")).to_contain_text(name)
+    assert in_sight(page, "#rx-card .x-re-cap")
+    page.locator("[data-to-list]").click()
+    assert in_sight(page, "#rx-list [data-on]")
+    expect(page.locator("#rx-list [data-on] b")).to_have_text(name)
+    href = page.locator("#rx-open").get_attribute("href")
+    assert page.request.get(base_url + href).status == 200
+    assert page.errors == []
 
 
-def test_the_globe_tools_colour_switch_and_list_controls_all_do_something(page, base_url, recent):
-    """No dead controls on the Re-entered objects page: Pause / Turn stops and starts the turning globe; + and - zoom;
-    Reset view goes back out and closes the card; Colour switches the marks' and the rows' colours; the most common
-    programme's button (Starlink in the sample) hides its objects and Reset brings them back; a group's head folds and
-    opens it; Show all and Show the first 8 change how many rows a long group shows; the card's "Show in the list" marks
-    its row."""
+def test_marks_at_one_spot_can_each_be_reached(page, base_url):
+    """GCAT gives many falls the same place: a press there offers each of them in turn, and the card says how many."""
+    open_events(page, base_url)
+    placed = records_of("reentries_past").dropna(subset=["descent_longitude", "satcat_id"])
+    spots = placed.groupby([placed["descent_longitude"].round(1), placed["descent_latitude"].round(1)])["satcat_id"].apply(list)
+    ids = max(spots, key=len)
+    assert len(ids) > 1                                              # the sample has such a spot
+    page.locator("[data-f=w]").select_option("all")
+    page.wait_for_function("() => !document.querySelector('#rx-list').textContent.includes('Loading')", timeout=TIMEOUT)
+    page.locator("#rx-find").fill(str(int(ids[0])))                 # finding one turns the globe to it
+    page.wait_for_timeout(3000)
+    page.locator("#rx-find").fill("")
+    page.wait_for_timeout(1000)
+    page.locator(".x-rx-gbox").scroll_into_view_if_needed()
+    page.wait_for_timeout(500)
+    at = page.evaluate(f"(() => {{ const p = window.sattrackReentryGlobe.screenOf({int(ids[0])}); return p && [p.x, p.y]; }})()")
+    assert at, "the found object's mark is not in view"
+    page.mouse.click(*at)
+    line = page.locator(".x-re-here")
+    expect(line).to_contain_text("recorded at this spot", timeout=TIMEOUT)
+    seen, n = set(), int(re.search(r"of (\d+)", line.inner_text()).group(1))
+    assert n >= len(ids)
+    for _ in range(n):
+        seen.add(page.locator("#rx-card h3").inner_text())
+        step = page.locator('[data-step="1"]')
+        if step.is_disabled():
+            break
+        step.click()
+    assert len(seen) == n and page.errors == []
+
+
+def test_the_globes_tools_the_switches_and_the_groups_all_do_something(page, base_url, shown):
     open_events(page, base_url)
     api = "window.sattrackReentryGlobe"
     height = lambda: page.evaluate(f"{api}.scene.camera.positionCartographic.height")
     tools = page.locator(".x-rx-gtl")
     spin = tools.locator("button[aria-pressed]")
-    expect(spin).to_have_attribute("aria-pressed", "true")
+    before = page.evaluate(f"{api}.spinning()")
     spin.click()
-    expect(spin).to_have_attribute("aria-pressed", "false")
-    assert page.evaluate(f"{api}.spinning()") is False
-    spin.click()
-    assert page.evaluate(f"{api}.spinning()") is True
-    spin.click()                                                       # paused for the rest
+    assert page.evaluate(f"{api}.spinning()") is not before
+    if page.evaluate(f"{api}.spinning()"):
+        spin.click()
     start = height()
     tools.get_by_role("button", name="Zoom in").click()
     page.wait_for_function(f"() => {api}.scene.camera.positionCartographic.height < {start} * 0.95", timeout=TIMEOUT)
     zoomed = height()
     tools.get_by_role("button", name="Zoom out").click()
     page.wait_for_function(f"() => {api}.scene.camera.positionCartographic.height > {zoomed} * 1.05", timeout=TIMEOUT)
-    # a row opens its card; the card's "Show in the list" marks the row; Reset view closes the card
-    row = page.locator(".x-rx-row[title='Show it on the globe']").first
-    row.click()
-    card = page.locator(".x-rx-gcard:not(.x-rx-ppan)")
-    expect(card).to_be_visible()
-    card.get_by_role("button", name="Show in the list").click()
-    expect(page.locator(".x-rx-row[aria-current='true']")).to_have_count(1)
-    tools.get_by_role("button", name="Reset view").click()
-    expect(card).to_be_hidden()
-    assert page.evaluate(f"{api}.selected") is None
-    # Colour: type, then how it came down; the rows' swatches follow
-    swatch = lambda: page.locator(".x-rx-row .x-rx-sw").evaluate_all("els => els.map(e => e.style.background)")
-    by_type = swatch()
-    page.locator(".x-rx-cseg button[data-v='how']").click()
-    expect(page.locator(".x-rx-cseg button[data-v='how']")).to_have_attribute("aria-pressed", "true")
-    assert swatch() != by_type
-    page.locator(".x-rx-cseg button[data-v='type']").click()
-    assert swatch() == by_type
-    # the programme's Hidden button hides its objects; Reset brings them back (Shown | Hidden, owner's pick B2)
-    sl = page.locator(".x-rx-gband button[data-k='sl']").first
-    family = recent["satellite_program_family"].value_counts().index[0] if "satellite_program_family" in recent else None
-    before = page.evaluate(f"{api}.rows()")
-    page.locator(".x-rx-gband button[data-k='sl-off']").first.click()
-    expect(sl).to_have_attribute("aria-pressed", "false")
-    expect(page.locator(".x-rx-gband button[data-k='sl-off']").first).to_have_attribute("aria-pressed", "true")
-    after = page.evaluate(f"{api}.rows()")
-    assert after < before
-    if family is not None:
-        assert after == len(recent) - int((recent["satellite_program_family"] == family).sum())
-    page.locator(".x-rx-gband .x-rx-freset").click()
-    assert page.evaluate(f"{api}.rows()") == before
-    # a group's head folds it and opens it again; a group longer than 8 shows 8, then all, then 8
-    head = page.locator(".x-rx-ghd").first
-    expect(head).to_have_attribute("aria-expanded", "true")
-    head.click()
-    expect(page.locator(".x-rx-ghd").first).to_have_attribute("aria-expanded", "false")
-    expect(page.locator(".x-rx-grp").first.locator(".x-rx-row")).to_have_count(0)
-    page.locator(".x-rx-ghd").first.click()
-    expect(page.locator(".x-rx-ghd").first).to_have_attribute("aria-expanded", "true")
-    long = page.locator(".x-rx-grp", has=page.locator(".x-rx-gfoot:not([hidden])")).first
+    # colour: the key, the marks and the rows change together
+    swatches = lambda: page.locator("#rx-list .x-sw").evaluate_all("els => els.map(e => e.style.background)")
+    by_type, key = swatches(), page.locator("#rx-key").inner_text()
+    page.locator("[data-by=how]").click()
+    assert swatches() != by_type and page.locator("#rx-key").inner_text() != key and "Fell by itself" in page.locator("#rx-key").inner_text()
+    page.locator("[data-by=type]").click()
+    assert swatches() == by_type
+    # the card's tabs
+    texts = set()
+    for tab in page.locator("#rx-card [role=tab]").all():
+        tab.click()
+        expect(tab).to_have_attribute("aria-selected", "true")
+        texts.add(page.locator("#rx-pane").inner_text())
+    assert len(texts) == page.locator("#rx-card [role=tab]").count() >= 2
+    # grouping: every way adds up to the whole
+    for group in ("type", "who", "how", "when"):
+        page.locator(f"[data-group={group}]").click()
+        expect(page.locator(f"[data-group={group}]")).to_have_attribute("aria-pressed", "true")
+        more = page.locator("[data-more]")
+        if more.count():
+            more.click()
+        assert sum(int(t.replace(",", "")) for t in page.locator("#rx-list .x-re-gh span").all_inner_texts()) == shown["total"], group
+    long = page.locator("#rx-list [data-full]").first
     if long.count():
-        expect(long.locator(".x-rx-row")).to_have_count(8)
-        long.get_by_role("button", name="Show all").click()
-        n = int(long.locator(".x-rx-ghd .x-rx-badge").inner_text().replace(",", ""))
-        expect(long.locator(".x-rx-row")).to_have_count(n)
-        long.get_by_role("button", name="Show the first 8").click()
-        expect(long.locator(".x-rx-row")).to_have_count(8)
+        n = page.locator("#rx-list [data-key]").count()
+        long.click()
+        assert page.locator("#rx-list [data-key]").count() > n
+    head = page.locator("#rx-list .x-re-gh[aria-expanded=true]").first
+    head.click()
+    assert page.locator("#rx-list .x-re-gh[aria-expanded=true]").count() == 0
     assert page.errors == []
 
 
-def test_on_a_phone_the_filters_open_as_a_sheet_and_done_closes_it(browser, base_url):
-    """Phones: the filter band is one Filters button; it opens the filter sheet (the same multi-select buttons), whose
-    buttons still drive the list, and Done closes it."""
-    pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+def test_a_search_offers_every_year_and_lands_on_the_best_match(page, base_url):
+    open_events(page, base_url)
+    page.locator("#rx-find").fill("skylab")                         # nothing in the past 12 months: it looks at every year itself
+    expect(page.locator("#rx-card h3")).to_contain_text("Skylab", timeout=TIMEOUT)
+    expect(page.locator("[data-f=w]")).to_have_value("all")
+    page.locator("[data-f=w]").select_option("y1")                  # a period picked by hand is kept, even when nothing is in it
+    expect(page.locator("#rx-list")).to_contain_text("Nothing matches those filters.", timeout=TIMEOUT)
+    expect(page.locator("[data-f=w]")).to_have_value("y1")
+    page.locator("[data-every-year]").click()
+    expect(page.locator("#rx-card h3")).to_contain_text("Skylab", timeout=TIMEOUT)
+    page.locator("#rx-find").fill("")
+    page.locator("[data-f=w]").select_option("y1")
+    page.locator("#rx-find").fill("starlink")
+    page.locator("[data-every-year]").click(timeout=TIMEOUT)
+    expect(page.locator("[data-f=w]")).to_have_value("all")
+    expect(page.locator("[data-every-year]")).to_have_count(0)
+    page.locator("#rx-find").fill("nothing is called this")
+    expect(page.locator("#rx-list")).to_contain_text("Nothing matches those filters.", timeout=TIMEOUT)
+    page.locator("#rx-list [data-reset]").click()
+    expect(page.locator("#rx-find")).to_have_value("")
+    assert page.errors == []
+
+
+def test_an_objects_page_opens_the_list_at_itself(page, base_url):
+    page.route("**/data/history/*.json", lambda r: r.fulfill(json=None))   # the sample has no height history
+    page.goto(base_url + "/events/reentries/6633", wait_until="domcontentloaded")
+    page.get_by_role("link", name="See it among all re-entries").click(timeout=TIMEOUT)
+    expect(page.locator("#rx-card h3")).to_contain_text("Skylab", timeout=GLOBE_TIMEOUT)
+    page.locator("[data-to-list]").click()                          # its decade opens in full
+    expect(page.locator("#rx-list [data-on] b")).to_have_text("Skylab")
+    assert page.errors == []
+
+
+def test_the_biggest_objects_have_a_map_a_card_a_search_and_a_list(page, base_url):
+    open_events(page, base_url)
+    page.locator("#fx-big").scroll_into_view_if_needed()
+    expect(page.locator("#fx-big-card h3")).to_have_text("Skylab", timeout=TIMEOUT)
+    past = records_of("reentries_past")
+    for tonnes in (10, 5, 2, 1):
+        button = page.locator(f'[data-floor="{tonnes * 1000}"]')
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        n = int(re.search(r" of ([\d,]+)", button.locator("span").inner_text()).group(1).replace(",", ""))
+        heavy = past[(past["mass_kg"] >= tonnes * 1000) & past["reentry_status_code"].isin(["R", "D"]) & (past["satellite_program_display_name"] != "Starlink")]
+        assert len(heavy) - (heavy["sat_type"].str.startswith("PH")).sum() <= n <= len(heavy)
+        assert f"of {n:,} with a recorded place" in page.locator("#fx-big-n").inner_text()
+    page.locator("#fx-big-find").fill("mir")
+    row = page.locator("#fx-big-list [data-big]").first
+    name = row.locator("b").inner_text()
+    row.click()
+    expect(page.locator("#fx-big-card h3")).to_have_text(name)
+    assert in_sight(page, "#fx-big-card h3")
+    page.locator('[data-big-step="1"]').click()
+    expect(page.locator("#fx-big-card h3")).not_to_have_text(name)
+    page.locator("#fx-big-find").fill("")
+    before = page.locator("#fx-big-list [data-big]").count()
+    page.locator("[data-big-more]").click()
+    assert page.locator("#fx-big-list [data-big]").count() > before
+    for key in ("k", "y", "h"):
+        base = page.locator("#fx-big-list .x-hint").inner_text()
+        page.locator(f'[data-big-f="{key}"]').select_option(index=1)
+        assert page.locator("#fx-big-list").inner_text() != base
+        page.locator(f'[data-big-f="{key}"]').select_option("")
+    # a mark on the map: pressing where Skylab's is, with another object open, opens Skylab
+    page.locator('[data-floor="10000"]').click()
+    page.locator("#fx-big-find").fill("skylab")
+    page.locator("#fx-big-list [data-big]", has=page.locator("b", has_text=re.compile("^Skylab$"))).click()
+    page.locator('[data-big-step="1"]').click()
+    expect(page.locator("#fx-big-card h3")).not_to_have_text("Skylab")
+    page.locator("#fx-big-list [data-big]", has=page.locator("b", has_text=re.compile("^Skylab$"))).click()
+    page.wait_for_timeout(700)
+    spot = "(() => { const c = document.querySelector('#fx-big-map circle').getBoundingClientRect(); return [c.x + c.width / 2 + scrollX, c.y + c.height / 2 + scrollY]; })()"
+    x, y = page.evaluate(spot)
+    page.locator('[data-big-step="1"]').click()
+    page.locator("#fx-big-map").scroll_into_view_if_needed()
+    page.wait_for_timeout(700)
+    page.mouse.click(x - page.evaluate("scrollX"), y - page.evaluate("scrollY"))
+    expect(page.locator("#fx-big-card h3")).to_have_text("Skylab")
+    expect(page.locator("#fx-big-card h3")).to_be_visible()
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("width", [390, 320])
+def test_on_a_phone_the_globe_and_its_card_are_seen_together(browser, base_url, width):
+    pg = browser.new_page(viewport={"width": width, "height": 844 if width == 390 else 640}, is_mobile=True, has_touch=True)
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     open_events(pg, base_url)
-    chip, sheet = pg.locator(".x-rx-fchip"), pg.locator(".x-rx-fsheet")
-    expect(chip).to_be_visible()
-    expect(sheet).to_be_hidden()
-    chip.click()
-    expect(sheet).to_be_visible()
-    expect(chip).to_have_attribute("aria-expanded", "true")
-    before = pg.evaluate("window.sattrackReentryGlobe.rows()")
-    sheet.locator("button[data-k='P']").first.click()
-    assert pg.evaluate("window.sattrackReentryGlobe.rows()") < before
-    sheet.get_by_role("button", name="Done").click()
-    expect(sheet).to_be_hidden()
-    expect(chip).to_have_attribute("aria-expanded", "false")
+    pg.locator("#rx-list [data-key]").nth(3).tap()
+    assert in_sight(pg, ".x-rx-gbox") and in_sight(pg, "#rx-card .x-re-cap")
     assert errors == []
+    pg.close()
+
+
+@pytest.mark.parametrize("width", [1366, 1024, 768, 360])
+def test_every_switch_label_fits_its_button(browser, base_url, width):
+    phone = width < 600
+    pg = browser.new_page(viewport={"width": width, "height": 844}, is_mobile=phone, has_touch=phone)
+    open_events(pg, base_url)
+    out = pg.evaluate(LABELS_FIT, {"sel": ".x-re-seg button", "within": ".x-panel"})
+    out["bad"] = [b for b in out["bad"] if b[0] not in ("unequal cells",)]   # these cells are as wide as their words
+    assert out["n"] >= 6 and out["bad"] == [], out
     pg.close()

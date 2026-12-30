@@ -104,7 +104,7 @@ def create_explore_layout(view_key=None):
         part = view_key[len("reentries"):].strip("/")
         if get_app_data()["data"].get("forecasts") is None:
             view_key = "reentries"
-        elif part in ("", "soon", "history") or (part.startswith("soon/") and part[5:].isdigit()):
+        elif part in ("", "soon", "history") or part.removeprefix("soon/").isdigit():   # an object's page: /events/reentries/<id>
             page_id = "page-explore-reentries" + {"": "", "soon": "-soon", "history": "-history"}.get(part, "-forecast")
             return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id=page_id,
                             **{"data-st-fragment": f"/explore/fragment/reentries/{part or 'overview'}"})

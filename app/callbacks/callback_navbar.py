@@ -15,6 +15,7 @@ Todo:
 
 ## Packages
 import json
+import re
 
 from dash import html
 from dash.dependencies import Input, Output, State
@@ -47,6 +48,9 @@ def moved_to(path, query=""):
     string appended); for an Explore page merged into another (MERGED_VIEWS), that page's address; Re-entries in numbers'
     old Events address to its History one; None for any other path."""
     tail = f"?{query}" if query else ""
+    one = re.fullmatch(r"/(?:events|explore)/reentries/soon/([1-9][0-9]{0,8})/?", path or "")   # an object's re-entry, until D-138
+    if one:
+        return f"/events/reentries/{one[1]}{tail}"
     if (path or "").rstrip("/") == OLD_NUMBERS:
         return NUMBERS + tail
     if (path or "").rstrip("/") == NUMBERS:

@@ -150,7 +150,7 @@ def test_fleets_and_events_lead_where_the_old_menus_did(page, base_url):
     wait_for_globe(page)
     expect(page.locator("#panel-tab-badge")).to_be_visible(timeout=TIMEOUT)   # the rail's Filter says filters changed
     page.wait_for_load_state("networkidle")   # the tracker's data in, before the labels move on
-    for href, heading in (("/events/reentries/soon", "forecasts"), ("/events/reentries/history", "Re-entered objects")):
+    for href, heading in (("/events/reentries/soon", "Next to fall"), ("/events/reentries/history", re.compile("come down|Re-entered objects"))):
         page.locator("#nav-events").click()
         page.locator(f'#page-events a[href="{href}"]').first.click()   # a row, or the Also line under them
         expect(page.locator(".x-ptitle")).to_contain_text(heading, timeout=TIMEOUT)

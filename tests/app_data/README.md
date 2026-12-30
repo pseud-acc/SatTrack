@@ -207,3 +207,7 @@ Pegasus F05 Stage 4 754; CZ-6A Y21 Stage 2 705; Iridium 33 680. GCAT (J. McDowel
 - `fleet_profiles/fleet_profiles.json.br`, `.gz`: the fleets' full pages (D-134), cut from a local export of 28 Dec 2026: GPS, OneWeb
   and SDCM whole; Starlink with every 37th satellite, the first 60 of each longer list and every launch. In a folder of its own, so
   the app loads it only where a test copies it beside the other files (`fleets_url`); the rest of the sample tests the shorter pages.
+
+- `reentries_past`, `reentry_messages`, `reentry_objects` (`.json.br`, `.json.gz`; D-138): cut on 30 Dec 2026 from an export of the
+  pipeline's own warehouse with these models built: 383, 53 and 14 records, chosen to go with `reentries_recent` and `reentry_predictions`
+  here, plus the named big objects. Built with the export's own envelope, contract check and compression.

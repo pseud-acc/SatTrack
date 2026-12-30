@@ -165,20 +165,18 @@ def _land(topo, antarctica=False):
 CRUMBS = '<div class="crumbs"><a href="/events">Events</a> <span>/</span> Re-entries</div>'
 
 
-EVENTS_SLOT = "<!--rx-events-->"   # where the numbers page's links to the two Events pages go (explore_forecasts)
-LIST_SLOT = "<!--rx-list-head-->"  # the list page's head (the Events pages' links), put in by explore_forecasts
+EVENTS_SLOT = "<!--rx-events-->"   # where the numbers page says which falls its totals leave out (explore_forecasts)
 
 
 def render(R, topo, part="all", data_href=""):
     """part (look refresh, owner, 12 Dec 2026: Explore is aggregations, Events is dated records): "all" is the D-075
     view, as shown when no forecasts are published; "numbers" is its counts and charts only (Explore: Re-entries in
-    numbers), whose "Get this data" button opens data_href (explore_ui.data_link; none if ""); "list" is its list of the last 12 months' re-entries only (Events: Re-entered objects)."""
+    numbers), whose "Get this data" button opens data_href (explore_ui.data_link; none if ""). Re-entered objects itself is
+    app/core/reentry_pages.py (D-138)."""
     src = ('<p class="srcline">Re-entry history: GCAT (J. McDowell, planet4589.org), CC BY 4.0. Counts are objects in '
            "GCAT's standard catalogue (the Space-Track catalogue) that came down on their own; objects that came down "
            "attached to or inside another are left out. GCAT's parts (fairings, adapters) are counted as debris, as on "
            "the globe. Dates are given as precisely as GCAT records them.</p></div></div>")
-    if part == "list":
-        return _events_page(R, src)
     lede = "Objects that have come back down from orbit to Earth, from GCAT's records: when, how and after how long."
     if part == "numbers":   # the Explore page head and tab row (D-109)
         out = [EVENTS_SLOT]
@@ -208,7 +206,7 @@ def render(R, topo, part="all", data_href=""):
         out.append(_cohorts(R))
     if R.get("located"):
         # round 5 (owner, 12 Dec 2026): the numbers page answers "over land or sea?" with an aggregate; the places
-        # themselves, one mark each, are on the Events page's globe (_events_page)
+        # themselves, one mark each, are on the Re-entered objects page's globe
         out.append(_where(R, topo) if part == "numbers" else _map(R, topo))
     if R.get("newest") and part == "all":
         out.append(_table(R))
@@ -467,72 +465,7 @@ def _table(R):
             'not in the tracker.</p></div>')
 
 
-# ---------------------------------------------------------------- Events > Re-entered objects, Explore > land or sea (look refresh)
-GLOBE_SLOT = 'data-cesium=""'   # explore_forecasts.fragment writes the self-hosted Cesium's address here
-
-
-def _events_rows(R):
-    """The records the Events page's browser code draws from (static/viewer/reentry_globe.js), newest first, one compact
-    array each: [name, COSPAR, SATCAT, type (P/R/D), how (R/D/L, else "?"), GCAT's name for how, descent date, its
-    precision, days in orbit, longitude, latitude, place uncertain (1/0), programme family]. Every value is GCAT's."""
-    out = []
-    for r in R["newest"]:
-        code = r["reentry_status_code"] if r["reentry_status_code"] in ("R", "D", "L") else "?"
-        lon, lat = r["descent_longitude"], r["descent_latitude"]
-        placed = lon is not None and lat is not None
-        out.append([r["gcat_name"], r.get("cospar_id") or "", r.get("satcat_id"), r["sat_type_class"], code, r["reentry_status_name"],
-                    r["descent_date"][:16], r.get("descent_date_precision") or "day", r["days_from_launch_to_descent"],
-                    round(lon, 2) if placed else None, round(lat, 2) if placed else None,
-                    1 if placed and r.get("flag_descent_location_uncertain") == 1 else 0, r.get("satellite_program_family") or ""])
-    return out
-
-
-def _about(R):
-    """The Events page's About panel, folded, straight after the intro (owner, 13 Dec 2026)."""
-    total = R["recent_count"]
-    reent = R["how_recent"].get("R", 0)
-    placed = len(R.get("located") or [])
-    fam = Counter(r.get("satellite_program_family") for r in R.get("located") or [] if r.get("satellite_program_family"))
-    top = fam.most_common(1)[0] if fam else None
-    facts = [(n(total), f"objects came down in the last 12 months, about {total / 365:.1f} a day"),
-             (f"{100 * reent / max(total, 1):.0f}%", 'were destroyed in the atmosphere after their orbits decayed naturally (GCAT: "Reentered")'),
-             (n(placed), "have a place recorded by GCAT" + (f"; {n(top[1])} of those are {esc(top[0])} satellites" if top else ""))]
-    return ('<details class="rx-about" id="rx-about"><summary><b>About re-entries</b>'
-            f'<span>{n(total)} in 12 months, about {total / 365:.1f} a day · what a mark shows · sources</span></summary><div class="rx-in">'
-            '<div class="rx-facts">' + "".join(f'<div class="rx-fact"><b>{v}</b><span>{t}</span></div>' for v, t in facts) + "</div>"
-            "<p><b>What a mark shows.</b> The place GCAT records for an object coming down, to the nearest degree (about 110 km). It is a "
-            "point on the way down, not where any pieces landed. Space-Track's final re-entry messages give a time within a minute or two, "
-            "which is hundreds of kilometres along the object's path.</p>"
-            "<p><b>Colour and fading.</b> Colour shows the object's type or how it came down (the key on the globe switches it). Newer marks "
-            "are solid and older ones fainter, so the last few weeks stand out. Zoom in to separate marks that sit close together. Select a "
-            "mark to see its card; if several were recorded at the same spot, the card steps through them.</p>"
-            "<p><b>What \u201chow\u201d means.</b> GCAT's own classes: re-entered (destroyed in the atmosphere after natural decay), deorbited "
-            "(brought down on purpose), landed (came down intact, such as a capsule).</p>"
-            "<p><b>Coming down soon.</b> Forecasts for objects about to come down are Space-Track's re-entry messages (USSPACECOM via "
-            'Space-Track.org), on the <a href="/events/reentries/soon">Coming down soon</a> page.</p>'
-            '<p class="srcline">Re-entry records and places: GCAT (J. McDowell, planet4589.org), CC BY 4.0. Globe imagery: Natural Earth '
-            "(public domain).</p></div></details>")
-
-
-def _events_page(R, src):
-    """Events > Re-entered objects (owner's picks C3 + D1 + P4, 13 Dec 2026): the heading, the About panel folded straight
-    after the intro, then a large globe with its controls on its frame (tools top right, caption top left, the key with
-    Colour by bottom left, the filters as a band along its bottom edge), and the table under it, grouped. Everything
-    after the About panel is drawn in the browser (static/viewer/reentry_globe.js) from the records in the page, so the
-    globe, the table and every count use one filter."""
-    if not R.get("newest"):
-        return ('<div class="frame"><div class="page">' + LIST_SLOT + '<h1 class="ptitle">Re-entered objects</h1>' + src)
-    data = json.dumps({"cols": ["name", "cospar", "satcat", "k", "how", "howName", "date", "prec", "days", "lon", "lat", "unsure", "family"],
-                       "recs": _events_rows(R)}, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
-    return ('<div class="frame"><div class="page">' + LIST_SLOT + '<h1 class="ptitle">Re-entered objects</h1>'
-            '<p class="plede rx-evlede">Every object that came back down from orbit in the last 12 months, from GCAT\'s records, and where it came '
-            "down when GCAT records a place.</p>" + _about(R) +
-            f'<div class="rx-ev2" id="rx-ev2" {GLOBE_SLOT}><div class="rx-gwait">Loading the globe and the list…</div>'
-            f'<script type="application/json" id="rx-ev-data">{data}</script></div>'
-            + src.replace("</div></div>", '<p class="srcline">Globe: CesiumJS (Apache-2.0); imagery: Natural Earth (public domain); '
-                          'sky: NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020.</p></div></div>', 1))
-
-
+# ---------------------------------------------------------------- Explore > land or sea (look refresh)
 TIP_SLOT = "<!--rx-tip-match-->"   # explore_forecasts.fragment says here how GCAT's places compare with Space-Track's messages
 
 

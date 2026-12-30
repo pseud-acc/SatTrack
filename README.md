@@ -35,6 +35,8 @@ bodies and debris. Positions are worked out in the browser from the latest publi
 - **Select an object** to see what it is, who owns and operates it, when and where it launched, and its height and
   speed now. Draw its orbit and ground track, follow it, copy a link that reopens it, or copy a citation.
 - **Search** by name or catalogue number, or browse the list.
+- **Re-entries.** What is forecast to come down, with every message about it, and everything that has come down since 1957,
+  each with a page of its own.
 - **Explore.** Pages that summarise the catalogue: ownership by country on a world map, launch sites and rockets,
   orbits to scale, missions, constellations, satellite systems, operators and space junk. Selecting a constellation,
   owner or rocket opens the tracker already filtered to it.

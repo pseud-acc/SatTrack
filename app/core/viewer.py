@@ -153,6 +153,14 @@ def launch_records_url():
     return f"/data/launch_records.json?v={version}" if version else None
 
 
+def reentry_urls():
+    """The re-entry pages' two files of everything since 1957 (app/core/reentry_records.py), each on a URL that moves with its
+    content; {} until the pipeline publishes reentries_past."""
+    from app.core.state import get_app_data
+    versions = get_app_data()["data"].get("dataset_versions", {})
+    return {short: f"/data/{name}.json?v={versions[name]}" for short, name in (("list", "reentry_list"), ("big", "reentry_big")) if name in versions}
+
+
 def profile_script_url():
     """The full fleet pages' script (static/viewer/fleet_profile.js, D-134)."""
     name = "fleet_profile.js"

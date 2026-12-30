@@ -141,18 +141,22 @@ def soon(d):
                    "See when each is expected, and the stretch of its path where it could come down."),
              "Most burn up completely, but large pieces sometimes reach the ground. Nobody can say exactly where in advance: an object circles the "
              "Earth in about an hour and a half, so being a few hours out can mean the other side of the world.",
-             "The forecasts are Space-Track’s own. Each is shown with its margin of error and how it has changed."])
+             "The forecasts are Space-Track’s own. Each object has a page with its margin of error, how its forecast has changed and what it is."])
 
 
 def reentered(d):
-    return ("Satellites that fell back to Earth in the last year · SatTrack",
-            _join(_say(d.get("reentry_recent_count"), "{n} objects came down in the last 12 months."),
-                  "See what each was, how long it was in orbit and where it fell, on a globe."),
+    records, count = d.get("reentry_records"), d.get("reentry_recent_count")
+    since = (f"{records.total:,} objects have come back from orbit since {records.first_year}." if records is not None and records.complete else "")
+    return ("Satellites that fell back to Earth: when, where and how · SatTrack",
+            _join(since or _say(count, "{n} objects came down in the last 12 months."),
+                  "See what each was, when it came down and where, on a globe."),
             "Re-entered objects",
-            [_join(_say(d.get("reentry_recent_count"), "{n} objects came back down from orbit in the last 12 months."),
+            [_join(since, _say(count, "{n} came down in the last 12 months." if since else "{n} objects came back down from orbit in the last 12 months."),
                    "See what each one was, how it came down and, when the place is on record, where."),
-             "Some were steered into an empty stretch of ocean. Most fell on their own as the thin upper air slowed them.",
-             "The records are from GCAT, Jonathan McDowell’s catalogue of everything launched into space."])
+             "Most fell on their own as the thin upper air slowed them. Some were steered into an empty stretch of ocean, which is the safest way "
+             "down for something big enough for pieces to survive.",
+             "The records are from GCAT, Jonathan McDowell’s catalogue of everything launched into space, with recent falls from Space-Track’s "
+             "final messages."])
 
 
 def numbers(d):
@@ -287,7 +291,8 @@ PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/events":
          "/explore/reentries": numbers, **{f"/explore/{k}": v for k, v in VIEWS.items()},
          "/sources": sources, "/faq": faq, "/about": about}
 # one object's page under these: the parent's words, with the object's name or number in the title
-ONE = {"/events/reentries/soon": "Re-entry forecast", "/events/orbit-history": "Orbit history"}
+ONE = {"/events/orbit-history": "Orbit history"}
+REENTRY = "/events/" + "reentries"   # .../<SATCAT number>: one object's re-entry, with words of its own (app/core/reentry_pages.py)
 
 
 def clean(path):
@@ -301,7 +306,7 @@ def parent(path):
     if path in PAGES:
         return path, None
     base, _, last = path.rpartition("/")
-    return (base, int(last)) if base in ONE and re.fullmatch(r"[1-9][0-9]{0,8}", last) else (None, None)
+    return (base, int(last)) if (base in ONE or base == REENTRY) and re.fullmatch(r"[1-9][0-9]{0,8}", last) else (None, None)
 
 
 def intro(path, d):
@@ -309,12 +314,25 @@ def intro(path, d):
     base, satcat_id = parent(path)
     if base is None:
         return None
+    if base == REENTRY:
+        said = _reentry(satcat_id, d)
+        return dict(zip(("title", "description", "heading", "text"), said), address=SITE + clean(path)) if said else None
     title, description, heading, text = PAGES[base](d)
     if satcat_id is not None:
         name = _name(satcat_id, d) or f"satellite {satcat_id}"
         title, heading = f"{ONE[base]}: {name} · {NAME}", f"{ONE[base]}: {name}"
         description = f"{name[0].upper()}{name[1:]}. {description}"
     return {"title": title, "description": description, "heading": heading, "text": [t for t in text if t], "address": SITE + clean(path)}
+
+
+def _reentry(satcat_id, d):
+    """The words of one object's re-entry page, or None when it has no forecast and hasn't come down."""
+    from app.core import explore_forecasts, reentry_pages
+    if d.get("forecasts") is None:
+        return None
+    at = explore_forecasts.now()
+    subject = reentry_pages.subject(d["forecasts"], d.get("reentry_records"), satcat_id, at)
+    return reentry_pages.object_words(subject, at) if subject else None
 
 
 def _name(satcat_id, d):
@@ -404,7 +422,10 @@ def install(app):
     @app.server.before_request
     def unknown_address():
         """Only Dash's catch-all: every other route answers for its own addresses."""
-        if request.endpoint == "/<path:path>" and request.method in ("GET", "HEAD") and parent(request.path)[0] is None:
+        if request.endpoint != "/<path:path>" or request.method not in ("GET", "HEAD"):
+            return None
+        base, satcat_id = parent(request.path)
+        if base is None or (base == REENTRY and _reentry(satcat_id, get_app_data()["data"]) is None):
             return html_response(shell.document(f"Page not found · {NAME}", missing_html(), index=False), status=404)
         return None
 

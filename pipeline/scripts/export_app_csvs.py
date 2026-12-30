@@ -150,6 +150,9 @@ TRANSMITTERS_ATTRIBUTION = ["Radio frequencies: SatNOGS DB (db.satnogs.org), CC 
 AMSAT_ATTRIBUTION = ["Satellite status data: AMSAT, https://status.amsat.org"]
 AMATEUR_NAMES_ATTRIBUTION = [*AMSAT_ATTRIBUTION, "Amateur radio satellite names: CelesTrak (Dr T.S. Kelso)"]
 
+# Everything that has come down since 1957 (D-138): GCAT's records with CelesTrak's constellation names.
+PAST_REENTRIES_ATTRIBUTION = [*GCAT_ATTRIBUTION, "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
+
 REENTRY = {"schema": 1, "attribution": GCAT_ATTRIBUTION, "caution": None, "run": "details", "optional": True}
 DATASETS = {
     "objects": {"schema": 6, "key": "satcat_id", "min_records": MIN_SATELLITE_ROWS},   # 2: D-047; 3: D-067; 4: D-073; 5: D-084; 6: D-120
@@ -163,6 +166,17 @@ DATASETS = {
     # No floor: on a day without forecasts the file is published with no records, so the app shows none.
     "reentry_predictions": {"schema": 1, "key": "tip_message_id", "min_records": 0, "attribution": TIP_ATTRIBUTION,
                             "caution": TIP_CAUTION, "optional": True},
+    # Everything that has come down since 1957 (D-138, the Re-entered objects page): one record per object, by
+    # reentry_summary's rule. 35,630 on GCAT's 24 Dec 2026 files: fewer than 20,000 means a break.
+    "reentries_past": {**REENTRY, "key": "jcat", "min_records": 20_000, "attribution": PAST_REENTRIES_ATTRIBUTION,
+                       "brotli_quality": 9},
+    # The re-entry forecasts of the last 12 months, for the page each re-entry keeps after its messages have left
+    # reentry_predictions (D-138). Same source, credit and caution; no floor, as there.
+    "reentry_messages": {"schema": 1, "key": "tip_message_id", "min_records": 0, "attribution": TIP_ATTRIBUTION,
+                         "caution": TIP_CAUTION, "optional": True},
+    # What each object in reentry_messages is (D-138): its name and facts before GCAT lists its fall, and after.
+    "reentry_objects": {**REENTRY, "key": "satcat_id", "min_records": 0,
+                        "attribution": [*PAST_REENTRIES_ATTRIBUTION, *TIP_ATTRIBUTION]},
     # Constellations and satellite systems (3.14b): one record per grouping, keyed by kind and name together, built by
     # the enrichment unit. Optional: a missing mart or a failed check leaves only this dataset out.
     "groupings": {"schema": 1, "key": ["grouping_kind", "grouping_name"], "min_records": 10,

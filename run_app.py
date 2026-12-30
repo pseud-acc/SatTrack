@@ -245,14 +245,16 @@ def explore_fragment(view):
 @server.route("/explore/fragment/reentries/<path:sub>")
 def reentry_fragment(sub):
     """The parts of Explore › Re-entries when re-entry forecasts are published (app/core/explore_forecasts.py):
-    overview, soon, soon/<SATCAT number>, history. Drawn per request: what they say depends on the time."""
+    overview, soon, history, <SATCAT number>. Drawn per request: what they say depends on the time."""
     from flask import abort, Response
     from app.core import explore_forecasts
+    from app.core.viewer import reentry_urls
     data = get_app_data()["data"]
     forecasts, history = data.get("forecasts"), data.get("explore_html", {}).get("reentries")
     drawn = data.get("explore_html", {})
     fragment = (explore_forecasts.fragment(forecasts, sub, history, data.get("reentry_history_figures"),
-                                           numbers_html=drawn.get("reentries_numbers"), list_html=drawn.get("reentries_list"))
+                                           numbers_html=drawn.get("reentries_numbers"), records=data.get("reentry_records"),
+                                           urls=reentry_urls())
                 if forecasts is not None and history else None)
     if fragment is None:
         abort(404)

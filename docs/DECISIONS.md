@@ -3148,3 +3148,10 @@ in words and tables and a script draws the pictures. A fleet without a record ke
 **Decision.** One list of planned launches, soonest first, filtered by purpose and rocket, beside a globe whose launch sites can be pressed. Below it,
 every rocket still flying ranked by a cautious failure rate, and every failed launch since 1957 with GCAT's own words for the cause. The
 pipeline publishes one optional dataset of past launches; the app works out the records from it. Without it the page is the list alone.
+
+## D-138 Re-entries: one subject with shared tabs, and a page for every re-entry
+**Status:** Proposed, 2026-12-30 (the owner chose the design; awaiting their look at the build). Replaces the layouts of D-077 and D-115.
+**Component:** `/events/reentries/*`, `/explore/reentries`, datasets `reentries_past`, `reentry_messages`, `reentry_objects`. Record: [D-138](decisions/D-138-reentries-one-subject.md).
+
+**Decision.** The three re-entry pages share one set of tabs and keep their addresses. The pipeline publishes everything that came down since 1957 and 12 months
+of forecast messages, so a re-entry's page outlives its forecast. A fall that Space-Track confirms counts at once and is marked until GCAT lists it.

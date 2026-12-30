@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.50.0] - 2026-12-30
+
+### Added
+- A page for every re-entry, forecast or past, that no longer disappears once the forecasts stop: what it was, when and where it came
+  down, how the forecast narrowed, and every message sent about it in the past 12 months.
+- Re-entered objects goes back to 1957: search every year, filter by type, weight, owner and how it came down, and group the list four ways.
+- The biggest objects to come down, on a map with a card for each, and a search over all of them.
+- Falls that Space-Track has confirmed and the catalogue hasn't listed yet are shown, marked "Awaiting catalogue entry".
+- Coming down soon: pick a city to see which paths pass over it. The choice stays in your browser.
+
+### Changed
+- Coming down soon, Re-entered objects and In numbers are one subject with the same tabs on each page.
+- Both re-entry pages start with why it matters and how sure the forecasts are. Pressing a row shows that object, and only its path, on the map.
+
 ## [2.48.1] - 2026-12-30
 ### Fixed
 - Search engines are now told about every page: the sitemap had left out Close passes, both re-entry pages, Orbit changes, Orbit history
