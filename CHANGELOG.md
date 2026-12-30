@@ -73,6 +73,19 @@ version is deployed.
 - "Zoom" on the Passes map, and other buttons that can't be used yet, are easier to read.
 - The tracker's Globe, Flat map and List buttons show a clear outline when reached by keyboard.
 
+## [2.49.0] - 2026-12-30
+
+### Added
+- A privacy page, linked at the foot of every page: what is counted, what stays in your browser, and what the server and its hosting company
+  handle.
+
+### Changed
+- SatTrack's own log no longer keeps visitors' addresses or browser details.
+
+### Removed
+- Google Analytics and its cookies. SatTrack now sets no cookies and no page contacts another site. Cookies it left behind earlier are
+  deleted when you next open a page.
+
 ## [2.48.1] - 2026-12-30
 ### Fixed
 - Search engines are now told about every page: the sitemap had left out Close passes, both re-entry pages, Orbit changes, Orbit history
