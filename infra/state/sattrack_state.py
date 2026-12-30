@@ -304,10 +304,10 @@ def publish_app(client, export: Path, run_id: str, now: datetime, history=None, 
 
 
 # Datasets a run may leave out while the rest of its export is good: the Fleets pages' (D-134), made in its own step,
-# the past launches (D-135), left out when their checks fail, and the FCC filings (D-140), left out when their load or
-# checks fail. The app refuses data that drops a dataset it serves,
+# the past launches (D-135), left out when their checks fail, the FCC filings (D-140), left out when their load or
+# checks fail, and the re-entry pages' files (D-138), left out one by one when their checks fail. The app refuses data that drops a dataset it serves,
 # so the pointer then names the last one published, and the rest of the run's data still goes out.
-KEPT_DATASETS = ("fleet_profiles", "launches_past", "fcc_filings")
+KEPT_DATASETS = ("fleet_profiles", "launches_past", "fcc_filings", "reentries_past", "reentry_messages", "reentry_objects")
 
 
 def kept_files(dataset: str) -> tuple[str, str]:
