@@ -1,6 +1,6 @@
 # D-140 US satellite filings, read from the FCC's own notices
 
-**Status:** Proposed, 2026-12-30 (the owner chose the design; the build awaits review) · **Date:** 2026-12-30 · **PRs:** this one
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the merge) · **Date:** 2026-12-30 · **PRs:** this one
 **Component:** pipeline (`raw_fcc`, `fct__fcc_application`, `fct__fcc_notice_entry`), dataset `fcc_filings` · **Tier:** light (contained)
 
 ## Context
