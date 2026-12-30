@@ -3162,5 +3162,5 @@ recommendation is write-only access to one new S3 prefix. The privacy page follo
 **Status:** Accepted, 2026-12-30 (owner: "go for C"); the AWS and Heroku changes wait for their own approval. Replaces decisions 1 and 2 of D-137.
 **Component:** `assets/12_analytics_choice.js`, `/privacy`, `app/core/visit_count.py`, `gunicorn.conf.py`, `infra/aws/sattrack-core.yaml`. Record: [D-139](decisions/D-139-analytics-with-consent.md).
 
-**Decision.** A card asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
+**Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
 totals only, and saves them to a write-only S3 prefix once it is switched on.

@@ -1,6 +1,6 @@
 /* Google Analytics, only for visitors who allow it (D-139). Runs on every page, before and after a choice.
 
-   - No choice yet: a small bar asks. Nothing is asked of Google, and nothing on the page waits for an answer.
+   - No choice yet: a strip under the menu asks. Nothing is asked of Google, and nothing on the page waits for an answer.
    - "Allow": the choice is kept on this device and Google's tag is added once the page is idle.
    - "No thanks", or changing to it on /privacy: the choice is kept, the tag is told to stop and its cookies go.
    - A browser that sends Global Privacy Control has already said no: it isn't asked, and nothing loads.
@@ -54,7 +54,7 @@
     root.setAttribute("data-analytics", state);
     if (state === "yes") load();
     else { window["ga-disable-" + ID] = true; clearCookies(); }
-    if (bar && state !== "ask") { bar.remove(); bar = null; }
+    if (bar && state !== "ask") { bar.remove(); bar = null; root.removeAttribute("data-ask"); }
   }
   function ask() {
     bar = document.createElement("section");
@@ -63,6 +63,10 @@
       + '<div><button type="button" class="st-btn" data-analytics-set="no">No thanks</button>'
       + '<button type="button" class="st-btn" data-analytics-set="yes">Allow</button></div>';
     document.body.appendChild(bar);
+    root.setAttribute("data-ask", "");
+    var fit = function () { root.style.setProperty("--st-ask-h", (bar ? bar.offsetHeight : 0) + "px"); };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(bar);   // also when /privacy hides it
   }
 
   document.addEventListener("click", function (e) {

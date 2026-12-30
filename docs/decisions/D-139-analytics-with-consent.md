@@ -14,7 +14,8 @@
 | A notice while Google Analytics already runs | Nobody is lost | Not a choice: UK and EU rules ask for agreement first. Whether it could use the UK's statistics exception is disputed (D-094) |
 
 ## Decision
-1. **Nothing from Google before "Allow".** One script holds the tag. Both buttons look the same, and nothing on the page waits for an answer.
+1. **Nothing from Google before "Allow".** One script holds the tag. A strip under the menu asks (owner's pick over a corner card, which
+   hid the tracker's time controls on phones). Both buttons look the same, and nothing on the page waits for an answer.
 2. **A no is kept**, stops the tag and deletes `_ga` cookies. `/privacy` has the same two buttons. Global Privacy Control counts as a no, unasked.
 3. **Google sees page addresses without `?` or `#`.** A Passes link can hold a place. Google signals and ad personalisation are off.
 4. **The tag loads only on sattrackapp.com**, so previews and tests can't add visits.

@@ -120,14 +120,31 @@ def test_global_privacy_control_is_a_no_without_asking(live):
 
 
 @pytest.mark.parametrize("width", [1440, 1280, 1024, 901, 768, 390, 360, 320])
-def test_the_question_fits_and_leaves_the_menu_free(browser, base_url, width):
+def test_the_question_covers_nothing_and_gives_its_space_back(browser, base_url, width):
     pg = browser.new_page(ask_analytics=True, viewport={"width": width, "height": 740})
-    pg.goto(base_url + "/fleets", wait_until="load")
-    box, menu = pg.locator("#analytics-ask").bounding_box(), pg.locator(".st-nav").first.bounding_box()
-    assert box["x"] >= 0 and box["x"] + box["width"] <= width and box["y"] + box["height"] <= 740
-    assert menu["y"] < 100 or box["y"] + box["height"] <= menu["y"]
-    sizes = pg.eval_on_selector_all("#analytics-ask button", "(b) => b.map((x) => x.offsetWidth)")
-    assert max(sizes) - min(sizes) <= 1   # neither answer is made bigger than the other
+    for path, content in (("/fleets", "main, .x-frame"), ("/sat_visualisation", ".st-tracker-row")):
+        pg.goto(base_url + path, wait_until="domcontentloaded")
+        expect(pg.locator("#analytics-ask")).to_be_visible(timeout=TIMEOUT)
+        first = pg.locator(content).first
+        expect(first).to_be_visible(timeout=TIMEOUT)
+        strip, bar = pg.locator("#analytics-ask").bounding_box(), pg.locator(".st-topbar").bounding_box()
+        assert abs(strip["y"] - (bar["y"] + bar["height"])) <= 1 and strip["x"] == 0 and strip["width"] <= width, path
+        below = first.bounding_box()["y"]
+        assert below >= strip["y"] + strip["height"] - 1, path
+        assert pg.evaluate("document.documentElement.scrollWidth") <= width, path
+        sizes = pg.eval_on_selector_all("#analytics-ask button", "(b) => b.map((x) => x.offsetWidth)")
+        assert max(sizes) - min(sizes) <= 1   # neither answer is made bigger than the other
+    pg.click("#analytics-ask [data-analytics-set=no]")
+    assert abs(below - pg.locator(".st-tracker-row").first.bounding_box()["y"] - strip["height"]) <= 1
+    pg.close()
+
+
+def test_the_privacy_page_asks_in_its_own_place_and_leaves_no_gap(browser, base_url):
+    pg = browser.new_page(ask_analytics=True)
+    pg.goto(base_url + "/privacy", wait_until="domcontentloaded")
+    expect(pg.locator("#privacy-choice")).to_have_text("You haven't chosen, so it is off.", use_inner_text=True, timeout=TIMEOUT)
+    expect(pg.locator("#analytics-ask")).to_be_hidden()
+    expect(pg.locator(".st-topbar")).to_have_css("margin-bottom", "0px")
     pg.close()
 
 
