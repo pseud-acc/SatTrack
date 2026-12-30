@@ -988,6 +988,62 @@ models:
       - name: inserted_by
         data_type: varchar
         description: '{{ doc("col__inserted_by") }}'
+  - name: fct__satellite_build
+    description: "One row per GCAT object: which launch took it up, who built it and on what model, its weight without fuel, its size and shape, and the orbit GCAT lists for it (D-138). From GCAT's main catalogue alone, for objects in orbit and gone alike."
+    config:
+      access: public
+    data_tests:
+      - model_health:
+          name: mh__fct__satellite_build__pk_unique
+          arguments: {check: pk_unique, columns: [jcat]}
+      - model_health:
+          name: mh__fct__satellite_build__pk_not_null
+          arguments: {check: pk_not_null, columns: [jcat]}
+    columns:
+      - name: jcat
+        data_type: varchar
+        description: '{{ doc("col__jcat") }}'
+        constraints:
+          - type: not_null
+      - name: launch_tag
+        data_type: varchar
+        description: '{{ doc("col__launch_tag") }}'
+      - name: manufacturer_code
+        data_type: varchar
+        description: '{{ doc("col__manufacturer_code") }}'
+      - name: bus
+        data_type: varchar
+        description: '{{ doc("col__bus") }}'
+      - name: dry_mass_kg
+        data_type: double
+        description: '{{ doc("col__dry_mass_kg") }}'
+      - name: length_m
+        data_type: double
+        description: '{{ doc("col__length_m") }}'
+      - name: diameter_m
+        data_type: double
+        description: '{{ doc("col__diameter_m") }}'
+      - name: span_m
+        data_type: double
+        description: '{{ doc("col__span_m") }}'
+      - name: shape
+        data_type: varchar
+        description: '{{ doc("col__shape") }}'
+      - name: canonical_perigee_km
+        data_type: double
+        description: '{{ doc("col__canonical_perigee_km") }}'
+      - name: canonical_apogee_km
+        data_type: double
+        description: '{{ doc("col__canonical_apogee_km") }}'
+      - name: canonical_inclination_deg
+        data_type: double
+        description: '{{ doc("col__canonical_inclination_deg") }}'
+      - name: inserted_date_time
+        data_type: timestamp
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        data_type: varchar
+        description: '{{ doc("col__inserted_by") }}'
   - name: fct__satellite_reentry
     description: "One row per GCAT object that has come down to Earth: re-entered, deorbited, landed, or did so attached to or inside another object. From GCAT's Current Catalog: when (descent date with its precision), how (dim__reentry_status), where if GCAT says, and the time since launch and since first separation. Objects of GCAT's standard catalogue (the Space-Track catalogue) have flag_standard_catalogue 1 and, once numbered, satcat_id; GCAT's auxiliary objects have neither. Descents on other worlds are left out. Roadmap 7.5b, D-064."
     config:

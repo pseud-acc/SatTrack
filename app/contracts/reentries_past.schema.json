@@ -1,0 +1,381 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/reentries_past.schema.json",
+  "title": "SatTrack reentries_past dataset",
+  "description": "Everything that has come down to Earth on its own since 1957 (decision D-138): one record per object of GCAT's standard catalogue, by the rule reentry_summary counts by, with when, how and where it came down, what it was, its size and orbit, and what launched it. Sorted by jcat. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema before publishing. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Source: GCAT (J. McDowell, planet4589.org), CC BY 4.0; constellation names: CelesTrak.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "reentries_past"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the mart (the enrichment unit's run)."
+    },
+    "key": {
+      "const": "jcat",
+      "description": "The field that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "GCAT's citation, and CelesTrak's for the constellation names."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No Space-Track field, so no caution."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jcat",
+        "satcat_id",
+        "cospar_id",
+        "gcat_name",
+        "sat_type",
+        "sat_type_class",
+        "gcat_launch_date",
+        "reentry_status_code",
+        "descent_date",
+        "descent_date_precision",
+        "descent_location",
+        "descent_longitude",
+        "descent_latitude",
+        "flag_descent_location_uncertain",
+        "mass_kg",
+        "flag_mass_estimated",
+        "operator_name",
+        "owner_state_name",
+        "satellite_program_display_name",
+        "purpose_group",
+        "end_operation_date",
+        "launch_vehicle_type",
+        "launch_site_name",
+        "manufacturer_name",
+        "bus",
+        "length_m",
+        "diameter_m",
+        "span_m",
+        "shape",
+        "canonical_perigee_km",
+        "canonical_apogee_km",
+        "canonical_inclination_deg",
+        "launch_payload_names",
+        "launch_payload_count"
+      ],
+      "properties": {
+        "jcat": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT's own identifier (JCAT), e.g. S06633."
+        },
+        "satcat_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "US catalogue number; null for an object GCAT lists before Space-Track numbers it."
+        },
+        "cospar_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "International designation, e.g. 1973-027A."
+        },
+        "gcat_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's name for the object."
+        },
+        "sat_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's type code, e.g. P for a payload, PH for a ship with people aboard."
+        },
+        "sat_type_class": {
+          "type": "string",
+          "enum": [
+            "P",
+            "R",
+            "C",
+            "D"
+          ],
+          "description": "Its first letter: P payload, R rocket stage, C component, D debris."
+        },
+        "gcat_launch_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Launch day (UTC)."
+        },
+        "reentry_status_code": {
+          "type": "string",
+          "enum": [
+            "R",
+            "D",
+            "L",
+            "LF",
+            "S"
+          ],
+          "description": "How GCAT says it came down: R re-entered after natural decay, D deorbited on purpose, L landed, LF crashed on landing, S suborbital."
+        },
+        "descent_date": {
+          "type": "string",
+          "description": "When it came down (UTC), as exact as descent_date_precision says."
+        },
+        "descent_date_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How exact that is, e.g. day, minute, month."
+        },
+        "descent_location": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's place text, e.g. POR or 124E 32S."
+        },
+        "descent_longitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Longitude read from it, degrees east."
+        },
+        "descent_latitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -90,
+          "maximum": 90,
+          "description": "Latitude read from it, degrees north."
+        },
+        "flag_descent_location_uncertain": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when GCAT marks the place uncertain."
+        },
+        "mass_kg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "Weight without fuel where GCAT gives one, else its mass, in kg; null when GCAT gives neither."
+        },
+        "flag_mass_estimated": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1 when GCAT marks its mass as an estimate."
+        },
+        "operator_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who ran it at launch."
+        },
+        "owner_state_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The country or organisation it belonged to at launch."
+        },
+        "satellite_program_display_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its constellation or programme, e.g. Starlink."
+        },
+        "purpose_group": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What it was for, e.g. Communications; payloads only."
+        },
+        "end_operation_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The day it stopped working, when GCAT gives one."
+        },
+        "launch_vehicle_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The rocket that launched it."
+        },
+        "launch_site_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where it was launched from."
+        },
+        "manufacturer_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who built it."
+        },
+        "bus": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The model it was built on; for a rocket stage, the stage."
+        },
+        "length_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "Length in metres."
+        },
+        "diameter_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "Width in metres."
+        },
+        "span_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "Width across its panels in metres."
+        },
+        "shape": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's description of its shape."
+        },
+        "canonical_perigee_km": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Lowest height of the orbit GCAT lists for it, in km."
+        },
+        "canonical_apogee_km": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Highest height of that orbit, in km."
+        },
+        "canonical_inclination_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Tilt of that orbit, in degrees."
+        },
+        "launch_payload_names": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 2,
+          "items": {
+            "type": "string"
+          },
+          "description": "The first two payloads its launch carried, itself left out."
+        },
+        "launch_payload_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many payloads its launch carried, itself left out."
+        }
+      }
+    }
+  }
+}

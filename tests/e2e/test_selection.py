@@ -1123,6 +1123,10 @@ def test_the_name_is_drawn_whole_beside_the_object_on_the_flat_map(page, viewer_
     page.wait_for_timeout(500)
     expect(name).to_be_visible()
     expect(name).to_have_text(page.evaluate("window.sattrackViewer.selection.name"))
+    # the name is placed as each frame is drawn and screenOf answers at once, so on a slow machine they agree a frame later
+    wait_until(page, f"""() => {{ const p = window.sattrackViewer.screenOf({satcat_id}), c = document.querySelector("#globe canvas").getBoundingClientRect(),
+        b = document.querySelector(".sattrack-viewer-flatname").getBoundingClientRect();
+        return b.x - c.x - p.x > 0 && b.x - c.x - p.x < 20 && Math.abs(b.y + b.height / 2 - c.y - p.y) < 30; }}""")
     pos, box = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})"), name.bounding_box()
     canvas = page.locator("#globe canvas").first.bounding_box()
     assert 0 < box["x"] - (canvas["x"] + pos["x"]) < 20 and abs(box["y"] + box["height"] / 2 - (canvas["y"] + pos["y"])) < 30

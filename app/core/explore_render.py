@@ -987,5 +987,4 @@ def render(A, topo):
         # the same view in two parts (owner, 12 Dec 2026), served when re-entry forecasts are published
         views["reentries_numbers"] = render_reentries(RX, topo, "numbers",
                                                      data_href=data("history_yearly", measure="came_down"))
-        views["reentries_list"] = render_reentries(RX, topo, "list")
     return {k: _prefix(v) for k, v in views.items()}

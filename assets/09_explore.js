@@ -8,7 +8,7 @@
     el.dataset.stLoaded = "1";
     fetch(el.dataset.stFragment, { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-rx-ev2").forEach(rxGlobe); el.querySelectorAll(".x-rx-glow").forEach(rxGlow); el.querySelectorAll(".x-cp-ev").forEach(cpPage); el.querySelectorAll(".x-oc-ev").forEach(ocPage); })
+      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-re").forEach(rePage); el.querySelectorAll(".x-rx-glow").forEach(rxGlow); el.querySelectorAll(".x-cp-ev").forEach(cpPage); el.querySelectorAll(".x-oc-ev").forEach(ocPage); })
       .catch(function () { el.textContent = "This view could not be loaded."; });
   }
 
@@ -71,13 +71,13 @@
     if (group.classList.contains("x-rx-list")) { group.removeAttribute("data-rx-limit"); rxList(group); }
   });
 
-  // The Events page's globe and list (Events > Re-entered objects). Its module is loaded here, on demand; it reads
-  // the records the page carries (script#rx-ev-data).
-  function rxGlobe(box) {
-    if (box.dataset.stGlobe || !box.dataset.cesium) return;
+  // The re-entry pages (app/core/reentry_pages.py): their module is loaded here, on demand; it reads the records the page
+  // carries, and draws the lists, the map, the charts and the globe
+  function rePage(box) {
+    if (box.dataset.stGlobe) return;
     box.dataset.stGlobe = "1";
-    import("/static/viewer/reentry_globe.js").then(function (m) { return m.mount(box); })
-      .catch(function (e) { window.sattrackReentryGlobe = { error: String(e) }; var w = box.querySelector(".x-rx-gwait"); if (w) w.textContent = "The page could not load its globe and list."; });
+    import("/static/viewer/reentries.js").then(function (m) { return m.mount(box); })
+      .catch(function (e) { window.sattrackReentries = { error: String(e) }; var w = box.querySelector("#fx-list, #rx-ev2"); if (w) w.textContent = "The page could not load its list."; });
   }
 
   // Events > Close passes (design round 19): its module is loaded here, on demand; it reads /data/close_passes.json
@@ -163,31 +163,6 @@
     var limit = parseInt(group.getAttribute("data-rx-limit"), 10) || rxStep(group);
     group.setAttribute("data-rx-limit", String(limit + rxStep(group)));
     rxList(group);
-  });
-
-  // Re-entry forecasts (D-077): a dot on the map or a row of the timeline selects an object. Everything of that object
-  // inside the group (its band and path on the map, its line under the map) gets x-fx-on; the rest lose it.
-  function fxPick(el) {
-    var group = el.closest(".x-fx-group");
-    if (!group) return;
-    var id = el.getAttribute("data-fx-pick");
-    group.querySelectorAll("[data-fx-obj]").forEach(function (n) {
-      n.classList.toggle("x-fx-on", n.getAttribute("data-fx-obj") === id);
-    });
-    group.querySelectorAll("[data-fx-pick]").forEach(function (n) {
-      var on = n.getAttribute("data-fx-pick") === id;
-      if (n.tagName.toLowerCase() === "button") n.setAttribute("aria-pressed", on ? "true" : "false");
-      else n.classList.toggle("x-fx-sel", on);
-    });
-  }
-  document.addEventListener("click", function (e) {
-    var el = e.target.closest ? e.target.closest("[data-fx-pick]") : null;
-    if (el) fxPick(el);
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    var el = e.target.closest ? e.target.closest("circle[data-fx-pick]") : null;
-    if (el) { e.preventDefault(); fxPick(el); }
   });
 
   var tip = null;
