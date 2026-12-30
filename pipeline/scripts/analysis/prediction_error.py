@@ -27,10 +27,10 @@ each age bucket. Same store and arguments, same table.
 
 Run (pipeline environment: numpy, sgp4, duckdb):
     python pipeline/scripts/analysis/prediction_error.py --store DIR --objects OBJECTS.json(.gz|.br) --year 2025 \\
-        --out pipeline/reference/prediction_error.csv [--objects-per-cell 60] [--sources-per-object 40]
+        --out prediction_error.csv [--objects-per-cell 60] [--sources-per-object 40]
         [--forward-only] [--forward-from METHOD1.csv --measured-out BOTH.csv]
-The committed table (D-119) was made with --forward-from the method-1 table: its forward cells are method 1's numbers
-as committed (the store has gained sets since, so re-measuring would move them slightly), its backward cells this run's.
+To use a new table, upload it and change its pin (docs/DATA_HYGIENE.md). The table in use (D-119) was made with --forward-from the method-1 table: its forward cells are method 1's numbers
+as they were (the store has gained sets since, so re-measuring would move them slightly), its backward cells this run's.
 """
 import argparse
 import csv

@@ -13,7 +13,7 @@ Reads only files that are already on disk; it makes no network call and never to
                        site of launches with nothing left in orbit, and which ones failed), `failures` (the satellites
                        lost with each launch that never reached orbit) and `buses` (each satellite's model). Optional:
                        without `failures` none is listed and has_gcat_records is false.
-  app/config/fleet_facts.json  each fleet's service, its launch names and its finished design, all with sources.
+  fleet_facts          each fleet's service, its launch names and its finished design, all with sources.
 
 Which fleets: every constellation and satellite system with a working satellite (CelesTrak's groups, as on /fleets),
 and the operators the facts file describes, by today's operator group, exactly as their pages count them.
@@ -46,7 +46,6 @@ import numpy as np
 from sgp4.api import WGS72, Satrec, SatrecArray, jday
 
 ROOT = Path(__file__).resolve().parents[2]
-FACTS = ROOT / "app" / "config" / "fleet_facts.json"
 CONTRACT = ROOT / "app" / "contracts" / "fleet_profiles.schema.json"
 NAME, SCHEMA = "fleet_profiles", 1
 INDEX_OPERATORS = 50         # as many as /fleets' Operators tab lists (app/core/fleet_pages.py)
@@ -462,7 +461,10 @@ class Run:
         self.meta = {k: objects.get(k) for k in ("run_id", "generated_at")}
         self.at = datetime.fromisoformat((as_of or objects["generated_at"]).replace("Z", "")[:19]).replace(second=0)
         self.today, self.year = self.at.date().isoformat(), self.at.year
-        self.facts = json.loads(FACTS.read_text(encoding="utf-8"))
+        facts = load(data, "fleet_facts")
+        if facts is None:   # the last published pages are better than ones without plans and names
+            raise ValueError("fleet_facts is not in this run's export")
+        self.facts = {"fleets": {r["fleet_name"]: r for r in facts["records"]}}
         self.by_id = {r["satcat_id"]: r for r in objects["records"]}
         self.payloads = [r for r in objects["records"] if r["object_type"] == "PAYLOAD"]
         self.total_working = sum(map(is_active, self.payloads))

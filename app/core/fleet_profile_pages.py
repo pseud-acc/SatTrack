@@ -2,7 +2,7 @@
 its story and its figures, one section at a time.
 
 The data is the optional fleet_profiles dataset (pipeline/scripts/export_fleet_profiles.py; contract
-app/contracts/fleet_profiles.schema.json), one record per fleet, and app/config/fleet_facts.json, what operators and
+app/contracts/fleet_profiles.schema.json), one record per fleet, and the fleet_facts dataset, what operators and
 regulators say, each fact with its address, words and date. A fleet with no record keeps the page app/core/fleet_pages.py
 writes without this module.
 
@@ -23,7 +23,6 @@ from app.core.fleet_profile_text import (OPERATOR_TITLES, OPERATORS, as_date, br
                                          weight, years_between)
 from app.core.sources import SATCHECKER_ACKNOWLEDGEMENT, SATCHECKER_CREDIT
 
-FACTS_PATH = Path(__file__).resolve().parents[1] / "config" / "fleet_facts.json"
 WORLD_PATH = Path(__file__).resolve().parent / "data" / "world_110m.json"
 SCHEMA = 1
 HIGH_KM, MEDIUM_KM, LOW_KM = 30000, 9000, 2000
@@ -43,9 +42,20 @@ OUTCOMES = {"granted": "Approved", "granted in part": "Partly approved", "refuse
             "filed": "Asked for"}
 
 
-@lru_cache(maxsize=1)
+_facts = {"services": {}, "night_sky": None, "fleets": {}}
+
+
+def use_facts(doc):
+    """Take the published fleet_facts dataset (D-136), before the pages are built from it. None, when it isn't published,
+    leaves out what only it says: the pages keep their own figures."""
+    global _facts
+    doc = doc or {"records": []}
+    _facts = {"services": doc.get("services") or {}, "night_sky": doc.get("night_sky"),
+              "fleets": {r["fleet_name"]: r for r in doc["records"]}}
+
+
 def facts():
-    return json.loads(FACTS_PATH.read_text(encoding="utf-8"))
+    return _facts
 
 
 @lru_cache(maxsize=1)
@@ -500,7 +510,7 @@ class Page:
         if not m:
             return ""
         limit = facts()["night_sky"]
-        rule = f" {esc(limit['text'])} {self.cite(limit)}" if self.service == "internet" else ""
+        rule = f" {esc(limit['text'])} {self.cite(limit)}" if limit and self.service == "internet" else ""
         return block("Bright enough to mark the night sky" if m["typical"] < 6 else "Mostly invisible to the eye, not to telescopes",
                      para(f"Straight overhead, a typical one is about magnitude <b>{m['typical']}</b> and the brightest <b>{m['brightest']}</b>. "
                           f"Lower numbers are brighter, and most people can see down to about 6.{rule}"),
@@ -868,7 +878,7 @@ class Page:
         full = self.r["finished_network"]
         if not full:
             return ""
-        source = "".join(self.cite(d) for d in list({d["url"]: d for d in self.x["finished_design"]}.values()))
+        source = "".join(self.cite(d) for d in list({d["url"]: d for d in self.x.get("finished_design", [])}.values()))
         now = self.r["coverage_history"][-1]["mean_in_view"]
         inhabited = [i for i in range(7, 23) if now[i] > .5]
         if full["satellites"] > self.r["working_with_public_orbit"] and inhabited:

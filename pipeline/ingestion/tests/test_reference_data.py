@@ -7,6 +7,7 @@ values are written out here.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sattrack_ingest import config, reference_data  # noqa: E402
 from sattrack_ingest.config import RunContext  # noqa: E402
 
+import _reference_files as own  # noqa: E402
 from _reference_files import (ne_feature, ne_file, ne_filler, pin, tz_archive, with_sha, wmm_archive,  # noqa: E402
                               wmm_rows)
 
@@ -215,3 +217,94 @@ def test_stored_body_round_trips_as_bytes(con, small):
     reference_data.ingest_reference_data(con, None, ctx(), pins=[pin("places", data)], fetch=Fetch(places=data))
     body = reference_data.stored(con, "places")["body"]
     assert isinstance(body, bytes) and json.loads(body)["name"] == "ne_10m_populated_places_simple"
+
+
+# ---- SatTrack's own files (D-136) ----------------------------------------------------------------------------------
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(reference_data, "REFERENCE_DIR", tmp_path)
+    return tmp_path
+
+
+OWN = {"fleet_facts": own.fleet_facts_file, "prediction_error": own.prediction_error_file,
+       "manoeuvre_precision_by_year": own.precision_file}
+
+
+def store_own(con, folder, dataset, data, *, put=True, p=None):
+    p = p or own.own_pin(dataset, data)
+    if put:
+        reference_data.own_path(p).write_bytes(data)
+    return reference_data.ingest_reference_data(con, None, ctx(), pins=[p])
+
+
+def test_our_own_pins_name_their_version_and_hash_and_no_file_is_in_the_repository():
+    pins = {p.dataset: p for p in config.OWN_REFERENCE_FILES}
+    assert set(pins) == set(OWN)
+    for p in pins.values():
+        reference_data.check_pin(p)
+        assert re.fullmatch(rf"warehouse/reference/{p.dataset}/{p.version}_{p.sha256[:12]}\.(json|csv)", p.url)
+    repo = Path(__file__).resolve().parents[3]
+    assert not (repo / "app" / "config" / "fleet_facts.json").exists()
+    assert sorted(f.name for f in (repo / "pipeline" / "reference").iterdir()) == ["files.json", "manoeuvre_thresholds.csv"]
+
+
+@pytest.mark.parametrize("dataset", OWN)
+def test_our_own_file_is_stored_once_and_left_where_the_later_steps_read_it(con, folder, dataset):
+    data = OWN[dataset]()
+    assert store_own(con, folder, dataset, data) == {dataset: "downloaded"}
+    path = reference_data.own_path(own.own_pin(dataset, data))
+    path.unlink()
+    assert store_own(con, folder, dataset, data, put=False) == {dataset: "unchanged"}   # from the warehouse
+    assert path.read_bytes() == data
+
+
+@pytest.mark.parametrize("dataset", OWN)
+@pytest.mark.parametrize("problem", ["missing", "wrong hash", "broken"])
+def test_a_new_version_that_cannot_be_used_keeps_the_last_good_one(con, folder, dataset, problem):
+    good = OWN[dataset]()
+    store_own(con, folder, dataset, good)
+    path = reference_data.own_path(own.own_pin(dataset, good))
+    path.unlink()
+    broken = b"{}" if dataset == "fleet_facts" else good.replace(b"0.", b"-0.")
+    new = {"missing": None, "wrong hash": good + b" ", "broken": broken}[problem]
+    if new is not None:
+        path.write_bytes(new)
+    p = own.own_pin(dataset, broken, "2027-01-01")
+    got = store_own(con, folder, dataset, None, put=False, p=p)
+    assert got["stage_status"] == "warn" and "kept 2026-12-28" in got[dataset]
+    assert path.read_bytes() == good and reference_data.stored(con, dataset)["body"] == good
+
+
+def test_a_broken_first_version_leaves_no_file_behind(con, folder):
+    assert store_own(con, folder, "fleet_facts", b"{}")["stage_status"] == "warn"
+    assert list(folder.iterdir()) == []
+
+
+def changed(**fact):
+    doc = own.fleet_facts_doc()
+    doc["fleets"]["Alphasat"]["purpose"] = {**doc["fleets"]["Alphasat"]["purpose"], **fact}
+    return doc
+
+
+@pytest.mark.parametrize("doc, message", [
+    (changed(quote=" "), "no quote"), (changed(url="https://en.wikipedia.org/wiki/X"), "not a source"),
+    (changed(url="https://satellitemap.space/"), "not a source"), (changed(url="ftp://x.gov/a"), "not a source"),
+    (changed(colour="blue"), "colour"), (own.fleet_facts_doc(sourced=3), "only")])
+def test_a_facts_file_with_a_bad_fact_is_refused(con, folder, doc, message):
+    got = store_own(con, folder, "fleet_facts", own.fleet_facts_file(doc))
+    assert got["stage_status"] == "warn" and message in got["fleet_facts"]
+
+
+def test_the_precision_table_must_follow_from_its_counts_and_start_in_2004():
+    with pytest.raises(reference_data.ReferenceError, match="follow"):
+        reference_data.records("manoeuvre_precision_by_year", own.precision_file().replace(b"0.9200", b"0.9900"))
+    with pytest.raises(reference_data.ReferenceError, match="before 2004"):
+        reference_data.records("manoeuvre_precision_by_year", own.precision_file(year=2003))
+
+
+def test_the_error_table_must_be_measured_both_ways():
+    lines = own.prediction_error_file().decode().splitlines()
+    one_way = "\n".join(x for x in lines if not x.startswith("made-up,debris,lt450,after_")).encode()
+    with pytest.raises(reference_data.ReferenceError, match="one direction"):
+        reference_data.records("prediction_error", one_way)

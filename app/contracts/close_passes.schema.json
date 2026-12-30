@@ -534,7 +534,7 @@
         "string",
         "null"
       ],
-      "description": "Version of the measured prediction-error table the ranges and per-object errors come from (D-099; pipeline/reference/prediction_error.csv), e.g. 'm1-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60'. Null when the run had none; missing in screens stored before D-099."
+      "description": "Version of the measured prediction-error table the ranges and per-object errors come from (D-099; pinned in pipeline/reference/files.json), e.g. 'm1-spacetrack_gp-vs-spacetrack_gp_at_epoch-2025-o250-s60'. Null when the run had none; missing in screens stored before D-099."
     }
   }
 }

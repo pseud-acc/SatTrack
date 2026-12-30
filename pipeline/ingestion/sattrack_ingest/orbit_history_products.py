@@ -36,6 +36,7 @@ import brotli
 import duckdb
 
 from sattrack_ingest.citation import with_citation
+from sattrack_ingest.config import REFERENCE_DIR
 
 RE_KM = 6378.135  # WGS-72, as SGP4 and Space-Track's derived fields use (D-092)
 GROUP_DAYS = 1.5  # D-092 item 6: flags less than 1.5 days apart are one event
@@ -60,7 +61,8 @@ SOURCES = ("spacetrack_gp_history", "spacetrack_gp", "satchecker_spacetrack")
 SATCHECKER = "satchecker_spacetrack"
 
 THRESHOLDS_CSV = Path(__file__).resolve().parents[2] / "reference" / "manoeuvre_thresholds.csv"
-PRECISION_BY_YEAR_CSV = "manoeuvre_precision_by_year.csv"   # beside the thresholds table
+PRECISION_BY_YEAR_CSV = "manoeuvre_precision_by_year.csv"
+PRECISION_BY_YEAR_PATH = REFERENCE_DIR / PRECISION_BY_YEAR_CSV   # kept in the bucket (D-136)
 
 ATTRIBUTION = ["Orbital data: USSPACECOM via Space-Track.org"]
 CAUTION = "Public element sets must not be used for conjunction (collision) assessment."
@@ -138,14 +140,14 @@ SHOW_VALUES = {"true": "always", "false": "never", "by_year": "by_year"}
 
 def load_thresholds(path: Path | None = None, by_year: Path | None = None,
                     require_years: bool = True) -> tuple[dict[str, Band], str]:
-    """The accepted threshold table (D-092), with the per-class, per-year precision table beside it, and their version
+    """The accepted threshold table (D-092), with the per-class, per-year precision table, and their version
     (the SHA-256 of both files' bytes, first 12 hex digits).
 
     Fails (ValueError) unless every class is present exactly once with sensible values, and every by_year class has
     rows in the per-year table: no table, no manoeuvres. `require_years=False` (the bootstrap, which writes that
     table) accepts a missing per-year table; nothing is shown by year then."""
     path = path or THRESHOLDS_CSV
-    by_year = by_year or path.with_name(PRECISION_BY_YEAR_CSV)
+    by_year = by_year or PRECISION_BY_YEAR_PATH
     raw = path.read_bytes()
     raw_years = by_year.read_bytes() if by_year.exists() or require_years else b""
     years: dict[str, list[tuple]] = {}

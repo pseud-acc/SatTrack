@@ -1,0 +1,26 @@
+[
+  {
+    "dataset": "fleet_facts",
+    "title": "Facts about fleets, each with its own source",
+    "version": "2026-12-28",
+    "file": "fleet_facts.json",
+    "sha256": "150c022e00d0380e88ea33a6c8cdd13018be0264c281cabfeedc4aaf5d24af41",
+    "what": "Each fleet's purpose, plans, licences and dates, with the page, the words and the date behind each fact. Kept by hand (D-134)."
+  },
+  {
+    "dataset": "prediction_error",
+    "title": "Measured prediction error by object class, height and age",
+    "version": "2026-12-23",
+    "file": "prediction_error.csv",
+    "sha256": "6fabc2cb4aa277fd3846a81c81562c75d4814a738d5a63b8040e8543c37dcda6",
+    "what": "The close passes' distance ranges. Written by pipeline/scripts/analysis/prediction_error.py (D-099, D-119)."
+  },
+  {
+    "dataset": "manoeuvre_precision_by_year",
+    "title": "Measured precision of the manoeuvre detection by orbit class and year",
+    "version": "2026-12-18",
+    "file": "manoeuvre_precision_by_year.csv",
+    "sha256": "dbf368f117cd64b8d636c11977c61eed598e96b0785a38c4b4351653f21eaa8e",
+    "what": "The years an orbit class's manoeuvres are shown in. Written by pipeline/scripts/orbit_history_bootstrap.py (D-092, D-106)."
+  }
+]

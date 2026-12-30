@@ -69,7 +69,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ingestion"))
 from sattrack_ingest import reference_data  # noqa: E402
 from sattrack_ingest.citation import citation_line, with_citation  # noqa: E402
-from sattrack_ingest.config import DATA_DIR, LIVE_DB, REFERENCE_FILES, connect  # noqa: E402
+from sattrack_ingest.config import DATA_DIR, LIVE_DB, OWN_REFERENCE_FILES, REFERENCE_FILES as PUBLISHERS_FILES, connect  # noqa: E402
 
 ANALYSES_DIR = ROOT / "transform" / "analyses" / "app_export"
 ANALYSES_YML = ANALYSES_DIR / "_app_export__analyses.yml"
@@ -283,7 +283,9 @@ HISTORY_INDEX_SCHEMA = 1
 
 # The reference datasets (D-082, amended): dataset -> the envelope's schema version and the credit line's label
 REFERENCE = {"zones": {"schema": 1, "label": "Time zones"}, "places": {"schema": 1, "label": "Place names"},
-             "wmm": {"schema": 1, "label": "Magnetic model"}}
+             "wmm": {"schema": 1, "label": "Magnetic model"},
+             "fleet_facts": {"schema": 1, "label": "Fleet facts"}}   # SatTrack's own file (D-136)
+REFERENCE_FILES = PUBLISHERS_FILES + [p for p in OWN_REFERENCE_FILES if p.dataset in REFERENCE]
 
 
 def dataset_files(name: str) -> list[str]:

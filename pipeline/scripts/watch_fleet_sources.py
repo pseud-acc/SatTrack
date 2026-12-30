@@ -1,4 +1,4 @@
-"""Watch the published pages behind app/config/fleet_facts.json (D-134) and say what may need a person's look.
+"""Watch the published pages behind the fleet_facts dataset (D-134) and say what may need a person's look.
 
     python pipeline/scripts/watch_fleet_sources.py --state watch.json --report watch.md [--since-da 1078] [--since-fcc 60]
 
@@ -6,7 +6,10 @@ Every week from .github/workflows/fleet-sources-watch.yml, which posts what is n
 is used: rulings are found by number, names by pattern, filings by the regulator's own list, quotes by exact words.
 Turning a find into a fact stays a separate, reviewed step.
 
-Three checks, none of which changes the facts file:
+The facts are read from the site, which publishes the version in use (D-136), so this needs no access to the private
+bucket. If the site can't give them, nothing is checked and the run fails, so GitHub says so.
+
+Three checks, none of which changes a fact:
 - Rulings: US regulator (FCC) decisions are numbered in order (DA 26-1078, FCC 26-70), one text file each. Every number
   after the last one seen is read, and those naming an operator we follow are listed.
 - Filings: new reports by the companies we follow, from the SEC's list. The SEC asks automated readers to name a contact:
@@ -30,7 +33,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
-FACTS = Path(__file__).resolve().parents[2] / "app" / "config" / "fleet_facts.json"
+FACTS = "https://www.sattrackapp.com/data/fleet_facts.json"
 AGENT = {"User-Agent": "Mozilla/5.0 (compatible; link-check)"}
 RULING = "https://docs.fcc.gov/public/attachments/{series}-{year}-{number}A1.txt"
 GAP = 25                    # numbers are published out of order: stop after this many in a row that don't exist yet
@@ -75,13 +78,25 @@ def read(url):
         return body.decode("cp1252", "replace"), None
 
 
+def read_facts(address):
+    """The published facts, or a file's when `address` is a path."""
+    text, why = read(address) if address.startswith("https://") else (Path(address).read_text(encoding="utf-8"), None)
+    try:
+        facts = json.loads(text or "")
+        if facts["dataset"] != "fleet_facts" or not facts["records"]:
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit(f"the fleets' facts could not be read from {address} ({why or 'not the fleet_facts dataset'}): nothing was checked") from None
+    return facts
+
+
 def plain(text):
     text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
     return re.sub(r"[\W_]+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text))).lower().strip()
 
 
 def quotes(facts):
-    """{address: {quoted words}} for every fact in the file."""
+    """{address: {quoted words}} for every fact."""
     out = defaultdict(set)
 
     def walk(o):
@@ -184,13 +199,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--state", required=True, type=Path)
     ap.add_argument("--report", required=True, type=Path)
+    ap.add_argument("--facts", default=FACTS, help="address or file of the fleet_facts dataset")
     ap.add_argument("--since-da", type=int)
     ap.add_argument("--since-fcc", type=int)
     ap.add_argument("--only", choices=("rulings", "filings", "quotes"))
     a = ap.parse_args(argv)
     today = date.today()
     state = json.loads(a.state.read_text(encoding="utf-8")) if a.state.exists() else {}
-    facts = json.loads(FACTS.read_text(encoding="utf-8"))
+    facts = read_facts(a.facts)
     lines, news = [], 0
     if a.only in (None, "rulings"):
         given, held = {"DA": a.since_da, "FCC": a.since_fcc}, json.dumps(facts)

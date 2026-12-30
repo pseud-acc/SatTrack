@@ -302,6 +302,9 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
     # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
     from app.core.fleet_pages import build_store as build_fleet_pages
+    # What operators and regulators say about the fleets (D-136), optional
+    from app.core.fleet_profile_pages import use_facts
+    use_facts(_dataset_doc(datasets.get("fleet_facts"), "fleet_facts"))
     # fleet_yearly (D-086 as built; D-120 as built, current operator): operators by today's operator, every one with a
     # page; parsed here and dropped once the store has taken its series
     fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
