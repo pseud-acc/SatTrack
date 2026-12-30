@@ -133,29 +133,30 @@ def data_link(available, dataset: str, **filters: str) -> str:
 
 
 def page(view: str, agg: dict, crumb: str, title: str, finding: str, data_href: str, now: str, sub: str = "",
-         section: tuple[str, str] = ("Explore", "/explore"), data_over_href: str = "") -> str:
+         section: tuple[str, str] = ("Explore", "/explore"), data_over_href: str = "", topic: str = "") -> str:
     """One Explore view page: head, tab row, then the Now pane (and the Over time pane once one is registered).
     finding and sub are HTML (callers escape names); data_href (the Now view's data) and data_over_href (the Over time
     view's, if different) are already escaped (data_link). section: the
-    crumbs' first item, its name and address; Explore (Re-entries in numbers too, under History since D-123), or Events."""
+    crumbs' first item, its name and address; Explore (Re-entries in numbers too, under History since D-123), or Events. topic: the row of tabs of a page that is one of a subject's
+    (app/core/topic_tabs.py); it takes the place of the lone "Now" label."""
     over = OVER_TIME.get(view)
     over_html = over(agg) if over else ""
-    head = (f'<div class="crumbs"><a href="{section[1]}">{section[0]}</a> <span>/</span> {crumb}</div>'
+    head = (f'<div class="crumbs"><a href="{section[1]}">{section[0]}</a> <span>/</span> {crumb}</div>{topic}'
             f'<h1 class="ptitle">{title}</h1>'
             f'<p class="finding" id="finding-{view}">{finding}{f"<em>{sub}</em>" if sub else ""}</p>')
     tabbed = bool(over_html)
-    return head + tab_row(view, data_href, tabbed, data_over_href) + pane(view, "now", now, tabbed) + (
+    return head + tab_row(view, data_href, tabbed, data_over_href, bare=bool(topic)) + pane(view, "now", now, tabbed) + (
         pane(view, "over", over_html, tabbed) if tabbed else "")
 
 
-def tab_row(view: str, data_href: str, with_over_time: bool, data_over_href: str = "") -> str:
+def tab_row(view: str, data_href: str, with_over_time: bool, data_over_href: str = "", bare: bool = False) -> str:
     if with_over_time:
         tabs = ('<div class="xtabs" role="tablist" aria-label="Views of this page">'
                 + "".join(f'<button type="button" role="tab" class="xtab{" on" if key == "now" else ""}" id="tab-{view}-{key}" '
                           f'aria-controls="pane-{view}-{key}" aria-selected="{"true" if key == "now" else "false"}">{label}</button>'
                           for key, label in (("now", "Now"), ("over", "Over time"))) + "</div>")
     else:   # one view only: a label, not a control
-        tabs = f'<div class="xtabs"><span class="xtab on" id="tab-{view}-now" aria-current="page">Now</span></div>'
+        tabs = "" if bare else f'<div class="xtabs"><span class="xtab on" id="tab-{view}-now" aria-current="page">Now</span></div>'
     # the shared button (.st-btn, kept unprefixed by explore_render._prefix); with an Over time tab, the tab switch
     # swaps the address between the two views' datasets (assets/09_explore.js)
     swap = (f' data-now-href="{data_href}" data-over-href="{data_over_href}"'

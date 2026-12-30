@@ -92,6 +92,15 @@ class RecordStore:
                 return self._pair(row)
         return None
 
+    def several(self, wanted):
+        """{number: objects record} of the catalogue numbers in `wanted` that are tracked, reading each block once."""
+        out = {}
+        for i in sorted({bisect_right(self.firsts, w) - 1 for w in wanted} - {-1}):
+            for row in json.loads(zlib.decompress(self.blocks[i])):
+                if row[0][0] in wanted:
+                    out[row[0][0]] = self._pair(row)[0]
+        return out
+
     def many(self, wanted):
         """The pairs for the catalogue numbers in `wanted` (a set), in catalogue order, a block at a time."""
         for block in self.blocks:

@@ -736,8 +736,8 @@ def _launches_figures(built: dict, spec: PageSpec) -> str:
 
 
 def _launches_method(built: dict) -> str:
-    by_site = ("Launches are the launches to orbit in GCAT's launch log, the record J. McDowell keeps of every launch since "
-               "1957; each is counted once, in the year it lifted off. By country launched from counts a launch under the "
+    by_site = ("Launches are the rockets that set off for orbit or beyond in GCAT's launch log, the record J. McDowell keeps of every launch "
+               "since 1957, whether or not they got there; each is counted once, in the year it lifted off. By country launched from counts a launch under the "
                "country its launch site lies in today, not the country or company that launched it: launches from Baikonur "
                "count under Kazakhstan and those from Plesetsk under Russia, before 1991 as well as after, and launches from "
                "Kourou under French Guiana. A launch from a ship or sea platform counts under the country of the organisation "
@@ -773,4 +773,4 @@ def draw_launches(agg: dict) -> str:
         return ""
 
 
-ui.OVER_TIME["launches"] = draw_launches
+# Drawn on Launches > Every launch, as its second view, and not behind an Over time tab of its own (D-143; app/core/launch_pages.py)

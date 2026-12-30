@@ -148,6 +148,16 @@ def launch_records_url():
     return f"/data/launch_records.json?v={version}" if version else None
 
 
+def launch_history_config(every):
+    """What the pages of past launches load (static/viewer/launch_history.js, D-143): the globe's pictures, when the site has them, and for
+    the Every launch page the list and the names, each on a URL that moves with its content."""
+    from app.core.state import get_app_data
+    versions, state = get_app_data()["data"].get("dataset_versions", {}), viewer_state()
+    globe = {k: v for k, v in home_globe_config(state["manifest"]).items() if k in ("earth", "lights")} if state["available"] else None
+    files = {k: f"/data/{name}.json?v={versions[name]}" for k, name in (("list", "launch_list"), ("names", "launch_names")) if name in versions} if every else {}
+    return {"globe": globe, **files}
+
+
 def reentry_urls():
     """The re-entry pages' two files of everything since 1957 (app/core/reentry_records.py), each on a URL that moves with its
     content; {} until the pipeline publishes reentries_past."""
