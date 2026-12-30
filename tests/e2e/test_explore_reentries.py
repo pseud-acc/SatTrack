@@ -111,7 +111,14 @@ def open_events(pg, base_url, tail=""):
 
 
 def in_sight(page, selector):
-    page.wait_for_timeout(700)                                      # a smooth scroll settles
+    page.wait_for_timeout(700)
+    last = None
+    for _ in range(40):   # then until the smooth scroll has stopped: a slow runner can still be moving after 0.7 s
+        now = page.evaluate("scrollY")
+        if now == last:
+            break
+        last = now
+        page.wait_for_timeout(250)
     return page.evaluate("""(s) => { const r = document.querySelector(s).getBoundingClientRect(), top = document.querySelector('.st-topbar').getBoundingClientRect().bottom,
         low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st-tabs-h')) || 0);
         return r.top >= top - 1 && r.bottom <= low + 1; }""", selector)
