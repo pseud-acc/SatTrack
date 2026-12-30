@@ -495,7 +495,8 @@ def test_no_chips_where_the_time_zone_has_no_country_in_the_list(visit):
 def test_remember_keeps_the_place_on_this_device_only_while_ticked(visit):
     v = visit()
     page = v.open_star()
-    stored = lambda: page.evaluate("Object.fromEntries(Object.entries(localStorage))")
+    # but for the answer to the Google Analytics question, which conftest.py gives every context (D-139)
+    stored = lambda: page.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([k]) => k !== 'sattrack-analytics'))")
     assert stored() == {} and not page.locator("#p-remember").is_checked()   # nothing is kept unless asked
     assert page.evaluate("Object.keys(sessionStorage).length + document.cookie.length") == 0
     page.locator("#p-remember").check()
