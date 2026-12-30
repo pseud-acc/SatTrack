@@ -55,6 +55,41 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.49.1] - 2026-12-30
+
+### Changed
+- 2.49.0 is undone: Google Analytics and its cookies are back, and the privacy page and the shorter server log are gone for now. A version
+  that asks before Google Analytics loads, with a privacy page, is being built.
+
+## [2.49.0] - 2026-12-30
+
+### Added
+- A privacy page, linked at the foot of every page: what is counted, what stays in your browser, and what the server and its hosting company
+  handle.
+
+### Changed
+- SatTrack's own log no longer keeps visitors' addresses or browser details.
+
+### Removed
+- Google Analytics and its cookies. SatTrack now sets no cookies and no page contacts another site. Cookies it left behind earlier are
+  deleted when you next open a page.
+
+## [2.48.1] - 2026-12-30
+### Fixed
+- Search engines are now told about every page: the sitemap had left out Close passes, both re-entry pages, Orbit changes, Orbit history
+  and the Data section. It now follows the menus, so a new page cannot be missed.
+
+## [2.48.0] - 2026-12-29
+
+### Added
+- Which rockets are most reliable: step through every flight of a rocket, or press or drag along its line of flights, to see when and
+  where it left from, what it carried and how it went. One press narrows the flights to those that failed.
+
+### Changed
+- A rocket's card keeps its overall record at the top and one flight at a time in its own panel below. Its failures are stepped through
+  there instead of listed, with a button to the picture of every failure, and its versions open on a press. The card now leads with
+  its first and latest flights, and says plainly what its failure rate is compared with.
+
 ## [2.47.0] - 2026-12-29
 
 ### Added

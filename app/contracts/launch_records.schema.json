@@ -146,6 +146,7 @@
           "first_flight",
           "last_flight",
           "failed_flights",
+          "launches",
           "versions",
           "rank"
         ],
@@ -241,6 +242,141 @@
                 },
                 "launch_tag": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "launches": {
+            "type": "array",
+            "description": "Every flight, in order.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "flight_number",
+                "launch_tag",
+                "launch_date",
+                "launch_time",
+                "rocket",
+                "outcome",
+                "name",
+                "other_name",
+                "payload_count",
+                "fleet",
+                "owner",
+                "site",
+                "country",
+                "highest_km",
+                "flag_highest_estimated",
+                "cause",
+                "success_fraction"
+              ],
+              "properties": {
+                "flight_number": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "1 for the rocket's first flight; explosions before lift-off aren't flights."
+                },
+                "launch_tag": {
+                  "type": "string"
+                },
+                "launch_date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+                },
+                "launch_time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d\\d:\\d\\d$",
+                  "description": "UTC; null when GCAT gives only the day."
+                },
+                "rocket": {
+                  "type": "string",
+                  "description": "The version that flew."
+                },
+                "outcome": {
+                  "enum": [
+                    "Success",
+                    "Partial success",
+                    "Failure"
+                  ],
+                  "description": "GCAT's; what went wrong on a Failure is in failures, by launch_tag."
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "GCAT's flight name."
+                },
+                "other_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "GCAT's mission name where it differs."
+                },
+                "payload_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "fleet": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The constellation most of them belong to, when its name is a word."
+                },
+                "owner": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Only for one payload or one fleet: a shared launch has many."
+                },
+                "site": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "highest_km": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "The highest point it reached or was put into."
+                },
+                "flag_highest_estimated": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
+                "cause": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What went wrong on a partial success, in GCAT's words."
+                },
+                "success_fraction": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "GCAT's score for a partial success."
                 }
               }
             }

@@ -177,6 +177,8 @@ class Records:
             for r in rows if r["payload_constellation_name"] and r["launch_outcome"] == "Success" and r["payload_count"]
             and r["launch_site_latitude"] is not None and self.newest - at(r) <= timedelta(days=BATCH_DAYS)]
         self.body, self.version = self._file(doc)
+        for v in self.rockets:
+            del v["launches"]   # only the browser reads them, from the file
 
     def _failure(self, r, flights, nth, own):
         payloads, tag = r["payloads"] or [], r["launch_tag"]
@@ -210,6 +212,30 @@ class Records:
         later = next(((t, bad) for t, bad, _ in flights if t > when), None)
         return _after([], (later[0] - when).total_seconds() / 86400 if later else None, later[1] if later else False)
 
+    @staticmethod
+    def _launch(r, nth):
+        """One flight of a rocket still flying, for stepping through its record. What went wrong on a failure is in `failures`; a
+        partial success, which isn't one, carries its own."""
+        partial, names = r["launch_outcome"] == "Partial success", []
+        for n in (r["launch_flight_name"], r["launch_mission_name"]):
+            n = plain(re.sub(r"\?+$", "", n or "")).strip()
+            if n and not re.match(r"^(-|Unknown)", n) and n not in names:
+                names.append(n)
+        n, fleet = r["payload_count"] or 0, r["payload_constellation_name"]
+        fleet = fleet if fleet and re.search(r"[a-z]", fleet) else None     # GCAT's codes (7K-STMM) mean nothing to a visitor
+        owner = re.split(r"/", r["payload_owner_name"] or "")[0] if n == 1 or fleet else ""   # a shared launch's one owner is only the first
+        return {
+            "flight_number": nth, "launch_tag": r["launch_tag"], "launch_date": r["launch_datetime"][:10],
+            "launch_time": None if (r.get("launch_datetime_precision") or "day").startswith("day") else r["launch_datetime"][11:16],
+            "rocket": plain(r["launch_vehicle_type"]), "outcome": r["launch_outcome"],
+            "name": names[0] if names else None, "other_name": names[1] if len(names) > 1 else None,
+            "payload_count": n, "fleet": fleet,
+            "owner": owner if re.search(r"[a-z]", owner) and "Unknown" not in owner else None,
+            "site": r["launch_site_name"], "country": r["launch_site_country"],
+            "highest_km": r["insertion_apogee_km"], "flag_highest_estimated": int("?" in (r["insertion_apogee_flag"] or "")),
+            "cause": cause(r["launch_failure_meaning"], r["launch_failure_stage"], r["launch_failure_burn"]) if partial else None,
+            "success_fraction": r["launch_success_fraction"] if partial else None}
+
     def _rockets(self, series):
         out, tags = [], {f["launch_tag"] for f in self.failures}
         for (generic, family), flights in series.items():
@@ -235,6 +261,7 @@ class Records:
                 "first_flight": f"{flights[0][0]:%Y-%m-%d}", "last_flight": f"{flights[-1][0]:%Y-%m-%d}",
                 "failed_flights": [{"flight_number": i, "launch_tag": r["launch_tag"]} for i, (_, bad, r) in enumerate(flights, 1)
                                    if bad and r["launch_tag"] in tags],
+                "launches": [self._launch(r, i) for i, (*_, r) in enumerate(flights, 1)],
                 "versions": [{"version": k, "flights": v[0], "failures": v[1], "first_year": v[2], "last_year": v[3]}
                              for k, v in sorted(versions.items(), key=lambda kv: (-kv[1][3], -kv[1][0], kv[0]))],
                 "rank": top_of_range(failed, n)})

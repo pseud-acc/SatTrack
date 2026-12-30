@@ -73,6 +73,32 @@ def test_every_flight_and_failure_of_the_sample_is_counted(rows, doc, held):
     assert held.busiest()[1] == Counter(r["launch_agency_name"] for r in flown if r["launch_datetime"][:4] == this).most_common(1)[0][1]
 
 
+def test_every_flight_of_a_rocket_is_in_the_file_and_not_kept_in_memory(rows, doc, held):
+    by_tag = {r["launch_tag"]: r for r in rows}
+    for v in doc["rockets"]:
+        assert [f["flight_number"] for f in v["launches"]] == list(range(1, v["flights"] + 1))
+        assert [f["launch_tag"] for f in v["launches"] if f["outcome"] == "Failure"] == [f["launch_tag"] for f in v["failed_flights"]]
+        for f in v["launches"]:
+            r = by_tag[f["launch_tag"]]
+            assert (f["outcome"], f["payload_count"], f["site"]) == (r["launch_outcome"], r["payload_count"] or 0, r["launch_site_name"])
+            assert (f["success_fraction"] is not None) == (f["outcome"] == "Partial success")
+    assert not any("launches" in v for v in held.rockets)
+
+
+def test_what_a_flight_says():
+    got = json.loads(gzip.decompress(made(
+        launch("2026-1", "2026-01-01T10:20:30", launch_datetime_precision="second", launch_flight_name="Starlink-1", launch_mission_name="Starlink Group 1-1",
+               payload_count=20, payload_constellation_name="Starlink", payload_owner_name="SpaceX/Seattle"),
+        launch("2026-2", "2026-01-02T00:00:00", launch_datetime_precision="day", launch_flight_name="Rideshare", launch_mission_name="Rideshare",
+               payload_count=50, payload_owner_name="First Listed"),
+        launch("2026-3", "2026-01-03T00:00:00", "Partial success", launch_success_fraction=.75, launch_failure_stage=2,
+               launch_failure_meaning="Failure of stage n to restart for burn 2 or later")).body["gzip"]))["rockets"][0]["launches"]
+    a, b, c = got
+    assert (a["launch_time"], a["name"], a["other_name"], a["fleet"], a["owner"]) == ("10:20", "Starlink-1", "Starlink Group 1-1", "Starlink", "SpaceX")
+    assert (b["launch_time"], b["name"], b["other_name"], b["owner"]) == (None, "Rideshare", None, None)   # a shared launch has many owners
+    assert (c["cause"], c["success_fraction"]) == ("Failure of stage 2 to restart for burn 2 or later.", .75)
+
+
 def test_falcon_9s_record_is_the_samples(rows, doc):
     mine = sorted((r for r in rows if r["launch_vehicle_type"] == "Falcon 9"), key=lambda r: r["launch_datetime"])
     v = next(v for v in doc["rockets"] if v["rocket"] == "Falcon 9")
