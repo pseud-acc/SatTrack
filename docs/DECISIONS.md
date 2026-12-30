@@ -3172,6 +3172,15 @@ of forecast messages, so a re-entry's page outlives its forecast. A fall that Sp
 **Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
 totals only, and saves them to a write-only S3 prefix once it is switched on.
 
+## D-140 US satellite filings, read from the FCC's own notices
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the merge).
+**Component:** pipeline, marts `fct__fcc_application` and `fct__fcc_notice_entry`, dataset `fcc_filings`. Record: [D-140](decisions/D-140-fcc-satellite-filings.md).
+
+**Decision.** Once a day the pipeline reads the US regulator's new document numbers in order and keeps its satellite notices: requests, decisions
+and rulings since January 2026. Fixed rules read them, and the file number joins a decision to its request. A satellite count is given only
+where the FCC states one for a new system; otherwise its own sentence stands alone. Changes to licences never count as new fleets. A
+failure keeps what was read and holds nothing else up. One optional dataset; no page shows it yet.
+
 ## D-141 The visits dashboard is one private page the pipeline builds
 **Date:** 2026-12-30 · **Status:** Accepted (owner)
 **Component:** `infra/state/visits_page.py`, `infra/state/sattrack_state.py`. Record: [D-141](decisions/D-141-private-visits-dashboard.md).
