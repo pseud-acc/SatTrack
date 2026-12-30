@@ -20,7 +20,9 @@ SatTrack (`pseud-acc/SatTrack`, live at https://www.sattrackapp.com) is a free, 
 
 Data flow: EventBridge (every 6 hours, D-078) → GitHub Actions `pipeline.yml` (OIDC role, Space-Track login from Secrets Manager)
 → `pipeline/run_pipeline.py` → private S3 bucket (`app/` CSVs, warehouse, manifest, logs) → the app reads `app/`
-at start-up with a read-only key. No data is ever committed to the repo.
+at start-up with a read-only key. No data is ever committed to the repo
+(an exception needs the owner's yes first). Our own reference files are in the bucket too, pinned in
+`pipeline/reference/files.json` (D-136, docs/DATA_HYGIENE.md).
 
 ## Commands
 

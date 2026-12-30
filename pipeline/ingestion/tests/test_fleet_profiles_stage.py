@@ -149,7 +149,7 @@ def test_a_failed_step_is_a_warning_and_changes_nothing(tmp_path, monkeypatch, c
     assert not (tmp_path / "manifest.json").exists()
 
 
-# ---- app/config/fleet_facts.json against the run's own data ---------------------------------------------------------
+# ---- fleet_facts against the run's own data ---------------------------------------------------------
 def fleet(**more):
     return {"fleet_name": "Kuiper", "working": 60, "launches": [], "buses": [], "daily": [{"date": "2026-12-01", "working": 40}, {"date": "2026-12-27", "working": 60}]} | more
 

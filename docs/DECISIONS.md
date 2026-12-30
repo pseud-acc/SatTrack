@@ -3150,6 +3150,15 @@ in words and tables and a script draws the pictures. A fleet without a record ke
 every rocket still flying ranked by a cautious failure rate, and every failed launch since 1957 with GCAT's own words for the cause. The
 pipeline publishes one optional dataset of past launches; the app works out the records from it. Without it the page is the list alone.
 
+## D-136 SatTrack's own reference files are kept in the bucket, not in the repository
+**Status:** Accepted, 2026-12-30 (the owner approved the move, the upload and the merge; the files are in the bucket). Amends D-099, D-106, D-119 and D-134.
+**Component:** `pipeline/reference/files.json`, `warehouse/reference/`, dataset `fleet_facts`. Record: [D-136](decisions/D-136-own-reference-files-in-the-bucket.md).
+
+**Decision.** The fleets' facts and two measured tables move from the repository to the private bucket. The repository keeps a pin for
+each: its version and SHA-256. A run fetches the pinned version, checks it and keeps it in the warehouse; when one can't be used, the
+last good copy stays and the run warns. The facts reach the site as a dataset. Keeping them in the repository (D-134) was an exception
+to "no data in the repo" that the owner had not been asked about; it is closed.
+
 ## D-137 Google Analytics removed; a privacy page; a cookie-free count, off until it can save
 **Status:** Proposed, 2026-12-30 (the owner approved the change; where the totals are saved is open). Replaces decision 1 of D-094 (PR #175).
 **Component:** every page's head, `/privacy`, `app/core/visit_count.py`. Record: [D-137](decisions/D-137-privacy-and-visitor-count.md).

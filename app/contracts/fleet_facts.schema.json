@@ -1,0 +1,819 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/fleet_facts.schema.json",
+  "title": "SatTrack fleet_facts dataset",
+  "description": "Facts about fleets that no catalogue holds: what each is for, its plans, licences, deadlines and dates, one record per constellation, satellite system or operator, sorted by name (docs/app-data-contract.md, decisions D-134 and D-136). Each fact gives the page it came from (url), that page's own words (quote) and a date: the source's or the event's own, or, where date_is is \"checked\", the day SatTrack read it. Kept by hand; the file is pinned in pipeline/reference/files.json and checked against this schema before it is stored and again before publishing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "source",
+    "checked_on",
+    "services",
+    "night_sky",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "fleet_facts"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that checked and stored the file."
+    },
+    "key": {
+      "const": "fleet_name",
+      "description": "The field (or fields, taken together) that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "The publisher's credit, shown wherever the data is used."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No caution: the dataset holds no Space-Track data."
+    },
+    "source": {
+      "$ref": "#/$defs/source",
+      "description": "The stored file the records come from, as pinned in pipeline/reference/files.json and verified by its SHA-256. Each fact names its own source."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "checked_on": {
+      "type": "string",
+      "format": "date",
+      "description": "The day the facts were last checked as a whole."
+    },
+    "services": {
+      "type": "object",
+      "description": "How each kind of service works.",
+      "additionalProperties": {
+        "$ref": "#/$defs/service"
+      }
+    },
+    "night_sky": {
+      "$ref": "#/$defs/statement",
+      "description": "Astronomers' brightness limit for satellites."
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/fleet"
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The publisher's file the records come from, as pinned in pipeline/ingestion/sattrack_ingest/config.py (REFERENCE_FILES) and verified by its SHA-256.",
+      "required": [
+        "publisher",
+        "title",
+        "version",
+        "url",
+        "sha256",
+        "licence",
+        "homepage"
+      ],
+      "properties": {
+        "publisher": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The publisher's version, also named in url."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^warehouse/reference/fleet_facts/",
+          "description": "Where the file is kept in SatTrack's private storage; it is not a public address."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the downloaded file."
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "homepage": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The publisher's page for the data (the credit's link)."
+        }
+      }
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "quote",
+        "date",
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The fact in SatTrack's words."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page the fact came from."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page's own words that the fact rests on."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+        },
+        "date_is": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the date is, where it isn't the source's or the event's own."
+        },
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The document's name."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the fact was read or worked out."
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "quote",
+        "date",
+        "label",
+        "satellites"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Which plan it is."
+        },
+        "satellites": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Satellites planned or required."
+        },
+        "deadline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When they are due (a year, a month or a day)."
+        },
+        "deadline_meaning": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Whose deadline it is."
+        },
+        "worked_out": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the number was worked out, where the page doesn't state it."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page the fact came from."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page's own words that the fact rests on."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+        },
+        "date_is": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the date is, where it isn't the source's or the event's own."
+        },
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The document's name."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the fact was read or worked out."
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "quote",
+        "date",
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What was decided."
+        },
+        "regulator": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Who decided."
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 1,
+          "description": "granted, granted in part, refused, waived or filed."
+        },
+        "satellites": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Satellites it concerns."
+        },
+        "deadlines": {
+          "type": "array",
+          "description": "The licence's own deadlines.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "date",
+              "text"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "minLength": 1,
+                "description": "When."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What is due."
+              }
+            }
+          }
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page the fact came from."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page's own words that the fact rests on."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+        },
+        "date_is": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the date is, where it isn't the source's or the event's own."
+        },
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The document's name."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the fact was read or worked out."
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "quote",
+        "date"
+      ],
+      "properties": {
+        "generation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The generation of satellites it is for."
+        },
+        "height_km": {
+          "type": [
+            "number",
+            "string",
+            "null"
+          ],
+          "description": "Approved height in km, or a range as text."
+        },
+        "inclination_deg": {
+          "type": [
+            "number",
+            "string",
+            "null"
+          ],
+          "description": "Approved tilt in degrees, or a range as text."
+        },
+        "planes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Approved planes."
+        },
+        "satellites": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Approved satellites."
+        },
+        "satellites_per_plane": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Approved satellites per plane."
+        },
+        "more_sources": {
+          "type": "array",
+          "description": "Pages that give the layer's other figures.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url",
+              "quote",
+              "date",
+              "for_field"
+            ],
+            "properties": {
+              "for_field": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The figure the page gives."
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The page the fact came from."
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The page's own words that the fact rests on."
+              },
+              "date": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+              },
+              "date_is": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What the date is, where it isn't the source's or the event's own."
+              },
+              "document": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The document's name."
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1,
+                "description": "How the fact was read or worked out."
+              }
+            }
+          }
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page the fact came from."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page's own words that the fact rests on."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+        },
+        "date_is": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the date is, where it isn't the source's or the event's own."
+        },
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The document's name."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the fact was read or worked out."
+        }
+      }
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "quote",
+        "date",
+        "height_km",
+        "inclination_deg",
+        "planes",
+        "satellites_per_plane"
+      ],
+      "properties": {
+        "height_km": {
+          "type": "number",
+          "description": "Height of the finished design, km."
+        },
+        "inclination_deg": {
+          "type": "number",
+          "description": "Tilt, degrees."
+        },
+        "planes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Planes."
+        },
+        "satellites_per_plane": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Satellites per plane."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page the fact came from."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page's own words that the fact rests on."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+        },
+        "date_is": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the date is, where it isn't the source's or the event's own."
+        },
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The document's name."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the fact was read or worked out."
+        }
+      }
+    },
+    "booking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "quote",
+        "date",
+        "rocket"
+      ],
+      "properties": {
+        "rocket": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The rocket booked."
+        },
+        "booked": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Launches booked, null when not stated."
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When they are due."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page the fact came from."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The page's own words that the fact rests on."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+        },
+        "date_is": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the date is, where it isn't the source's or the event's own."
+        },
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The document's name."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the fact was read or worked out."
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "date",
+        "sources"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How it works, in SatTrack's words."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+        },
+        "date_is": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the date is, where it isn't the source's or the event's own."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the fact was read or worked out."
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url",
+              "quote"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The page the fact came from."
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The page's own words that the fact rests on."
+              },
+              "document": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The document's name."
+              },
+              "date": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The source's or the event's date (a year, a month or a day), or the day SatTrack read the page where date_is is \"checked\"."
+              },
+              "date_is": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What the date is, where it isn't the source's or the event's own."
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1,
+                "description": "How the fact was read or worked out."
+              }
+            }
+          }
+        }
+      }
+    },
+    "fleet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fleet_name",
+        "fleet_kind",
+        "display_name",
+        "service",
+        "purpose",
+        "targets",
+        "key_dates"
+      ],
+      "properties": {
+        "fleet_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The fleet's name in SatTrack's other datasets."
+        },
+        "fleet_kind": {
+          "enum": [
+            "operator",
+            null
+          ],
+          "description": "\"operator\" where the record is an operator's; null for a constellation or satellite system."
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name people use."
+        },
+        "service": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What it does: internet, messages, earth, navigation, augmentation, weather, rescue, relay or other."
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One line about the fleet, in SatTrack's own wording."
+        },
+        "purpose": {
+          "$ref": "#/$defs/statement"
+        },
+        "owner": {
+          "$ref": "#/$defs/statement"
+        },
+        "targets": {
+          "type": "array",
+          "description": "The sizes its owner or a regulator has named.",
+          "items": {
+            "$ref": "#/$defs/target"
+          }
+        },
+        "targets_note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the targets leave out."
+        },
+        "key_dates": {
+          "type": "array",
+          "description": "Dates in its story.",
+          "items": {
+            "$ref": "#/$defs/statement"
+          }
+        },
+        "growth_dates": {
+          "type": "array",
+          "description": "Dates that explain its growth.",
+          "items": {
+            "$ref": "#/$defs/statement"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "description": "Regulators' decisions about it.",
+          "items": {
+            "$ref": "#/$defs/decision"
+          }
+        },
+        "approved_layers": {
+          "type": "array",
+          "description": "The layers a regulator approved.",
+          "items": {
+            "$ref": "#/$defs/layer"
+          }
+        },
+        "finished_design": {
+          "type": "array",
+          "description": "The finished design, layer by layer.",
+          "items": {
+            "$ref": "#/$defs/design"
+          }
+        },
+        "launch_bookings": {
+          "type": "array",
+          "description": "Launches its owner has booked.",
+          "items": {
+            "$ref": "#/$defs/booking"
+          }
+        },
+        "bookings_counted_from": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The day bookings are counted from."
+        },
+        "launch_name_pattern": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A regular expression that finds its launches by name."
+        },
+        "accuracy": {
+          "type": "array",
+          "description": "How accurate its positions are.",
+          "items": {
+            "$ref": "#/$defs/statement"
+          }
+        },
+        "bus_names": {
+          "type": "object",
+          "description": "GCAT's satellite model codes and the names people use.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

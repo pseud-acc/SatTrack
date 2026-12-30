@@ -32,6 +32,9 @@ Layout in the private bucket (versioning on):
                                  lists the last 31 days' copies and the month files (by version and checksum).
                                  Month files are rewritten only when a copy joins an old month. If any copy fails, only the copies are held back: the pointer
                                  names the previous index and the rest goes live
+  warehouse/reference/<dataset>/<version>_<sha256's first 12 digits>.<ext>   SatTrack's own reference files (D-136):
+                                 uploaded once by the admin, never by a run. pipeline/reference/files.json pins the
+                                 version in use; pull puts it in the data dir's reference/ folder
   warehouse/{fleet_profiles|launches_past}_published.json   the pointer entries of the last such dataset published
                                  (D-134, D-135), written after the pointer. A run whose export lacks it names these again
   warehouse/data_copies_published.json   what the copies have in S3 (every live copy, the index's pointer entries);
@@ -763,6 +766,44 @@ def pull_history_state(client, d: Path) -> None:
         path.write_text(json.dumps(state), encoding="utf-8")
 
 
+OWN_PINS_PATH = Path(__file__).resolve().parents[2] / "pipeline" / "reference" / "files.json"
+
+
+def own_files() -> list[dict]:
+    """SatTrack's own reference files (D-136): each pin with its address in the bucket."""
+    return [{**p, "key": f"warehouse/reference/{p['dataset']}/{p['version']}_{p['sha256'][:12]}{Path(p['file']).suffix}"}
+            for p in json.loads(OWN_PINS_PATH.read_text(encoding="utf-8"))]
+
+
+def pull_own_files(client, d: Path) -> None:
+    """Put the pinned reference files in the data dir's reference/ folder. One that is missing or fails its checksum is
+    replaced by the last good copy in the warehouse just pulled, with a warning. Never fails the pull: the pipeline's
+    reference step checks each file again and reports what it kept."""
+    folder = d / "reference"
+    folder.mkdir(parents=True, exist_ok=True)
+    for pin in own_files():
+        dest = folder / pin["file"]
+        try:
+            body = client.get_object(Bucket=bucket(), Key=pin["key"])["Body"].read()
+            if hashlib.sha256(body).hexdigest() != pin["sha256"]:
+                raise ValueError("checksum mismatch")
+            dest.write_bytes(body)
+            log(f"downloaded {pin['key']} ({len(body):,} bytes, verified)")
+        except Exception as exc:  # noqa: BLE001 - reported by type only
+            dest.unlink(missing_ok=True)
+            kept = "no earlier copy to keep"
+            try:
+                with duck(d / "warehouse" / "sattrack.duckdb") as con:
+                    row = con.execute("select body, version from reference_data.source_file where dataset = ?",
+                                      [pin["dataset"]]).fetchone()
+                if row:
+                    dest.write_bytes(row[0])
+                    kept = f"kept {row[1]}"
+            except Exception:  # noqa: BLE001 - a warehouse from before the table existed
+                pass
+            log(f"WARNING: reference file {pin['dataset']} {pin['version']} not usable ({type(exc).__name__}); {kept}")
+
+
 ORBIT_HISTORY_PREFIX = "orbit_history/"
 
 
@@ -852,6 +893,7 @@ def cmd_pull(args) -> int:
     (d / ".state").mkdir(parents=True, exist_ok=True)
     (d / ".state" / "pull.json").write_text(json.dumps(marker), encoding="utf-8")
     pull_history_state(client, d)
+    pull_own_files(client, d)
     github_output(run="true")
     return 0
 

@@ -8,7 +8,7 @@ owner's go).
 
 --catalogue is a warehouse .duckdb opened read-only, for each object's type (payloads are kept as manoeuvres;
 held-out debris and rocket bodies measure the false-alarm rate per class and year, written to
-<derived>/manoeuvre_precision_by_year.csv for pipeline/reference/).
+<derived>/manoeuvre_precision_by_year.csv; to use it, upload it and change its pin: docs/DATA_HYGIENE.md).
 Write-once and resumable: months already written are kept. DuckDB runs at --memory-limit (default 512MB).
 """
 from __future__ import annotations

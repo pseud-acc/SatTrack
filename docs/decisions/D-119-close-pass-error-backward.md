@@ -6,6 +6,9 @@
 forward screen's figures are unchanged)
 **Amends:** D-099 (adds backward buckets to its bench and table; its method, levels and range stay). **Serves:** D-111.
 
+*Since D-136 (29 Dec 2026) `prediction_error.csv` is kept in the private bucket and pinned in `pipeline/reference/files.json`, not in
+the repository.*
+
 ## Context
 D-111 (accepted) re-screens each past slice about 18-24 h later with, per object, the earliest element set dated at or
 after the slice's end (E1). Most re-screens therefore run a set **backwards** from a moment after the pass: its age at

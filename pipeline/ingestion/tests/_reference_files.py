@@ -73,3 +73,52 @@ def pin(dataset: str, data: bytes, version: str = "1.0") -> ReferenceFile:
 
 def with_sha(p: ReferenceFile, sha256: str) -> ReferenceFile:
     return dataclasses.replace(p, sha256=sha256)
+
+
+# ---- SatTrack's own files (D-136): made up, small, in each file's own format ----------------------------------------
+
+ERROR_CLASSES = ("starlink", "payload_active", "payload_inactive", "rocket_body", "debris", "unknown")
+ERROR_BANDS = ("lt450", "450_650", "650_1000", "1000_2000", "eccentric")
+ERROR_AGES = ("0_6", "6_12", "12_24", "24_48", "48_72", "72_120", "120_264", "after_0_6", "after_6_12", "after_12_24",
+              "after_24_48", "after_48_72")
+
+
+def prediction_error_file(version="made-up") -> bytes:
+    """Every class, band and age, the error growing with age and largest along the path."""
+    axes = {"total": 1.1, "radial": .1, "intrack": 1.0, "crosstrack": .05}
+    levels = {"p50": 1, "p68": 2, "p95": 6}
+    lines = [",".join(["table_version", "object_class", "height_band", "age_bucket", "n_pairs", "n_objects"]
+                      + [f"{a}_{p}_km" for a in axes for p in levels])]
+    for c in ERROR_CLASSES:
+        for b in ERROR_BANDS:
+            for i, age in enumerate(ERROR_AGES):
+                lines.append(",".join([version, c, b, age, "500", "50"]
+                                      + [f"{.02 * (i % 7 + 1) * a * p:.4f}" for a in axes.values() for p in levels.values()]))
+    return ("\n".join(lines) + "\n").encode()
+
+
+def precision_file(year=2025) -> bytes:
+    return ("orbit_class,year,payload_objects,payload_events,heldout_objects,heldout_events,false_per_object_year,"
+            f"payload_per_object_year,precision\nHEO,{year},100,50,200,8,0.0400,0.5000,0.9200\n"
+            "LEO < 650 km,2026,100,200,100,12,0.1200,2.0000,0.9400\n").encode()
+
+
+def fleet_facts_doc(sourced=100) -> dict:
+    fact = {"text": "It is for tests.", "url": "https://example.gov/plan", "quote": "for tests", "date": "2026-12-01"}
+    return {"about": "Made up.", "checked_on": "2026-12-28", "night_sky": fact,
+            "services": {"internet": {"text": "By radio.", "date": "2026", "sources": [{"url": fact["url"], "quote": "radio"}]}},
+            "fleets": {"Testlink": {"fleet_kind": None, "display_name": "Testlink", "service": "internet", "purpose": fact, "targets": [],
+                                    "key_dates": [fact] * sourced},
+                       "Alphasat": {"fleet_kind": "operator", "display_name": "Alpha", "service": "earth", "purpose": fact,
+                                    "targets": [{**{k: v for k, v in fact.items() if k != "text"}, "label": "Plan", "satellites": 10}], "key_dates": []}}}
+
+
+def fleet_facts_file(doc=None) -> bytes:
+    return json.dumps(doc or fleet_facts_doc()).encode()
+
+
+def own_pin(dataset: str, data: bytes, version: str = "2026-12-28") -> ReferenceFile:
+    digest, ext = hashlib.sha256(data).hexdigest(), ".json" if dataset == "fleet_facts" else ".csv"
+    return ReferenceFile(dataset, "SatTrack", f"Title of {dataset}", version,
+                         f"warehouse/reference/{dataset}/{version}_{digest[:12]}{ext}", digest, "sources named in each record",
+                         "https://www.sattrackapp.com")
