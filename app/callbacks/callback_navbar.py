@@ -74,7 +74,7 @@ def view_key(pathname):
 def page_for(pathname):
     """Which page a path shows (the router in run_app.py uses the same rule): tracker, passes, events (the Events page
     at /events, Orbit changes and Upcoming launches), explore (the summary, its views and the other Events pages under /events/),
-    sources, faq, about, privacy; anything else is the home page."""
+    sources, faq, about; anything else is the home page."""
     path = (pathname or "/").rstrip("/") or "/"
     if path == "/sat_visualisation":
         return "tracker"
@@ -88,7 +88,7 @@ def page_for(pathname):
         return "events"   # Events > Upcoming launches (D-118): drawn by create_events_layout
     if path == "/explore" or path.startswith("/explore/") or path.startswith("/events/"):
         return "explore"
-    if path in ("/sources", "/faq", "/about", "/privacy"):
+    if path in ("/sources", "/faq", "/about"):
         return path[1:]
     return "home"
 
@@ -96,7 +96,7 @@ def page_for(pathname):
 def section_for(pathname):
     """Which of the top bar's labels a path belongs to (D-121): "tracker"; "events" for the Events page, every Events
     page under /events/ (D-115); "tools" for Passes (Tools > Passes over me); "history" for the Explore summary and its views;
-    "data" for Sources; "home" for the home page; None for FAQ, About and Privacy (their links are in the footer)."""
+    "data" for Sources; "home" for the home page; None for FAQ and About (their links are in the footer)."""
     page = page_for(pathname)
     if page == "explore":
         path = (pathname or "").rstrip("/")
@@ -109,7 +109,7 @@ def section_for(pathname):
         return "events"
     if page == "sources":
         return "data"
-    return None if page in ("faq", "about", "privacy") else page
+    return None if page in ("faq", "about") else page
 
 
 def page_title():

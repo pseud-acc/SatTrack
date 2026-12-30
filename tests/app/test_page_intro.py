@@ -13,7 +13,7 @@ SITE = "https://www.sattrackapp.com"
 PAGES = ["/", "/sat_visualisation", "/passes", "/events", "/events/launches", "/events/reentries/soon", "/events/reentries/history",
          "/events/close-passes", "/events/orbit-changes", "/events/orbit-history", "/explore", "/explore/reentries",
          "/explore/constellations", "/explore/systems", "/explore/countries", "/explore/missions", "/explore/orbits",
-         "/explore/launches", "/explore/junk", "/sources", "/faq", "/about", "/privacy"]
+         "/explore/launches", "/explore/junk", "/sources", "/faq", "/about"]
 
 
 def get(client, path):

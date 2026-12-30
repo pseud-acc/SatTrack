@@ -10,6 +10,7 @@ Usage:
 
 Features:
     - Production-ready satellite visualization
+    - Google Analytics integration
     - Optimized for Heroku deployment
 
 Todo:
@@ -39,7 +40,7 @@ from app.layouts.layout_navbar import create_navbar
 from app.layouts.layout_home import create_dash_layout as create_dash_layout_home
 from app.layouts.layout_sat_visualisations import create_dash_layout as create_dash_layout_sat_visualisations
 from app.layouts.layout_pages import (create_about_layout, create_events_layout, create_explore_layout, create_faq_layout,
-                                      create_privacy_layout, create_sources_layout)
+                                      create_sources_layout)
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
 from app.callbacks.callback_navbar import moved_to, page_for, page_title, view_key
@@ -66,10 +67,31 @@ app = Dash(__name__, server=server, compress=True)  # zstd/brotli/gzip (flask-co
 
 # `server` is the underlying flask app (used by gunicorn in the Heroku production deployment)
 
-# The page every address starts from. Nothing in it comes from another site, and it sets no cookie (D-137).
+# Google Analytics: the same commands as Google's snippet, queued at once so the page view is counted, but the tag
+# (gtag.js) itself is added only after the page's load event, when the browser is next idle (at most 2 s later), so it
+# never competes with the page's own files or the globe's start-up. gtag.js sends what is queued when it arrives.
+# One inline script, allowed by its hash (app/core/viewer.py); the tag's host is in the CSP's script-src.
 app.index_string = """<!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
     <head>
+        <!-- Google tag (gtag.js), loaded after the page -->
+        <script>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+
+          gtag('config', 'G-LF4EP2J2F8');
+
+          window.addEventListener('load', function () {
+            var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 1); };
+            idle(function () {
+              var tag = document.createElement('script');
+              tag.async = true;
+              tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-LF4EP2J2F8';
+              document.head.appendChild(tag);
+            }, {timeout: 2000});
+          });
+        </script>
         {%metas%}
         <title>{%title%}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
@@ -113,7 +135,7 @@ app.layout = serve_layout
 app.validation_layout = html.Div([
     serve_layout(),
     create_dash_layout_home(app),
-    create_explore_layout(), create_sources_layout(), create_faq_layout(), create_about_layout(), create_privacy_layout(),
+    create_explore_layout(), create_sources_layout(), create_faq_layout(), create_about_layout(),
     create_passes_layout(),
     create_dash_layout_sat_visualisations(app),
 ])
@@ -153,10 +175,6 @@ from app.core.viewer import register_viewer  # noqa: E402
 register_viewer(app)
 from app.core.lazy_grid import install as load_grid_on_demand  # noqa: E402
 load_grid_on_demand(app)   # the List tab's grid script only when the tab opens (D-105)
-from app.core.old_cookies import register_old_cookie_removal  # noqa: E402
-register_old_cookie_removal(server)   # D-137: the cookies the site's earlier analytics tag left behind
-from app.core.visit_count import register_visit_count  # noqa: E402
-register_visit_count(server)   # D-137: off unless SATTRACK_VISIT_COUNT names a store
 
 # The Events pages moved from /explore/ to /events/ (D-108): the old addresses answer with a permanent redirect
 # before Dash renders, keeping the sub-path and the query string (the browser keeps the #hash). Registered after the
@@ -266,7 +284,6 @@ def display_page(pathname, search=None):
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
         /events/launches - Events > Upcoming launches (D-118)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
-        /privacy - what is counted, what stays in the browser, what the hosting company handles (D-137)
     """
     page = page_for(pathname)
     if page == "tracker":
@@ -283,8 +300,6 @@ def display_page(pathname, search=None):
         return create_faq_layout()
     if page == "about":
         return create_about_layout()
-    if page == "privacy":
-        return create_privacy_layout()
     return create_dash_layout_home(app)
 
 

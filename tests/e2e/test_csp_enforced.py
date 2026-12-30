@@ -31,7 +31,7 @@ def settle(page):
 def assert_clean(page, response):
     headers = response.all_headers()
     assert "content-security-policy" in headers and "content-security-policy-report-only" not in headers
-    check_security(page)   # no CSP violation (KNOWN_CSP is empty) and no off-site request
+    check_security(page)   # no CSP violation (KNOWN_CSP is empty) and no off-site request beyond analytics
     assert page.errors == []
 
 

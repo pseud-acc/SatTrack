@@ -23,11 +23,11 @@ OLD_MENU = ["/sat_visualisation", "/fleets", "/explore/constellations", "/explor
             "/events/reentries/soon", "/events/reentries/history", "/events/close-passes", "/events/launches", "/passes",
             "/explore",
             "/explore/countries", "/explore/missions", "/explore/orbits", "/explore/launches", "/explore/junk",
-            "/explore/reentries", "/sources", "/about", "/faq", "/privacy", DOCS, CHANGELOG, ISSUES]
+            "/explore/reentries", "/sources", "/about", "/faq", DOCS, CHANGELOG, ISSUES]
 # the page each old Dash address shows (app/callbacks/callback_navbar.py page_for): never the home page
 PAGE = {"/sat_visualisation": "tracker", "/passes": "passes", "/events": "events", "/events/launches": "events",
         "/sources": "sources",
-        "/about": "about", "/faq": "faq", "/privacy": "privacy"}
+        "/about": "about", "/faq": "faq"}
 
 
 def hrefs_in(tree):
@@ -174,7 +174,7 @@ def test_both_bars_show_the_update_time_with_one_reading_for_screen_readers(clie
 
 def test_the_footer_has_the_site_links_on_every_kind_of_page(client):
     from app.layouts.layout_navbar import FOOTER_LINKS
-    assert [label for _, label, _, _ in FOOTER_LINKS] == ["Sources", "FAQ", "About", "Privacy", "Data definitions", "Changelog",
+    assert [label for _, label, _, _ in FOOTER_LINKS] == ["Sources", "FAQ", "About", "Data definitions", "Changelog",
                                                           "Report a problem"]
     layout = json.loads(client.get("/_dash-layout").data)
     for i, _, href, _ in FOOTER_LINKS:

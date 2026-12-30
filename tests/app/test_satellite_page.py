@@ -404,16 +404,18 @@ def test_every_button_is_wired_by_the_pages_script(client, objects):
     assert "button[data-copy], button[data-copy-from]" in script and "button.hidden = false" in script
 
 
-def test_the_page_has_no_inline_script_and_loads_nothing_from_another_site(client, objects):
-    """The Content-Security-Policy allows inline scripts by hash only, and no other site for anything (D-137)."""
+def test_the_analytics_snippet_is_the_app_shells_own(client, app_module, objects):
+    """Byte for byte the inline script of run_app.py's page template, so the Content-Security-Policy hash that
+    covers the app's pages covers this one, and no other inline script or third party is added."""
     text = client.get(f"/satellite/{int(objects.index[0])}").get_data(as_text=True)
     inline = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", text, flags=re.S)
-    assert inline == []
+    shell = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", app_module.app.index_string, flags=re.S)
+    assert inline == shell and len(inline) == 1
     from app.core.version import CHANGELOG_URL
     from app.layouts.layout_navbar import FOOTER_LINKS
     bar = {href for _, _, href, new_tab in FOOTER_LINKS if new_tab} | {CHANGELOG_URL}
     outside = [s for s in re.findall(r'(?:src|href)="(https?://[^"]+)"', text) if not s.startswith(SITE) and s not in bar]
-    assert outside == []   # the footer's own links aside
+    assert outside == re.findall(r'src="(https?://[^"]+)"', app_module.app.index_string)   # the footer's own links aside
 
 
 # ---- escaping ---------------------------------------------------------------------------------------------------------
@@ -457,7 +459,7 @@ def test_names_from_the_data_are_escaped(app_module):
     assert page.terms["sat-sec-launch"]["Site"].startswith(HOSTILE)
     # no element or attribute the page does not write itself: the same tags as an ordinary page
     assert [s.get("src", "inline").split("?")[0] for s in page.scripts] == [
-        "/assets/13_topsearch.js", "/static/pages/satellite.js"]
+        "inline", "/assets/13_topsearch.js", "/static/pages/satellite.js"]
     assert {b["id"] for b in page.buttons if not b["id"].endswith("-more")} - {"nav-tools"} == {
         "sat-copy-link", "sat-copy-cite", "sat-fmt-csv", "sat-fmt-json", "sat-link-copy", "sat-data-cite", "sat-code-copy"}
     assert all(set(a) <= {"href", "class", "id", "target", "rel", "aria-current", "title", "role", "aria-controls",

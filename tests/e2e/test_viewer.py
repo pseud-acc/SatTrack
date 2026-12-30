@@ -29,6 +29,7 @@ from urllib.parse import urlparse
 import pytest
 from playwright.sync_api import expect
 
+from app.core.viewer import SHELL_THIRD_PARTIES
 from startup_stats import REGRESSION_FLOOR_MS, REGRESSION_LIMIT, STARTUP_VISITS, decide, failed_phases, spread
 from test_journeys import open_more, open_pane
 
@@ -68,6 +69,7 @@ try {
 # (D-041). The one known report, the Plotly 2D map's blob: workers, went with that map in roadmap 3.6 (D-080), so the
 # page now reports nothing. The policy is enforced since roadmap 3.6 (D-041): a violation is a blocked resource.
 KNOWN_CSP = set()
+SHELL_HOSTS = {u.split("://", 1)[1].removeprefix("*.") for urls in SHELL_THIRD_PARTIES.values() for u in urls}
 
 
 class Measurement(UserWarning):
@@ -137,8 +139,12 @@ def sample_records():
 
 
 def check_security(page):
-    """No off-site request at all (D-137), and no CSP violation beyond KNOWN_CSP."""
-    assert not page.offsite, f"off-site requests: {page.offsite}"
+    """No off-site request except the page shell's existing third parties (and none to any CDN for the viewer), and
+    no CSP violation beyond KNOWN_CSP."""
+    for url in page.offsite:
+        host = urlparse(url).hostname
+        assert any(host == h or host.endswith("." + h) for h in SHELL_HOSTS), f"off-site request: {url}"
+    assert not [u for u in page.offsite if "cesium" in u.lower() or "satellite" in u.lower()]
     unknown = []
     for v in page.evaluate("window.__cspViolations"):
         path = urlparse(v["source"] or "").path

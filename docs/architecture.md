@@ -37,6 +37,7 @@ flowchart LR
 
   subgraph WEB["Users' browsers"]
     BR["Visitor's browser<br/>Dash pages · /data/*.json"]
+    TP["Google Analytics · CDN assets"]
   end
 
   OWNER(["Owner email"])
@@ -52,6 +53,7 @@ flowchart LR
   PIPE -- "6 conditional commit" --> S3
   S3 -- "7 app/* at start-up (read-only key)" --> APP
   APP -- "HTTPS" --> BR
+  BR --> TP
   PR -- "merge to main" --> MERGE
   MERGE -- "Heroku Build API" --> APP
   EB -.-> CW

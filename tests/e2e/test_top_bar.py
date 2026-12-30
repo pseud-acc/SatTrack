@@ -379,7 +379,7 @@ def test_the_footers_links_lead_somewhere(page, base_url):
     """Site info moved to the footer (D-121): each internal link opens its page, each outside one a new tab."""
     page.goto(base_url + "/events", wait_until="domcontentloaded")
     links = page.locator("#app-footer .st-footer-links a")
-    expect(links).to_have_count(7, timeout=TIMEOUT)
+    expect(links).to_have_count(6, timeout=TIMEOUT)
     for a in links.all():
         href = a.get_attribute("href")
         if href.startswith("/"):
@@ -388,8 +388,6 @@ def test_the_footers_links_lead_somewhere(page, base_url):
             assert href.startswith("https://") and a.get_attribute("target") == "_blank", href
     page.locator("#foot-about").click()
     expect(page.locator("#about-creator")).to_be_visible(timeout=TIMEOUT)
-    page.locator("#foot-privacy").click()
-    expect(page.locator("#privacy-date")).to_be_visible(timeout=TIMEOUT)
     page.goto(base_url + "/fleets", wait_until="load")   # the same footer on a server-written page
     page.locator("#foot-faq").click()
     page.wait_for_url("**/faq")
