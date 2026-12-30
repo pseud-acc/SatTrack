@@ -74,7 +74,7 @@ def serve_layout():
         dcc.Location(id='url', refresh=False),  # URL router component
         create_navbar(),  # Persistent navigation bar
         html.Div(id='navbar-content'),  # Container for navbar state updates
-        html.Div(id='page-content')  # Main content area (dynamically updated)
+        html.Main(id='page-content')  # Main content area (dynamically updated)
     ])
 
 

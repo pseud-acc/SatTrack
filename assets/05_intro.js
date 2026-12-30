@@ -10,6 +10,8 @@
   const go = () => { watch.disconnect(); clearTimeout(late); intro.remove(); };
   const watch = new MutationObserver(() => {
     const page = document.getElementById("page-content");
+    // the page's own main part is there: these words stop being one, so there are never two
+    if (page) { intro.querySelector("main").setAttribute("role", "none"); }
     if (!page || !page.firstElementChild) { return; }
     if (!page.querySelector(WAITING)) { go(); }
     else if (!late) { late = setTimeout(go, LONGEST); }   // a page fetched in a second step: wait for it
