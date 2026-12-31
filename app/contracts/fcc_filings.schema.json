@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.sattrackapp.com/contracts/fcc_filings.schema.json",
   "title": "SatTrack fcc_filings dataset",
-  "description": "Satellite filings with the US Federal Communications Commission since January 2026 (decision D-140): one record per FCC file number, sorted by fcc_file_number, with the request, its latest outcome and every notice that names it, each with the FCC's own sentence. There may be none. A filing is permission asked for or given, not satellites built. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema and leaves out one that fails it. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Credit wherever shown: 'Satellite filings: US Federal Communications Commission (FCC)', with fetched_at.",
+  "description": "Satellite filings with the US Federal Communications Commission (decisions D-140 and D-146): one record per FCC file number, sorted by fcc_file_number, from two FCC sources that are never mixed in one field. The icfs_ fields are the FCC's filing system (ICFS) under the FCC's own field names: the filing's record, status and dates, for every satellite filing since 1960 once the first reading has finished (flag_icfs_caught_up). The other fcc_ fields and notices are the FCC's notices since January 2026: the request in the FCC's own sentence, its latest outcome and every notice that names it. There may be none. A filing is permission asked for or given, not satellites built. ICFS holds no satellite count: fcc_satellite_count comes only from a notice's sentence. Written by pipeline/scripts/export_app_csvs.py, which validates every record against this schema and leaves out one that fails it. Field names are the dbt mart column names; their definitions are in the dbt docs. Additive changes keep the schema number; renaming a field or changing its meaning raises it. Credit wherever shown: 'Satellite filings: US Federal Communications Commission (FCC)' and 'Source: FCC, International Communications Filing System (ICFS)', with fetched_at and icfs_fetched_at.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -50,7 +50,7 @@
       "items": {
         "type": "string"
       },
-      "description": "The FCC's credit (D-140)."
+      "description": "The FCC's credits (D-140, D-146)."
     },
     "caution": {
       "type": "null",
@@ -97,7 +97,32 @@
         "fcc_latest_outcome_notice_id",
         "notices",
         "flag_fcc_caught_up",
-        "fetched_at"
+        "fetched_at",
+        "fcc_satellite_count_source",
+        "flag_icfs_record",
+        "fcc_request_kind",
+        "icfs_filing_type",
+        "icfs_applicant_name",
+        "icfs_applicant_frn",
+        "icfs_application_description",
+        "icfs_call_sign",
+        "icfs_sat_satellite_name",
+        "icfs_312_class_of_station",
+        "icfs_312_nature_of_service_list",
+        "fcc_orbit_type",
+        "fcc_frequency_bands",
+        "icfs_state",
+        "icfs_last_action",
+        "icfs_last_action_date",
+        "icfs_date_filed",
+        "icfs_grant_date",
+        "icfs_term_begin",
+        "icfs_term_end",
+        "icfs_accepted_pn_date",
+        "icfs_action_pn_date",
+        "icfs_read_at",
+        "flag_icfs_caught_up",
+        "icfs_fetched_at"
       ],
       "properties": {
         "fcc_file_number": {
@@ -116,7 +141,7 @@
             "null"
           ],
           "minLength": 1,
-          "description": "The kind of request in the FCC's words; null when only rulings name it."
+          "description": "The kind of request in the FCC's words, as a notice prints it; null when only rulings name it or no notice does (see icfs_filing_type)."
         },
         "flag_new_system_request": {
           "enum": [
@@ -131,7 +156,7 @@
             "null"
           ],
           "minLength": 1,
-          "description": "The company, as the FCC prints it."
+          "description": "The company, as a notice prints it; null when no notice names the filing (see icfs_applicant_name)."
         },
         "fcc_call_sign": {
           "type": [
@@ -139,7 +164,7 @@
             "null"
           ],
           "minLength": 1,
-          "description": "The FCC's call sign; null when it prints none."
+          "description": "The FCC's call sign, as a notice prints it; null when it prints none or no notice names the filing (see icfs_call_sign)."
         },
         "fcc_filed_date": {
           "type": [
@@ -147,7 +172,7 @@
             "null"
           ],
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "description": "Date filed."
+          "description": "Date filed, as a notice prints it; null when no notice names the filing (see icfs_date_filed)."
         },
         "fcc_accepted_date": {
           "type": [
@@ -234,11 +259,10 @@
         },
         "notices": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/notice"
           },
-          "description": "Every notice entry that names the file number, oldest first."
+          "description": "Every notice entry that names the file number, oldest first. Empty for a filing that only the filing system (ICFS) holds: most filings from before January 2026."
         },
         "flag_fcc_caught_up": {
           "enum": [
@@ -248,9 +272,224 @@
           "description": "0 while the download is still reading 2026's notices: a missing filing or decision then means nothing."
         },
         "fetched_at": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
-          "description": "When SatTrack last read the FCC's new notices (UTC), the same in every record."
+          "description": "When SatTrack last read the FCC's new notices (UTC), the same in every record; null before the first reading."
+        },
+        "fcc_satellite_count_source": {
+          "enum": [
+            "fcc_notice_sentence",
+            null
+          ],
+          "description": "Where fcc_satellite_count comes from: a notice's sentence, the only place the FCC states one. Null without a count."
+        },
+        "flag_icfs_record": {
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1: the FCC's filing system (ICFS) holds this file number and the icfs_ fields are filled. 0: only notices name it so far."
+        },
+        "fcc_request_kind": {
+          "enum": [
+            "new_licence",
+            "us_market_access",
+            "amendment",
+            "modification",
+            "temporary_authority",
+            "transfer",
+            "other",
+            null
+          ],
+          "description": "The kind of request in plain words, from the code in the file number: new_licence (LOA), us_market_access (LOI, PDR, PPL), amendment (AMD, APL), modification (MOD, MPL), temporary_authority (STA), transfer (ASG, T/C), else other. Null when flag_icfs_record is 0."
+        },
+        "icfs_filing_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS filing_type: the kind of filing in the FCC's words."
+        },
+        "icfs_applicant_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS applicant_name: who filed, as written on the filing. Never shortened or matched to an operator."
+        },
+        "icfs_applicant_frn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS applicant_frn: the applicant's FCC Registration Number, the stable way to group one company's filings. Null on old filings."
+        },
+        "icfs_application_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS application_description: the applicant's own short account of what it asks for. Not the FCC's words."
+        },
+        "icfs_call_sign": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS call_sign: the FCC's identifier for the station or system."
+        },
+        "icfs_sat_satellite_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS sat_satellite_name: the applicant's name for the satellite or system. Not matched to tracked satellites."
+        },
+        "icfs_312_class_of_station": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS 312_class_of_station: the class of station on FCC Form 312."
+        },
+        "icfs_312_nature_of_service_list": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "ICFS 312_nature_of_service_list: the kinds of radio service ticked on FCC Form 312. Empty when none is given."
+        },
+        "fcc_orbit_type": {
+          "enum": [
+            "GSO",
+            "NGSO",
+            "GSO and NGSO",
+            null
+          ],
+          "description": "Geostationary, not geostationary or both, from the filing's Schedule S entries, else its Form 312 class of station. Null when ICFS gives neither. ICFS holds no height, tilt or satellite count."
+        },
+        "fcc_frequency_bands": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "VHF",
+              "UHF",
+              "L",
+              "S",
+              "C",
+              "X",
+              "Ku",
+              "Ka",
+              "V"
+            ]
+          },
+          "description": "The band boxes ticked on FCC Form 312, in the form's order. Empty when none is ticked."
+        },
+        "icfs_state": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS state: where the filing stands, in the FCC's words (Pending Review, Pending Payment, Current, Closed). Closed is not an outcome."
+        },
+        "icfs_last_action": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "ICFS last_action: the FCC's short code for the latest action (GRA, WTD, DSG, ...). The FCC publishes no list of the codes; none is given a meaning here."
+        },
+        "icfs_last_action_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ICFS last_action_date: the date of that action."
+        },
+        "icfs_date_filed": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "ICFS date_filed: when the filing was submitted; the FCC states no time zone."
+        },
+        "icfs_grant_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ICFS grant_date, as given. It can be earlier than the filing, so it seems to belong to the licence the filing is about: never show it as the day this filing was granted."
+        },
+        "icfs_term_begin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ICFS term_begin, as given: the first day of a licence term."
+        },
+        "icfs_term_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ICFS term_end, as given: the last day of a licence term."
+        },
+        "icfs_accepted_pn_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ICFS accepted_pn_date: the date of a public notice listing the filing as accepted for filing."
+        },
+        "icfs_action_pn_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ICFS action_pn_date: the date of a public notice listing an action on the filing."
+        },
+        "icfs_read_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When SatTrack last read this filing from ICFS (UTC): every run for the newest hundred, about every 15 days for the rest."
+        },
+        "flag_icfs_caught_up": {
+          "enum": [
+            0,
+            1
+          ],
+          "description": "0 while the first reading of ICFS's whole list is still going: an older filing that is absent then means nothing."
+        },
+        "icfs_fetched_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When SatTrack last got an answer from ICFS (UTC), the same in every record; null before the first."
         }
       }
     },

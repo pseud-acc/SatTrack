@@ -26,6 +26,7 @@ Rules (user, 2026-10-25):
 | `celestrak__groups.md` | 11c | CelesTrak GP groups (D-026; GP data formats and Current Data pages, 23 Nov 2026) |
 | `celestrak__supgp.md` | 21 (21b in sattrack__derived.md) | CelesTrak Supplemental GP (D-091; SupGP page and SupGP queries page, 13 Dec 2026) |
 | `fcc__notices.md` | 36 (37 in sattrack__derived.md) | FCC satellite notices: requests and decisions (D-140) |
+| `fcc__icfs.md` | 38 (39 in sattrack__derived.md) | FCC filing system, ICFS: every satellite filing, its status and dates (D-146) |
 | `reference__labels_countries_cities.md` | 7 | GCAT code labels, pycountry (ISO 3166), GeoNames |
 | `sattrack__derived.md` | 8, 9a | SatTrack-derived columns (intermediate and marts) |
 | `sattrack__metadata.md` | 8b | Load metadata (ingestion) and audit fields (dbt) |

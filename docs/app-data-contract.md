@@ -33,7 +33,7 @@ to the same envelope.
 | `close_pass_history_index` | Feature | One record per close-pass history day: status (open, then frozen), event counts by group, hours predicted, re-screened and in gaps, and the SHA-256 of the day's two files | Whole file (a few KB) | **Published** (D-111) once the first history day exists, then in every run (never drops a day); contract `app/contracts/close_pass_history_index.schema.json`. The day files themselves (`app/close_passes/history/YYYY-MM-DD.json.br/.gz`, contract `close_pass_history_day.schema.json`) are served one at a time at `/data/close_passes/history/YYYY-MM-DD.json` |
 | `launches_upcoming` | Feature | Upcoming launches from The Space Devs' Launch Library 2 (the third recorded exception, D-118): NET and its precision, window, status, provider, rocket, mission, target orbit, pad, site and country, and when SatTrack fetched the list | Whole file, read by the server for the Events page's Coming up strip and Events > Upcoming launches | **Published** (D-118); contract `app/contracts/launches_upcoming.schema.json` |
 | `launches_past` | Feature | Every launch attempt since 1957 meant to reach orbit: the rocket and its size, site, outcome, cause of failure in GCAT's words, height reached, and what was aboard (GCAT; constellation names: CelesTrak) | Whole file, read by the server for Events > Launches: each rocket's record, the failed launches, how many satellites regular flights carry, and the page of every launch. From it and `satellite_lifecycle` the app builds `launch_list` and `launch_names`, which Every launch reads (D-143) | **Published** (D-133, D-135, D-143); contract `app/contracts/launches_past.schema.json` |
-| `fcc_filings` | Feature | Satellite filings with the US FCC since January 2026: each request, its latest outcome and every notice that names it, with the FCC's own sentence (D-140) | Whole file; no page reads it yet | Published by the first pipeline run after its merge; contract `app/contracts/fcc_filings.schema.json` |
+| `fcc_filings` | Feature | Satellite filings with the US FCC: every filing in its filing system (ICFS) with status and dates, since 1960 (D-146), and for filings named in its notices since January 2026 the request, its latest outcome and every notice, with the FCC's own sentence (D-140) | Whole file; no page reads it yet | **Published** (D-140); the ICFS fields arrive with the first pipeline run after D-146 merges and fill over about four days; contract `app/contracts/fcc_filings.schema.json` |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Every active radio signal SatNOGS DB records on a tracked satellite, in two groups, amateur and other (SatNOGS DB, CC BY-SA 4.0, so its own file; D-126, D-128) | Whole file; the radio pages will read it | **Published** (D-128) |
 | `amateur_reports` | Feature | AMSAT's status reports of the last 30 days: counts and latest times per satellite and mode (AMSAT, CC BY 4.0; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
@@ -313,23 +313,50 @@ whose time has passed are kept in the file; the app decides what is still to com
 `ll2_pad_latitude` and `ll2_pad_longitude` (degrees, null when LL2 gives none) were added on 27 Dec 2026 for the globes;
 the schema stays 1 (additive), and files written before then lack them.
 
-## `fcc_filings` (D-140)
+## `fcc_filings` (D-140, D-146)
 
-Satellite filings with the US Federal Communications Commission named in its notices since January 2026: one record per
-FCC file number (`fct__fcc_application`), with every notice that names it in `notices`, oldest first
-(`fct__fcc_notice_entry`). Key `fcc_file_number`, schema 1, optional; it may hold no records. Query:
-`analyses/app_export/app__fcc_filings.sql`; contract: `app/contracts/fcc_filings.schema.json`. `run_id` is the enrichment
-unit's run. The attribution is "Satellite filings: US Federal Communications Commission (FCC)"; `caution` is null.
+Satellite filings with the US Federal Communications Commission: one record per FCC file number (`fct__fcc_application`),
+from two FCC sources joined by the file number and never mixed in one field.
+
+- **The filing system, ICFS (D-146).** Every satellite filing since 1960. Its fields keep the FCC's own names behind
+  `icfs_`: `icfs_filing_type`, `icfs_applicant_name`, `icfs_applicant_frn`, `icfs_application_description`, `icfs_call_sign`,
+  `icfs_sat_satellite_name`, `icfs_312_class_of_station`, `icfs_312_nature_of_service_list`, `icfs_state`,
+  `icfs_last_action`, `icfs_last_action_date`, `icfs_date_filed`, `icfs_grant_date`, `icfs_term_begin`, `icfs_term_end`,
+  `icfs_accepted_pn_date`, `icfs_action_pn_date`. Worked out from them by fixed rule: `fcc_request_kind`,
+  `fcc_orbit_type`, `fcc_frequency_bands`. `flag_icfs_record` is 0 for a file number ICFS has not given us.
+- **The notices (D-140).** For filings named in a notice since January 2026: the request in the FCC's own sentence, its
+  latest outcome, and every notice that names it in `notices`, oldest first (`fct__fcc_notice_entry`). These fields are
+  unchanged: they say what a notice printed. `notices` is empty for a filing no notice read so far names.
+
+Key `fcc_file_number`, schema 1, optional; it may hold no records. Query: `analyses/app_export/app__fcc_filings.sql`;
+contract: `app/contracts/fcc_filings.schema.json`. `run_id` is the enrichment unit's run. The attribution is "Satellite
+filings: US Federal Communications Commission (FCC)" and "Source: FCC, International Communications Filing System (ICFS)";
+`caution` is null. The FCC publishes no terms for the filing system's address (D-146).
+
+**Changed on 31 Dec 2026 (D-146), schema kept at 1 (additive).** Added, 25 fields: the 17 `icfs_` fields above,
+`fcc_request_kind`, `fcc_orbit_type`, `fcc_frequency_bands`, `fcc_satellite_count_source`, `flag_icfs_record`,
+`icfs_read_at`, `flag_icfs_caught_up`, `icfs_fetched_at`. Removed or renamed: none. Loosened: `notices` may be empty,
+and `fetched_at` may be null before the notices are first read. The file now also holds filings from before January
+2026, which have no notice fields. Files written before then lack the new fields.
 
 Rules for anything that shows it:
 
-- Put the FCC's sentence beside every figure. `fcc_satellite_count` is filled only when that sentence states one total for
-  a new system in figures; when it is null, show the sentence and no number.
+- Put the FCC's sentence beside every figure. `fcc_satellite_count` is filled only when a notice's sentence states one
+  total for a new system in figures (`fcc_satellite_count_source`); when it is null, show the sentence and no number.
+  **ICFS holds no satellite count, height or tilt**, so a filing without a notice has none: never work one out.
 - Add up requests only where `flag_new_system_request` is 1. Amendments, modifications, temporary authority and transfers
-  have file numbers of their own and are changes, not new fleets.
+  have file numbers of their own and are changes, not new fleets. Nothing in this file says whether a request is for a
+  fleet or for one satellite, unless a count is given.
 - A filing is permission asked for or given, not satellites built. No outcome does not mean pending: rulings' outcomes are
   not read, and while `flag_fcc_caught_up` is 0 the download is still reading the year.
-- `fetched_at` is when SatTrack last read the FCC's new notices, the same in every record.
+- `icfs_state` "Closed" is not an outcome, and `icfs_last_action` is the FCC's code, which it does not explain: show them
+  as given. `icfs_grant_date`, `icfs_term_begin` and `icfs_term_end` can be older than the filing and seem to describe the
+  licence it is about: never show one as the day the filing was granted.
+- `icfs_applicant_name` and `icfs_application_description` are the applicant's words. There is no short company name;
+  `icfs_applicant_frn` groups one company's filings.
+- Say how old it is: `icfs_read_at` is when that filing was last read (every run for the newest hundred, about every 15
+  days for the rest), `icfs_fetched_at` when ICFS last answered, `fetched_at` when the notices were last read. While
+  `flag_icfs_caught_up` is 0 the history is still arriving and an absent filing means nothing.
 
 A record that breaks the contract is left out alone and counted in the manifest (`records_left_out`); when more than one
 in ten do, the dataset is left out.

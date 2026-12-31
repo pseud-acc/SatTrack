@@ -1,8 +1,12 @@
--- One row per FCC satellite file number (D-140): what was asked for, from the notice that accepted it for filing, and the
--- latest dated outcome in the FCC's lists of decisions. The file number joins the two: an amendment or a change to a
--- licence has a file number of its own, so it is never merged into, or counted with, the request it changes.
--- A request filed before the reading starts (January 2026) has decisions but no request sentence. A ruling's outcome is
--- not read (see int__fcc__notice_entry), so a request decided only by a ruling has no outcome here.
+-- One row per FCC satellite file number, from two FCC sources joined by the file number (D-140, D-146):
+--   * the FCC's filing system, ICFS (int__fcc__icfs_filing): the record of the filing itself, its status and its dates,
+--     for every satellite filing since 1960. Its fields keep the FCC's names behind icfs_;
+--   * the FCC's notices (int__fcc__notice_entry): what was asked for in the FCC's own sentence, the only place a satellite
+--     count is stated, and the latest dated outcome in its lists of decisions, read since January 2026.
+-- Neither is copied into the other: a notice's fields say what the notice printed, an icfs_ field what the filing system
+-- holds, so every value says where it came from. A file number in only one of them is kept, with the other's fields empty.
+-- An amendment or a change to a licence has a file number of its own, so it is never merged into, or counted with, the
+-- request it changes. A ruling's outcome is not read (see int__fcc__notice_entry).
 with cte_int__fcc__notice_entry as (
     select
         fcc_notice_id
@@ -35,9 +39,53 @@ with cte_int__fcc__notice_entry as (
 
 , cte_progress as (
     select
-        min(flag_fcc_caught_up) as flag_fcc_caught_up
+        coalesce(min(flag_fcc_caught_up), 0) as flag_fcc_caught_up
         , max(_loaded_at) as fcc_last_read_at
     from cte_stg__fcc__read_progress
+)
+
+, cte_int__fcc__icfs_filing as (
+    select
+        fcc_file_number
+        , fcc_filing_kind_code
+        , flag_new_system_request
+        , fcc_request_kind
+        , icfs_filing_type
+        , icfs_applicant_name
+        , icfs_applicant_frn
+        , icfs_application_description
+        , icfs_call_sign
+        , icfs_sat_satellite_name
+        , icfs_312_class_of_station
+        , icfs_312_nature_of_service_list
+        , fcc_orbit_type
+        , fcc_frequency_bands
+        , icfs_state
+        , icfs_last_action
+        , icfs_last_action_date
+        , icfs_date_filed
+        , icfs_grant_date
+        , icfs_term_begin
+        , icfs_term_end
+        , icfs_accepted_pn_date
+        , icfs_action_pn_date
+        , icfs_read_at
+    from {{ ref('int__fcc__icfs_filing') }}
+)
+
+, cte_stg__fcc__icfs_read_progress as (
+    select
+        icfs_passes_completed
+        , _loaded_at
+    from {{ ref('stg__fcc__icfs_read_progress') }}
+)
+
+, cte_icfs_progress as (
+    -- 1 once the whole list, back to 1960, has been read at least once
+    select
+        cast(coalesce(max(icfs_passes_completed), 0) >= 1 as integer) as flag_icfs_caught_up
+        , max(_loaded_at) as icfs_fetched_at
+    from cte_stg__fcc__icfs_read_progress
 )
 
 , cte_application as (
@@ -85,12 +133,21 @@ with cte_int__fcc__notice_entry as (
     qualify row_number() over (partition by fcc_file_number order by fcc_decided_date desc, fcc_released_date desc nulls last, fcc_notice_id desc, fcc_entry_order desc) = 1
 )
 
+, cte_file_number as (
+    -- every file number either source holds
+    select fcc_file_number
+    from cte_application
+    union
+    select fcc_file_number
+    from cte_int__fcc__icfs_filing
+)
+
 , cte_final as (
     select
-        a.fcc_file_number
-        , a.fcc_filing_kind_code
+        k.fcc_file_number
+        , coalesce(a.fcc_filing_kind_code, i.fcc_filing_kind_code) as fcc_filing_kind_code
         , a.fcc_filing_type
-        , a.flag_new_system_request
+        , coalesce(a.flag_new_system_request, i.flag_new_system_request) as flag_new_system_request
         , a.fcc_applicant_name
         , a.fcc_call_sign
         , a.fcc_filed_date
@@ -106,14 +163,42 @@ with cte_int__fcc__notice_entry as (
         , d.fcc_sentence as fcc_latest_outcome_sentence
         , d.fcc_notice_id as fcc_latest_outcome_notice_id
         , d.fcc_notice_url as fcc_latest_outcome_notice_url
-        , cast(a.fcc_notice_count as integer) as fcc_notice_count
+        , cast(coalesce(a.fcc_notice_count, 0) as integer) as fcc_notice_count
         , p.flag_fcc_caught_up
         , p.fcc_last_read_at
+        , case when r.fcc_satellite_count is not null then 'fcc_notice_sentence' end as fcc_satellite_count_source
+        , cast(i.fcc_file_number is not null as integer) as flag_icfs_record
+        , i.fcc_request_kind
+        , i.icfs_filing_type
+        , i.icfs_applicant_name
+        , i.icfs_applicant_frn
+        , i.icfs_application_description
+        , i.icfs_call_sign
+        , i.icfs_sat_satellite_name
+        , i.icfs_312_class_of_station
+        , coalesce(i.icfs_312_nature_of_service_list, cast([] as varchar[])) as icfs_312_nature_of_service_list
+        , i.fcc_orbit_type
+        , coalesce(i.fcc_frequency_bands, cast([] as varchar[])) as fcc_frequency_bands
+        , i.icfs_state
+        , i.icfs_last_action
+        , i.icfs_last_action_date
+        , i.icfs_date_filed
+        , i.icfs_grant_date
+        , i.icfs_term_begin
+        , i.icfs_term_end
+        , i.icfs_accepted_pn_date
+        , i.icfs_action_pn_date
+        , i.icfs_read_at
+        , ip.flag_icfs_caught_up
+        , ip.icfs_fetched_at
         , {{ helper__audit_fields() }}
-    from cte_application as a
-    left join cte_request as r on r.fcc_file_number = a.fcc_file_number
-    left join cte_latest_decision as d on d.fcc_file_number = a.fcc_file_number
+    from cte_file_number as k
+    left join cte_application as a on a.fcc_file_number = k.fcc_file_number
+    left join cte_request as r on r.fcc_file_number = k.fcc_file_number
+    left join cte_latest_decision as d on d.fcc_file_number = k.fcc_file_number
+    left join cte_int__fcc__icfs_filing as i on i.fcc_file_number = k.fcc_file_number
     cross join cte_progress as p
+    cross join cte_icfs_progress as ip
 )
 
 select * from cte_final

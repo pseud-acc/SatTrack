@@ -71,3 +71,107 @@ models:
         description: '{{ doc("col___loaded_at") }}'
       - name: _run_id
         description: '{{ doc("col___run_id") }}'
+
+  - name: stg__fcc__icfs_filing
+    description: '{{ doc("tbl__fcc__icfs_filing") }}'
+    data_tests:
+      - model_health:
+          name: mh__stg__fcc__icfs_filing__pk_unique
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_unique, columns: [fcc_file_number]}
+      - model_health:
+          name: mh__stg__fcc__icfs_filing__pk_not_null
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_not_null, columns: [fcc_file_number]}
+      - model_health:
+          name: mh__stg__fcc__icfs_filing__row_count_match
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: row_count_match, compare_to: "source('fcc', 'icfs_filing')", relationship: equal}
+    columns:
+      - name: fcc_file_number
+        description: '{{ doc("col__fcc_file_number") }}'
+      - name: icfs_filing_type
+        description: '{{ doc("col__icfs_filing_type") }}'
+      - name: icfs_applicant_name
+        description: '{{ doc("col__icfs_applicant_name") }}'
+      - name: icfs_applicant_frn
+        description: '{{ doc("col__icfs_applicant_frn") }}'
+      - name: icfs_application_description
+        description: '{{ doc("col__icfs_application_description") }}'
+      - name: icfs_call_sign
+        description: '{{ doc("col__icfs_call_sign") }}'
+      - name: icfs_state
+        description: '{{ doc("col__icfs_state") }}'
+      - name: icfs_last_action
+        description: '{{ doc("col__icfs_last_action") }}'
+      - name: icfs_last_action_date
+        description: '{{ doc("col__icfs_last_action_date") }}'
+      - name: icfs_date_filed
+        description: '{{ doc("col__icfs_date_filed") }}'
+      - name: icfs_grant_date
+        description: '{{ doc("col__icfs_grant_date") }}'
+      - name: icfs_term_begin
+        description: '{{ doc("col__icfs_term_begin") }}'
+      - name: icfs_term_end
+        description: '{{ doc("col__icfs_term_end") }}'
+      - name: icfs_accepted_pn_date
+        description: '{{ doc("col__icfs_accepted_pn_date") }}'
+      - name: icfs_action_pn_date
+        description: '{{ doc("col__icfs_action_pn_date") }}'
+      - name: icfs_312_class_of_station
+        description: '{{ doc("col__icfs_312_class_of_station") }}'
+      - name: icfs_sat_satellite_name
+        description: '{{ doc("col__icfs_sat_satellite_name") }}'
+      - name: icfs_312_nature_of_service_list
+        description: '{{ doc("col__icfs_312_nature_of_service_list") }}'
+      - name: icfs_s1_orbit_type
+        description: '{{ doc("col__icfs_s1_orbit_type") }}'
+      - name: flag_icfs_312_vhf_band
+        description: '{{ doc("col__flag_icfs_312_vhf_band") }}'
+      - name: flag_icfs_312_uhf_band
+        description: '{{ doc("col__flag_icfs_312_uhf_band") }}'
+      - name: flag_icfs_312_l_band
+        description: '{{ doc("col__flag_icfs_312_l_band") }}'
+      - name: flag_icfs_312_s_band
+        description: '{{ doc("col__flag_icfs_312_s_band") }}'
+      - name: flag_icfs_312_c_band
+        description: '{{ doc("col__flag_icfs_312_c_band") }}'
+      - name: flag_icfs_312_x_band
+        description: '{{ doc("col__flag_icfs_312_x_band") }}'
+      - name: flag_icfs_312_ku_band
+        description: '{{ doc("col__flag_icfs_312_ku_band") }}'
+      - name: flag_icfs_312_ka_band
+        description: '{{ doc("col__flag_icfs_312_ka_band") }}'
+      - name: flag_icfs_312_v_band
+        description: '{{ doc("col__flag_icfs_312_v_band") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
+
+  - name: stg__fcc__icfs_read_progress
+    description: '{{ doc("tbl__fcc__icfs_read_progress") }}'
+    data_tests:
+      - model_health:
+          name: mh__stg__fcc__icfs_read_progress__pk_unique
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_unique, columns: [icfs_total_records]}
+      - model_health:
+          name: mh__stg__fcc__icfs_read_progress__pk_not_null
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_not_null, columns: [icfs_total_records]}
+      - model_health:
+          name: mh__stg__fcc__icfs_read_progress__row_count_match
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: row_count_match, compare_to: "source('fcc', 'icfs_read_progress')", relationship: equal}
+    columns:
+      - name: icfs_total_records
+        description: '{{ doc("col__icfs_total_records") }}'
+      - name: icfs_walk_offset
+        description: '{{ doc("col__icfs_walk_offset") }}'
+      - name: icfs_passes_completed
+        description: '{{ doc("col__icfs_passes_completed") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
