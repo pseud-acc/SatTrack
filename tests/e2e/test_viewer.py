@@ -70,13 +70,12 @@ try {
 KNOWN_CSP = set()
 
 
-class Measurement(UserWarning):
-    """Parity and budget figures, shown in pytest's warnings summary so CI logs carry them on a passing run."""
-
-
 def report(message):
+    """Parity and budget figures, shown in pytest's warnings summary so CI logs carry them on a passing run. A plain
+    UserWarning with "Measurement:" in its words: a warning class of this file's own can't be passed between parallel
+    workers, because tests/app has a test_viewer.py too (31 Dec 2026)."""
     print(message)
-    warnings.warn(message.strip(), Measurement, stacklevel=2)
+    warnings.warn("Measurement: " + message.strip(), UserWarning, stacklevel=2)
 
 
 def wait_until(page, expression, timeout_s=TIMEOUT_S):
