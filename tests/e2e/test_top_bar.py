@@ -316,9 +316,15 @@ def test_a_list_opens_over_the_analytics_question_not_behind_it(browser, base_ur
                 pg.locator("#top-search-open").click()
             pg.locator("#top-search-input").fill("starl")
             first = rows(pg).first
-            expect(first).to_contain_text("Starlink", timeout=TIMEOUT)   # the answer to what was typed: the list is drawn again when it arrives
-            assert first.evaluate("""e => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-                return !!hit && e.contains(hit); }"""), (path, width)
+            expect(first).to_contain_text("Starlink", timeout=TIMEOUT)
+            # the list is drawn twice: at once with the fleets and pages, then again when the satellite list arrives. Measure
+            # the finished one, in one step in the page, so no row is swapped out between finding it and measuring it
+            expect(pg.locator("#top-search-list")).not_to_contain_text("Loading the satellite list", timeout=TIMEOUT)
+            expect(rows(pg).filter(has_text="SATCAT").first).to_be_visible(timeout=TIMEOUT)
+            under = pg.evaluate("""() => { const e = document.querySelector('#top-search-list .st-search-row'), r = e.getBoundingClientRect();
+                const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                return hit && e.contains(hit) ? '' : (hit ? hit.tagName + '#' + hit.id + '.' + hit.className : 'nothing') + ' at ' + JSON.stringify(r); }""")
+            assert under == "", (path, width, under)
     finally:
         context.close()
 
