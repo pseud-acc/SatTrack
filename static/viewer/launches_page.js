@@ -1,6 +1,7 @@
-// Upcoming launches (D-135; owner's yes to round 4, 29 Dec 2026): the list of planned launches beside a globe, then every rocket
-// still flying and every failed launch since 1957. The server writes the introduction and the list (app/layouts/layout_launches.py);
-// this narrows the list, turns the globe and draws the two sections on past launches from /data/launch_records.json.
+// Two of the Launches pages (D-135; owner's yes to round 4, 29 Dec 2026; two pages since D-143): Coming up, the list of planned launches
+// beside a globe, and Rockets and failures, every rocket still flying and every failed launch since 1957. The server writes the words
+// and the list (app/layouts/layout_launches.py); this narrows the list, turns the globe and draws past launches from /data/launch_records.json.
+// Each page has only its own parts, so every part here is started only when its element is there.
 // The globe turns only when something is pressed. Nothing here moves it from scrolling (owner, 27 Dec 2026).
 import { StoryGlobe, place } from "./story_globe.js";
 
@@ -71,7 +72,9 @@ export function mount(root, config) {
   const narrow = () => root.clientWidth <= 900, phone = () => root.clientWidth <= 700;
   const items = all(".st-ln-item"), heads = all(".st-ln-mo"), sites = (config.globe && config.globe.launches) || {};
   const picks = { purpose: "", group: "" };
-  let current = items[0] || null, limit = FIRST, here = new Set(), globe = null, states = null, worker = null, gone = false, records = null;
+  const asked = new URLSearchParams(location.search), coming = config.coming || [];   // what another page asked this one to open; the launches planned, for a rocket's card
+  const pageOf = (tag) => `/events/launches/${tag.toLowerCase().replace(/ /g, "-")}`;
+  let current = items.find((x) => x.dataset.launch === asked.get("launch")) || items[0] || null, limit = FIRST, here = new Set(), globe = null, states = null, worker = null, gone = false, records = null;
   const status = { ready: false, error: null, records: null, get globe() { return globe; }, get launch() { return current ? current.dataset.launch : null; }, get sites() { return marks.map((m) => ({ x: m.x, y: m.y, ids: [...m.ids] })); } };
   window.sattrackLaunches = status;
   root.classList.add("is-live");
@@ -247,7 +250,10 @@ export function mount(root, config) {
   const withPast = (f) => (past ? f(past) : waiting.push(f));
   if (config.records) fetch(config.records).then((r) => { if (!r.ok) throw new Error(`records ${r.status}`); return r.json(); }).then((doc) => {
     if (gone) return;
-    records = status.records = doc; past = pastLaunches(doc); waiting.splice(0).forEach((f) => f(past));
+    records = status.records = doc; past = pastLaunches(doc);
+    const rocket = doc.rockets.find((v) => v.rocket === asked.get("rocket")), failure = doc.failures.find((f) => f.launch_tag === asked.get("failure"));   // opened from another page
+    if (rocket) past.seeRocket(rocket.rank); else if (failure) past.seeFailure(failure.launch_tag); else if (location.hash === "#launches-failures") go(one("#launches-failures"));
+    waiting.splice(0).forEach((f) => f(past));
   }).catch((e) => { status.error = status.error || String(e.message || e); all("#launches-rockets p, #launches-failed p").forEach((p) => { p.textContent = "This part could not load. Reload the page to try again."; }); });
 
   function pastLaunches(X) {
@@ -280,12 +286,12 @@ export function mount(root, config) {
         cells[Math.min(cells.length - 1, Math.floor(cells.indexOf(me) / across) * across + across - 1)].after(panel);
       } else wrap.append(panel);
       const lost = new Set(v.failed_flights.map((f) => f.flight_number)), x = (i) => ((i - .5) / n * 1000).toFixed(1); let fine = ""; for (let i = 1; i <= n; i++) if (!lost.has(i)) fine += `M${x(i)} 9V25`;
-      const next = items.filter((y) => +y.dataset.rank === v.rank), k = X.experience.find((b) => n + 1 >= b.from_flight && (b.to_flight === null || n + 1 <= b.to_flight));
+      const next = coming.filter((y) => y.rank === v.rank), k = X.experience.find((b) => n + 1 >= b.from_flight && (b.to_flight === null || n + 1 <= b.to_flight));
       const scale = Math.min((narrow() ? 96 : 92) / (v.length_m || 40), (narrow() ? 56 : 76) / ((v.diameter_m || 3) * 3.4)), years = [v.first_flight.slice(0, 4), v.last_flight.slice(0, 4)];
       const odds = k && k.flights ? `Its next will be flight ${num(n + 1)}. Among rockets that first flew since ${X.first_flown_since}, <strong>${num(k.failures)} of ${num(k.flights)}</strong> failed ${k.to_flight === 1 ? "on their first flight" : k.to_flight === null ? `after ${k.from_flight - 1} flights` : `on flights ${k.from_flight} to ${k.to_flight}`}.` : "";
       panel.innerHTML = `<div class="st-ln-vt"><div class="st-ln-dw">${drawing(v, scale, 5)}${v.length_m ? `${Math.round(v.length_m)} m` : ""}</div><div><h3>${esc(v.rocket)}</h3><p class="st-ln-n">${bad === n && n > 1 ? `Failed on all ${n} flights` : bad ? `${cap(failed(bad))} in ${flights(n)}` : `${flights(n)}, no failures`}</p>
 <p class="st-ln-p">${n < X.enough_flights ? "Too few flights to say how reliable it is." : `<strong>${share(bad, n)}</strong> of its flights failed. For all ${V.length} rockets still flying, taken together, it’s ${(100 * allFailed / allFlights).toFixed(1)}%.`}</p></div></div>
-<dl class="st-ln-fa"><div><dt>${n > 1 ? "First flight" : "Only flight"}</dt><dd id="launch-rocket-first">${day(v.first_flight)}</dd></div>${n > 1 ? `<div><dt>Latest flight</dt><dd id="launch-rocket-latest">${day(v.last_flight)}</dd></div>` : ""}${items.length ? `<div><dt>Going up next</dt><dd>${next.length ? `<button type="button" class="st-ln-tl" id="launch-rocket-next" data-launch-next="${esc(next[0].dataset.launch)}">${esc(next[0].dataset.when)}</button>${next.length > 1 ? `<small>then ${next.length - 1} more</small>` : ""}` : "None<small>in our schedule</small>"}</dd></div>` : ""}</dl>${n > 1 ? `<p class="st-ln-fine">${v.flights_10_years < n ? `Past 10 years: ${flights(v.flights_10_years)}, ${failed(v.failures_10_years)}. ` : ""}Past year: ${v.flights_past_year ? flights(v.flights_past_year) : "none"}.</p>` : ""}
+<dl class="st-ln-fa"><div><dt>${n > 1 ? "First flight" : "Only flight"}</dt><dd id="launch-rocket-first">${day(v.first_flight)}</dd></div>${n > 1 ? `<div><dt>Latest flight</dt><dd id="launch-rocket-latest">${day(v.last_flight)}</dd></div>` : ""}${coming.length ? `<div><dt>Going up next</dt><dd>${next.length ? `<a class="st-ln-tl" id="launch-rocket-next" href="/events/launches?launch=${encodeURIComponent(next[0].id)}">${esc(next[0].when)}</a>${next.length > 1 ? `<small>then ${next.length - 1} more</small>` : ""}` : "None<small>in our schedule</small>"}</dd></div>` : ""}</dl>${n > 1 ? `<p class="st-ln-fine">${v.flights_10_years < n ? `Past 10 years: ${flights(v.flights_10_years)}, ${failed(v.failures_10_years)}. ` : ""}Past year: ${v.flights_past_year ? flights(v.flights_past_year) : "none"}.</p>` : ""}
 ${odds || v.versions.length > 1 ? `<button type="button" class="st-ln-tl st-ln-mo" id="launch-rocket-more" aria-expanded="${more}" aria-controls="launch-rocket-extra">${more ? "Show less" : v.versions.length > 1 ? `Compare its ${v.versions.length} versions` : "How others did at this stage"}</button><div id="launch-rocket-extra"${more ? "" : " hidden"}>${odds ? `<p class="st-ln-p">${odds}</p>` : ""}${v.versions.length > 1 ? `<div class="st-ln-vb">${v.versions.map((a) => `<span>${esc(a.version)}, ${a.first_year === a.last_year ? a.first_year : `${a.first_year} to ${a.last_year}`}</span><span>${num(a.failures)} of ${num(a.flights)} failed</span>`).join("")}</div>` : ""}</div>` : ""}
 <section class="st-ln-fz" aria-labelledby="launch-flights-title"><h4 id="launch-flights-title">${n > 1 ? "Its flights, one at a time" : "Its one flight"}</h4>${bad && bad < n ? `<div class="st-ln-rg" role="group" aria-label="Which flights to step through"><button type="button" id="launch-flights-all" data-only="0">All ${num(n)} flights</button><button type="button" id="launch-flights-failed" data-only="1">${bad === 1 ? "The 1 failure" : `Only the ${num(bad)} failures`}</button></div>` : ""}
 <div class="st-ln-fw${onlyFailed ? " is-bad" : ""}"><svg class="st-ln-fs" viewBox="0 0 1000 34" preserveAspectRatio="none" role="img" aria-label="Its ${flights(n)} in order, with ${failed(bad)} marked"><path class="st-ln-ok" d="${fine}" stroke-width="${n > 200 ? 1 : 2.5}"/><path class="st-ln-bad" d="${v.failed_flights.map((f) => `M${x(f.flight_number)} 0V34`).join("")}" stroke-width="${n > 200 ? 2.5 : 4}"/></svg><i></i>${n > 1 ? `<input type="range" id="launch-flight-line" min="0" max="${n}" step="any" aria-label="Choose a flight">` : ""}</div><p class="st-ln-fine">${years[0] === years[1] ? `All in ${years[0]}` : `${years[0]} to ${years[1]}`}.${bad ? " Orange marks a failure." : ""}${n > 1 ? " Press or drag to choose." : ""}</p>
@@ -315,7 +321,7 @@ ${n > 1 ? `<div class="st-ln-st" role="group" aria-label="Step through its fligh
 <p class="st-ln-fo${z ? " is-bad" : ""}">${z ? (z.part ? "Failed: left in the wrong orbit" : "Failed: never reached orbit") : part ? "Reached orbit, with a problem" : "Reached orbit"}</p>
 ${z ? `<p class="st-ln-p">${esc(z.cause)}${z.note ? ` GCAT’s note: “${esc(z.note)}”.` : ""}</p>` : part ? `<p class="st-ln-p">${esc(f.cause || "")} GCAT scores it ${Math.round(f.success_fraction * 100)}% successful, so it isn’t counted as a failure.</p>` : ""}
 <dl class="st-ln-ob">${row("On board", aboard)}${row("Owner", f.owner && esc(f.owner))}${row("Also listed as", !z && f.other_name && esc(f.other_name))}${row("From", esc(f.site || "Not recorded") + (f.country && f.country !== "At sea" ? `, ${esc(f.country)}` : ""))}${v.versions.length > 1 ? row("Version", esc(f.rocket)) : ""}${row("Highest point", z ? height(z) : f.highest_km !== null && `${f.flag_highest_estimated ? "About " : ""}${num(Math.round(f.highest_km))} km`)}${row("Afterwards", z && esc(z.afterwards))}</dl>
-${z ? `<button type="button" class="st-ln-tl" id="launch-flight-failure" data-failure="${esc(f.launch_tag)}">See it among every failure since 1957</button>` : ""}`;
+${z || config.pages ? `<div class="st-ln-act">${config.pages ? `<a class="st-ln-tl" id="launch-flight-page" href="${pageOf(f.launch_tag)}">Open this launch’s page</a>` : ""}${z ? `<button type="button" class="st-ln-tl" id="launch-flight-failure" data-failure="${esc(f.launch_tag)}">See it among every failure since 1957</button>` : ""}</div>` : ""}`;
     }
     function pickRocket(rank) { chosen = V.find((v) => v.rank === rank) || chosen; flight = chosen.flights; onlyFailed = more = false; }
     function topOfCard() { panel.scrollTop = 0; const t = panel.getBoundingClientRect().top; if (t < bar() + 2) shift(t - bar() - 12); }   // beside the last rows the card ends with the section, so its name can sit under the bar
@@ -372,7 +378,7 @@ ${z ? `<button type="button" class="st-ln-tl" id="launch-flight-failure" data-fa
     function failureCard() {
       const z = F[at];
       one("#launch-failure").innerHTML = `<div><p class="st-ln-fine">${day(z.launch_date, 1)}</p><h3>${esc(z.lost)}</h3><p class="st-ln-p">${esc(z.cause)}${z.note ? ` GCAT’s note: “${esc(z.note)}”.` : ""}</p>${z.said ? `<p class="st-ln-p">${esc(z.said)}</p>` : ""}${z.part ? `<p class="st-ln-p">It reached orbit, but not a useful one. GCAT scores the launch ${Math.round(z.success_fraction * 100)}% successful.</p>` : ""}</div>
-<dl class="st-ln-ob"><dt>Rocket</dt><dd>${esc(z.rocket)}${z.pad ? "" : `, ${z.flight_number === 1 ? "its first flight" : z.version_flight_number === 1 ? "first flight of this version" : `flight ${num(z.version_flight_number)}${z.version_flight_number === z.flight_number ? "" : " of this version"}`}`}</dd><dt>From</dt><dd>${esc(z.site || "Not recorded")}${z.country && z.country !== "At sea" ? `, ${esc(z.country)}` : ""}</dd><dt>Highest point</dt><dd>${height(z)}</dd>${z.owner ? `<dt>Owner</dt><dd>${esc(z.owner)}</dd>` : ""}<dt>Afterwards</dt><dd>${esc(z.afterwards)}</dd></dl>`;
+<dl class="st-ln-ob"><dt>Rocket</dt><dd>${esc(z.rocket)}${z.pad ? "" : `, ${z.flight_number === 1 ? "its first flight" : z.version_flight_number === 1 ? "first flight of this version" : `flight ${num(z.version_flight_number)}${z.version_flight_number === z.flight_number ? "" : " of this version"}`}`}</dd><dt>From</dt><dd>${esc(z.site || "Not recorded")}${z.country && z.country !== "At sea" ? `, ${esc(z.country)}` : ""}</dd><dt>Highest point</dt><dd>${height(z)}</dd>${z.owner ? `<dt>Owner</dt><dd>${esc(z.owner)}</dd>` : ""}<dt>Afterwards</dt><dd>${esc(z.afterwards)}</dd></dl>${config.pages ? `<a class="st-ln-tl" id="launch-failure-page" href="${pageOf(z.launch_tag)}">Open this launch’s page</a>` : ""}`;
     }
     const hits = () => { const w = query.toLowerCase().split(/\s+/).filter(Boolean); return shown().filter((z) => w.every((k) => z.find.includes(k))).reverse(); };
     function table() {
@@ -422,9 +428,7 @@ ${z ? `<button type="button" class="st-ln-tl" id="launch-flight-failure" data-fa
     if (!b || b.matches("[role=tab], .st-info")) return;
     if (d.to) go(document.getElementById(d.to));
     else if (d.failure) withPast((p) => p.seeFailure(d.failure));
-    else if (d.launchNext) { const x = items.find((i) => i.dataset.launch === d.launchNext); narrowTo("", x.dataset.group); choose(x); go(one("#launches-next")); one(".st-ln-ro", x).focus({ preventScroll: true }); }
     else if (b.id.startsWith("launch-quick-")) narrowTo(d.purpose || "", d.rocket || "");
-    else if (b.id.startsWith("launch-record-")) withPast((p) => p.seeRocket(+d.rocket));
     else if (b.id.startsWith("launch-copy-")) copy(b, d.brief, "Copied, with sources");
     else if (d.site) { const m = marks.find((k) => String(k.lead) === d.site); if (m) pressSite(m.ids); }
     else if (d.here) step(+d.here);
@@ -437,6 +441,7 @@ ${z ? `<button type="button" class="st-ln-tl" id="launch-flight-failure" data-fa
   if (items.length) {
     one("#launch-purpose").addEventListener("change", (e) => narrowTo(e.target.value, picks.group)); one("#launch-rocket").addEventListener("change", (e) => narrowTo(picks.purpose, e.target.value));
     choose(current); startGlobe();
+    if (asked.get("launch") && current.dataset.launch === asked.get("launch")) sight(current);
   }
 
   const timers = [setInterval(ask, REFRESH_MS), setInterval(clock, 1000)];

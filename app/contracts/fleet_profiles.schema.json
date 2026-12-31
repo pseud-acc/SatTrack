@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.sattrackapp.com/contracts/fleet_profiles.schema.json",
   "title": "SatTrack fleet_profiles dataset",
-  "description": "What a fleet page draws beyond the yearly and daily counts: orbits, coverage, launches, risks and the night sky, one record per constellation and satellite system with a working satellite, plus the operators app/config/fleet_facts.json describes. Written by pipeline/scripts/export_fleet_profiles.py from the other published datasets of the same run, which validates every record against this schema before writing. Optional: without it the pages keep their figures, chart and list. Additive changes keep the schema number; renaming a field or changing its meaning raises it.",
+  "description": "What a fleet page draws beyond the yearly and daily counts: orbits, coverage, launches, risks and the night sky, one record per constellation and satellite system with a working satellite, plus the operators the fleet_facts dataset describes. Written by pipeline/scripts/export_fleet_profiles.py from the other published datasets of the same run, which validates every record against this schema before writing. Optional: without it the pages keep their figures, chart and list. Additive changes keep the schema number; renaming a field or changing its meaning raises it.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -237,7 +237,7 @@
               "relay",
               "other"
             ],
-            "description": "What the fleet is for, from app/config/fleet_facts.json; other when that file doesn't describe it."
+            "description": "What the fleet is for, from the fleet_facts dataset; other when that dataset doesn't describe it."
           },
           "elevation_deg": {
             "type": "integer",

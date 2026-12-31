@@ -286,6 +286,51 @@ def test_pull_downloads_committed_versions_and_records_the_pull(env):
     assert marker["prior_run_id"] == PRIOR and marker["manifest"] == env.manifest
 
 
+def put_own_files(env, monkeypatch, tmp_path, **bodies):
+    """Pins for made-up files, uploaded where the pins say."""
+    pins = [{"dataset": n, "version": "v1", "file": f"{n}.csv", "sha256": hashlib.sha256(b).hexdigest()} for n, b in bodies.items()]
+    path = tmp_path / "files.json"
+    path.write_text(json.dumps(pins))
+    monkeypatch.setattr(state, "OWN_PINS_PATH", path)
+    for pin in state.own_files():
+        env.s3.put_object(Bucket=BUCKET, Key=pin["key"], Body=bodies[pin["dataset"]])
+    return {p["dataset"]: p["key"] for p in state.own_files()}
+
+
+def test_pull_fetches_the_pinned_reference_files(env, monkeypatch, tmp_path):
+    keys = put_own_files(env, monkeypatch, tmp_path, table=b"a,b\n1,2\n")
+    assert keys["table"].startswith("warehouse/reference/table/v1_") and pull() == 0
+    assert (env.data / "reference" / "table.csv").read_bytes() == b"a,b\n1,2\n"
+
+
+@pytest.mark.parametrize("problem", ["missing", "changed"])
+@pytest.mark.parametrize("earlier", [True, False])
+def test_a_reference_file_that_cannot_be_used_never_stops_the_pull(env, monkeypatch, tmp_path, capsys, problem, earlier):
+    key = put_own_files(env, monkeypatch, tmp_path, table=b"new")["table"]
+    if problem == "missing":
+        del env.s3.objects[key]
+    else:
+        env.s3.put_object(Bucket=BUCKET, Key=key, Body=b"other")
+    if earlier:   # the warehouse holds the last good copy
+        db = tmp_path / "with_copy.duckdb"
+        make_live(db)
+        with duckdb.connect(str(db)) as con:
+            con.execute("create schema reference_data; create table reference_data.source_file (dataset varchar, version varchar, body blob)")
+            con.execute("insert into reference_data.source_file values ('table', 'v0', ?)", [b"old"])
+        manifest = dict(env.manifest, live=state.put_file(env.s3, state.LIVE_KEY, db))
+        env.s3.put_object(Bucket=BUCKET, Key=state.MANIFEST_KEY, Body=json.dumps(manifest).encode())
+    assert pull() == 0
+    path = env.data / "reference" / "table.csv"
+    assert path.read_bytes() == b"old" if earlier else not path.exists()
+    assert ("kept v0" if earlier else "no earlier copy") in capsys.readouterr().out
+
+
+def test_the_pins_give_the_same_addresses_as_the_pipelines(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "pipeline" / "ingestion"))
+    from sattrack_ingest.config import OWN_REFERENCE_FILES
+    assert [p["key"] for p in state.own_files()] == [p.url for p in OWN_REFERENCE_FILES]
+
+
 def test_pull_refuses_a_download_that_fails_its_checksum(env):
     manifest = dict(env.manifest, live=dict(env.manifest["live"], sha256="0" * 64))
     env.s3.put_object(Bucket=BUCKET, Key=state.MANIFEST_KEY, Body=json.dumps(manifest).encode())
@@ -685,49 +730,59 @@ def test_push_history_dry_run_uploads_only_the_log(env):
     assert all(w.startswith("logs/") for w in env.s3.writes) and len(env.s3.writes) == 1
 
 
-# ---- fleet_profiles (D-134): made in its own step; a run without it keeps naming the last one published -----------
+# ---- fleet_profiles (D-134), launches_past (D-135), fcc_filings (D-140), the re-entry files (D-138): a run without one keeps naming the last one published -------
 
-def add_fleet_profiles(env, text="one"):
+def add_dataset(env, dataset, text="one"):
     app = env.data / "app"
     m = json.loads((app / "manifest.json").read_text(encoding="utf-8"))
-    for n in state.FLEET_PROFILES_FILES:
+    for n in state.kept_files(dataset):
         (app / n).write_bytes(f"{text} {n}".encode())
-        m["files"].append({"file": n, "rows": 39, "sha256": state.sha256_file(app / n), "dataset": "fleet_profiles", "schema": 1})
+        m["files"].append({"file": n, "rows": 39, "sha256": state.sha256_file(app / n), "dataset": dataset, "schema": 1})
     (app / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
 
 
-def fleet_entries(env):
-    return {n: e for n, e in env.s3.json(state.APP_POINTER_KEY)["files"].items() if n in state.FLEET_PROFILES_FILES}
+def entries(env, dataset):
+    return {n: e for n, e in env.s3.json(state.APP_POINTER_KEY)["files"].items() if n in state.kept_files(dataset)}
 
 
-def test_a_run_without_fleet_profiles_keeps_naming_the_last_one(env, capsys):
+@pytest.mark.parametrize("dataset, other", [("fleet_profiles", "launches_past"), ("launches_past", "fleet_profiles"),
+                                            ("fcc_filings", "launches_past"), ("reentries_past", "reentry_messages"),
+                                            ("reentry_messages", "reentry_objects"), ("reentry_objects", "reentries_past")])
+def test_a_run_without_a_kept_dataset_keeps_naming_the_last_one(env, capsys, dataset, other):
     pull()
     run_pipeline(env)
-    add_fleet_profiles(env)
+    add_dataset(env, dataset)
+    add_dataset(env, other)
     assert push() == 0
-    first = fleet_entries(env)
-    assert set(first) == set(state.FLEET_PROFILES_FILES) and first["fleet_profiles.json.gz"]["dataset"] == "fleet_profiles"
-    assert env.s3.json(state.FLEET_PROFILES_STATE_KEY)["files"] == first
+    first, others = entries(env, dataset), entries(env, other)
+    assert set(first) == set(state.kept_files(dataset)) and first[f"{dataset}.json.gz"]["dataset"] == dataset
+    assert env.s3.json(state.kept_key(dataset))["files"] == first
     env.s3.writes.clear()
 
     next_run(env, "run_2026-11-19T091752Z")
+    add_dataset(env, other, "two")   # only `dataset` is missing: the other one still moves on
     assert push() == 0
     p = env.s3.json(state.APP_POINTER_KEY)
-    assert p["run_id"] == "run_2026-11-19T091752Z" and fleet_entries(env) == first
-    assert not any("fleet_profiles" in w for w in env.s3.writes)
-    assert "keeps naming the last one published" in capsys.readouterr().out
+    assert p["run_id"] == "run_2026-11-19T091752Z" and entries(env, dataset) == first and entries(env, other) != others
+    assert not any(dataset in w for w in env.s3.writes)
+    assert f"{dataset} is not in this run's export: the pointer keeps naming the last one published" in capsys.readouterr().out
 
     next_run(env, "run_2026-11-19T151752Z")
-    add_fleet_profiles(env, "two")
+    add_dataset(env, dataset, "three")
     assert push() == 0
-    assert fleet_entries(env) != first and env.s3.json(state.FLEET_PROFILES_STATE_KEY)["files"] == fleet_entries(env)
+    assert entries(env, dataset) != first and env.s3.json(state.kept_key(dataset))["files"] == entries(env, dataset)
 
 
-def test_before_the_first_fleet_profiles_the_pointer_names_none(env):
+@pytest.mark.parametrize("dataset", state.KEPT_DATASETS)
+def test_before_the_first_kept_dataset_the_pointer_names_none(env, dataset):
     pull()
     run_pipeline(env)
     assert push() == 0
-    assert not fleet_entries(env) and state.FLEET_PROFILES_STATE_KEY not in env.s3.writes
+    assert not entries(env, dataset) and state.kept_key(dataset) not in env.s3.writes
+
+
+def test_the_fleets_record_keeps_its_published_address():
+    assert state.kept_key("fleet_profiles") == "warehouse/fleet_profiles_published.json"   # written by runs since 28 Dec 2026
 
 
 # ---- close-pass history day files (D-111): checked against the run's index, uploaded before the pointer -----------

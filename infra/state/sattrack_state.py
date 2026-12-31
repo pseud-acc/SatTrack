@@ -32,8 +32,11 @@ Layout in the private bucket (versioning on):
                                  lists the last 31 days' copies and the month files (by version and checksum).
                                  Month files are rewritten only when a copy joins an old month. If any copy fails, only the copies are held back: the pointer
                                  names the previous index and the rest goes live
-  warehouse/fleet_profiles_published.json   the pointer entries of the last fleet_profiles dataset published (D-134),
-                                 written after the pointer. A run whose export lacks it names these again
+  warehouse/reference/<dataset>/<version>_<sha256's first 12 digits>.<ext>   SatTrack's own reference files (D-136):
+                                 uploaded once by the admin, never by a run. pipeline/reference/files.json pins the
+                                 version in use; pull puts it in the data dir's reference/ folder
+  warehouse/{fleet_profiles|launches_past}_published.json   the pointer entries of the last such dataset published
+                                 (D-134, D-135), written after the pointer. A run whose export lacks it names these again
   warehouse/data_copies_published.json   what the copies have in S3 (every live copy, the index's pointer entries);
                                  written after the pointer
   warehouse/close_pass_history_published.json   what the history has in S3 (day -> SHA-256s, the index's pointer
@@ -242,7 +245,10 @@ def publish_app(client, export: Path, run_id: str, now: datetime, history=None, 
     except Exception as exc:  # noqa: BLE001 - reported by type only
         log(f"no valid app export ({type(exc).__name__}) - app data left unchanged")
         return
-    kept = fleet_profiles_kept(client) if not set(FLEET_PROFILES_FILES) <= set(listed) else {}
+    kept = {}
+    for dataset in KEPT_DATASETS:
+        if not set(kept_files(dataset)) <= set(listed):
+            kept |= last_published(client, dataset)
     plan = history() if history is not None else None
     held = plan is not None and not plan.ok
     copy_plan = copies() if copies is not None else None
@@ -276,13 +282,14 @@ def publish_app(client, export: Path, run_id: str, now: datetime, history=None, 
     client.put_object(Bucket=bucket(), Key=APP_POINTER_KEY, Body=json.dumps(pointer, indent=1).encode(),
                       ContentType="application/json")
     log("app pointer written (app/current.json)")
-    if set(FLEET_PROFILES_FILES) <= set(listed):
-        try:
-            client.put_object(Bucket=bucket(), Key=FLEET_PROFILES_STATE_KEY, ContentType="application/json",
-                              Body=json.dumps({"schema": 1, "run_id": run_id,
-                                               "files": {n: files[n] for n in FLEET_PROFILES_FILES}}, indent=1).encode())
-        except Exception as exc:  # noqa: BLE001 - only a later run without the dataset would miss it
-            log(f"WARNING: fleet_profiles record not written ({type(exc).__name__})")
+    for dataset in KEPT_DATASETS:
+        if set(kept_files(dataset)) <= set(listed):
+            try:
+                client.put_object(Bucket=bucket(), Key=kept_key(dataset), ContentType="application/json",
+                                  Body=json.dumps({"schema": 1, "run_id": run_id,
+                                                   "files": {n: files[n] for n in kept_files(dataset)}}, indent=1).encode())
+            except Exception as exc:  # noqa: BLE001 - only a later run without the dataset would miss it
+                log(f"WARNING: {dataset} record not written ({type(exc).__name__})")
     if plan is not None and plan.ok and plan.after is not None:
         try:
             plan.after(files)
@@ -296,22 +303,32 @@ def publish_app(client, export: Path, run_id: str, now: datetime, history=None, 
                 "the published index, but the next run builds its index from the previous record, so they drop out")
 
 
-# The Fleets pages' dataset (D-134) is made in its own step, which may fail or run out of time while the rest of the
-# export is good. The app refuses data that drops a dataset it serves, so the pointer then names the last one published.
-FLEET_PROFILES_FILES = ("fleet_profiles.json.br", "fleet_profiles.json.gz")
-FLEET_PROFILES_STATE_KEY = "warehouse/fleet_profiles_published.json"   # the role cannot read app/
+# Datasets a run may leave out while the rest of its export is good: the Fleets pages' (D-134), made in its own step,
+# the past launches (D-135), left out when their checks fail, the FCC filings (D-140), left out when their load or
+# checks fail, and the re-entry pages' files (D-138), left out one by one when their checks fail. The app refuses data that drops a dataset it serves,
+# so the pointer then names the last one published, and the rest of the run's data still goes out.
+KEPT_DATASETS = ("fleet_profiles", "launches_past", "fcc_filings", "reentries_past", "reentry_messages", "reentry_objects")
 
 
-def fleet_profiles_kept(client) -> dict:
-    """The pointer entries of the last published fleet_profiles; {} before the first one. Never raises."""
+def kept_files(dataset: str) -> tuple[str, str]:
+    return f"{dataset}.json.br", f"{dataset}.json.gz"
+
+
+def kept_key(dataset: str) -> str:
+    """The record of a dataset's last published files, under warehouse/: the role cannot read app/."""
+    return f"warehouse/{dataset}_published.json"
+
+
+def last_published(client, dataset: str) -> dict:
+    """The pointer entries of the last published `dataset`; {} before the first one. Never raises."""
     from botocore.exceptions import ClientError
     try:
-        kept = json.loads(client.get_object(Bucket=bucket(), Key=FLEET_PROFILES_STATE_KEY)["Body"].read())["files"]
+        kept = json.loads(client.get_object(Bucket=bucket(), Key=kept_key(dataset))["Body"].read())["files"]
     except Exception as exc:  # noqa: BLE001 - reported by type only
         if not (isinstance(exc, ClientError) and exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "404")):
-            log(f"WARNING: fleet_profiles is not in this run's export and its record is unreadable ({type(exc).__name__})")
+            log(f"WARNING: {dataset} is not in this run's export and its record is unreadable ({type(exc).__name__})")
         return {}
-    log("fleet_profiles is not in this run's export: the pointer keeps naming the last one published")
+    log(f"{dataset} is not in this run's export: the pointer keeps naming the last one published")
     return kept
 
 
@@ -749,6 +766,44 @@ def pull_history_state(client, d: Path) -> None:
         path.write_text(json.dumps(state), encoding="utf-8")
 
 
+OWN_PINS_PATH = Path(__file__).resolve().parents[2] / "pipeline" / "reference" / "files.json"
+
+
+def own_files() -> list[dict]:
+    """SatTrack's own reference files (D-136): each pin with its address in the bucket."""
+    return [{**p, "key": f"warehouse/reference/{p['dataset']}/{p['version']}_{p['sha256'][:12]}{Path(p['file']).suffix}"}
+            for p in json.loads(OWN_PINS_PATH.read_text(encoding="utf-8"))]
+
+
+def pull_own_files(client, d: Path) -> None:
+    """Put the pinned reference files in the data dir's reference/ folder. One that is missing or fails its checksum is
+    replaced by the last good copy in the warehouse just pulled, with a warning. Never fails the pull: the pipeline's
+    reference step checks each file again and reports what it kept."""
+    folder = d / "reference"
+    folder.mkdir(parents=True, exist_ok=True)
+    for pin in own_files():
+        dest = folder / pin["file"]
+        try:
+            body = client.get_object(Bucket=bucket(), Key=pin["key"])["Body"].read()
+            if hashlib.sha256(body).hexdigest() != pin["sha256"]:
+                raise ValueError("checksum mismatch")
+            dest.write_bytes(body)
+            log(f"downloaded {pin['key']} ({len(body):,} bytes, verified)")
+        except Exception as exc:  # noqa: BLE001 - reported by type only
+            dest.unlink(missing_ok=True)
+            kept = "no earlier copy to keep"
+            try:
+                with duck(d / "warehouse" / "sattrack.duckdb") as con:
+                    row = con.execute("select body, version from reference_data.source_file where dataset = ?",
+                                      [pin["dataset"]]).fetchone()
+                if row:
+                    dest.write_bytes(row[0])
+                    kept = f"kept {row[1]}"
+            except Exception:  # noqa: BLE001 - a warehouse from before the table existed
+                pass
+            log(f"WARNING: reference file {pin['dataset']} {pin['version']} not usable ({type(exc).__name__}); {kept}")
+
+
 ORBIT_HISTORY_PREFIX = "orbit_history/"
 
 
@@ -838,6 +893,7 @@ def cmd_pull(args) -> int:
     (d / ".state").mkdir(parents=True, exist_ok=True)
     (d / ".state" / "pull.json").write_text(json.dumps(marker), encoding="utf-8")
     pull_history_state(client, d)
+    pull_own_files(client, d)
     github_output(run="true")
     return 0
 

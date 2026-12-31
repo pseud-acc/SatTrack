@@ -554,7 +554,7 @@ def test_a_page_with_two_measures_keeps_its_chips(built):
 
 def test_launches_registers_and_fails_closed(doc):
     from app.core import explore_over_time as ot, explore_ui as ui
-    assert ui.OVER_TIME["launches"] is ot.draw_launches
+    assert "launches" not in ui.OVER_TIME   # a view of Launches > Every launch since D-143, not a tab of /explore/launches
     assert ot.draw_launches({}) == "" and ot.draw_launches({"history_yearly": None}) == ""
     assert ot.draw_launches({"history_yearly": {"cells": {}, "years": "nope"}}) == ""
     no_launches = [r for r in doc["records"] if r["measure"] != "orbital_launches"]
@@ -562,14 +562,15 @@ def test_launches_registers_and_fails_closed(doc):
     assert 'id="ot-launches"' in ot.draw_launches({"history_yearly": ot.index(doc)})
 
 
-def test_draw_explore_gives_launches_its_over_time_tab(doc):
+def test_draw_explore_draws_who_launched_the_most_apart_from_the_launches_page(doc):
     from app.core.state import draw_explore
     objects = json.loads(gzip.decompress((APP_DATA_DIR / "objects.json.gz").read_bytes()))["records"]
     details = json.loads(gzip.decompress((APP_DATA_DIR / "object_detail.json.gz").read_bytes()))["records"]
     with_it = draw_explore(objects, details, None, {"history_yearly": doc, "history_summary": None})
-    assert 'id="tab-launches-over"' in with_it["launches"] and 'id="ot-launches" ' in with_it["launches"] and 'class="x-ot"' in with_it["launches"]
+    assert 'id="ot-launches" ' in with_it["launches-countries"] and 'class="x-ot"' in with_it["launches-countries"]
+    assert "tab-launches-over" not in with_it["launches"] and 'id="ot-launches" ' not in with_it["launches"]
     without = draw_explore(objects, details, None, None)
-    assert 'id="tab-launches-over"' not in without["launches"]
+    assert "launches-countries" not in without and "st-topics" in without["launches"]
 
 
 # ------------------------------------------------------------------------------------------- Launches: By rocket

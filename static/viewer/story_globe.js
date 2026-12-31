@@ -96,7 +96,7 @@ export class StoryGlobe {
     this.data = null; this.frames = 0; this.live = true; this.seen = true; this.last = 0;
     this.build();
     this.pictures = Promise.all([this.picture(earth, "day"), this.picture(lights, "night").catch(() => null),
-      Promise.resolve(starsAfter).then(() => this.live && this.stars(sky)).catch(() => null), Promise.resolve(starsAfter).then(() => this.live && this.picture(`${sky}moon.jpg`, "moon")).catch(() => null)]);
+      Promise.resolve(starsAfter).then(() => this.live && sky && this.stars(sky)).catch(() => null), Promise.resolve(starsAfter).then(() => this.live && sky && this.picture(`${sky}moon.jpg`, "moon")).catch(() => null)]);
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => { this.build(); this.upload(); });
     this.watch = new IntersectionObserver((es) => { this.seen = es[es.length - 1].isIntersecting; this.wake(); });

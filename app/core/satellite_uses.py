@@ -184,6 +184,7 @@ ESA_TELECOM = source("https://www.esa.int/Applications/Connectivity_and_Secure_C
 LANDSAT = source("https://science.nasa.gov/mission/landsat-9/", "NASA, Landsat 9")
 HUBBLE = source("https://science.nasa.gov/mission/hubble/overview/why-have-a-telescope-in-space/", "NASA, why have a telescope in space?")
 XRAYS = source("https://science.nasa.gov/ems/11_xrays/", "NASA, X-rays")
+XMM = source("https://www.esa.int/Enabling_Support/Operations/XMM-Newton_operations", "ESA, XMM-Newton operations")
 CHANDRA = source("https://chandra.harvard.edu/about/axaf_mission.html", "Chandra X-ray Center")
 DEEP = source("https://science.nasa.gov/asset/hubble/hubble-deep-field-image-unveils-myriad-galaxies-back-to-the-beginning-of-time/", "NASA, Hubble Deep Field")
 STATION = source("https://www.nasa.gov/international-space-station/space-station-facts-and-figures/", "NASA, station facts and figures")
@@ -347,7 +348,7 @@ SOURCES = {
              "and back at the speed of light, without the time spent in equipment.",
     "earth": f"A new strip each trip: {ESA_ORBITS}. Eight days, and how the pictures are used: {LANDSAT}. The line is worked out from its public orbit. This "
              "group is every satellite listed for pictures by camera or radar, or for Earth science.",
-    "science": f"Why above the air: {HUBBLE} and {XRAYS}. Chandra’s orbit: {CHANDRA}. The picture: {DEEP}. Paths and times are worked out from public orbits. "
+    "science": f"Why above the air: {HUBBLE} and {XRAYS}. Chandra’s and XMM-Newton’s orbits: {CHANDRA} and {XMM}. The picture: {DEEP}. Paths and times are worked out from public orbits. "
                "This group is every satellite listed for astronomy or scientific studies, and the five here are the heaviest telescopes.",
     "people": f"Lived in since 2000, and its sunrises: {STATION}. The pushes back up: {REBOOST}. “Above the horizon” is where it could be seen with nothing in "
               "the way.",

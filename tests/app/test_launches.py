@@ -161,7 +161,7 @@ def test_the_page_has_its_breadcrumb_and_title(callbacks, monkeypatch):
     p = page(callbacks, "/events/launches")
     assert p["props"]["id"] == "page-events-launches"
     crumbs = by_id(p, "launches-crumbs")
-    assert prose(crumbs) == "Events / Upcoming launches" and links(crumbs) == ["/events"]
+    assert prose(crumbs) == "Events / Launches" and links(crumbs) == ["/events"]
     assert text(by_id(p, "launches-title")).startswith("A rocket sets off for orbit about every ")
     assert page(callbacks, "/events/launches/")["props"]["id"] == "page-events-launches"
     monkeypatch.setitem(get_app_data()["data"], "launch_records", None)
@@ -288,21 +288,26 @@ def test_a_schedule_with_nothing_planned_says_so(callbacks, monkeypatch):
     assert prose(by_id(page(callbacks, "/events/launches"), "launches-none")) == "No launch is planned in our schedule right now."
 
 
-def test_past_launches_stay_when_the_schedule_is_missing_and_the_list_when_they_are(callbacks, monkeypatch):
+def test_each_page_stays_when_the_others_data_is_missing(callbacks, monkeypatch):
+    """Coming up reads the schedule, Rockets and failures the past launches (two pages since D-143)."""
     from app.core.state import get_app_data
     held = get_app_data()["data"]
     listed = held["launches"]
     ids = lambda p: {n["props"]["id"] for n in walk(p) if n.get("props", {}).get("id")}  # noqa: E731
     both = ids(page(callbacks, "/events/launches"))
-    assert {"launches-next", "launches-reliability", "launches-failures", "launch-rows", "launch-pane-why", "launch-pane-firm"} <= both
+    assert {"launches-next", "launch-rows", "launch-pane-why", "launch-pane-firm", "launch-go-last", "launch-go-high"} <= both
+    rockets = "/events/launches/rockets"
+    assert {"launches-reliability", "launches-failures", "launches-lede"} <= ids(page(callbacks, rockets)) and not {"launches-next", "launches-reliability"} <= both
     monkeypatch.setitem(held, "launches", None)
     past = ids(page(callbacks, "/events/launches"))
-    assert {"launches-reliability", "launches-failures", "launches-none"} <= past and not {"launch-rows", "launch-pane-firm", "launch-go-next"} & past
+    assert {"launches-reliability", "launches-failures"} <= ids(page(callbacks, rockets))
+    assert "launches-none" in past and not {"launch-rows", "launch-pane-firm", "launch-go-next"} & past
     monkeypatch.setitem(held, "launches", listed)
     monkeypatch.setitem(held, "launch_records", None)
     p = page(callbacks, "/events/launches")
     alone = ids(p)
-    assert {"launches-next", "launch-rows", "launch-pane-firm"} <= alone and not {"launches-reliability", "launches-failures", "launch-pane-why"} & alone
+    assert {"launches-next", "launch-rows", "launch-pane-firm"} <= alone and not {"launch-pane-why", "launch-go-last", "launch-go-high"} & alone
+    assert "launches-none" in ids(page(callbacks, rockets)) and not {"launches-reliability", "launches-failures"} & ids(page(callbacks, rockets))
     assert json.loads(by_id(p, "launches-page")["props"]["data-config"])["records"] is None and "See its record" not in prose(p)
 
 
@@ -355,11 +360,11 @@ def test_sources_names_launch_library_2_on_a_card_and_says_it_is_compiled(callba
     assert links(line) == ["https://thespacedevs.com"]
 
 
-def test_page_for_routes_only_the_launches_page_to_events():
+def test_page_for_routes_the_launches_pages_to_events():
     from app.callbacks.callback_navbar import page_for, section_for
     assert page_for("/events/launches") == "events" and page_for("/events/launches/") == "events"
     assert section_for("/events/launches") == "events"
-    assert page_for("/events/launches/x") == "explore"   # no such page: the Explore summary, as any unknown address
+    assert page_for("/events/launches/rockets") == page_for("/events/launches/1958-bet") == "events" and page_for("/events/launchesx") == "explore"
 
 
 # ---- the rules, on made-up records --------------------------------------------------------------------------------

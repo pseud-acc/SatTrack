@@ -143,6 +143,9 @@
   --st-fleet-good: #8fc7a4; --st-fleet-bad: #ef9482; --st-fleet-failed: #e0705c; --st-fleet-lit: #f1d595; --st-fleet-day: #142138; --st-fleet-none: #0a101c;
   --st-fleet-1: #7fa9ea; --st-fleet-2: #5f7fb0; --st-fleet-3: #8d9bb0; --st-fleet-4: #b08f55; --st-fleet-5: #4a5a75; --st-fleet-6: #39465c;
   --st-fleet-near-working: #5cb8ea; --st-fleet-near-dead: #5585d6; --st-fleet-near-rocket: #e29a2d; --st-fleet-near-unknown: #8b98ad;
+  /* Past launches (D-143, static/viewer/launch_history.js): higher orbits, what no longer works, a site's mark, the paths of silent satellites,
+     and the year strip whole and behind a choice */
+  --st-launch-high: #a78bfa; --st-launch-silent: #8b98ad; --st-launch-site: #e8eef7; --st-launch-path: #b3bdcc; --st-launch-dot: #d7e9fb; --st-launch-years: #7f8ea8; --st-launch-dim: #46536a;
 }
 
 /* ---- Bootstrap 5.3 (dark) onto the tokens ---------------------------------------------------------------------- */

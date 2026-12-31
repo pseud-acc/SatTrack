@@ -62,8 +62,11 @@ A small fixed sample of the pipeline's app files, used to run the app without AW
   stays 1. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
 
 - `launches_past.json.br`, `launches_past.json.gz`: past launches (D-135), from GCAT (J. McDowell, planet4589.org, CC BY 4.0), made on 29 Dec
-  2026 by the export's own query over a local build of the marts, then cut to 1,812 records: every launch that didn't
-  fully succeed since 1957 and every launch from 2022. Its run and time are those of the `launches_upcoming` sample.
+  2026 by the export's own query over a local build of the marts, then cut to every launch that didn't fully succeed
+  since 1957 and every launch from 2022. Cut again the same way on 30 Dec 2026 to add the pad, who launched it, and the
+  orbit's tilt and height (D-143; every earlier field unchanged), with the launches that left two or more of the
+  `satellite_lifecycle` sample's objects, so that some launch pages have objects. Its run and time are those of the
+  `launches_upcoming` sample. `history_yearly` here still counts orbital launches the old way (324 in 2025, not 329).
 
 - `transmitters.json.br/.gz`, `amateur_reports.json.br/.gz`, `amateur_names.json.br/.gz`: satellite radio (D-126, D-128),
   cut on 27 Dec 2026 from the radio datasets of 26 Dec 2026 (SatNOGS DB and AMSAT, fetched once each and put through the
@@ -184,9 +187,10 @@ spurious entries with no type), and Sputnik 1's body (S00002), Luna 2 (S00114, "
 time. GCAT data (CC BY 4.0) with CelesTrak's constellation and system names. 25 Dec 2026: `parent_jcat` and
 `parent_gcat_name` added to every record after `first_separation_date_precision`, from the same warehouse build's
 `fct__satellite_parent` (D-125), and the three files re-encoded with the export's own `check_envelope`, compression
-and `build_csv_zip`; nothing else changed.
+and `build_csv_zip`; nothing else changed. 30 Dec 2026: the 15 objects of launch 2023-102 added (434 records), so that one
+launch page lists more objects than fit under named lines (D-143); the zip's definitions are those of that day.
 
-`satellite_lifecycle.csv.zip` (23 Dec 2026): the same 419 records as `satellite_lifecycle.json.*`, written by the
+`satellite_lifecycle.csv.zip` (23 Dec 2026): the same records as `satellite_lifecycle.json.*`, written by the
 export's own `build_csv_zip` (CSV, definitions from the dbt docs blocks, README). `fleet_yearly.json.br`,
 `fleet_yearly.json.gz` (23 Dec 2026, the Fleets pages' summary): the whole dataset (33,225 records), built by the
 export's own `build_dataset` from the same local warehouse build (`run_id` "manual", `generated_at` that build time),
@@ -208,6 +212,8 @@ Pegasus F05 Stage 4 754; CZ-6A Y21 Stage 2 705; Iridium 33 680. GCAT (J. McDowel
   and SDCM whole; Starlink with every 37th satellite, the first 60 of each longer list and every launch. In a folder of its own, so
   the app loads it only where a test copies it beside the other files (`fleets_url`); the rest of the sample tests the shorter pages.
 
+- `fleet_facts.json.br`, `.gz`: what operators and regulators say about the fleets (D-136), 5 of the 39 records (Starlink, OneWeb, GPS, SDCM
+  and Kuiper) of the 28 Dec 2026 file, built by the export's own code.
 - `reentries_past`, `reentry_messages`, `reentry_objects` (`.json.br`, `.json.gz`; D-138): cut on 30 Dec 2026 from an export of the
   pipeline's own warehouse with these models built: 383, 53 and 14 records, chosen to go with `reentries_recent` and `reentry_predictions`
   here, plus the named big objects. Built with the export's own envelope, contract check and compression.

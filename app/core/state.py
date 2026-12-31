@@ -299,9 +299,13 @@ def initialise_app_data(raw=None, source=None, origin=None):
     fleet_daily_doc = _dataset_doc(datasets.get("fleet_daily"), "fleet_daily")
     history["debris_breakups"] = _dataset_doc(datasets.get("debris_breakups"), "debris_breakups")
     explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history, datasets=set(datasets))
+    launches_by_country = explore_html.pop("launches-countries", "")   # Launches > Every launch's second view (D-143)
     # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
     # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
     from app.core.fleet_pages import build_store as build_fleet_pages
+    # What operators and regulators say about the fleets (D-136), optional
+    from app.core.fleet_profile_pages import use_facts
+    use_facts(_dataset_doc(datasets.get("fleet_facts"), "fleet_facts"))
     # fleet_yearly (D-086 as built; D-120 as built, current operator): operators by today's operator, every one with a
     # page; parsed here and dropped once the store has taken its series
     fleet_pages = build_fleet_pages(objects_doc["records"], history.get("history_yearly"), datasets.get("groupings"),
@@ -408,6 +412,23 @@ def initialise_app_data(raw=None, source=None, origin=None):
     except (KeyError, TypeError, ValueError, IndexError) as error:
         print(f" - Past launches not shown ({type(error).__name__}: {error})")
         launch_records = None
+    # Every launch since 1957 and what became of what each carried (D-143): the Every launch page and a page per launch, kept
+    # compressed, and the two files its globe, list and search draw from. Read a record at a time; without satellite_lifecycle
+    # the pages leave out what became of each satellite, and without launches_past there are none
+    from app.core import launch_history as every_launch
+    launch_history = None
+    try:
+        gz = {name: (datasets.get(name) or {}).get("gzip", {}).get("body") for name in ("launches_past", "satellite_lifecycle")}
+        launch_history = every_launch.load(gz["launches_past"], gz["satellite_lifecycle"], objects_doc.get("generated_at"))
+        if launch_history is not None:
+            for name, encoded in launch_history.files.items():
+                datasets[name] = _dataset_entry(name, encoded)
+            dataset_versions.update(launch_history.versions)
+            launch_history.files = {}   # held once, with the other datasets
+            print(f" - Every launch: {launch_history.count:,} launches, {launch_history.size():,} bytes compressed")
+    except (KeyError, TypeError, ValueError, IndexError, zlib.error) as error:
+        print(f" - Every launch not shown ({type(error).__name__}: {error})")
+        launch_history = None
     if reentry_records is not None:   # served at /data/reentry_list.json and reentry_big.json, each with ?v=
         for name, encoded in reentry_records.files.items():
             datasets[name] = _dataset_entry(name, encoded)
@@ -496,6 +517,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['launches'] = launches   # app/core/launches.py (None: not published; D-118)
     app_data['data']['launch_records'] = launch_records   # app/core/launch_records.py (None: launches_past not published; D-135)
     app_data['data'].update(uses=uses, counted=counted)   # app/core/satellite_uses.py, app/core/who_its_for.py (D-144)
+    app_data['data']['launch_history'] = launch_history   # app/core/launch_history.py (None: launches_past not published; D-143)
+    app_data['data']['launches_by_country'] = launches_by_country   # HTML ("": no yearly history)
     app_data['data']['radio'] = radio   # app/core/radio.py (None: not published; D-128)
     app_data['data']['reentry_history_figures'] = history_figures
     # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in

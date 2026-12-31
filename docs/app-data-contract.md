@@ -32,16 +32,18 @@ to the same envelope.
 | `close_passes` | Feature | Pairs of low-orbit objects predicted to pass within 1 km of each other in the next 24 hours, from SatTrack's own SGP4 screen of the `objects` dataset (every pair, debris included): time, distance, speed, the distance range from SatTrack's measured prediction errors (D-099), each object's facts (orbit class included), place, direction, measured error and Earth-fixed motion at the closest moment | Whole file, with Events > Close passes | **Published, provisional** (D-097 Proposed, D-098): screened in each pipeline run (`pipeline/scripts/screen_close_passes.py --stage`), stored in the warehouse, the last good screen kept when a run's screen fails; read by Events > Close passes (#185); contract `app/contracts/close_passes.schema.json`. Each record is labelled `record_kind: "prediction"` and the envelope gives `element_pull_utc` (D-111, optional) |
 | `close_pass_history_index` | Feature | One record per close-pass history day: status (open, then frozen), event counts by group, hours predicted, re-screened and in gaps, and the SHA-256 of the day's two files | Whole file (a few KB) | **Published** (D-111) once the first history day exists, then in every run (never drops a day); contract `app/contracts/close_pass_history_index.schema.json`. The day files themselves (`app/close_passes/history/YYYY-MM-DD.json.br/.gz`, contract `close_pass_history_day.schema.json`) are served one at a time at `/data/close_passes/history/YYYY-MM-DD.json` |
 | `launches_upcoming` | Feature | Upcoming launches from The Space Devs' Launch Library 2 (the third recorded exception, D-118): NET and its precision, window, status, provider, rocket, mission, target orbit, pad, site and country, and when SatTrack fetched the list | Whole file, read by the server for the Events page's Coming up strip and Events > Upcoming launches | **Published** (D-118); contract `app/contracts/launches_upcoming.schema.json` |
-| `launches_past` | Feature | Every launch attempt since 1957 meant to reach orbit: the rocket and its size, site, outcome, cause of failure in GCAT's words, height reached, and what was aboard (GCAT; constellation names: CelesTrak) | Whole file, read by the server for Events > Launches: each rocket's record, the failed launches and how many satellites regular flights carry | **Published** (D-133, D-135); contract `app/contracts/launches_past.schema.json` |
+| `launches_past` | Feature | Every launch attempt since 1957 meant to reach orbit: the rocket and its size, site, outcome, cause of failure in GCAT's words, height reached, and what was aboard (GCAT; constellation names: CelesTrak) | Whole file, read by the server for Events > Launches: each rocket's record, the failed launches, how many satellites regular flights carry, and the page of every launch. From it and `satellite_lifecycle` the app builds `launch_list` and `launch_names`, which Every launch reads (D-143) | **Published** (D-133, D-135, D-143); contract `app/contracts/launches_past.schema.json` |
+| `fcc_filings` | Feature | Satellite filings with the US FCC since January 2026: each request, its latest outcome and every notice that names it, with the FCC's own sentence (D-140) | Whole file; no page reads it yet | Published by the first pipeline run after its merge; contract `app/contracts/fcc_filings.schema.json` |
 | `conjunctions` | Feature | Close-approach pairs (CelesTrak SOCRATES; D-008 rules) | Whole file | With plan 7 |
 | `transmitters` | Feature | Every active radio signal SatNOGS DB records on a tracked satellite, in two groups, amateur and other (SatNOGS DB, CC BY-SA 4.0, so its own file; D-126, D-128) | Whole file; the radio pages will read it | **Published** (D-128) |
 | `amateur_reports` | Feature | AMSAT's status reports of the last 30 days: counts and latest times per satellite and mode (AMSAT, CC BY 4.0; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
 | `amateur_names` | Feature | The names radio operators use, e.g. SO-50 for SAUDISAT 1C (AMSAT, CelesTrak; D-126) | Whole file; the radio pages will read it | **Published** (D-126) |
 | `element_history` | Feature | Past element sets per object | One object at a time | With plan 7; needs a per-object store |
-| `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded (also as `satellite_lifecycle.csv.zip`); the app serves it and never parses it | **Published** (D-086 decision 4); the Data page that offers it follows |
+| `satellite_lifecycle` | Feature | "Full history": everything catalogued since 1957, one record per object of GCAT's standard catalogue in orbit or not (launch, end of operations and transmissions, descent and how its time in orbit ended, owner at launch and current owner, mass, programme, orbit category) (GCAT, D-086) | Whole file, downloaded (also as `satellite_lifecycle.csv.zip`); the app serves it, and reads it once at start-up, a record at a time, for what became of what each launch carried (D-143) | **Published** (D-086 decision 4); the Data page that offers it follows |
 | `fleet_yearly` | Feature | Yearly payload counts per CelesTrak constellation, satellite system and operator group (by current owner and by owner at launch): launched, came down, in orbit and working at year end (GCAT, D-086) | Whole file, with the Fleets pages | **Published** (the owner, 23 Dec 2026); the Fleets pages that read it follow |
 | `fleet_daily` | Feature | The same fleets by day: launched and came down so far, in orbit and working, on each day one changed (GCAT, D-131) | Whole file, with the Fleets pages | Published by the first pipeline run after its merge |
 | `fleet_profiles` | Feature | One record per fleet with everything its full page shows: growth, plans, orbits, coverage, launches, close passes, trains, night sky (D-134) | Server at start-up; one fleet's record to its page | Published by the first pipeline run after its merge |
+| `fleet_facts` | Feature | What operators and regulators say about each fleet: purpose, plans, licences, deadlines and dates, each with its page, words and date (D-134, D-136) | Server at start-up, with the Fleets pages | Published by the first pipeline run after its merge |
 | `fleet_names` | Feature | Every name each constellation, satellite system and operator group has had, by the code its publisher keeps (CelesTrak's group code, GCAT's operator group code), with the current name; for the Fleets pages' rename redirects (D-120 as built) | Whole file, at start-up (server only) | **Published** (owner, 24 Dec 2026: "start the automatic rename redirects") |
 | `debris_breakups` | Feature | Catalogued debris grouped by the break-up it came from (launch and separation year, groups of 50 or more pieces): the parent object's GCAT ID, name and owner State, pieces catalogued and still in Earth orbit (GCAT, D-125) | Whole file, with the Space junk page | **Published** (owner, 24 Dec 2026: "yes, add the named break-ups in this PR"); the page's break-up notes read it |
 | `launch_sites`, `organisations` | Feature | Reference lists | Whole file | With plan 5.2 |
@@ -311,6 +313,27 @@ whose time has passed are kept in the file; the app decides what is still to com
 `ll2_pad_latitude` and `ll2_pad_longitude` (degrees, null when LL2 gives none) were added on 27 Dec 2026 for the globes;
 the schema stays 1 (additive), and files written before then lack them.
 
+## `fcc_filings` (D-140)
+
+Satellite filings with the US Federal Communications Commission named in its notices since January 2026: one record per
+FCC file number (`fct__fcc_application`), with every notice that names it in `notices`, oldest first
+(`fct__fcc_notice_entry`). Key `fcc_file_number`, schema 1, optional; it may hold no records. Query:
+`analyses/app_export/app__fcc_filings.sql`; contract: `app/contracts/fcc_filings.schema.json`. `run_id` is the enrichment
+unit's run. The attribution is "Satellite filings: US Federal Communications Commission (FCC)"; `caution` is null.
+
+Rules for anything that shows it:
+
+- Put the FCC's sentence beside every figure. `fcc_satellite_count` is filled only when that sentence states one total for
+  a new system in figures; when it is null, show the sentence and no number.
+- Add up requests only where `flag_new_system_request` is 1. Amendments, modifications, temporary authority and transfers
+  have file numbers of their own and are changes, not new fleets.
+- A filing is permission asked for or given, not satellites built. No outcome does not mean pending: rulings' outcomes are
+  not read, and while `flag_fcc_caught_up` is 0 the download is still reading the year.
+- `fetched_at` is when SatTrack last read the FCC's new notices, the same in every record.
+
+A record that breaks the contract is left out alone and counted in the manifest (`records_left_out`); when more than one
+in ten do, the dataset is left out.
+
 ## `launches_past` (published, D-133, D-135)
 
 One record per launch attempt since 1957 that was meant to reach orbit (GCAT's category O) or go beyond it (D), from
@@ -320,6 +343,13 @@ enrichment unit's run. Names are GCAT's own, so Long March rockets are Chang Zhe
 score: below 0.75 is a failure. `launch_failure_meaning` is GCAT's sentence with its letters n and m, which
 `launch_failure_stage` and `launch_failure_burn` fill. `payloads` is filled for a failed launch or a pad explosion only,
 and is null for the rest; `payload_count` is given for every launch. A GCAT height marked `?` is an estimate.
+
+Since D-143 each record also says what the page of a launch needs: `launch_pad`; the launching organisation's full name and state (`launch_agency_full_name`,
+`launch_agency_state_code`, `launch_agency_state_name`, of the first organisation where GCAT gives two); the tilt and height of the orbit it reached
+(`launch_orbit_inclination_deg`, `launch_orbit_apogee_km`: the middle value of its satellites' first recorded orbits, or of its rocket stages' when it left no
+satellite; null for a failure and when GCAT has no orbit; the height is null too on a path away from the Earth); and `objects_catalogued_elsewhere`, the
+`jcat` of anything it carried that is numbered under another launch, such as satellites let go from the space station. The schema stays 1 (additive), and
+files written before then lack them.
 
 ## `reentries_past`, `reentry_messages`, `reentry_objects` (published, D-138)
 
@@ -457,8 +487,9 @@ cover every object; `purpose_group`, `constellation`, `satellite_system` (today'
 GCAT programme family, carried back to every payload of that family, so retired GPS satellites count),
 `ownership_class` (each GCAT `Class` label; a payload with two counts in both) and `operator_group` (owner at launch;
 only the 30 groups with the most payloads ever) cover payloads only. Objects with no group are left out of that
-breakdown only, so "others" is `all` minus the named groups. Zero counts are left out: a missing record means 0. `orbital_launches` counts GCAT
-launch-log launches to orbit (category `O`) once per `launch_tag`.
+breakdown only, so "others" is `all` minus the named groups. Zero counts are left out: a missing record means 0. `orbital_launches` counts the
+launches `launches_past` lists (GCAT categories `O` and `D`, so launches to the Moon and beyond count too), failures included and
+rockets lost or stopped before lift-off left out, once per `launch_tag` (D-143; before it, category `O` only).
 
 | Field | Type | Null | Meaning |
 |---|---|---|---|
@@ -522,12 +553,21 @@ about 2 MB held) on the 24 Dec 2026 files.
 
 ## `fleet_profiles` (D-134): the fleets' full pages
 
-One record per constellation, satellite system or operator named in `app/config/fleet_facts.json` or in CelesTrak's groups. Key
+One record per constellation, satellite system or operator named in `fleet_facts` or in CelesTrak's groups. Key
 `["fleet_kind", "fleet_name"]`, schema 1, optional: a fleet without a record keeps the shorter page. Made by
 the pipeline's last step (`pipeline/scripts/fleet_profiles_stage.py`, which runs `export_fleet_profiles.py`) from that run's
 other app datasets, past element sets from the orbit history store, and GCAT's launch and model tables; contract:
 `app/contracts/fleet_profiles.schema.json`. A field is `null` or empty when its input is absent. When the step fails, the pointer
 keeps naming the last one published, so its `as_of` can be older than the other datasets'. 39 records, 250 kB Brotli, 3.1 MB of JSON on the 28 Dec 2026 files.
+
+## `fleet_facts` (D-134, D-136): what operators and regulators say about the fleets
+
+One record per fleet: what it is for, its plans, licences, deadlines and dates. Key `fleet_name`, schema 1, optional: without it the
+Fleets pages keep their own figures. Every fact has `url`, `quote` and `date`; `date_is` says when the date is the day we read the page.
+The envelope also has `checked_on`, `services`, `night_sky` and `source` (as the reference datasets below; `source.url` is the file's
+place in private storage, not a public address). Kept by hand in the bucket, pinned in `pipeline/reference/files.json`; contract:
+`app/contracts/fleet_facts.schema.json`. The weekly watch on the sources reads it at `/data/fleet_facts.json`. 39 records, 33 kB
+Brotli, 155 kB of JSON on the 28 Dec 2026 file.
 
 ## `fleet_yearly` (published, D-086): the Fleets pages' summary
 

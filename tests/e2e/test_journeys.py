@@ -80,7 +80,7 @@ def test_history_leads_to_each_view_and_back(page, base_url):
                          ("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("countries", "Ownership by country"),
                          ("missions", "Missions and operators"), ("orbits", "Orbits and altitudes"),
-                         ("launches", "Launch sites and vehicles"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers")):
+                         ("launches", "What launches left in orbit"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers")):
         page.locator("#nav-history").click()
         expect(page.locator(".x-lrow").first).to_be_visible(timeout=TIMEOUT)
         if key != "summary":
@@ -575,7 +575,7 @@ EXPLORE_PAGES = ["/explore/countries", "/explore/launches", "/explore/orbits", "
 
 
 # The pages with an Over time tab so far (D-109, one page per PR; tests/e2e/test_explore_over_time.py)
-OVER_TIME_PAGES = {"/explore/countries", "/explore/missions", "/explore/launches", "/explore/orbits", "/explore/junk",
+OVER_TIME_PAGES = {"/explore/countries", "/explore/missions", "/explore/orbits", "/explore/junk",
                    "/explore/reentries", "/explore/constellations", "/explore/systems"}
 # ... of which these draw stacked panels (app/core/explore_panels.py; tests/e2e/test_explore_panels.py)
 PANEL_PAGES = {"/explore/orbits", "/explore/junk", "/explore/reentries", "/explore/constellations", "/explore/systems"}

@@ -426,7 +426,7 @@ def test_the_tracker_opens_with_a_links_filter(callbacks, app_module):
 # ---- the page head, tab row and Data button (D-109) ----------------------------------------------------------------
 
 # The pages with an Over time tab so far (D-109: one page per PR; app/core/explore_over_time.py)
-OVER_TIME_VIEWS = {"countries", "missions", "launches", "orbits", "junk", "reentries", "constellations", "systems"}
+OVER_TIME_VIEWS = {"countries", "missions", "orbits", "junk", "reentries", "constellations", "systems"}
 
 # Each view page's address for its fragment (written out here, not read from the app)
 SHELL = {
@@ -466,7 +466,10 @@ def test_every_view_page_has_the_head_and_tab_row(client, view):
         assert text.count('class="x-tabpane"') == 2
         return
     # Now only, as a label: Over time is not drawn until its view exists (no control that does nothing)
-    assert re.search(r'<span class="x-xtab x-on" id="tab-[a-z]+-now" aria-current="page">Now</span>', row)
+    if view == "launches":   # one of the Launches tabs instead (D-143)
+        assert 'id="st-topic-launches-left" aria-current="page"' in head and "x-xtab" not in row
+    else:
+        assert re.search(r'<span class="x-xtab x-on" id="tab-[a-z]+-now" aria-current="page">Now</span>', row)
     assert "<button" not in row and "Over time" not in text
     assert text.count('class="x-tabpane"') == 1
 
@@ -587,7 +590,7 @@ def test_the_data_button_follows_the_over_time_tab(monkeypatch):
 # What each page's button opens (the dataset behind the page, with its filter); the Over time tab's where it has one
 DATA_BUTTONS = {
     "countries": ("/data/objects", "/data/history_yearly?breakdown=owner_state"),
-    "launches": ("/data/objects", "/data/history_yearly?measure=orbital_launches"),
+    "launches": ("/data/objects", None),
     "orbits": ("/data/objects", "/data/history_yearly?breakdown=orbit_class"),
     "missions": ("/data/objects?object_type=PAYLOAD&operational_status=Active",
                  "/data/history_yearly?breakdown=purpose_group"),

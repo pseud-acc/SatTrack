@@ -13,7 +13,7 @@
 2. Runs scripts/export_fleet_profiles.py, which checks the dataset against its contract, in its own time budget.
 3. Moves the two files beside the run's other datasets and lists them in the export's manifest, which is what
    infra/state/sattrack_state.py publishes. Until then nothing in the export has changed.
-4. Checks app/config/fleet_facts.json, the one input kept by hand, against this run's data (stale_facts).
+4. Checks fleet_facts, the one input kept by hand (D-136), against this run's data (stale_facts).
 
 Never fails the run: the last line printed is a stage dict for run_pipeline.py. When the dataset isn't made its status is
 "warn" and the state script keeps the last published one.
@@ -37,7 +37,6 @@ from sattrack_ingest import audit, orbit_history_products as ohp  # noqa: E402
 from sattrack_ingest.config import DATA_DIR, LIVE_DB, ORBIT_HISTORY_DIR  # noqa: E402
 
 STAGE = "fleet_profiles"
-FACTS = ROOT.parent / "app" / "config" / "fleet_facts.json"
 EXPORT_BUDGET_S = 900        # the exporter stops itself; run_pipeline.py allows the whole step a little more
 WORKERS = 4                  # a GitHub runner has four processors
 KIND = "quarter_starts"      # orbit_history/_derived/quarter_starts/year=Y/month=MM/quarter_starts.parquet
@@ -204,8 +203,14 @@ def last_day(text: str) -> str:
     return f"{text}-12-31" if len(text) == 4 else (ohp.month_end(int(text[:4]), int(text[5:7])).isoformat() if len(text) == 7 else text[:10])
 
 
+def facts_of(app: Path) -> dict:
+    """This run's fleet_facts dataset, by fleet name."""
+    doc = json.loads(gzip.decompress((app / "fleet_facts.json.gz").read_bytes()))
+    return {"checked_on": doc["checked_on"], "fleets": {r["fleet_name"]: r for r in doc["records"]}}
+
+
 def stale_facts(facts: dict, records: list, today: str) -> dict:
-    """{fleet: [reasons]} where this run's data has overtaken app/config/fleet_facts.json. Only our own data is read.
+    """{fleet: [reasons]} where this run's data has overtaken fleet_facts. Only our own data is read.
     A fleet's facts were last checked on its `checked_on`, else the file's; checking again and moving that date clears
     what it settled. A size already passed on that day (GPS needs 24 and flies more) is known, so it is not reported."""
     out: dict = {}
@@ -321,7 +326,7 @@ def run(db: Path, app: Path, src, work: Path, workers: int, budget_s: float = EX
     records = json.loads(gzip.decompress((out / f"{STAGE}.json.gz").read_bytes()))["records"]
     report["fleets"] = publish(out, app)
     try:
-        warnings += warning_lines(stale_facts(json.loads(FACTS.read_text(encoding="utf-8")), records, today.isoformat()))
+        warnings += warning_lines(stale_facts(facts_of(app), records, today.isoformat()))
     except Exception as exc:  # noqa: BLE001 - the dataset is fine; only the check didn't run
         warnings.append(f"fleet_facts:not_checked:{type(exc).__name__}")
     return {"stage": STAGE, "status": "warn" if warnings else "ok", "detail": f"{report['fleets']} fleets; {json.dumps(report)}",

@@ -1,7 +1,7 @@
 # D-134 Fleets: a full page per fleet, from a dataset of its own
 
 **Status:** Proposed · **Date:** 2026-12-28 · **PRs:** none yet
-**Component:** `/fleets/<slug>`, `fleet_profiles`, `app/config/fleet_facts.json` · **Tier:** full
+**Component:** `/fleets/<slug>`, `fleet_profiles`, `fleet_facts` · **Tier:** full
 
 ## Context
 The owner chose a much deeper fleet page (growth and plans, sky, orbits, coverage, launches, risks, comparison, story).
@@ -19,8 +19,9 @@ come from regulators and operators, not from our feeds. The app has two workers 
 - The pipeline's last step, `pipeline/scripts/fleet_profiles_stage.py`, makes `fleet_profiles` (schema 1) from that run's own
   app datasets (the owner, 28 Dec 2026: "Yes add it to the daily run"). It runs `export_fleet_profiles.py`, which checks the
   contract, then lists the files in the export's manifest. A part whose input is missing is left out; nothing is guessed.
-- Facts we can't measure are in `app/config/fleet_facts.json`, each with its address, the source's own words and a date.
-  This is the one hand-kept input. A fact that is missing hides its line; no figure depends on it.
+- Facts we can't measure are in the `fleet_facts` dataset, each with its address, the source's own words and a date.
+  This is the one hand-kept input. Its file was kept in the repository until D-136, an exception to the rule against data there
+  that the owner had not been asked about. A fact that is missing hides its line; no figure depends on it.
 - The server writes every section in words and tables (D-132). `static/viewer/fleet_profile.js` draws the pictures from
   `/fleets/<slug>/profile.json`.
 - Launches and satellites are matched by launch designator as well as catalogue number.
@@ -39,7 +40,7 @@ the matching by designator corrects and two operators now counted by their exact
 | Orbits on the first of each quarter since 2005 | The same store. Each date is read once and kept as a small file (`orbit_history/_derived/quarter_starts/`), four dates a run, newest first: 88 dates take 22 runs, about six days | A new date a week after each quarter starts | No height or coverage history; what rose or fell since January |
 | Failed launches and causes | `fct__launch`, `fct__launch_failed_payload` (D-133) | GCAT, daily | No failure listed; rockets and sites come from `fct__launch_event` |
 | Satellite models | GCAT's catalogue, `int__jsr__satellite_catalogue` | GCAT, daily | No models |
-| Plans, licences, deadlines, contracts | `app/config/fleet_facts.json`, by hand | Each fact has its date | Its line is hidden |
+| Plans, licences, deadlines, contracts | `fleet_facts`, by hand, kept in the bucket (D-136) | Each fact has its date | Its line is hidden |
 
 - **2026 before mid-November is only in SatChecker's copies** (D-096): our own capture starts on 16 November. All four quarter dates
   of 2026 use them, with the credit. Those files are written once: when Space-Track's 2026 file is loaded, give the folder a new
@@ -69,12 +70,12 @@ about 6 GB by the same figures, of the runner's 16 GB. The date files are 21 MB 
 - A warning that stands is posted to the warnings issue on every run (D-037) until the file is corrected or checked.
 - Two catalogues disagree on what works for seven fleets; the page says so beside the count.
 - The 2026 element sets come through SatChecker (D-096) and carry its credit and acknowledgement.
-- `fleet_facts.json` goes stale: each fact shows its date.
+- The facts go stale: each fact shows its date.
 
 ## Revisit when
 - Space-Track's 2026 yearly file is loaded (drop SatChecker's sets).
 - A fleet's record passes 5 MB, or the export takes over 10 minutes.
-- A fact in `fleet_facts.json` is over a year old, or a regulator publishes a machine-readable list.
+- A fact is over a year old, or a regulator publishes a machine-readable list.
 
 ## Related
-D-096, D-120, D-131, D-132.
+D-096, D-120, D-131, D-132, D-136.

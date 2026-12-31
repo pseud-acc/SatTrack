@@ -434,7 +434,7 @@ ONE_MEASURE: set = set()
 # and Satellite systems link to the groupings dataset, which the sample data lacks: no button there (no dead link).
 DATA_BUTTONS = {
     "countries": ("/data/objects", "/data/history_yearly?breakdown=owner_state"),
-    "launches": ("/data/objects", "/data/history_yearly?measure=orbital_launches"),
+    "launches": ("/data/objects", None),
     "orbits": ("/data/objects", "/data/history_yearly?breakdown=orbit_class"),
     "missions": ("/data/objects?object_type=PAYLOAD&operational_status=Active", "/data/history_yearly?breakdown=purpose_group"),
     "junk": ("/data/objects?operational_status=Inactive", None),
@@ -628,17 +628,37 @@ def test_every_control_on_the_launches_page_has_an_effect_check(page, base_url):
     CONTROLS, which names the test that checks what it does. Links without an id lead to a page: that file checks each answers."""
     import tests.e2e.test_launches as launch_tests
     assert all(callable(getattr(launch_tests, name, None)) for name in launch_tests.CONTROLS.values())
-    page.goto(base_url + "/events/launches", wait_until="domcontentloaded")
-    expect(page.locator(".st-ln-vd h3")).to_be_visible(timeout=CHANGE_TIMEOUT)
     seen = set()
-    for press in (None, "#launch-rocket-1", "#launch-rockets-all"):
-        if press:
+    for press in ("list", None, "#launch-rocket-1", "#launch-rockets-all"):   # Coming up, then Rockets and failures (D-143)
+        if press == "list":
+            page.goto(base_url + "/events/launches", wait_until="domcontentloaded")
+            expect(page.locator("#launches-next")).to_be_visible(timeout=CHANGE_TIMEOUT)
+        elif press is None:
+            page.goto(base_url + "/events/launches/rockets", wait_until="domcontentloaded")
+            expect(page.locator(".st-ln-vd h3")).to_be_visible(timeout=CHANGE_TIMEOUT)
+        else:
             page.locator(press).click()
         for ident in page.evaluate("""() => [...document.querySelectorAll('#launches-page :is(button, select, input, summary, [tabindex], a[href])')]
                 .map(e => e.id || (e.matches('a') ? '' : '(no id) ' + e.outerHTML.slice(0, 90)))"""):
             seen.add(ident)
             assert not ident or any(re.fullmatch(p, ident) for p in launch_tests.CONTROLS), ident
     assert len(seen) > 100 and page.errors == []
+
+
+def test_every_control_on_the_past_launches_pages_has_an_effect_check(page, base_url):
+    """Launches > Every launch, its second view, and pages of launches (D-143): every control shown is in
+    tests/e2e/test_launch_history.py CONTROLS, which names the test that checks what it does."""
+    import tests.e2e.test_launch_history as past
+    assert all(callable(getattr(past, name, None)) for name in past.CONTROLS.values())
+    seen = set()
+    for path in ("/events/launches/every", "/events/launches/every?q=hubble&year=2022", "/events/launches/every?year=all&group=site",
+                 *(f"/events/launches/{s}" for s in past.PAGES)):
+        page.goto(base_url + path, wait_until="domcontentloaded")
+        past.ready(page)
+        for ident in page.evaluate(past.CONTROLS_JS):
+            seen.add(ident)
+            assert any(re.fullmatch(p, ident) for p in past.CONTROLS), (path, ident)
+    assert len(seen) > 45 and page.errors == []
 
 
 # The top bar's and the footer's controls (D-121: five labels, the Tools menu, the search, the footer's site links), each with the test

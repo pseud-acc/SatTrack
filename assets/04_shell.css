@@ -57,8 +57,15 @@
 }
 .st-topbar-inner { min-height: calc(var(--st-bar-h) - 1px); gap: var(--st-6); padding-left: var(--st-4); padding-right: var(--st-4);
   flex-wrap: nowrap; }
+/* "Skip to content", before the bar on every page: off the screen until Tab reaches it */
+.st-skip { position: fixed; z-index: 2000; top: 6px; left: 8px; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+  background: var(--st-panel); border: 1px solid var(--st-control); border-radius: var(--st-r); color: var(--st-fg);
+  font-size: var(--st-fs-sm); font-weight: 600; text-decoration: none; transform: translateY(-60px); }
+.st-skip:focus { transform: none; color: var(--st-fg); }
+#page-content, main { scroll-margin-top: var(--st-bar-h); }
+main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole page, not a control */
 .st-brand { display: inline-flex; align-items: center; gap: var(--st-2); font-size: var(--st-fs-md); font-weight: 600; flex: none;
-  letter-spacing: 0; margin: 0; padding: 0; color: var(--st-fg); text-decoration: none; }
+  letter-spacing: 0; margin: 0; padding: 0; min-height: 32px; color: var(--st-fg); text-decoration: none; }   /* 32: room to press; the bar looks the same */
 .st-mark { position: relative; width: 14px; height: 14px; border: 2px solid var(--st-accent); border-radius: 50%; }
 .st-mark::after { content: ""; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--st-accent);
   top: -4px; right: -4px; }
@@ -84,10 +91,10 @@
 .st-nav-pop-item:hover, .st-nav-pop-item:focus-visible { background: var(--st-hover); color: var(--st-fg); }
 /* The labels' preview menus (owner, 24 Dec 2026): the label, then a small chevron; the list opens under the label */
 .st-nav-pv { display: flex; align-items: center; }
-/* the caret is Tools' own (same glyph, size and 4 px gap after the text); its button reaches 8 px past it into the gap
-   between labels, so the target is 20 px wide without pushing the next label along */
-.st-nav-more { display: inline-flex; align-items: center; justify-content: flex-start; width: 20px; height: 32px;
-  margin: 0 -8px 0 0; padding: 0 0 0 5px; border: 0; border-radius: var(--st-r); background: none; color: var(--st-muted);
+/* the caret is Tools' own (same glyph, size and 4 px gap after the text); its button reaches 12 px past it into the gap
+   between labels, so the target is 24 px wide without pushing the next label along */
+.st-nav-more { display: inline-flex; align-items: center; justify-content: flex-start; width: 24px; height: 32px;
+  margin: 0 -12px 0 0; padding: 0 0 0 5px; border: 0; border-radius: var(--st-r); background: none; color: var(--st-muted);
   cursor: pointer; }
 .st-nav-more:hover, .st-nav-more[aria-expanded=true] { color: var(--st-fg); }
 .st-nav-more:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 1px; }
@@ -167,12 +174,15 @@
    panels cover at most 1/8 of the view; with a drawer or the record card open at most 1/5; nothing over the Earth
    at the opening zoom. --st-viz-h is read by viz_table.py and viewer.css. */
 :root {
-  --st-viz-h: max(280px, calc(100dvh - var(--st-bar-h) - var(--st-tabs-h)));   /* 280: a landscape phone (740 x 360) fits whole (owner, 13 Dec 2026) */
+  --st-title-h: 28px;        /* the page's name, in a line of its own between the bar and the view */
+  --st-viz-h: max(280px, calc(100dvh - var(--st-bar-h) - var(--st-title-h) - var(--st-tabs-h)));   /* 280: a landscape phone (740 x 360) fits whole (owner, 13 Dec 2026) */
   --st-edge: 10px;           /* panels' distance from the view's edges */
   --st-rail-w: 56px;
   --st-drawer-w: 296px;      /* rail + drawer end left of the Earth's disc at 1366 x 768 */
 }
 .st-tracker { padding: 0; }
+.st-tracker-title { display: flex; align-items: center; height: var(--st-title-h); margin: 0; padding: 0 var(--st-4);
+  font-size: var(--st-fs-sm); font-weight: 600; line-height: 1; white-space: nowrap; }
 /* --st-strip-b / --st-rail-b: the view strip's and the rail's bottom edges, measured (assets/11_rail.js); the values
    here are only for the first frame. Panels under them keep 8 px clear (owner, 13 Dec 2026). */
 .st-tracker-row { position: relative; margin: 0; --st-strip-b: 56px; --st-rail-b: 214px; --st-under: 8px; }
@@ -229,7 +239,7 @@
 
 /* ---- List View: the download control above the table (viz_table.py; roadmap 5.5) ------------------------------- */
 /* The list sits clear of the rail (left) and the view switch (top) */
-.st-list-pane { --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 124px));
+.st-list-pane { --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - var(--st-title-h) - 124px));
   padding: 58px var(--st-edge) var(--st-edge) calc(var(--st-edge) + var(--st-rail-w) + 10px); }
 /* With the filter drawer open the list moves over beside it, so the drawer never covers the list or its Download
    button (the drawer floats over the globe, but the list is read and used while filtering). Phones: the drawer is a
@@ -259,7 +269,7 @@
 .st-viz-tabs.nav-tabs .nav-link { border: 0; border-radius: 4px; white-space: nowrap; line-height: 20px; }
 @media (hover: hover) { .st-viz-tabs.nav-tabs .nav-link:hover { background: var(--st-hover); } }
 .st-viz-tabs.nav-tabs .nav-link.active { font-weight: 600; box-shadow: inset 0 -2px 0 var(--st-accent); border-radius: 4px 4px 0 0; }
-.st-viz-tabs.nav-tabs .nav-link:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--st-accent-soft); }
+.st-viz-tabs.nav-tabs .nav-link:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
 /* Where the labelled tabs don't fit (about 360 px with the tools; assets/11_rail.js measures it), they are icons only;
    each name stays as the link's text for screen readers and as its tooltip (owner's pick, round 12, 13 Dec 2026) */
 .st-viz-tabs.nav-tabs.is-icons .nav-link.st-tab-ico { font-size: 0; gap: 0; width: 40px; padding-left: 0; padding-right: 0; justify-content: center; }
@@ -282,6 +292,7 @@
   :root { --st-edge: 8px; }
   .st-viz-tabs.nav-tabs { --bs-nav-link-padding-x: 6px; --bs-nav-link-padding-y: 5px; gap: 0; padding: 1px 2px;
     left: max(var(--st-edge), env(safe-area-inset-left, 0px)); max-width: none; }   /* edge to edge (owner, 13 Dec 2026) */
+  .st-tracker-title { padding: 0 var(--st-3); }   /* in line with the brand above it */
   .st-tracker-row { --st-under: 12px; }   /* the rail a little lower under the strip (owner: the gap was "too small") */
   .st-viz-tabs .st-tab-ico { gap: 4px; }
   .st-tabs.st-rail { top: calc(var(--st-strip-b) + var(--st-under)); gap: 0; padding: 2px; }
@@ -289,7 +300,7 @@
   .st-rail .st-rail-ico { width: 16px; height: 16px; }   /* the icons with small words under them, as on the laptop */
   .st-rail .st-tab-badge { top: 0; right: 0; min-width: 14px; padding: 0 3px; line-height: 14px; font-size: 10px; }
   /* the list starts under the strip and right of the rail's column, never under either (owner, 13 Dec 2026) */
-  .st-list-pane { padding: calc(var(--st-strip-b) + var(--st-under)) var(--st-edge) var(--st-edge) calc(var(--st-edge) + 48px + var(--st-under)); --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - 160px)); }
+  .st-list-pane { padding: calc(var(--st-strip-b) + var(--st-under)) var(--st-edge) var(--st-edge) calc(var(--st-edge) + 48px + var(--st-under)); --st-viz-h: max(300px, calc(100dvh - var(--st-bar-h) - var(--st-title-h) - 160px)); }
 }
 
 /* Page footer (D-066): the version and build, small and quiet, on every page. */

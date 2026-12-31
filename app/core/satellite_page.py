@@ -531,6 +531,11 @@ def register_satellite_routes(app):
         if data.get("forecasts") is not None:   # a page for each re-entry with a forecast held or in the last 12 months (D-138)
             from app.core.reentry_pages import BASE, page_ids
             more += [f"{BASE}/{i}" for i in page_ids(data["forecasts"], data.get("reentry_records"))]
+        if data.get("launch_records") is not None:
+            more.append("/events/launches/rockets")
+        if data.get("launch_history") is not None:   # a page for each launch since 1957 (D-143)
+            from app.core.launch_pages import BASE as LAUNCHES
+            more += [f"{LAUNCHES}/every"] + [f"{LAUNCHES}/{slug}" for slug in data["launch_history"].slugs()]
         return Response(sitemap_xml(store(), site, more), mimetype="application/xml", headers={"Cache-Control": "no-cache"})
 
     @server.route("/robots.txt")

@@ -1,15 +1,16 @@
-"""E2E: upcoming launches (D-118): the Upcoming launches row on /events (D-121) and Events > Upcoming launches
-(/events/launches, D-135), on the sample (Launch Library 2's list of 23 Dec 2026, the launches' clock frozen 20 minutes after it:
+"""E2E: upcoming launches (D-118): the Upcoming launches row on /events (D-121), and two of the Launches pages (D-143): Coming up
+(/events/launches, D-135) and Rockets and failures (/events/launches/rockets), on the sample (Launch Library 2's list of 23 Dec 2026, the launches' clock frozen 20 minutes after it:
 tests/e2e/serve.py; past launches: every failure since 1957 and every launch from 2022).
 
 - At 1380 to 360 px: the launches row lines up with the other Events rows, and every text in it stays
   inside its box (no word runs past a border; LL2's names can be long), with no sideways scrolling or page errors.
-- The launches page, at eight sizes: every filter, launch, rocket and failure shown in turn, nothing cut off or off the page, and what a
+- Both pages, at eight sizes: every filter, launch, rocket and failure shown in turn, nothing cut off or off the page, and what a
   press opens in view; the globe turns on a press and never from scrolling; paths leave from the pad; the calendar file; no WebGL.
 - Every control works (CONTROLS names the test for each; test_production_controls.py checks none is missing).
 Runs headless (conftest), offline.
 """
 import re
+from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -70,6 +71,8 @@ TITLE = re.compile(r"^A rocket sets off for orbit about every \d+ hours$")
 CONTROLS = {
     r"launch-tab-(why|how|firm|from)": "test_the_introductions_tabs_and_their_buttons",
     r"launch-go-(last|next|high)": "test_the_introductions_tabs_and_their_buttons",
+    r"launch-go-(rockets|failures)|launch-(flight|failure)-page": "test_the_rockets_page_jumps_to_its_two_parts_and_names_each_launchs_page",
+    r"st-topic-launches-\w+": "test_the_four_tabs_lead_to_the_four_pages",
     r"launch-(purpose|rocket|clear)|launch-quick-\d+": "test_the_filters_narrow_the_list_together",
     r"launch-all": "test_everything_fits_and_what_a_press_opens_is_in_view",
     r"launch-row-\d+": "test_everything_fits_and_what_a_press_opens_is_in_view",
@@ -88,9 +91,9 @@ CONTROLS = {
 
 
 def ready(pg):
-    """The globe and the past launches are drawn. Polled, as the page's security policy allows no wait_for_function."""
+    """The page's own parts are drawn: the globe on Coming up, past launches on Rockets and failures. Polled, as the page's security policy allows no wait_for_function."""
     for _ in range(240):
-        if pg.evaluate("!!(window.sattrackLaunches && sattrackLaunches.ready && sattrackLaunches.records && document.querySelector('.st-la-sky.is-drawn'))"):
+        if pg.evaluate("!!(window.sattrackLaunches && (document.querySelector('.st-la-sky') ? sattrackLaunches.ready && document.querySelector('.st-la-sky.is-drawn') : sattrackLaunches.records))"):
             return
         pg.wait_for_timeout(250)
     raise AssertionError(pg.evaluate("window.sattrackLaunches ? sattrackLaunches.error || 'not ready' : 'not mounted'"))
@@ -98,6 +101,12 @@ def ready(pg):
 
 def launches_page(browser, url, width=1280, height=800):
     context, pg = open_page(browser, url, "/events/launches", width, height, TITLE)
+    ready(pg)
+    return context, pg
+
+
+def rockets_page(browser, url, width=1280, height=800, query=""):
+    context, pg = open_page(browser, url, "/events/launches/rockets" + query, width, height, "Rockets and failures")
     ready(pg)
     return context, pg
 
@@ -121,13 +130,14 @@ PRESS = """async () => {
   const seen = (e, n) => { const r = e.getBoundingClientRect(); if (r.top > low - 30 || r.bottom < 48) bad.push(n + ': out of view ' + Math.round(r.top)); };
   const press = (id) => { const b = document.getElementById(id); b.scrollIntoView({ block: 'center', behavior: 'instant' }); b.click(); return document.getElementById(id); };
   for (const t of $$('[role=tab]')) { t.click(); fits(t.id); }
-  $('#launch-all').click(); c.launches = 0;
+  if ($('#launch-all')) { $('#launch-all').click(); c.launches = 0; }
   for (const id of $$('.st-ln-ro').map((b) => b.id)) {
     const more = $('.st-ln-dt', press(id).parentNode);
     if (more.hidden || $$('.st-ln-dt:not([hidden])').length !== 1) bad.push(id + ': not the one open');
     seen(more, id); if (++c.launches % 3 === 0 || c.launches < 12) fits(id);
     if (c.launches % 10 === 0) await rest();
   }
+  if (!$('#launch-rockets-all')) return { c, bad: bad.slice(0, 12) };
   $('#launch-rockets-all').click(); c.rockets = 0;
   for (const id of $$('.st-ln-vh').map((b) => b.id)) {
     if (press(id).getAttribute('aria-pressed') !== 'true') bad.push(id + ': not pressed');
@@ -155,9 +165,34 @@ def test_everything_fits_and_what_a_press_opens_is_in_view(browser, base_url, wi
         assert pg.locator(".st-ln-item:visible").count() == 10 < rows.count()
         got = pg.evaluate(PRESS)
         assert got["bad"] == []
-        docs = pg.evaluate("({r: sattrackLaunches.records.rockets.length, f: sattrackLaunches.records.failures.length})")
-        assert got["c"] == {"launches": rows.count(), "rockets": docs["r"], "failures": docs["f"]}
+        assert got["c"] == {"launches": rows.count()}
         expect(pg.locator("#launch-all")).to_be_hidden()
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("width,height", WIDTHS + [(1280, 620), (1920, 1000)])
+def test_every_rocket_and_failure_fits_and_is_in_view_when_pressed(browser, base_url, width, height):
+    context, pg = rockets_page(browser, base_url, width, height)
+    try:
+        got = pg.evaluate(PRESS)
+        assert got["bad"] == []
+        assert got["c"] == pg.evaluate("({rockets: sattrackLaunches.records.rockets.length, failures: sattrackLaunches.records.failures.length})")
+        assert pg.errors == []
+    finally:
+        context.close()
+
+
+def test_the_rockets_page_jumps_to_its_two_parts_and_names_each_launchs_page(browser, base_url):
+    context, pg = rockets_page(browser, base_url)
+    try:
+        for ident, part in (("launch-go-failures", "launches-failures"), ("launch-go-rockets", "launches-reliability")):
+            pg.locator(f"#{ident}").click()
+            expect(pg.locator(f"#{part} h2")).to_be_in_viewport()
+        for ident in ("launch-flight-page", "launch-failure-page"):
+            href = pg.locator(f"#{ident}").get_attribute("href")
+            assert re.fullmatch(r"/events/launches/(19|20)\d\d-[a-z0-9-]+", href) and pg.request.get(base_url + href).status == 200
         assert pg.errors == []
     finally:
         context.close()
@@ -175,13 +210,18 @@ def test_the_introductions_tabs_and_their_buttons(browser, base_url):
         expect(pg.locator("#launch-pane-why")).to_be_visible()
         pg.locator("#launch-go-next").click()
         expect(pg.locator("#launches-next h2")).to_be_in_viewport()
-        pg.locator("#launch-go-last").click()
-        tag = pg.locator("#launch-go-last").get_attribute("data-failure")
+        pg.locator("#launch-go-last").click()   # these two open Rockets and failures at what they name
+        expect(pg).to_have_url(re.compile(r"/events/launches/rockets\?failure="))
+        ready(pg)
+        tag = parse_qs(urlsplit(pg.url).query)["failure"][0]
         lost = pg.evaluate("(t) => sattrackLaunches.records.failures.find((f) => f.launch_tag === t).lost", tag)
         expect(pg.locator("#launch-failure h3")).to_have_text(lost)
         expect(pg.locator("#launch-failure h3")).to_be_in_viewport()
+        pg.go_back()
+        ready(pg)
         pg.locator("#launch-tab-how").click()
         pg.locator("#launch-go-high").click()
+        ready(pg)
         expect(pg.locator("#launches-failures h2")).to_be_in_viewport()
         assert pg.errors == []
     finally:
@@ -384,15 +424,19 @@ def test_a_launch_leads_to_its_rockets_record_and_back(browser, base_url):
     context, pg = launches_page(browser, base_url)
     try:
         pg.locator("#launch-all").click()
-        i = pg.evaluate("[...document.querySelectorAll('.st-ln-item')].findIndex(e => e.dataset.rank)")
+        i = pg.evaluate("[...document.querySelectorAll('.st-ln-item')].findIndex(e => e.querySelector('[id^=launch-record-]'))")
         pg.locator(f"#launch-row-{i}").click()
-        rank = pg.locator(f"#launch-record-{i}").get_attribute("data-rocket")
         pg.locator(f"#launch-record-{i}").click()
-        name = pg.evaluate("(r) => sattrackLaunches.records.rockets.find((v) => v.rank === +r).rocket", rank)
+        expect(pg).to_have_url(re.compile(r"/events/launches/rockets\?rocket="))
+        ready(pg)
+        name = parse_qs(urlsplit(pg.url).query)["rocket"][0]
         expect(pg.locator(".st-ln-vd h3")).to_have_text(name)
         expect(pg.locator(".st-ln-vd h3")).to_be_in_viewport()
         pg.locator("#launch-rocket-next").click()
-        assert pg.evaluate("document.querySelector('.st-ln-ro[aria-expanded=true]').parentNode.dataset.rank") == rank
+        expect(pg).to_have_url(re.compile(r"/events/launches\?launch="))
+        ready(pg)
+        assert pg.evaluate(OPEN) == parse_qs(urlsplit(pg.url).query)["launch"][0]
+        assert pg.locator(".st-ln-ro[aria-expanded=true]").locator("xpath=..").locator("[id^=launch-record-]").get_attribute("href").endswith(quote(name))
         expect(pg.locator(".st-ln-ro[aria-expanded=true]")).to_be_in_viewport()
         assert pg.errors == []
     finally:
@@ -400,7 +444,7 @@ def test_a_launch_leads_to_its_rockets_record_and_back(browser, base_url):
 
 
 def test_choosing_a_rocket_shows_its_record(browser, base_url):
-    context, pg = launches_page(browser, base_url)
+    context, pg = rockets_page(browser, base_url)
     flown = "[...document.querySelectorAll('#launch-rockets-many .st-ln-vh small')].map(e => +e.textContent.replace(/\\D/g, ''))"
     try:
         doc = pg.evaluate("sattrackLaunches.records")
@@ -444,7 +488,7 @@ def test_choosing_a_rocket_shows_its_record(browser, base_url):
 
 @pytest.mark.parametrize("width,height", [(1280, 800), (390, 844)])
 def test_a_rockets_flights_can_be_stepped_through_and_its_failures_alone(browser, base_url, width, height):
-    context, pg = launches_page(browser, base_url, width, height)
+    context, pg = rockets_page(browser, base_url, width, height)
     where, head = pg.locator("#launch-flight-where"), pg.locator("#launch-flight h4")
     try:
         doc = pg.evaluate("sattrackLaunches.records")
@@ -487,7 +531,7 @@ def test_a_rockets_flights_can_be_stepped_through_and_its_failures_alone(browser
 
 
 def test_the_failures_can_be_narrowed_stepped_and_pressed(browser, base_url):
-    context, pg = launches_page(browser, base_url)
+    context, pg = rockets_page(browser, base_url)
     where = pg.locator("#launch-fail-where")
     try:
         doc = pg.evaluate("sattrackLaunches.records")
@@ -519,7 +563,7 @@ def test_the_failures_can_be_narrowed_stepped_and_pressed(browser, base_url):
 
 
 def test_searching_the_failures(browser, base_url):
-    context, pg = launches_page(browser, base_url)
+    context, pg = rockets_page(browser, base_url)
     rows = pg.locator("button.st-ln-tr")
     try:
         assert rows.count() == 8
@@ -551,6 +595,8 @@ def test_the_copy_buttons_copy_what_they_say(browser, base_url):
         copy.click()
         expect(copy).to_have_text("Copied, with sources")
         assert rocket in pg.evaluate("window.copied") and "Launch Library 2" in pg.evaluate("window.copied")
+        pg.goto(base_url + "/events/launches/rockets", wait_until="domcontentloaded")
+        ready(pg)
         pg.locator("#launch-find").fill("falcon 9")
         pg.locator("#launch-found-copy").click()
         expect(pg.locator("#launch-found-copy")).to_have_text(re.compile(r"^Copied \d+ rows?$"))
@@ -621,7 +667,6 @@ def test_without_webgl_the_words_still_work(browser, base_url):
         expect(pg.locator("#launches-globe .st-la-msg")).to_be_visible(timeout=TIMEOUT)
         pg.locator("#launch-row-1").click()
         expect(pg.locator("#launch-more-1")).to_be_visible()
-        expect(pg.locator(".st-ln-vd h3")).to_be_visible(timeout=TIMEOUT)
     finally:
         context.close()
 
@@ -638,6 +683,22 @@ def test_the_launches_row_opens_the_list(page, base_url):
     page.locator("#launches-crumbs a").click()
     expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
     assert page.errors == []
+
+
+def test_the_four_tabs_lead_to_the_four_pages(page, base_url):
+    """One subject with four tabs, in the same order on each page (owner, 30 Dec 2026)."""
+    seen = None
+    for key, path, title in (("up", "/events/launches", TITLE), ("every", "/events/launches/every", "Every launch since 1957"),
+                             ("rockets", "/events/launches/rockets", "Rockets and failures"), ("left", "/explore/launches", re.compile("."))):
+        page.goto(base_url + ("/events/launches" if key != "up" else "/explore/launches"), wait_until="domcontentloaded")
+        page.locator(f"#st-topic-launches-{key}").click(timeout=TIMEOUT)
+        expect(page).to_have_url(base_url + path, timeout=TIMEOUT)
+        expect(page.locator("#page-content h1").first).to_have_text(title, timeout=TIMEOUT)
+        expect(page.locator(f"#st-topic-launches-{key}")).to_have_attribute("aria-current", "page")
+        tabs = page.locator(".st-topics a").all_inner_texts()
+        assert seen in (None, tabs)
+        seen = tabs
+    assert seen == ["Coming up", "Every launch", "Rockets and failures", "Left in orbit"] and page.errors == []
 
 
 def test_every_link_on_the_list_page_answers_and_the_events_label_leads_here(page, base_url):

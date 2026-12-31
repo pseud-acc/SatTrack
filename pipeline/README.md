@@ -65,7 +65,7 @@ versions of a matching pair of CSVs.
 | `ingestion/sattrack_ingest/` | Python package that fetches each source and lands it raw (`extractors.py`, `celestrak_groups.py`, `raw_writer.py`), the shared CelesTrak HTTP client (`celestrak.py`), Space-Track credentials (`credentials.py`), the audit tables (`audit.py`), the run log (`runlog.py`), paths (`config.py`) |
 | `ingestion/tests/` | pytest suites for credentials, audit flags and the run log |
 | `transform/` | The dbt project: models, tests, macros, analyses, docs. See [transform/README.md](transform/README.md) |
-| `scripts/` | Report builders run after dbt: `build_health_page.py`, `build_data_summary.py`, `export_app_csvs.py`; the close-pass screen `screen_close_passes.py` (stage 4a, D-097), the close-pass history `close_pass_history.py` (re-screen and day files, stages 4a2 and 4a3, D-111) and its one-off backfill `close_pass_backfill.py` (days from 16 Nov 2026 and the predictions since 18 Dec, run only by `.github/workflows/close-pass-backfill.yml`), the owner's one-off `data_copies_backfill.py stage` (D-122's "before v1" day copies staged from the 30-day `app/` versions, admin profile) and its distance ranges `close_pass_error.py` (D-099, from the measured table `reference/prediction_error.csv`); the prediction-error test bench `analysis/prediction_error.py` (D-099, run by hand); `celestrak_fetch.py` (the on-demand analysis download, `.github/workflows/celestrak-fetch.yml`); docs helpers `build_docs_registry.py`, `codegen_contracts.py`, `erd/` (docs-site diagram) |
+| `scripts/` | Report builders run after dbt: `build_health_page.py`, `build_data_summary.py`, `export_app_csvs.py`; the close-pass screen `screen_close_passes.py` (stage 4a, D-097), the close-pass history `close_pass_history.py` (re-screen and day files, stages 4a2 and 4a3, D-111) and its one-off backfill `close_pass_backfill.py` (days from 16 Nov 2026 and the predictions since 18 Dec, run only by `.github/workflows/close-pass-backfill.yml`), the owner's one-off `data_copies_backfill.py stage` (D-122's "before v1" day copies staged from the 30-day `app/` versions, admin profile) and its distance ranges `close_pass_error.py` (D-099, from the measured table `prediction_error`, kept in the bucket and pinned in `reference/files.json`: D-136); the prediction-error test bench `analysis/prediction_error.py` (D-099, run by hand); `celestrak_fetch.py` (the on-demand analysis download, `.github/workflows/celestrak-fetch.yml`); docs helpers `build_docs_registry.py`, `codegen_contracts.py`, `erd/` (docs-site diagram) |
 | `docs/column_definitions/` | The sourced column definitions (review copy); `scripts/build_docs_registry.py` turns them into the dbt doc blocks in `transform/docs/columns/` |
 | `pyproject.toml`, `uv.lock` | One uv project, four environments (dependency groups), below |
 
@@ -117,6 +117,11 @@ no purpose group names is another (`assert__int__jsr__satellite_status__mission_
 `sattrack_ingest/celestrak.py`, for SupGP (plan 4.2) to reuse. After 3 consecutive failed Space-Track logins,
 runs stop trying to log in, so an unattended job can't get the account locked, and keep the last good tracking
 data until the counter in `audit.login_state` (ops database) is reset by hand.
+
+**US satellite filings** (D-140). `sattrack_ingest/fcc_notices.py` (stage `ingest:fcc`, last, holding no unit) reads the US regulator's (FCC)
+numbered documents on from the last one found and keeps the text of its satellite notices in `raw_fcc.notice`; `raw_fcc.read_progress`
+says how far it got. One request at a time, at most 500 numbers or 8 minutes a run: every run while it catches up on 2026 (about a week), then
+once a day. A failure keeps what was read; a refusal stops requests for 20 hours. All checks on this data warn, never fail.
 
 **Reference files for the Passes page** (D-082, amended 8 Dec 2026). `sattrack_ingest/reference_data.py` (stage
 `ingest:reference`) brings three public-domain files, each a fixed version pinned in `config.py` (`REFERENCE_FILES`:

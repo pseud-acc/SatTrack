@@ -237,8 +237,8 @@ analyses:
       breakdown, group_name, object_kind and year (keyed by the five together, zero counts left out). Measures: objects in Earth
       orbit at each year end, objects that entered orbit and objects that came down each year (from
       fct__satellite_lifecycle; debris and components enter orbit at the later of launch and GCAT's separation date,
-      first_separation_date), and orbital launches each year (fct__launch_event, launch_category O, one per
-      launch_tag, with dim__launch_site). Payloads in orbit are split working / inactive by GCAT's end of operations.
+      first_separation_date), and orbital launches each year (fct__launch, the launches of
+      app__launches_past that left the pad: launch_category O or D, failures included; D-143; with dim__launch_site). Payloads in orbit are split working / inactive by GCAT's end of operations.
       Breakdowns: all, owner at launch and orbit class for every object; mission group, CelesTrak constellation,
       satellite system, ownership class and the 30 biggest operator groups for payloads; launch site, site country
       and vehicle brand for launches. The envelope cites GCAT and credits CelesTrak's constellation and system names; no Space-Track field, so no
@@ -408,6 +408,13 @@ analyses:
       launch's NET and how exact it is, its window, LL2's status, provider, rocket, mission, target orbit, pad and its
       latitude and longitude, site and country, whether the payload is announced and whether the date is confirmed, and fetched_at, when SatTrack
       fetched the list. Times are UTC. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
+  - name: app__fcc_filings
+    description: >-
+      The fcc_filings dataset for the app (fcc_filings.json.br / .gz; docs/app-data-contract.md, decision D-140): one record
+      per US Federal Communications Commission satellite file number named in its notices since January 2026, keyed by
+      fcc_file_number: the request, its latest outcome, and every notice that names it with the FCC's own sentence and
+      address. A satellite count only where the FCC states one for a new system. Credit: "Satellite filings: US Federal
+      Communications Commission (FCC)".
   - name: app__reentries_past
     description: >-
       The reentries_past dataset for the app (reentries_past.json.br / .gz; docs/app-data-contract.md, decision D-138): one
@@ -433,7 +440,10 @@ analyses:
       The launches_past dataset for the app (launches_past.json.br / .gz; docs/app-data-contract.md, decisions D-133 and
       D-135): one record per launch attempt since 1957 meant to reach orbit or go beyond it, keyed by GCAT's launch_tag, with
       the mart's own column names: the rocket and the size of the variant that flew, the site, the outcome, GCAT's cause and
-      note for a failure, the height reached, how many payloads were aboard and whose, and each payload of a failed launch.
+      note for a failure, the height reached, how many payloads were aboard and whose, and each payload of a failed launch. Since
+      D-143 also the pad, the launching organisation's full name and state (dim__org), the tilt and height of the orbit its
+      satellites first had (the median over fct__satellite_build) and the objects it carried that are numbered under another
+      launch.
       Credit: "Past launches: GCAT (J. McDowell, planet4589.org), CC BY 4.0"; constellation names: CelesTrak.
   - name: app__transmitters
     description: >-

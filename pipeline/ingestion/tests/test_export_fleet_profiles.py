@@ -81,6 +81,7 @@ def data(tmp_path):
     save("satellite_lifecycle", life, lives)
     save("object_detail", sample("object_detail"), details)
     save("close_passes", screen)
+    save("fleet_facts", sample("fleet_facts"))
     lost = lambda *names, bus=None: {"names": names, "bus": bus, "owner_code": None}
     (tmp_path / "gcat.json").write_text(json.dumps({"buses": [{"satcat_id": 90010 + k, "bus": "ARROW"} for k in range(3)], "launches": [
         {"launch_tag": "2025-101", "rocket": "Falcon 9", "site": "Canaveral", "failed": True, "payloads": 10, "cause": "It stopped early."}], "failures": [
@@ -217,21 +218,8 @@ def test_a_record_that_breaks_the_contract_writes_nothing(data, monkeypatch):
     assert not (data / "out").exists()
 
 
-def test_every_sourced_fact_has_its_address_words_and_date():
-    """Each fact with an address also has the source's own words, and nothing cites Wikipedia or a rival tracker."""
-    facts, seen = json.loads(efp.FACTS.read_text(encoding="utf-8")), []
-
-    def walk(node, path):
-        if isinstance(node, dict):
-            if "url" in node:
-                seen.append(path)
-                assert node["url"].startswith(("https://", "http://")), path   # some official sites have no https
-                assert (node.get("quote") or "").strip(), path
-                assert "wikipedia" not in node["url"] and "orbitalradar" not in node["url"] and "satellitemap" not in node["url"], path
-            for k, v in node.items():
-                walk(v, f"{path}/{k}")
-        elif isinstance(node, list):
-            for i, v in enumerate(node):
-                walk(v, f"{path}/{i}")
-    walk(facts, "")
-    assert len(seen) > 100
+def test_without_the_facts_nothing_is_written_so_the_last_published_pages_stay(data):
+    (data / "fleet_facts.json.gz").unlink()
+    with pytest.raises(ValueError, match="fleet_facts"):
+        export(data)
+    assert not (data / "out").exists()

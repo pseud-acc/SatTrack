@@ -287,6 +287,10 @@ def _page_entries():
     pages += [(title, href, "re-entries reentries events") for _, title, href in events[1:]]
     pages += [(title, href, "events conjunctions") for _, title, href in close_pass_links() + orbit_change_links()]
     pages += [(title, href, "launches rockets coming up schedule") for _, title, href in launch_links()]
+    held = get_app_data()["data"]   # the other Launches pages (D-143), when past launches are published
+    pages += [(title, href, words) for title, href, words, key in (
+        ("Every launch since 1957", "/events/launches/every", "launches rockets history past find a launch who launched the most", "launch_history"),
+        ("Rockets and failures", "/events/launches/rockets", "launches most reliable rocket failed exploded", "launch_records")) if held.get(key) is not None]
     pages.append(("Passes over me", "/passes", "tools passes over you when can i see the iss tonight sky"))
     pages += [(title, href, "tools amateur ham radio frequencies doppler transponder repeater scanner")
               for _, title, href in tools()[len(TOOLS):]]

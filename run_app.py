@@ -100,7 +100,7 @@ def serve_layout():
         create_navbar(),  # Persistent navigation bar
         page_title(),  # the browser tab's title as pages change without a reload (D-132)
         html.Div(id='navbar-content'),  # Container for navbar state updates
-        html.Div(id='page-content'),  # Main content area (dynamically updated)
+        html.Main(id='page-content'),  # Main content area (dynamically updated): the page's one main landmark
         create_footer(),  # Version and build, on every page (D-066)
     ])
 
@@ -246,6 +246,20 @@ def reentry_fragment(sub):
     return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
 
 
+@server.route("/explore/fragment/launches/<path:sub>")
+def launch_fragment(sub):
+    """The Launches pages written by the server (app/core/launch_pages.py; D-143): every, countries, or one launch by its number.
+    Drawn per request: how long a satellite has been up depends on the day."""
+    from flask import abort, Response
+    from app.core import launch_pages
+    data = get_app_data()["data"]
+    fragment = launch_pages.fragment(sub, data.get("launch_history"), data.get("launches_by_country") or "", data.get("records"),
+                                     data.get("reentry_records"), launch_pages.now())
+    if fragment is None:
+        abort(404)
+    return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
+
+
 @app.callback(
     Output('page-content', 'children'),
     Input('url', 'pathname'),
@@ -269,7 +283,8 @@ def display_page(pathname, search=None):
         /events/reentries/..., /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect; D-123)
         /events - the Events page: one card per kind of event (D-112)
         /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
-        /events/launches - Events > Upcoming launches (D-118)
+        /events/launches, /events/launches/rockets - Launches: Coming up, Rockets and failures (D-118, D-135, D-143)
+        /events/launches/every, /events/launches/<launch number> - every launch since 1957, and each one's page (D-143)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
         /privacy - what is counted, what stays in the browser, what the hosting company handles (D-137)
     """
@@ -281,7 +296,7 @@ def display_page(pathname, search=None):
     if page == "explore":   # /explore is the summary; /explore/<view> one view, /events/<view> an Events page (D-108)
         return create_explore_layout(view_key(pathname))   # an unknown view shows the summary
     if page == "events":    # /events: the Events page (D-112); /events/orbit-changes, /events/orbit-history[/<id>] (D-107)
-        return create_events_layout((pathname or "").rstrip("/")[len("/events"):].lstrip("/"))
+        return create_events_layout((pathname or "").rstrip("/")[len("/events"):].lstrip("/"), search)
     if page == "sources":
         return create_sources_layout()
     if page == "faq":

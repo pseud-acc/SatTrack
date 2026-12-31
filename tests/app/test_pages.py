@@ -146,6 +146,8 @@ def test_sources_names_every_publisher_the_pipeline_downloads_from(callbacks):
         "satchecker.cps.iau.org": "IAU CPS SatHub SatChecker", "data.iana.org": "IANA Time Zone Database",
         "www.iana.org": "IANA Time Zone Database", "raw.githubusercontent.com": "Natural Earth",
         "www.naturalearthdata.com": "Natural Earth", "www.ncei.noaa.gov": "NOAA, World Magnetic Model",
+        # no page shows the US filings yet (D-140): the change that first shows them adds their credit here and on Sources
+        "docs.fcc.gov": None,
         "github.com": None, "www.sattrackapp.com": None}   # SatTrack's own addresses, and a documentation link
     code = Path(__file__).resolve().parents[2] / "pipeline" / "ingestion" / "sattrack_ingest"
     hosts = {h for p in code.rglob("*.py") for h in re.findall(r"https?://([A-Za-z0-9.-]+[A-Za-z0-9])", p.read_text(encoding="utf-8"))}

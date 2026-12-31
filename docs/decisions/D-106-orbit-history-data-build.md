@@ -27,6 +27,9 @@ PR, issue **#200**, so #195 ships with the calibration as uploaded (2004-2026). 
 (fail closed: no measured year), the height history before 2004 is shown. The one-off derived build was uploaded
 on 19 Dec 2026 (Measurements).
 
+*Since D-136 (29 Dec 2026) `manoeuvre_precision_by_year.csv` is kept in the private bucket and pinned in `pipeline/reference/files.json`, not in
+the repository.*
+
 ## Context
 The owner asked on 18 Dec 2026 to "Start pipeline + data route now" (pages after close passes merges). D-102 set the
 shape; building it raised choices D-102 left open, recorded here.

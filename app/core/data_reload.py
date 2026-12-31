@@ -52,7 +52,7 @@ DEFAULT_CHECK_SECONDS = 300
 SLOT_SECONDS = 300          # a reload slot older than this is stale (its holder died): taken over
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 REQUIRED_FILES = ("satcat_tle.csv", "last_data_update.csv", "objects.json.gz")
-BUILT_BY_APP = {"search", "home_globe", "launch_records", "reentry_list", "reentry_big"}   # datasets the app derives itself (app/core/search_index.py,
+BUILT_BY_APP = {"search", "home_globe", "launch_records", "reentry_list", "reentry_big", "launch_list", "launch_names"}   # datasets the app derives itself (app/core/search_index.py,
 #                                          home_globe_data.py, launch_records.py, reentry_records.py): no published contract
 # Datasets the app only serves as files (/data/<name>.json, app/core/data_files.py) and never parses (D-086 as built,
 # 23 Dec 2026): satellite_lifecycle, "Full history", is about 140 MB of JSON, which takes about 400 MB at its peak to

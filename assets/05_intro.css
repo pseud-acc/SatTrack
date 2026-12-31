@@ -3,8 +3,11 @@
 .st-intro { position: absolute; z-index: 1; top: var(--st-bar-h); left: 0; right: 0; min-height: calc(100vh - var(--st-bar-h)); background: var(--st-bg); }
 .st-intro main { display: grid; gap: var(--st-4); }
 .st-intro main p { margin: 0; max-width: 60ch; color: var(--st-muted); line-height: 1.5; }
-.st-intro nav ul { display: flex; flex-wrap: wrap; gap: 0 var(--st-6); margin: 0; padding: 0; list-style: none; }
-.st-intro nav a { display: inline-block; padding: var(--st-3) 0; color: var(--st-accent-hi); text-decoration: none; }
+.st-intro nav > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--st-4) var(--st-6); }
+.st-intro nav ul { margin: 0; padding: 0; list-style: none; }
+.st-intro nav a, .st-intro nav span { display: inline-block; padding: 6px 0; }
+.st-intro nav a { color: var(--st-accent-hi); text-decoration: none; }
+.st-intro nav > ul > li > a, .st-intro nav > ul > li > span { font-weight: 600; }
 .st-intro nav a:hover { text-decoration: underline; }
 .st-intro ~ #react-entry-point ._dash-loading { display: none; }
 /* The footer waits for the page above it, so it never shows at the top first and then jumps down */

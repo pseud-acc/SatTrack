@@ -76,9 +76,9 @@ def _table(view, noun, working):
 EVENTS_VIEWS = ("orbit-changes", "orbit-history")   # app/core/orbit_changes.py VIEWS: drawn only with the flag on
 
 
-def create_events_layout(view_key):
+def create_events_layout(view_key, search=None):
     """/events/<view> (owner, 19 Dec 2026: Events pages under /events/): Orbit changes' two tabs, and one satellite's
-    history at /events/orbit-history/<SATCAT number>, and Upcoming launches at /events/launches (D-118). An address it doesn't draw shows the Explore summary, as an
+    history at /events/orbit-history/<SATCAT number>, and the Launches pages under /events/launches (D-118, D-143). An address it doesn't draw shows the Explore summary, as an
     unknown /explore/ view does. An empty key is /events itself: the Events page (D-112, app/layouts/layout_events.py)."""
     if not view_key:
         from app.layouts.layout_events import create_events_entry_layout
@@ -86,6 +86,16 @@ def create_events_layout(view_key):
     if view_key == "launches":   # Events > Upcoming launches (D-118): drawn per request, from the launches' own clock
         from app.layouts.layout_launches import create_launches_layout
         return create_launches_layout()
+    if view_key == "launches/rockets":
+        from app.layouts.layout_launches import create_rockets_layout
+        return create_rockets_layout()
+    if view_key.startswith("launches/"):   # every launch, or one launch: written by the server (app/core/launch_pages.py)
+        from urllib.parse import parse_qs
+        part = view_key[len("launches/"):]
+        if part == "every" and parse_qs((search or "").lstrip("?")[:2000]).get("view") == ["countries"] and get_app_data()["data"].get("launches_by_country"):
+            part = "countries"
+        return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id="page-events-launches-" + (part if part in ("every", "countries") else "one"),
+                        **{"data-st-fragment": f"/explore/fragment/launches/{part}"})
     drawn = get_app_data()["data"].get("explore_html", {})
     if view_key.startswith("orbit-history/") and view_key[14:].isdigit():
         view_key = "orbit-history"   # one satellite's history: the page reads the number from the address
@@ -234,6 +244,10 @@ def create_sources_layout():
 
 
 REPO = "https://github.com/pseud-acc/SatTrack"
+# The About page's public wording, which its first words before any script (app/core/page_intro.py) repeat as it is
+CREATOR, CREATOR_ROLE = "Francis Nwobu", "Creator and maintainer"
+INDEPENDENT = "SatTrack is an independent project and isn't affiliated with any space agency or operator."
+LICENCE = "GNU Affero General Public License, version 3 only"
 
 
 def _licence_paragraph(stamp):
@@ -249,7 +263,7 @@ def _licence_paragraph(stamp):
                         className="st-home-link", id="about-source")
         lead = "The source code is on "
     return html.P(["SatTrack is free software under the ",
-                   html.A("GNU Affero General Public License, version 3 only", href=f"{REPO}/blob/main/LICENSE",
+                   html.A(LICENCE, href=f"{REPO}/blob/main/LICENSE",
                           target="_blank", rel="noopener noreferrer", className="st-home-link", id="about-licence"),
                    ". ", lead, source, "."], id="about-licence-text")
 
@@ -263,10 +277,10 @@ def create_about_layout():
         "rocket bodies and debris. Explore them by owner, mission, constellation and orbit.",
         html.Section([
             html.H2("Who made it", className="st-home-h2"),
-            html.Article([html.H3("Francis Nwobu", className="st-home-card-title"),
-                          html.P("Creator and maintainer", className="st-home-card-text")],
+            html.Article([html.H3(CREATOR, className="st-home-card-title"),
+                          html.P(CREATOR_ROLE, className="st-home-card-text")],
                          className="st-home-card", id="about-creator"),
-            html.P("SatTrack is an independent project and isn't affiliated with any space agency or operator."),
+            html.P(INDEPENDENT),
         ], className="st-home-section"),
         html.Section([
             html.H2("The code", className="st-home-h2"),

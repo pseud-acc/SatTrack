@@ -3150,6 +3150,15 @@ in words and tables and a script draws the pictures. A fleet without a record ke
 every rocket still flying ranked by a cautious failure rate, and every failed launch since 1957 with GCAT's own words for the cause. The
 pipeline publishes one optional dataset of past launches; the app works out the records from it. Without it the page is the list alone.
 
+## D-136 SatTrack's own reference files are kept in the bucket, not in the repository
+**Status:** Accepted, 2026-12-30 (the owner approved the move, the upload and the merge; the files are in the bucket). Amends D-099, D-106, D-119 and D-134.
+**Component:** `pipeline/reference/files.json`, `warehouse/reference/`, dataset `fleet_facts`. Record: [D-136](decisions/D-136-own-reference-files-in-the-bucket.md).
+
+**Decision.** The fleets' facts and two measured tables move from the repository to the private bucket. The repository keeps a pin for
+each: its version and SHA-256. A run fetches the pinned version, checks it and keeps it in the warehouse; when one can't be used, the
+last good copy stays and the run warns. The facts reach the site as a dataset. Keeping them in the repository (D-134) was an exception
+to "no data in the repo" that the owner had not been asked about; it is closed.
+
 ## D-137 Google Analytics removed; a privacy page; a cookie-free count, off until it can save
 **Status:** Proposed, 2026-12-30 (the owner approved the change; where the totals are saved is open). Replaces decision 1 of D-094 (PR #175).
 **Component:** every page's head, `/privacy`, `app/core/visit_count.py`. Record: [D-137](decisions/D-137-privacy-and-visitor-count.md).
@@ -3172,6 +3181,15 @@ of forecast messages, so a re-entry's page outlives its forecast. A fall that Sp
 **Decision.** A strip under the menu asks once; Google's tag is added only after "Allow", and "No thanks" deletes its cookies. Our own count covers everyone, keeps daily
 totals only, and saves them to a write-only S3 prefix once it is switched on.
 
+## D-140 US satellite filings, read from the FCC's own notices
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the merge).
+**Component:** pipeline, marts `fct__fcc_application` and `fct__fcc_notice_entry`, dataset `fcc_filings`. Record: [D-140](decisions/D-140-fcc-satellite-filings.md).
+
+**Decision.** Once a day the pipeline reads the US regulator's new document numbers in order and keeps its satellite notices: requests, decisions
+and rulings since January 2026. Fixed rules read them, and the file number joins a decision to its request. A satellite count is given only
+where the FCC states one for a new system; otherwise its own sentence stands alone. Changes to licences never count as new fleets. A
+failure keeps what was read and holds nothing else up. One optional dataset; no page shows it yet.
+
 ## D-141 The visits dashboard is one private page the pipeline builds
 **Date:** 2026-12-30 · **Status:** Accepted (owner)
 **Component:** `infra/state/visits_page.py`, `infra/state/sattrack_state.py`. Record: [D-141](decisions/D-141-private-visits-dashboard.md).
@@ -3182,6 +3200,13 @@ growth by page, sources, clicks and devices. `python infra/state/visits_page.py`
 **Date:** 2026-12-30 · **Status:** Accepted (owner)
 **Component:** `assets/12_click_count.js`, `app/core/visit_count.py`. Record: [D-142](decisions/D-142-count-a-few-actions.md).
 Pages tell the server when one of a closed list of actions is done; it adds one to the day's total. Only the action's name is sent.
+
+## D-143 Launches: one subject with four tabs, every launch since 1957, and a page for each
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the build from a local preview). Replaces the single page of D-135 and Launches' Over time tab (D-109).
+**Component:** `/events/launches/*`, `/explore/launches`, datasets `launches_past`, `history_yearly`. Record: [D-143](decisions/D-143-launches-one-subject.md).
+
+**Decision.** Coming up, Every launch, Rockets and failures, and Left in orbit share one set of tabs. On Every launch one search and one set of filters drive the globe and
+the list together. Each launch has a page under its number. The globe is one size everywhere, still or playing. The app holds the records compressed and reads one block for a page.
 
 ## D-144 What satellites do, the front page's six uses, and Who it's for
 **Date:** 2026-12-30 · **Status:** Accepted (owner, on the mock-ups)

@@ -69,6 +69,40 @@ version is deployed.
 - The front page now offers the six uses: under the button on a computer, in a row to swipe under the globe on a phone.
 - On a phone, Tools and Data are now in **More**, the last tab.
 
+## [2.53.0] - 2026-12-30
+
+### Added
+- Every launch since 1957: search by mission, satellite, rocket, site or date, filter by country, launch site, rocket, purpose and outcome, and
+  watch the launches climb from the globe. The list matches the globe, can be grouped four ways, and downloads as a CSV file.
+- A page for every launch: the rocket and pad, who launched it, what it carried, what became of each object, and where those still up are now.
+  Failed launches say why, how high they got and when that rocket flew again.
+
+### Changed
+- Launches is one subject with four tabs: Coming up, Every launch, Rockets and failures, Left in orbit.
+- Rockets and failures has a page of its own. Each flight and failure there links to its launch's page.
+- "Who launched the most" moved from History's Launches page to a second view of Every launch. The old address leads there.
+
+### Fixed
+- Launches each year now count every launch that set off for orbit or beyond, so the yearly totals match the list of launches (2025: 329, not 324).
+
+## [2.52.1] - 2026-12-30
+
+### Added
+- "Skip to content": press Tab on any page and the first stop is a link past the menu.
+- The tracker has a heading, in a small line above the globe. The globe and the flat map now describe themselves to screen readers.
+- What each page says while it loads, and to search engines and assistants, now explains its globe, pictures and tools, and says that the code
+  is open source and the site independent.
+
+### Changed
+- Every page marks its main part, so a screen reader can jump straight to it.
+- The menu arrows and the SatTrack name have a larger area to press. They look the same.
+- The links shown while a page loads are the menu's own, in the same groups.
+
+### Fixed
+- Search suggestions stayed open over the page after Tab moved on from the box.
+- "Zoom" on the Passes map, and other buttons that can't be used yet, are easier to read.
+- The tracker's Globe, Flat map and List buttons show a clear outline when reached by keyboard.
+
 ## [2.52.0] - 2026-12-30
 
 ### Added
@@ -1516,7 +1550,12 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-30: Pipeline: a run that can't make one of the re-entry pages' files keeps the last one published (D-138)
+- 2026-12-30: Pipeline: satellite requests, decisions and rulings from the US regulator (FCC), read once a day from its own notices into an optional dataset; no page shows them yet (D-140)
+- 2026-12-30: Pipeline: a run that can't make the past launches or the FCC filings keeps the last ones published, as for the Fleets pages (D-135, D-140)
+- 2026-12-30: Pipeline tools: pyarrow 26.0.1, which fixes a critical security alert; two development tools use it, the pipeline itself does not
 - 2026-12-30: Pipeline: a private dashboard of the site's own visit totals, built by the pipeline (`chore/visits-dashboard`, D-141).
+- 2026-12-29: The fleets' facts and two measured tables (prediction error, manoeuvre precision by year) move from the repository to the private bucket, pinned by version and SHA-256 in `pipeline/reference/files.json`; the pipeline checks them, keeps the last good copy and publishes the facts as the `fleet_facts` dataset (D-136) (#285)
 - 2026-12-29: Tests: the Close passes row test waits for the page to reach the picture before pressing the card, so it no longer fails at random
 - 2026-12-28: Pipeline: GCAT's full launch list, with why each failed launch failed, and the payloads that never reached orbit (D-133)
 - 2026-12-26: Decision record D-126: amateur radio frequencies from SatNOGS DB (fourth source exception) and "last heard" from AMSAT's reports (#267)
