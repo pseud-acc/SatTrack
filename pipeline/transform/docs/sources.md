@@ -84,7 +84,7 @@ SatTrack's ad-hoc seed of the frequency bands allocated to the amateur-satellite
 {% enddocs %}
 
 {% docs src__fcc %}
-The US [Federal Communications Commission](https://www.fcc.gov/) (FCC), which licenses satellites for the United States and foreign ones that serve it. SatTrack reads its public satellite notices (D-140): the weekly lists of requests ("Applications Accepted for Filing") and decisions ("Actions Taken"), and rulings. The FCC has no list a program can read, so its document numbers are read in order from January 2026, once a day, one at a time. These are filings with one country's regulator: permission asked for or given, not satellites built or launched.
+The US [Federal Communications Commission](https://www.fcc.gov/) (FCC), which licenses satellites for the United States and foreign ones that serve it. SatTrack reads two things it publishes. Its filing system, ICFS (D-146), lists every satellite filing with its status and dates: the newest page is read every run and the older pages are walked a few at a time. Its public satellite notices (D-140) are the weekly lists of requests ("Applications Accepted for Filing") and decisions ("Actions Taken"), and rulings: their document numbers are read in order from January 2026, once a day, one at a time, because only their text states how many satellites a request asks for. These are filings with one country's regulator: permission asked for or given, not satellites built or launched.
 {% enddocs %}
 
 {% docs tbl__fcc__notice %}
@@ -93,4 +93,12 @@ One row per FCC document number that holds a document, appended once and never c
 
 {% docs tbl__fcc__read_progress %}
 How far each numbered series has been read: one row per series and year with the last number found, where to read on from and whether the reading has caught up. Replaced by every run the FCC answered, so its load time is when the FCC was last read.
+{% enddocs %}
+
+{% docs tbl__fcc__icfs_filing %}
+One row per satellite file number in the FCC's filing system, ICFS (D-146), under the FCC's own field names. A row is replaced whenever its filing is read again, so its load time is when that filing was last read: every run for the newest hundred, about every 15 days for the rest. Lists are landed with a bar between entries; `s1`, `attachments` and `public_notices` are kept as the FCC's JSON and read by no model yet.
+{% enddocs %}
+
+{% docs tbl__fcc__icfs_read_progress %}
+How far the reading of ICFS has got: one row with the number of filings the FCC lists, how far the walk through the older pages has gone and how many walks have finished. Replaced by every run the FCC answered, so its load time is when ICFS was last read.
 {% enddocs %}

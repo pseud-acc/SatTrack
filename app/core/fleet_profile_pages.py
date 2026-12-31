@@ -17,6 +17,7 @@ import re
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlparse
 
 from app.core.fleet_profile_text import (OPERATOR_TITLES, OPERATORS, as_date, brightness, compass, day, esc, hours, link, lower_first, num,
                                          percent_of_day, period, pl, reach, reach_name, rocket, share, signed, site, trim,
@@ -56,6 +57,32 @@ def use_facts(doc):
 
 def facts():
     return _facts
+
+
+# A regulator as fleet_facts names it -> its name in full the first time a page's own words name it. One not listed here is
+# written as the dataset names it.
+REGULATORS = {"FCC (US)": "the FCC (Federal Communications Commission), the US regulator", "Ofcom (UK)": "Ofcom, the UK regulator"}
+FCC = "FCC (US)"
+
+
+def decisions_of(name):
+    """The regulators' decisions fleet_facts holds for a fleet, oldest first; [] when it holds none."""
+    return facts()["fleets"].get(name, {}).get("decisions", [])
+
+
+def fcc_documents(rows):
+    """How many of these decisions are the FCC's and link to a document on the FCC's own site."""
+    return sum(d["regulator"] == FCC and (urlparse(d.get("url") or "").hostname or "").endswith("fcc.gov") for d in rows)
+
+
+def decisions_lead(rows):
+    """Who made a fleet's decisions, named in full, most decisions first (then by name), and where the FCC's documents are."""
+    count = Counter(d["regulator"] for d in rows)
+    who = [REGULATORS.get(r, esc(r)) for r in sorted(count, key=lambda r: (-count[r], r))]
+    by = who[0] if len(who) == 1 else ", ".join(who[:-1]) + ", and " + who[-1]
+    linked = fcc_documents(rows)
+    return (f"Rulings on its licences by {by}." + (" The ⓘ beside each FCC decision links to the FCC’s own document." if linked and linked == count[FCC]
+                                                   else ""))
 
 
 @lru_cache(maxsize=1)
@@ -421,7 +448,7 @@ class Page:
         heading = ("One regulator decision" if len(rows) == 1 else f"{len(rows)} regulator decisions") + (
             f": {pl(yes, 'approval')} and {'one refusal' if no == 1 else f'{no} refusals'}" if no else "")
         extra = len(rows) - ROWS["decisions"]
-        return block(heading, f'<ul class="fp-decisions" id="fp-decisions">{"".join(row(i, d) for i, d in enumerate(rows))}</ul>',
+        return block(heading, f'<p class="fp-p" id="fp-decisions-by">{decisions_lead(rows)}</p>', f'<ul class="fp-decisions" id="fp-decisions">{"".join(row(i, d) for i, d in enumerate(rows))}</ul>',
                      more_button("fp-decisions", f"Show {extra} earlier") if extra > 0 else "",
                      fine("These rest on state media or company statements. We couldn’t open the regulators’ own documents.")
                      if self.f.name in ("Qianfan", "Hulianwang Digui", "Byuro 1440") else "")

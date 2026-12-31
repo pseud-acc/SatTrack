@@ -49,3 +49,42 @@ sources:
               config: {severity: warn}   # D-140: this source never holds a unit
               arguments:
                 column_list: [series, series_year, last_number, next_number, flag_caught_up, read_to_end_at]
+      - name: icfs_filing
+        description: '{{ doc("tbl__fcc__icfs_filing") }}'
+        config:
+          tags: ["enrichment"]
+          meta:
+            natural_key: file_number
+            origin_type: rest_api
+            endpoint: "POST https://api.fcc.gov/icfs-public/exp/api/v1/filing (body: page, page_size 100, subsystem SAT)"
+            format: "JSON, newest filing first, 100 a page"
+            update_frequency: "The FCC adds about 500 satellite filings a year and changes status and dates as it decides. SatTrack reads the newest page every run (every 6 hours) and walks the older pages: every run until the history is read once (about 4 days), then once a day, so an old filing is read again about every 15 days (D-146)"
+            licence_terms: "Work of the United States Government: no copyright in the US (17 U.S.C. 105). The FCC publishes no documentation and no terms for this address (D-146)"
+            rate_limits: "The answers carry X-RateLimit-Limit: 25 with no stated period. At most 6 requests a run, 10 seconds apart, never retried; the run stops when fewer than 5 are left; a refusal (403, 429) stops requests for 20 hours or the FCC's Retry-After"
+            ingestion_module: "sattrack_ingest.fcc_icfs.ingest_icfs"
+            known_quirks:
+              - "A row is replaced whenever its filing is read again, so _loaded_at is when that filing was last read"
+              - "Lists (312_nature_of_service_list, s1__s1_orbit_type) are landed with | between entries; s1, attachments and public_notices are kept as JSON and read by no model yet; the beam tables (s4 to s8) are not kept"
+              - "grant_date, term_begin and term_end can be earlier than the filing: they appear to describe the licence the filing is about. The FCC publishes no definition"
+              - "There is no satellite count, height or tilt as data"
+          freshness:
+            warn_after: {count: 72, period: hour}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__fcc__icfs_filing
+              config: {severity: warn}   # D-140: this source never holds a unit
+              arguments:
+                column_list: [file_number, filing_type, applicant_name, applicant_frn, application_description, call_sign, state, last_action, last_action_date, date_filed, grant_date, term_begin, term_end, accepted_pn_date, action_pn_date, 312_class_of_station, sat_satellite_name, 312_nature_of_service_list, s1__s1_orbit_type, 312_vhf_band, 312_uhf_band, 312_l_band, 312_s_band, 312_c_band, 312_x_band, 312_ku_band, 312_ka_band, 312_v_band]
+      - name: icfs_read_progress
+        description: '{{ doc("tbl__fcc__icfs_read_progress") }}'
+        config:
+          tags: ["enrichment"]
+          meta:
+            natural_key: "one row"
+            ingestion_module: "sattrack_ingest.fcc_icfs.ingest_icfs"
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__fcc__icfs_read_progress
+              config: {severity: warn}   # D-140: this source never holds a unit
+              arguments:
+                column_list: [total_records, total_pages, page_size, walk_offset, passes_completed, walked_at, not_before, read_at]

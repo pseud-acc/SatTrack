@@ -16,7 +16,7 @@ from dash import html, dcc
 
 from app.core.state import get_app_data
 from app.core.catalogue_summary import VIEWS
-from app.core.sources import CAUTION, DATA_SOURCES, DOCS, SATCHECKER_ACKNOWLEDGEMENT, SATCHECKER_CREDIT
+from app.core.sources import CAUTION, DOCS, REGISTER
 from app.core.version import build
 from app.layouts.components.filters.orbit_filter import ORBIT_HELP
 
@@ -161,76 +161,30 @@ def create_sources_layout():
     def link(words, href):
         return html.A(words, href=href, target="_blank", rel="noopener noreferrer", className="st-home-link")
 
-    def source(title, who, href, *text, id=None):
+    def source(entry):
         """One source, one card (owner, 27 Dec 2026: none in the text above): what it's for, who publishes it, what we take."""
-        rest = [t for t in text if not isinstance(t, html.Details)]
-        more = [t for t in text if isinstance(t, html.Details)]
-        return html.Article([html.H3(title, className="st-home-card-title"),
-                             html.P(link(who, href), className="st-src-who"),
-                             html.P(rest, className="st-home-card-text"), *more],
-                            className="st-home-card", **({"id": id} if id else {}))
+        text = [entry["text"]] + ([link(*entry["licence"]), "."] if entry["licence"] else [])
+        more = [html.Details([html.Summary(entry["more"][0]), html.P(entry["more"][1], className="st-home-card-text")])] if entry["more"] else []
+        return html.Article([html.H3(entry["title"], className="st-home-card-title"),
+                             html.P(link(entry["who"], entry["href"]), className="st-src-who"),
+                             html.P(text, className="st-home-card-text"), *more],
+                            className="st-home-card", id=entry["id"])
+
+    def cards(group):   # the register is the whole list: a source is added in app/core/sources.py, nowhere else
+        return [source(entry) for entry in REGISTER if entry["group"] == group]
     return _page(
         "Sources and credits",
         "SatTrack takes its data from the original publishers wherever it can. Orbits update every six hours; catalogue "
         "details, groupings and radio frequencies once a day.",
         html.H2("The data", className="st-home-h2"),
-        html.Div([
-            *[source(*entry) for entry in DATA_SOURCES],   # also cited in the list download
-            # D-118: a recorded exception, a compiled schedule
-            source("Upcoming launches", "Launch Library 2 (The Space Devs)", "https://thespacedevs.com",
-                   "A compiled schedule. Once a launch has happened, its objects come from Space-Track and GCAT.",
-                   id="sources-launches"),
-            source("Coming down", "USSPACECOM via Space-Track.org", "https://www.space-track.org/",
-                   "Forecasts of when and where objects will re-enter (its Tracking and Impact Prediction messages)."),
-            source("History", "GCAT (J. McDowell, planet4589.org)", "https://planet4589.org/space/gcat/",
-                   "Every launch and object since 1957: what went up, what broke up, and what came down and where. "
-                   "CC BY 4.0."),
-            # D-126, D-128: a recorded exception, kept by volunteers
-            source("Radio frequencies", "SatNOGS DB", "https://db.satnogs.org",
-                   "A catalogue kept by volunteers. ",
-                   link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"), ".", id="sources-radio"),
-            source("Heard on the radio", "AMSAT, https://status.amsat.org", "https://status.amsat.org",
-                   "Satellite status data: how many times each satellite was reported and when, never who by. The names "
-                   "operators use come from AMSAT, or from CelesTrak's amateur radio group. CC BY 4.0.", id="sources-amsat"),
-            # D-096: a recorded exception, credited word for word wherever its orbit history is shown
-            source("Orbit history, 2026", "SatChecker (IAU CPS SatHub)", "https://cps.iau.org",
-                   SATCHECKER_CREDIT + ". January to mid-November 2026, on the Orbit changes pages only. Other years come "
-                   "straight from Space-Track.",
-                   html.Details([html.Summary("SatChecker's acknowledgement"),
-                                 html.P(SATCHECKER_ACKNOWLEDGEMENT, className="st-home-card-text")]),
-                   id="sources-orbit-history"),
-            source("Country names", "ISO 3166, through pycountry", "https://pypi.org/project/pycountry/",
-                   "The names of owners' countries."),
-            source("Launch site countries", "GeoNames", "https://www.geonames.org",
-                   "Matches the country names GCAT uses and says which country a launch site is in. CC BY 4.0."),
-            source("Place names", "Natural Earth", "https://www.naturalearthdata.com",
-                   "The Passes page's place names, such as \"near Leeds\", and its big-city buttons, from Natural Earth's "
-                   "1:10m populated places. Public domain."),
-            source("Time zones", "IANA Time Zone Database", "https://www.iana.org/time-zones",
-                   "The Passes page suggests a starting place from your device's time zone. Public domain."),
-            source("Compass", "NOAA, World Magnetic Model", "https://www.ncei.noaa.gov/products/world-magnetic-model",
-                   "Look now turns a phone compass's magnetic north into true north. Public domain."),
-            source("Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",
-                   "Works out positions and pass times in your browser from the element sets, with the SGP4 model. MIT."),
-        ], className="st-points", id="sources-data"),
+        html.Div(cards("data"), className="st-points", id="sources-data"),
         html.P("Close passes, orbit changes and a new launch's likely path are SatTrack's own estimates from this data. "
                "Each page says how they are worked out.", className="st-home-card-text", id="sources-own"),
-        html.H2("The globes and maps", className="st-home-h2"),
-        html.Div([
-            source("The Earth", "Natural Earth", "https://www.naturalearthdata.com",
-                   "The Earth's picture on every globe, and the outlines on the maps (public domain)."),
-            source("The tracker's globe", "CesiumJS", "https://cesium.com/platform/cesiumjs/",
-                   "Draws the globes in the tracker, re-entries and close passes (Apache-2.0). Those on the front page and "
-                   "Upcoming launches are SatTrack's own."),
-            # look refresh (owner, 13 Dec 2026): the pictures behind and on the globe; NASA's own pages
-            # (vendor/sky_faces.py, vendor/night_lights.py)
-            source("Sky", "NASA/Goddard Space Flight Center Scientific Visualization Studio", "https://svs.gsfc.nasa.gov/4851",
-                   "Deep Star Maps 2020: the stars and the Milky Way behind the globe, from the Hipparcos-2, Tycho-2 "
-                   "and Gaia DR2 catalogues (ESA/Gaia/DPAC). The Moon's picture comes with CesiumJS."),
-            source("City lights", "NASA Earth Observatory", "https://science.nasa.gov/earth/earth-observatory/",
-                   "Black Marble 2016 (Suomi NPP VIIRS): the city lights on the globe's night side, the lights only, "
-                   "recoloured."),
-        ], className="st-points", id="sources-pictures"),
+        html.P("A fleet's plans and dates come from its operator's own pages and filings, or from its regulator. Explanations of "
+               "how satellites work come from space agencies such as ESA and NASA. Each is named beside the sentence it supports.",
+               className="st-home-card-text", id="sources-beside"),
+        html.H2("The globes, maps and pictures", className="st-home-h2"),
+        html.Div(cards("pictures"), className="st-points", id="sources-pictures"),
         html.Section([
             html.H2("Using the data", className="st-home-h2"),
             html.P(CAUTION, id="sources-caution"),

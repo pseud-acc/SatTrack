@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import gzip
+import html
 import io
 import json
 import re
@@ -51,6 +52,27 @@ PAGES = ["/data", "/data/dictionary/objects", "/data/api", "/data/cite"]
 def card(text, name):
     found = re.search(rf'<article class="dt-card[^"]*" id="data-card-{name}">.*?</article>', text, flags=re.S)
     return found.group(0) if found else None
+
+
+def test_the_landing_says_what_you_get_in_its_title_and_description(client):
+    """Search results and shared links show the title and the description: they name what a visitor can download, only
+    datasets the page really has, within the site's lengths (20 to 72 and 60 to 190 characters, as test_page_intro)."""
+    text = page(client, "/data")
+    title = html.unescape(re.search(r"<title>(.*?)</title>", text).group(1))
+    about = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', text).group(1))
+    assert title == "Free satellite data: every object, re-entry and close pass · SatTrack"
+    assert 20 <= len(title) <= 72 and 60 <= len(about) <= 190, (len(title), len(about))
+    assert f'<meta property="og:title" content="{html.escape(title)}">' in text
+    cards = {name for name in data_pages.TITLES if card(text, name)}
+    named = {"object": {"objects", "satellite_lifecycle"}, "re-entr": {"reentries_recent", "reentry_predictions"}, "close pass": {"close_passes"}}
+    for word, datasets in named.items():
+        assert word in title and word in about and datasets <= cards, word
+    assert "since 1957" in about and "satellite_lifecycle" in cards
+    assert "launch" not in (title + about).lower()                          # there is no launches dataset on the page
+    assert "Free" in title and "CSV or JSON" in about and "no sign-up" in about
+    for path in ("/data/objects", "/data/api", "/data/cite", "/data/dictionary/objects"):   # each sub-page keeps a title of its own
+        sub = re.search(r"<title>(.*?)</title>", page(client, path)).group(1)
+        assert sub != html.escape(title) and sub.endswith("SatTrack") and len(html.unescape(sub)) <= 72, path
 
 
 def test_the_landing_has_an_equal_card_per_dataset_in_three_groups(client):

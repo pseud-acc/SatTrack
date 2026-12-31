@@ -18,7 +18,7 @@ from jsonschema import Draft202012Validator
 
 PIPELINE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PIPELINE / "ingestion"))
-from sattrack_ingest import audit, fcc_notices, raw_writer  # noqa: E402
+from sattrack_ingest import audit, fcc_icfs, fcc_notices, raw_writer  # noqa: E402
 from sattrack_ingest.config import RunContext  # noqa: E402
 
 FIXTURES = Path(__file__).parent / "fixtures" / "fcc"
@@ -209,6 +209,8 @@ def render(sql: str) -> str:
 
 
 MODELS = ["staging/fcc/stg__fcc__notice", "staging/fcc/stg__fcc__read_progress", "intermediate/licensing/int__fcc__notice_entry",
+          # the filing system's models (D-146), empty here: the request model reads them beside the notices
+          "staging/fcc/stg__fcc__icfs_filing", "staging/fcc/stg__fcc__icfs_read_progress", "intermediate/licensing/int__fcc__icfs_filing",
           "intermediate/licensing/int__fcc__application_request", "marts/licensing/fct__fcc_notice_entry",
           "marts/licensing/fct__fcc_application"]
 
@@ -218,6 +220,8 @@ def build(env, short, documents: dict):
     site = Site({f"DOC-{100 + i}": body for i, body in enumerate(documents.values())})
     ingest(env, site, Clock())
     con = env[0]
+    raw_writer.ensure_table(con, fcc_icfs.SCHEMA, fcc_icfs.FILING, fcc_icfs.FILING_COLUMNS)
+    raw_writer.ensure_table(con, fcc_icfs.SCHEMA, fcc_icfs.PROGRESS, fcc_icfs.PROGRESS_COLUMNS)
     for i, nid in enumerate(documents):
         con.execute("update raw_fcc.notice set notice_id = ?, _source_url = replace(_source_url, ?, ?) where notice_id = ?",
                     [nid, f"DOC-{100 + i}", nid, f"DOC-{100 + i}"])

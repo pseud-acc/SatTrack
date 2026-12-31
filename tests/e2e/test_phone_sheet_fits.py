@@ -23,7 +23,8 @@ from test_journeys import open_pane
 
 # The sizes walked on test_floating_no_overlap.py's load (FLOATING_SIZES there), and the one walked only here
 ON_FLOATING_LOAD = [((412, 915), 1), ((390, 844), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
-SIZES = [((375, 667), 1)]
+# 320 x 568, the narrowest and shortest supported phone: the sheet grows to show the first group whole (31 Dec 2026)
+SIZES = [((375, 667), 1), ((320, 568), 1)]
 
 FITS = """(tab) => { const s = document.getElementById('tool-drawer'), r = s.getBoundingClientRect(), vv = window.visualViewport;
   const first = document.getElementById({ filter: 'type-filter', colour: 'colour-by-status', find: 'sat-search' }[tab]);

@@ -66,6 +66,35 @@ STARLINK_WORDS = (f"SpaceX says it lowers Starlink satellites on purpose and aim
 STARLINK_NOTE = info(f"<p>{STARLINK_WORDS}</p>")
 
 
+# Weight and size, as GCAT's own documentation defines its columns (quoted in pipeline/transform/docs/columns/gcat__satcat_psatcat.md).
+# The re-entry files give GCAT's dry mass where it has one, else its mass at launch; the estimate mark is the launch mass's.
+WEIGHT_NOTE = (f"<p>From {GCAT}. Where GCAT gives a dry mass, the weight without fuel, this is it: “a reasonable proxy for the mass of the object after "
+               "its active lifetime”. Where it gives none, this is the mass “at launch (meaning, at initial orbital insertion)”.</p>")
+WEIGHT_ESTIMATED = "<p>GCAT marks this object’s mass at launch as an estimate, “hopefully good to about 20 percent”.</p>"
+NO_WEIGHT = f"<p>{GCAT} gives no weight for this object.</p>"
+SIZE_NOTE = (f"<p>From {GCAT}: the longest and the second longest dimensions “of the main body of the object”, and the widest reach "
+             "“of the entire object across all appendages (booms, solar arrays, antennae)” where its panels reach further.</p>")
+NO_SIZE = f"<p>{GCAT} gives no size for this object.</p>"
+PANELS = re.compile(r"pan|panel|dish|ant", re.I)   # a shape with panels, a dish or an antenna: the same rule as the drawing (reentries.js, sketch)
+
+
+def metres(v):
+    return f"{v:g} m"
+
+
+def size_words(f):
+    """An object's recorded size in words, or None when GCAT gives none. A body much shorter than it is wide is flat, so it is "wide" and "thick";
+    the reach across its panels is added when GCAT's shape names panels and they reach past the body (the rule the drawing uses)."""
+    length, wide, reach = f.get("length_m"), f.get("diameter_m"), f.get("span_m")
+    if not length or not wide:
+        return metres(length) + " long" if length else metres(wide) + " wide" if wide else None
+    flat = length < wide * 0.5
+    said = f"{metres(wide)} wide, {metres(length)} thick" if flat else f"{metres(length)} long, {metres(wide)} wide"
+    if reach and PANELS.search(f.get("shape") or "") and reach > (wide if flat else max(wide, length)) * 1.05:
+        said += f", {metres(reach)} across its panels"
+    return said
+
+
 def n(v):
     return f"{v:,}"
 
@@ -497,36 +526,41 @@ def object_words(s, at):
     born = f"launched on {day_long(s['up'])}" if s["up"] else "launch date not recorded"
     body = [f"{'A ' + kind if kind.startswith('Starlink') else cap(an(kind[0].lower() + kind[1:]))}, {born}"
             + (f", weighing {weight(s['facts']['mass_kg'])}" if s["facts"].get("mass_kg") else "") + "."]
+    size, weighed = size_words(s["facts"]), bool(s["facts"].get("mass_kg"))
+    measured = (f"It {'was' if s['fallen'] else 'is'} {size}." if size else "") + ("" if size and weighed else
+                f"{' ' if size else ''}Its {' and '.join(w for w, known in (('weight', weighed), ('size', size)) if not known)} "
+                f"{'isn’t' if size or weighed else 'aren’t'} recorded.")
     if s["fallen"]:
         when = _ended(s)
         first = f"{name} came down {'' if when.startswith('About') else 'on ' if when[0].isdigit() else 'in '}{when[0].lower() + when[1:]}" + (f", over {s['place']}" if s["place"] else "") + "."
         up = f"It had been in orbit for {span(s['days'])}." if s["days"] else ""   # what is known first
         body.append(" ".join(q for q in ((up, HOW_SENTENCE[UNKNOWN]) if s["how"] == UNKNOWN else (HOW_SENTENCE[s["how"]], up)) if q))
-        return f"{name}: when and where it came down · SatTrack", f"{first} {body[0]}", f"{name}: how it came down", [first, *body]
+        return f"{name}: when and where it came down · SatTrack", f"{first} {body[0]}", f"{name}: how it came down", [first, *body, measured]
     m = s["o"]["last"]
     if s["state"] in ("due", "gone"):
         first = f"{name} was forecast to come down around {day_time(m['due'])} UTC, {window(m['window'])}. Space-Track hasn’t confirmed a fall."
     else:
         first = f"{name} is forecast to come down around {day_time(m['due'])} UTC, {window(m['window'])}."
     body.append(f"Space-Track has sent {many(len(s['o']['msgs']), 'message')} about it. See its map, how the forecast has moved and every message.")
-    return f"{name}: re-entry forecast · SatTrack", f"{first} {body[0]}", f"{name}: re-entry forecast", [first, *body]
+    return f"{name}: re-entry forecast · SatTrack", f"{first} {body[0]}", f"{name}: re-entry forecast", [first, body[0], measured, *body[1:]]
 
 
 def _facts(s):
     f, x = s["facts"], s["x"]
-    size = [f"{v:g} m {w}" for v, w in ((f.get("length_m"), "long"), (f.get("diameter_m"), "wide")) if v]
+    size = size_words(f)
     low, high = f.get("canonical_perigee_km"), f.get("canonical_apogee_km")
     tilt = f.get("canonical_inclination_deg") or (s["o"] or {}).get("inc")
     purpose = f.get("purpose_group")
     listed = [("Operator", (f.get("operator_name") or "").replace("SpaceX/Seattle", "SpaceX")), ("Country", f.get("owner_state_name")),
               ("Built by", maker_name(f.get("manufacturer_name"))), ("What for", purpose if s["type"] == "p" else None),
+              ("Size", size or "Not recorded", info(SIZE_NOTE if size else NO_SIZE)),
+              ("Weight", None if f.get("mass_kg") else "Not recorded", info(NO_WEIGHT)),   # a recorded weight is one of the figures at the top
               ("Launched on", plain_name(None, f.get("launch_vehicle_type")) if f.get("launch_vehicle_type") else None), ("From", site_name(f.get("launch_site_name"))),
               ("Listed height", None if not high else f"{round(high):,} km" if round(low or high) == round(high) else f"{round(low or 0):,} to {round(high):,} km"),
               ("Orbit’s tilt", f"{tilt:.1f}°".replace(".0°", "°") if tilt else None),
-              ("Size", None if f.get("diameter_m") and f.get("length_m") else " and ".join(size) or None),
               ("Worked for", span(x["days_worked"]) if x and x["days_worked"] else None), ("Catalogue number", str(s["id"])),
               ("Launch designation", f.get("cospar_id"))]
-    return "".join(f"<div><dt>{a}</dt><dd>{esc(b)}</dd></div>" for a, b in listed if b)
+    return "".join(f"<div><dt>{a}</dt><dd>{esc(b)}{''.join(note)}</dd></div>" for a, b, *note in listed if b)
 
 
 def object_page(F, R, satcat_id, at):
@@ -565,7 +599,8 @@ def object_page(F, R, satcat_id, at):
             turns = (m["window"] or 0) / (o["elements"].get("orbital_period") or 90.0)
             figures.append(("Under 1" if turns < 1 else f"±{round(turns)}", "trips round the Earth in its window"))
     if f.get("mass_kg"):
-        figures.append((weight(f["mass_kg"]), "weight, estimated" if f.get("flag_mass_estimated") else "weight"))
+        figures.append((weight(f["mass_kg"]), ("weight, estimated" + info(WEIGHT_NOTE + WEIGHT_ESTIMATED)) if f.get("flag_mass_estimated")
+                        else "weight" + info(WEIGHT_NOTE)))
     out = ['<div class="frame"><div class="page fx-page re" id="fx-object">', fx.land_defs(),
            fx.tabs(), f'<a class="re-tl" id="fx-back" href="{fx.PAST if fallen else BASE}">‹ {"Re-entered objects" if fallen else "All forecasts"}</a>',
            f'<h1 class="ptitle" id="fx-name"><i class="sw fx-{s["type"]}"></i>{name} {badge}</h1><p class="plede">{lede}</p>',

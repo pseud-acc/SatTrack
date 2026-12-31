@@ -62,7 +62,8 @@ from urllib.parse import quote
 
 from flask import redirect, request
 
-from app.core.fleet_profile_pages import organisation, Page as ProfilePage, Profiles, land_json, title as profile_title
+from app.core.fleet_profile_pages import (decisions_of, fcc_documents, organisation, Page as ProfilePage, Profiles, land_json,
+                                          title as profile_title)
 from app.core import explore_over_time, fleet_redirects
 from app.core.explore_data import kind
 from app.core.explore_ui import and_list, owner_label, share_of
@@ -76,6 +77,7 @@ esc = html.escape
 ROUTE = "/fleets"
 SCRIPT = "fleets.js"
 KIND_LABEL = {"constellation": "Constellation", "system": "Satellite system", "operator": "Operator"}
+TITLE_MOST, ABOUT_MOST = 72, 190   # the longest title and description the site writes (as tests/app/test_page_intro.py)
 KIND_PLURAL = {"constellation": "Constellations", "system": "Satellite systems", "operator": "Operators"}
 HISTORY_BREAKDOWN = {"constellation": "constellation", "system": "satellite_system", "operator": "operator_group"}
 YEARLY_KIND = {"constellation": "constellation", "system": "satellite_system", "operator": "current_operator"}
@@ -736,6 +738,14 @@ class FleetStore:
             name = profile_title(f.name) if self.has_profile(f) or self.short_page(f) else f.name
             title = f"{name}: {KIND_LABEL[f.kind].lower()}, working satellites and history · SatTrack"
             desc = re.sub(r"<[^>]+>", "", html.unescape(self.finding(f)))
+            ruled = self.decisions(f)
+            if ruled:   # the page lists regulators' decisions: its title and description say so, within their lengths
+                longer = f"{name}: {KIND_LABEL[f.kind].lower()}, satellites, licences and history · SatTrack"
+                title = longer if len(longer) <= TITLE_MOST else title
+                also = " Also: its licences and " + (f"{len(ruled)} regulator decisions" if len(ruled) > 1 else "one regulator decision")
+                also += ", with links to the FCC’s documents." if fcc_documents(ruled) else "."
+                short = desc.split("; another ")[0].rstrip(".") + "."   # too long with it: the count, without the satellites no longer working
+                desc = next((d + also for d in (desc, short) if len(d + also) <= ABOUT_MOST), desc)
             return shell.document(title, self.render(f), description=desc, canonical=f"{SITE}{ROUTE}/{f.slug}",
                                   script=SCRIPT, current="nav-orbit").encode("utf-8")
         return self._cached(("page", f.slug), build)
@@ -1039,6 +1049,14 @@ class FleetStore:
     def has_profile(self, f):
         return self.profiles is not None and (f.kind, f.name) in self.profiles
 
+    def decisions(self, f):
+        """The regulators' decisions a fleet's page lists: only a full page lists them."""
+        return decisions_of(f.name) if self.has_profile(f) else []
+
+    def lists_fcc_decisions(self):
+        """Does any fleet's page link to a decision on the FCC's own site?"""
+        return any(fcc_documents(self.decisions(f)) for f in self.fleets + self.operators)
+
     def slug_of(self, key):
         """The address under /fleets of (kind, name), or None when it has no page."""
         if not hasattr(self, "_slug_by_key"):
@@ -1176,8 +1194,9 @@ class FleetStore:
         biggest = max(self.fleets, key=lambda f: (f.working, f.name), default=None)
         if not biggest:
             return "Constellations, satellite systems and operators, with their working satellites and history."
+        licences = ", FCC licence decisions" if self.lists_fcc_decisions() else ""
         return (f"{len(self.of_kind('constellation'))} constellations and {len(self.of_kind('system'))} satellite systems, "
-                f"with working satellites, yearly history and sources. The largest, {biggest.name}, has "
+                f"with working satellites, yearly history{licences} and sources. The largest, {biggest.name}, has "
                 f"{n(biggest.working)} working satellites.")
 
     def _spark(self, f):

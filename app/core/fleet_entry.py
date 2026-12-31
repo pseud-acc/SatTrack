@@ -173,7 +173,9 @@ class Entry:
         panes.append(("inside", "What’s on each page", (
             "<p>Where the fleet is right now, and how many are over your home. How fast it’s growing, and how many more it’s allowed to launch. "
             "Every launch in order, with the failures. Its close passes, and which of its satellites are coming down.</p>"
-            "<p>Plans and rulings appear where a regulator or the operator has published them.</p>")))
+            "<p>Plans and rulings appear where a regulator or the operator has published them."
+            + (" For US licences, each decision by the FCC (Federal Communications Commission), the US regulator, links to the FCC’s own document."
+               if store.lists_fcc_decisions() else "") + "</p>")))
         buttons = "".join(f'<button type="button" id="fleet-about-{k}" data-about="{k}" aria-pressed="{"true" if i == 0 else "false"}">{label}</button>'
                           for i, (k, label, _) in enumerate(panes))
         return (f'<section class="fe-about" aria-label="About fleets"><div class="fe-tabs fe-js" role="group" aria-label="About fleets">{buttons}</div>'
