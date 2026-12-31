@@ -7,7 +7,7 @@
 // are the server's or this file's own HTML. Nothing here moves on scroll.
 import { createGlobe } from "./reentry_globe.js";
 
-const PAGE = "/events/reentries/";   // + a catalogue number: one object's re-entry
+const PAGE = "/re-entries/";   // + a catalogue number: one object's re-entry
 const RAD = Math.PI / 180, MIN = 6e4, HR = 36e5, DAY = 864e5, NB = "\u00a0";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (n) => Number(n).toLocaleString("en-GB"), clamp = (v, a, b) => Math.max(a, Math.min(v, b)), cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : "";

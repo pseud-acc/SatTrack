@@ -1,8 +1,8 @@
 """The re-entry pages (owner's yes to round 6, 30 Dec 2026; decision D-138):
 
-    /events/reentries/soon      Coming down soon: what is forecast to fall, where, and how sure each forecast is
-    /events/reentries/history   Re-entered objects: everything that has come down since 1957, and the biggest of it
-    /events/reentries/<id>      one object's re-entry, forecast or past, by its catalogue number
+    /re-entries      Coming down soon: what is forecast to fall, where, and how sure each forecast is
+    /re-entries/past   Re-entered objects: everything that has come down since 1957, and the biggest of it
+    /re-entries/<id>      one object's re-entry, forecast or past, by its catalogue number
 
 The server writes the words, the figures, the small maps, and an object's map, facts and messages; it hands the browser the
 records as JSON in the page (static/viewer/reentries.js draws the lists, the big map and the charts, reentry_globe.js the globe).
@@ -360,7 +360,7 @@ def soon_page(F, at):
         first = numbers("Right now", [("0", "objects with an open forecast")])
     cards = "".join(f'<a href="{BASE}/{o["id"]}">{mini(F, o)}<b>{esc(o["name"])}</b>' + (f"<span>{cap(lands_at(o['last']))}</span>" if lands_at(o["last"]) else "")
                     + f'<span>{day_time(o["last"]["due"])} UTC</span></a>' for o in downs[:4])
-    more = f'<p class="hint"><a href="{BASE}/history">All {len(downs)} are in Re-entered objects</a></p>' if len(downs) > 4 else ""
+    more = f'<p class="hint"><a href="{fx.PAST}">All {len(downs)} are in Re-entered objects</a></p>' if len(downs) > 4 else ""
     out.append(f'<div class="re-flow">{first}<section class="re-jc" id="fx-downs"><h2>Just came down</h2><div class="re-mm">'
                + (cards or '<p class="hint">No recent falls to show.</p>') + f"</div>{more}</section>")
     if soon:
@@ -567,7 +567,7 @@ def object_page(F, R, satcat_id, at):
     if f.get("mass_kg"):
         figures.append((weight(f["mass_kg"]), "weight, estimated" if f.get("flag_mass_estimated") else "weight"))
     out = ['<div class="frame"><div class="page fx-page re" id="fx-object">', fx.land_defs(),
-           fx.tabs(), f'<a class="re-tl" id="fx-back" href="{BASE}/{"history" if fallen else "soon"}">‹ {"Re-entered objects" if fallen else "All forecasts"}</a>',
+           fx.tabs(), f'<a class="re-tl" id="fx-back" href="{fx.PAST if fallen else BASE}">‹ {"Re-entered objects" if fallen else "All forecasts"}</a>',
            f'<h1 class="ptitle" id="fx-name"><i class="sw fx-{s["type"]}"></i>{name} {badge}</h1><p class="plede">{lede}</p>',
            numbers("How it ended" if fallen else "Where it stands", figures)]
     # where, and how the forecast moved
@@ -628,7 +628,7 @@ def object_page(F, R, satcat_id, at):
     out.append(f'<section class="panel" id="fx-what"><div class="phead"><h2>What it {"was" if fallen else "is"}</h2></div><div class="re-wh"><div id="fx-sketch" hidden></div>'
                f'<dl class="re-facts">{_facts(s)}</dl></div><div class="re-lk">')
     if fallen:
-        out.append(f'<a class="chip" id="fx-among" href="{BASE}/history#object={s["id"]}">See it among all re-entries</a>')
+        out.append(f'<a class="chip" id="fx-among" href="{fx.PAST}#object={s["id"]}">See it among all re-entries</a>')
     elif o["tracked"]:
         out.append(f'<a class="chip" id="fx-open-globe" href="/sat_visualisation#v=1&amp;sat={s["id"]}">Show it on the globe</a>'
                    f'<a class="chip" id="fx-open-page" href="/satellite/{s["id"]}">Satellite page</a>')
@@ -643,7 +643,7 @@ def object_page(F, R, satcat_id, at):
 def unknown_page(F):
     return ('<div class="frame"><div class="page fx-page re" id="fx-object">' + fx.tabs("soon") + '<h1 class="ptitle">Nothing to show for this object</h1>'
             '<p class="plede">It has no re-entry forecast in SatTrack’s latest data, and it isn’t among the objects that have come down.</p>'
-            f'<p><a href="{BASE}/soon">All forecasts</a> · <a href="{BASE}/history">Re-entered objects</a></p></div></div>')
+            f'<p><a href="{BASE}">All forecasts</a> · <a href="{fx.PAST}">Re-entered objects</a></p></div></div>')
 
 
 # ---------------------------------------------------------------- Re-entered objects

@@ -55,6 +55,22 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.56.0] - 2026-12-31
+
+### Changed
+- **The menu is arranged by subject**: Tracker, Passes, Launches, In orbit, Re-entries, What satellites do and Data. Launches and Re-entries each open
+  their own pages; fleets, space stations, close passes, orbit changes and space junk are under In orbit.
+- **In orbit** is the new name of the History page. It now also leads to fleets, space stations, close passes and orbit changes.
+- On a tablet, What satellites do is in **More**. On a phone, More holds it with Radio satellites and Data.
+- Page addresses now sit under their subject, for example `/launches`, `/re-entries` and `/in-orbit/junk`. Old links and bookmarks still work: each
+  goes to its new address.
+
+### Fixed
+- A menu's list, and the search's suggestions, no longer open behind the question about analytics on a first visit.
+
+### Removed
+- The Events page. Everything on it is now reached from Launches, Re-entries and In orbit.
+
 ## [2.55.0] - 2026-12-31
 
 ### Added

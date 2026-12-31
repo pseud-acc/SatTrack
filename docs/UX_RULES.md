@@ -90,7 +90,7 @@ A numbers page and its event list link to each other; fleet and operator pages h
 - *Owner:* “no click through to tracker … would it make sense to have a list of the satellites in a fleet somewhere?” — 24 Dec · operator pages
 
 ### N7 · Browse first, then search
-Pickers show a browsable list; never require knowing a name or number. Place each view by its intent: event-level views under Events, aggregates under History.
+Pickers show a browsable list; never require knowing a name or number. Place each view under its subject (Launches, Re-entries, In orbit: the menu by topic, 31 Dec); a subject's tabs carry both its dated records and its totals.
 - *Check:* A visitor who knows no satellite names can still find something.
 - *Owner:* “too much cognitive load on the user knowing the satellite ahead of time” — 24 Nov · repeated 12 Dec (intent)
 

@@ -13,7 +13,7 @@ from playwright.sync_api import expect
 
 TIMEOUT = 60_000
 WIDTHS = [(320, 700), (360, 780), (390, 844), (768, 1024), (1024, 768), (1366, 900), (1920, 1000)]
-EVERY = "/events/launches/every"
+EVERY = "/launches/every"
 # no longer working, with four pieces; a break-up; fifteen objects, some down; a failure with a height; one that rose a metre
 PAGES = ("1958-bet", "1961-omi", "2023-102", "2024-f01", "1957-f01")
 
@@ -91,7 +91,7 @@ FITS = """() => { const W = document.documentElement.clientWidth, out = [];
 
 @pytest.mark.parametrize("width,height", WIDTHS)
 def test_everything_fits(launches, width, height):
-    for path in (EVERY, EVERY + "?q=falcon&group=site", EVERY + "?q=nosuchthing", EVERY + "?view=countries", *(f"/events/launches/{s}" for s in PAGES)):
+    for path in (EVERY, EVERY + "?q=falcon&group=site", EVERY + "?q=nosuchthing", EVERY + "?view=countries", *(f"/launches/{s}" for s in PAGES)):
         pg = launches(path, width, height, wait="countries" not in path)
         if "countries" in path:
             expect(pg.locator("#lv-title")).to_be_visible(timeout=TIMEOUT)
@@ -118,7 +118,7 @@ def test_the_globe_is_one_size_still_playing_and_on_every_page(launches, width, 
         assert pg.locator("#lv-stop").evaluate("b => b === document.activeElement")
     pg.locator("#lv-stop").click()
     expect(pg.locator("#lv-start")).to_be_visible()
-    for path in (EVERY + "?year=all", EVERY + "?rocket=Falcon 9", *(f"/events/launches/{s}" for s in PAGES)):
+    for path in (EVERY + "?year=all", EVERY + "?rocket=Falcon 9", *(f"/launches/{s}" for s in PAGES)):
         other = launches(path, width, height)
         other.wait_for_timeout(300)
         got = other.evaluate(SIZE)
@@ -306,7 +306,7 @@ def test_the_list_downloads_as_a_file(launches):
     assert got.value.suggested_filename == "sattrack-launches.csv"
     lines = open(got.value.path(), encoding="utf-8-sig").read().splitlines()
     assert lines[0].startswith("launch,date,name,rocket") and len(lines) == 1 + shown(pg)["listed"]
-    assert all("https://www.sattrackapp.com/events/launches/202" in line for line in lines[1:])
+    assert all("https://www.sattrackapp.com/launches/202" in line for line in lines[1:])
 
 
 def test_a_launch_in_the_list_opens_its_page(launches):
@@ -325,11 +325,11 @@ def test_a_launch_in_the_list_opens_its_page(launches):
     key = pg.locator(".st-lv-kc a")   # few enough to name beside the globe
     assert 1 <= key.count() <= 4
     key.first.click()
-    expect(pg).to_have_url(re.compile(r"/events/launches/1958-f\d+$"), timeout=TIMEOUT)
+    expect(pg).to_have_url(re.compile(r"/launches/1958-f\d+$"), timeout=TIMEOUT)
 
 
 def test_the_notes_open_and_shut(launches):
-    for path in (EVERY, "/events/launches/1958-bet"):
+    for path in (EVERY, "/launches/1958-bet"):
         pg = launches(path)
         notes = pg.locator(".st-lv-in:visible")
         assert notes.count() >= 2
@@ -346,11 +346,11 @@ def test_the_notes_open_and_shut(launches):
 
 
 def test_a_launchs_buttons(launches):
-    pg = launches("/events/launches/1958-bet")
+    pg = launches("/launches/1958-bet")
     pg.evaluate("Object.defineProperty(navigator, 'clipboard', {value: {writeText: async (t) => { window.copied = t; }}})")
     pg.locator("#lv-copy").click()
     expect(pg.locator("#lv-copy")).to_have_text("Copied the link")
-    assert pg.evaluate("window.copied") == "https://www.sattrackapp.com/events/launches/1958-bet"
+    assert pg.evaluate("window.copied") == "https://www.sattrackapp.com/launches/1958-bet"
     pg.locator("#lv-lift").click()
     assert pg.evaluate("sattrackLaunchHistory.lifting()")
     assert pg.evaluate("sattrackLaunchHistory.live") >= 1   # what is still tracked, on its orbit now
@@ -359,7 +359,7 @@ def test_a_launchs_buttons(launches):
 
 
 def test_the_lines_and_the_full_list(launches):
-    pg = launches("/events/launches/2023-102")
+    pg = launches("/launches/2023-102")
     life, said = pg.locator("#lv-life"), pg.locator("#lv-cap")
     life.press("ArrowDown")
     first = said.inner_text()
@@ -386,7 +386,7 @@ def test_the_lines_and_the_full_list(launches):
 def test_every_link_on_a_launchs_page_answers(launches, base_url):
     seen = set()
     for slug in PAGES:
-        pg = launches(f"/events/launches/{slug}")
+        pg = launches(f"/launches/{slug}")
         for href in pg.evaluate("[...document.querySelectorAll('.st-lv a')].map((a) => a.getAttribute('href'))"):
             if href not in seen:
                 seen.add(href)
@@ -395,7 +395,7 @@ def test_every_link_on_a_launchs_page_answers(launches, base_url):
 
 
 def test_the_way_back_and_the_two_views(launches):
-    pg = launches("/events/launches/1958-bet")
+    pg = launches("/launches/1958-bet")
     expect(pg.locator("#st-topic-launches-every")).to_have_attribute("aria-current", "page")
     pg.locator("#st-topic-launches-every").click()
     expect(pg.locator("#lv-view-every")).to_have_attribute("aria-current", "page", timeout=TIMEOUT)
@@ -416,7 +416,7 @@ def test_without_webgl_the_search_and_the_list_still_work(browser, base_url):
         assert pg.locator("#lv-start").count() == 0 and pg.locator("[id^=lv-going-]").count() == 0   # nothing that would do nothing
         pg.locator("#lv-pick-outcome").select_option("failed")
         expect(pg.locator("#lv-found")).to_contain_text("launch")
-        pg.goto(base_url + "/events/launches/1958-bet", wait_until="domcontentloaded")
+        pg.goto(base_url + "/launches/1958-bet", wait_until="domcontentloaded")
         expect(pg.locator("#lv-life svg")).to_be_visible(timeout=TIMEOUT)
         expect(pg.locator("#lv-lift")).to_be_hidden()
     finally:

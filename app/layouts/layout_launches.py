@@ -1,7 +1,7 @@
 """Two of the four Launches pages (D-135, owner's yes to round 4, 29 Dec 2026; one subject with four tabs since D-143):
 
-    /events/launches           Coming up: why launches matter, then every planned launch in one list beside a globe
-    /events/launches/rockets   Rockets and failures: which rockets are most reliable, then every failed launch since 1957
+    /launches           Coming up: why launches matter, then every planned launch in one list beside a globe
+    /launches/rockets   Rockets and failures: which rockets are most reliable, then every failed launch since 1957
 
 The server writes the introduction and the whole list, each launch with its details, so the list reads without scripts;
 static/viewer/launches_page.js narrows it, turns the globe and draws the rockets and failures from /data/launch_records.json
@@ -19,7 +19,7 @@ from app.core.sources import CAUTION
 from app.core.state import get_app_data
 from app.core.topic_tabs import topic_nav
 
-TITLE, ROCKETS = "Upcoming launches", "/events/launches/rockets"
+TITLE, ROCKETS = "Upcoming launches", "/launches/rockets"
 FIRST = 10   # rows before "Show all" (static/viewer/launches_page.js)
 QUICK = (("Human spaceflight", "purpose", "Human spaceflight"), ("Moon and planets", "purpose", "Moon and planets"),
          ("Starship", "rocket", "Starship"))   # shortcuts to the two filters; one with nothing planned isn't shown
@@ -44,7 +44,7 @@ def _to_rockets(text, ident, query="", part=""):
 
 
 def _crumbs():
-    return html.P([dcc.Link("Events", href="/events", className="st-home-link"), " / Launches"], className="st-ev-crumbs", id="launches-crumbs")
+    return html.P([dcc.Link("SatTrack", href="/", className="st-home-link"), " / Launches"], className="st-ev-crumbs", id="launches-crumbs")
 
 
 # --- the introduction -------------------------------------------------------------------------------------------------

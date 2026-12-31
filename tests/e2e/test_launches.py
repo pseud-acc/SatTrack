@@ -1,9 +1,7 @@
-"""E2E: upcoming launches (D-118): the Upcoming launches row on /events (D-121), and two of the Launches pages (D-143): Coming up
-(/events/launches, D-135) and Rockets and failures (/events/launches/rockets), on the sample (Launch Library 2's list of 23 Dec 2026, the launches' clock frozen 20 minutes after it:
+"""E2E: upcoming launches (D-118): two of the Launches pages (D-143): Coming up
+(/launches, D-135) and Rockets and failures (/launches/rockets), on the sample (Launch Library 2's list of 23 Dec 2026, the launches' clock frozen 20 minutes after it:
 tests/e2e/serve.py; past launches: every failure since 1957 and every launch from 2022).
 
-- At 1380 to 360 px: the launches row lines up with the other Events rows, and every text in it stays
-  inside its box (no word runs past a border; LL2's names can be long), with no sideways scrolling or page errors.
 - Both pages, at eight sizes: every filter, launch, rocket and failure shown in turn, nothing cut off or off the page, and what a
   press opens in view; the globe turns on a press and never from scrolling; paths leave from the pad; the calendar file; no WebGL.
 - Every control works (CONTROLS names the test for each; test_production_controls.py checks none is missing).
@@ -18,25 +16,6 @@ from playwright.sync_api import expect
 TIMEOUT = 60_000
 WIDTHS = [(1380, 860), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
 
-# every text box inside a container against the container's own box: a Range over each text node, so a word that
-# runs past its box is caught even when the box itself doesn't grow
-INSIDE = """(sel) => [...document.querySelectorAll(sel)].flatMap(box => {
-    const o = box.getBoundingClientRect();
-    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-    const out = [];
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        if (!n.textContent.trim()) continue;
-        const r = document.createRange(); r.selectNodeContents(n);
-        for (const x of r.getClientRects()) {
-            if (!x.width) continue;
-            if (x.left < o.left - 0.5 || x.right > o.right + 0.5)
-                out.push({box: box.id || box.className, text: n.textContent.slice(0, 40), left: x.left - o.left,
-                          right: o.right - x.right});
-        }
-    }
-    return out; })"""
-
-
 def open_page(browser, url, path, width, height, title):
     phone = width < 500
     context = browser.new_context(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
@@ -47,22 +26,6 @@ def open_page(browser, url, path, width, height, title):
     expect(pg.locator(".x-ptitle").first).to_have_text(title, timeout=TIMEOUT)
     pg.evaluate("document.fonts.ready")
     return context, pg
-
-
-@pytest.mark.parametrize("width,height", WIDTHS)
-def test_the_launches_row_is_a_row_like_the_others_and_its_text_stays_inside(browser, base_url, width, height):
-    """D-121: Upcoming launches is the first of the Events rows, the same size and structure as the rest."""
-    context, pg = open_page(browser, base_url, "/events", width, height, "Events")
-    try:
-        geo = pg.evaluate("""() => [...document.querySelectorAll('#events-cards .st-ev-row')].map(a => {
-            const r = a.getBoundingClientRect(); return {id: a.id, l: r.left, w: r.width}; })""")
-        assert geo[0]["id"] == "events-card-launch-go"
-        assert all(abs(g["l"] - geo[0]["l"]) <= 1 and abs(g["w"] - geo[0]["w"]) <= 1 for g in geo), geo
-        assert pg.evaluate(INSIDE, "#events-card-launch-go") == [], width
-        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
-        assert pg.errors == []
-    finally:
-        context.close()
 
 
 TITLE = re.compile(r"^A rocket sets off for orbit about every \d+ hours$")
@@ -86,7 +49,7 @@ CONTROLS = {
     r"launch-flight-(prev|next|line|failure)|launch-flights-(all|failed)": "test_a_rockets_flights_can_be_stepped_through_and_its_failures_alone",
     r"launch-why-\d|launch-since-\d+|launch-worth-\w+|launch-fail-(prev|next)": "test_the_failures_can_be_narrowed_stepped_and_pressed",
     r"launch-find|launch-found-more|launch-found-\d{4}-\w+": "test_searching_the_failures",
-    r"launches-src-info|launches-data": "test_every_link_on_the_list_page_answers_and_the_events_label_leads_here",
+    r"launches-src-info|launches-data": "test_every_link_on_the_list_page_answers_and_the_launches_label_leads_here",
 }
 
 
@@ -100,13 +63,13 @@ def ready(pg):
 
 
 def launches_page(browser, url, width=1280, height=800):
-    context, pg = open_page(browser, url, "/events/launches", width, height, TITLE)
+    context, pg = open_page(browser, url, "/launches", width, height, TITLE)
     ready(pg)
     return context, pg
 
 
 def rockets_page(browser, url, width=1280, height=800, query=""):
-    context, pg = open_page(browser, url, "/events/launches/rockets" + query, width, height, "Rockets and failures")
+    context, pg = open_page(browser, url, "/launches/rockets" + query, width, height, "Rockets and failures")
     ready(pg)
     return context, pg
 
@@ -192,7 +155,7 @@ def test_the_rockets_page_jumps_to_its_two_parts_and_names_each_launchs_page(bro
             expect(pg.locator(f"#{part} h2")).to_be_in_viewport()
         for ident in ("launch-flight-page", "launch-failure-page"):
             href = pg.locator(f"#{ident}").get_attribute("href")
-            assert re.fullmatch(r"/events/launches/(19|20)\d\d-[a-z0-9-]+", href) and pg.request.get(base_url + href).status == 200
+            assert re.fullmatch(r"/launches/(19|20)\d\d-[a-z0-9-]+", href) and pg.request.get(base_url + href).status == 200
         assert pg.errors == []
     finally:
         context.close()
@@ -211,7 +174,7 @@ def test_the_introductions_tabs_and_their_buttons(browser, base_url):
         pg.locator("#launch-go-next").click()
         expect(pg.locator("#launches-next h2")).to_be_in_viewport()
         pg.locator("#launch-go-last").click()   # these two open Rockets and failures at what they name
-        expect(pg).to_have_url(re.compile(r"/events/launches/rockets\?failure="))
+        expect(pg).to_have_url(re.compile(r"/launches/rockets\?failure="))
         ready(pg)
         tag = parse_qs(urlsplit(pg.url).query)["failure"][0]
         lost = pg.evaluate("(t) => sattrackLaunches.records.failures.find((f) => f.launch_tag === t).lost", tag)
@@ -427,13 +390,13 @@ def test_a_launch_leads_to_its_rockets_record_and_back(browser, base_url):
         i = pg.evaluate("[...document.querySelectorAll('.st-ln-item')].findIndex(e => e.querySelector('[id^=launch-record-]'))")
         pg.locator(f"#launch-row-{i}").click()
         pg.locator(f"#launch-record-{i}").click()
-        expect(pg).to_have_url(re.compile(r"/events/launches/rockets\?rocket="))
+        expect(pg).to_have_url(re.compile(r"/launches/rockets\?rocket="))
         ready(pg)
         name = parse_qs(urlsplit(pg.url).query)["rocket"][0]
         expect(pg.locator(".st-ln-vd h3")).to_have_text(name)
         expect(pg.locator(".st-ln-vd h3")).to_be_in_viewport()
         pg.locator("#launch-rocket-next").click()
-        expect(pg).to_have_url(re.compile(r"/events/launches\?launch="))
+        expect(pg).to_have_url(re.compile(r"/launches\?launch="))
         ready(pg)
         assert pg.evaluate(OPEN) == parse_qs(urlsplit(pg.url).query)["launch"][0]
         assert pg.locator(".st-ln-ro[aria-expanded=true]").locator("xpath=..").locator("[id^=launch-record-]").get_attribute("href").endswith(quote(name))
@@ -586,7 +549,7 @@ def test_the_copy_buttons_copy_what_they_say(browser, base_url):
     context.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: {writeText: async (t) => { window.copied = t; }}})")
     pg = context.new_page()
     try:
-        pg.goto(base_url + "/events/launches", wait_until="domcontentloaded")
+        pg.goto(base_url + "/launches", wait_until="domcontentloaded")
         ready(pg)
         copy = pg.locator("[id^=launch-copy-]:visible")
         while not copy.count():   # the first listed with a time
@@ -595,7 +558,7 @@ def test_the_copy_buttons_copy_what_they_say(browser, base_url):
         copy.click()
         expect(copy).to_have_text("Copied, with sources")
         assert rocket in pg.evaluate("window.copied") and "Launch Library 2" in pg.evaluate("window.copied")
-        pg.goto(base_url + "/events/launches/rockets", wait_until="domcontentloaded")
+        pg.goto(base_url + "/launches/rockets", wait_until="domcontentloaded")
         ready(pg)
         pg.locator("#launch-find").fill("falcon 9")
         pg.locator("#launch-found-copy").click()
@@ -609,7 +572,7 @@ def test_the_copy_buttons_copy_what_they_say(browser, base_url):
 
 def test_a_path_leaves_from_the_pad_at_the_right_tilt_and_height(page, base_url):
     """orbitFrom(): through the pad, to the height given, reaching as far north as the orbit's tilt."""
-    page.goto(base_url + "/events/launches", wait_until="domcontentloaded")
+    page.goto(base_url + "/launches", wait_until="domcontentloaded")
     expect(page.locator("#launches-title")).to_be_visible(timeout=TIMEOUT)
     got = page.evaluate("""async () => {
         const url = JSON.parse(document.querySelector('#launches-page').dataset.config).module, { orbitFrom } = await import(url);
@@ -628,7 +591,7 @@ def test_a_path_leaves_from_the_pad_at_the_right_tilt_and_height(page, base_url)
 
 
 def test_the_countdown_runs_and_the_calendar_button_downloads(page, base_url):
-    page.goto(base_url + "/events/launches", wait_until="domcontentloaded")
+    page.goto(base_url + "/launches", wait_until="domcontentloaded")
     ready(page)
     page.locator(".st-ln-item:has(.st-la-go) .st-ln-ro").first.click()
     link = page.locator(".st-la-go:visible")
@@ -646,7 +609,7 @@ def test_a_press_before_the_script_is_in_is_kept(browser, base_url):
     held = []
     pg.route(re.compile(r"launches_page\.js"), lambda route: held.append(route))
     try:
-        pg.goto(base_url + "/events/launches", wait_until="domcontentloaded")
+        pg.goto(base_url + "/launches", wait_until="domcontentloaded")
         pg.locator("#launch-row-1").click(timeout=TIMEOUT)
         for _ in range(40):
             if held:
@@ -663,7 +626,7 @@ def test_without_webgl_the_words_still_work(browser, base_url):
     context.add_init_script("HTMLCanvasElement.prototype.getContext = () => null")
     pg = context.new_page()
     try:
-        pg.goto(base_url + "/events/launches", wait_until="domcontentloaded")
+        pg.goto(base_url + "/launches", wait_until="domcontentloaded")
         expect(pg.locator("#launches-globe .st-la-msg")).to_be_visible(timeout=TIMEOUT)
         pg.locator("#launch-row-1").click()
         expect(pg.locator("#launch-more-1")).to_be_visible()
@@ -671,26 +634,24 @@ def test_without_webgl_the_words_still_work(browser, base_url):
         context.close()
 
 
-def test_the_launches_row_opens_the_list(page, base_url):
-    page.goto(base_url + "/events", wait_until="domcontentloaded")
-    row = page.locator("#events-card-launch-go")
-    expect(row).to_be_visible(timeout=TIMEOUT)
-    expect(row).to_contain_text("See launches")
-    row.click()
-    expect(page).to_have_url(re.compile(r"/events/launches$"), timeout=TIMEOUT)
+def test_the_launches_label_opens_the_list_and_its_crumb_leads_home(page, base_url):
+    page.goto(base_url + "/sources", wait_until="domcontentloaded")
+    expect(page.locator("#page-sources")).to_be_visible(timeout=TIMEOUT)
+    page.locator("#nav-launches").click()
+    expect(page).to_have_url(re.compile(r"/launches$"), timeout=TIMEOUT)
     expect(page.locator("#launches-title")).to_have_text(TITLE, timeout=TIMEOUT)
-    expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator("#nav-launches")).to_have_class(re.compile(r"\bactive\b"))
     page.locator("#launches-crumbs a").click()
-    expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
+    expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
 
 def test_the_four_tabs_lead_to_the_four_pages(page, base_url):
     """One subject with four tabs, in the same order on each page (owner, 30 Dec 2026)."""
     seen = None
-    for key, path, title in (("up", "/events/launches", TITLE), ("every", "/events/launches/every", "Every launch since 1957"),
-                             ("rockets", "/events/launches/rockets", "Rockets and failures"), ("left", "/explore/launches", re.compile("."))):
-        page.goto(base_url + ("/events/launches" if key != "up" else "/explore/launches"), wait_until="domcontentloaded")
+    for key, path, title in (("up", "/launches", TITLE), ("every", "/launches/every", "Every launch since 1957"),
+                             ("rockets", "/launches/rockets", "Rockets and failures"), ("left", "/launches/left-in-orbit", re.compile("."))):
+        page.goto(base_url + ("/launches" if key != "up" else "/launches/left-in-orbit"), wait_until="domcontentloaded")
         page.locator(f"#st-topic-launches-{key}").click(timeout=TIMEOUT)
         expect(page).to_have_url(base_url + path, timeout=TIMEOUT)
         expect(page.locator("#page-content h1").first).to_have_text(title, timeout=TIMEOUT)
@@ -701,11 +662,10 @@ def test_the_four_tabs_lead_to_the_four_pages(page, base_url):
     assert seen == ["Coming up", "Every launch", "Rockets and failures", "Left in orbit"] and page.errors == []
 
 
-def test_every_link_on_the_list_page_answers_and_the_events_label_leads_here(page, base_url):
+def test_every_link_on_the_list_page_answers_and_the_launches_label_leads_here(page, base_url):
     page.goto(base_url + "/sources", wait_until="domcontentloaded")
-    page.locator("#nav-events").click()   # the Events label, then the Upcoming launches row (D-121)
-    page.locator("#events-card-launch-go").click()
-    expect(page).to_have_url(re.compile(r"/events/launches$"), timeout=TIMEOUT)
+    page.locator("#nav-launches").click()   # the Launches label opens it (D-147)
+    expect(page).to_have_url(re.compile(r"/launches$"), timeout=TIMEOUT)
     expect(page.locator("#launches-title")).to_be_visible(timeout=TIMEOUT)
     page.locator("#launches-src-info").click()   # the sources' links are behind the \u24d8
     expect(page.locator("#launches-src-pop")).to_be_visible()

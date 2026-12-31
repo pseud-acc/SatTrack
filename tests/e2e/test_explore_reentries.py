@@ -1,10 +1,10 @@
 """The re-entry pages in the browser (D-075, D-077; look refresh, owner's picks B3 and C3 + D1 + P4, 13 Dec 2026).
 
-Re-entries in numbers (/events/reentries): every switch changes what the page shows (no dead controls), the median is
+Re-entries in numbers (/re-entries): every switch changes what the page shows (no dead controls), the median is
 labelled "median: ..." with a hover card, the land or sea switch shows the other set of figures, hovering the glow
 names the places within 500 km, and the page fits a phone.
 
-Re-entered objects (/events/reentries/history; D-138): the globe starts; the filters drive the globe, the list and the count; a mark
+Re-entered objects (/re-entries/past; D-138): the globe starts; the filters drive the globe, the list and the count; a mark
 or a row puts its object on the globe and in the card straight under it, in sight; the card's tabs, "To the list" and "Open its
 page" work; the list groups four ways; a search offers every year; the biggest objects have their own map, card, search and list.
 Expected counts come from the sample's own files with pandas.
@@ -33,7 +33,7 @@ def recent():
 # ---- Re-entries in numbers -----------------------------------------------------------------------------------------
 
 def open_numbers(page, base_url):
-    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    page.goto(base_url + "/re-entries/numbers", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
 
 
@@ -83,7 +83,7 @@ def test_land_or_sea_switches_its_figures_and_the_glow_names_nearby_places(page,
 
 def test_the_numbers_page_fits_a_phone(browser, base_url):
     pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    pg.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
+    pg.goto(base_url + "/re-entries/numbers", wait_until="domcontentloaded")
     expect(pg.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     assert pg.evaluate("document.documentElement.scrollWidth") <= 390
     expect(pg.locator(".x-chart.x-narrow").first).to_be_visible()
@@ -105,7 +105,7 @@ def shown(recent):
 
 
 def open_events(pg, base_url, tail=""):
-    pg.goto(base_url + "/events/reentries/history" + tail, wait_until="domcontentloaded")
+    pg.goto(base_url + "/re-entries/past" + tail, wait_until="domcontentloaded")
     pg.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=GLOBE_TIMEOUT)
     expect(pg.locator("#rx-card h3")).to_be_visible(timeout=TIMEOUT)
 
@@ -370,7 +370,7 @@ def test_a_search_offers_every_year_and_lands_on_the_best_match(page, base_url):
 
 def test_an_objects_page_opens_the_list_at_itself(page, base_url):
     page.route("**/data/history/*.json", lambda r: r.fulfill(json=None))   # the sample has no height history
-    page.goto(base_url + "/events/reentries/6633", wait_until="domcontentloaded")
+    page.goto(base_url + "/re-entries/6633", wait_until="domcontentloaded")
     page.get_by_role("link", name="See it among all re-entries").click(timeout=TIMEOUT)
     expect(page.locator("#rx-card h3")).to_contain_text("Skylab", timeout=GLOBE_TIMEOUT)
     page.locator("[data-to-list]").click()                          # its decade opens in full

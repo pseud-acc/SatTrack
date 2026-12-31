@@ -92,12 +92,15 @@ def is_bot(user_agent, accept_language):
 
 
 def page_group(path):
-    """The kind of page, from a closed list, so neither memory nor what is saved can grow with the addresses asked for."""
+    """The kind of page, from a closed list, so neither memory nor what is saved can grow with the addresses asked for.
+    A page that moved with the menu by topic (D-147) is still saved under the address it had before, so its count carries
+    on in one series and the report (infra/state/visits_page.py) names it as it always has."""
+    from app.core.addresses import before
     from app.core.page_intro import parent
     path = path.rstrip("/") or "/"
-    known, _ = parent(path)
+    known, item = parent(path)
     if known:
-        return known
+        return before(known, item is not None)
     for section in ("/satellite", "/fleets", "/data", "/radio", "/what-satellites-do", "/for"):
         if path == section and section != "/satellite":
             return section

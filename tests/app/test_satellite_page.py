@@ -561,7 +561,7 @@ def test_the_sitemap_lists_every_page_a_visitor_can_reach_from_the_menus(client)
     page must answer itself: a search engine drops an address that redirects."""
     locs = [u[len(SITE):] for u in re.findall(r"<loc>([^<]+)</loc>", client.get("/sitemap.xml").get_data(as_text=True))]
     pages = [p for p in locs if not p.startswith(("/satellite/", "/fleets/"))]
-    for path in ("/events/close-passes", "/events/reentries/soon", "/events/reentries/history", "/events/launches",
+    for path in ("/in-orbit/close-passes", "/re-entries", "/re-entries/past", "/launches",
                  "/data", "/data/objects", "/data/dictionary/objects", "/data/api", "/data/cite"):
         assert path in pages, path
     from app.layouts.layout_navbar import _page_entries, data_links
@@ -580,9 +580,9 @@ def test_the_sitemap_follows_the_pages_the_data_has(client, monkeypatch):
     pages = {k: v for k, v in data["explore_html"].items() if k not in ("orbit-changes", "orbit-history", "close-passes")}
     monkeypatch.setitem(data, "explore_html", pages)
     without = site_paths()
-    assert not {"/events/orbit-changes", "/events/orbit-history", "/events/close-passes"} & set(without)
+    assert not {"/in-orbit/orbit-changes", "/in-orbit/orbit-history", "/in-orbit/close-passes"} & set(without)
     monkeypatch.setitem(data, "explore_html", {**pages, "orbit-changes": "x", "orbit-history": "x", "close-passes": "x"})
-    assert set(site_paths()) - set(without) == {"/events/orbit-changes", "/events/orbit-history", "/events/close-passes"}
+    assert set(site_paths()) - set(without) == {"/in-orbit/orbit-changes", "/in-orbit/orbit-history", "/in-orbit/close-passes"}
 
 
 def test_get_this_satellites_data_opens_its_addresses_in_place(client, objects):

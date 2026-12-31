@@ -14,7 +14,6 @@ Explore menu, Sources and FAQ).
 """
 from dash import html, dcc
 
-from app.callbacks.callback_navbar import MERGED_VIEWS
 from app.core.state import get_app_data
 from app.core.catalogue_summary import VIEWS
 from app.core.sources import CAUTION, DATA_SOURCES, DOCS, SATCHECKER_ACKNOWLEDGEMENT, SATCHECKER_CREDIT
@@ -24,6 +23,7 @@ from app.layouts.components.filters.orbit_filter import ORBIT_HELP
 TRACKER = "/sat_visualisation"
 MENU_TITLE = {"missions": "Missions and operators"}
 MENU_TEXT = {"missions": "What the satellites are for, and who runs them."}
+MERGED_VIEWS = {"operators": "missions"}   # the Operators page is part of Missions and operators (D-114); its old address redirects
 ROWS = 25          # entries listed per Explore page; the rest are counted in a line under the table
 
 
@@ -33,14 +33,14 @@ def n(value):
 
 def explore_links():
     """(key, title, href, description) for the summary and each view: the Explore menu's items, in order."""
-    out = [("summary", "Summary", "/explore", "The catalogue at a glance.")]
+    out = [("summary", "Summary", "/in-orbit", "The catalogue at a glance.")]
     # Operators share the Missions page (D-114): one menu item, "Missions and operators"
-    out += [(key, MENU_TITLE.get(key, title), f"/explore/{key}", MENU_TEXT.get(key, text))
+    out += [(key, MENU_TITLE.get(key, title), f"/in-orbit/{key}", MENU_TEXT.get(key, text))
             for key, (title, text, _) in VIEWS.items() if key not in MERGED_VIEWS]
-    out.append(("launches", "Launches", "/explore/launches", "Launch sites and vehicles."))
-    out.append(("junk", "Space junk", "/explore/junk", "Inactive satellites, rocket bodies and debris."))
+    out.append(("launches", "Launches", "/launches/left-in-orbit", "Launch sites and vehicles."))
+    out.append(("junk", "Space junk", "/in-orbit/junk", "Inactive satellites, rocket bodies and debris."))
     if "reentries" in get_app_data()["data"].get("explore_html", {}):   # only when the re-entry data was published (D-075)
-        out.append(("reentries", "Re-entries", "/explore/reentries", "Objects that have come back down to Earth."))
+        out.append(("reentries", "Re-entries", "/re-entries/numbers", "Objects that have come back down to Earth."))
     return out
 
 
@@ -77,12 +77,11 @@ EVENTS_VIEWS = ("orbit-changes", "orbit-history")   # app/core/orbit_changes.py 
 
 
 def create_events_layout(view_key, search=None):
-    """/events/<view> (owner, 19 Dec 2026: Events pages under /events/): Orbit changes' two tabs, and one satellite's
-    history at /events/orbit-history/<SATCAT number>, and the Launches pages under /events/launches (D-118, D-143). An address it doesn't draw shows the Explore summary, as an
-    unknown /explore/ view does. An empty key is /events itself: the Events page (D-112, app/layouts/layout_events.py)."""
+    """The pages callback_navbar.events_key names: Orbit changes' two tabs and one satellite's history at
+    /in-orbit/orbit-history/<SATCAT number>, and the Launches pages under /launches (D-118, D-143). An address it
+    doesn't draw shows the In orbit page, as an unknown /in-orbit/ view does."""
     if not view_key:
-        from app.layouts.layout_events import create_events_entry_layout
-        return create_events_entry_layout()
+        return create_explore_layout(None)
     if view_key == "launches":   # Events > Upcoming launches (D-118): drawn per request, from the launches' own clock
         from app.layouts.layout_launches import create_launches_layout
         return create_launches_layout()
@@ -116,12 +115,12 @@ def create_explore_layout(view_key=None):
         part = view_key[len("reentries"):].strip("/")
         if get_app_data()["data"].get("forecasts") is None:
             view_key = "reentries"
-        elif part in ("", "soon", "history") or part.removeprefix("soon/").isdigit():   # an object's page: /events/reentries/<id>
+        elif part in ("", "soon", "history") or part.removeprefix("soon/").isdigit():   # an object's page: /re-entries/<id>
             page_id = "page-explore-reentries" + {"": "", "soon": "-soon", "history": "-history"}.get(part, "-forecast")
             return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id=page_id,
                             **{"data-st-fragment": f"/explore/fragment/reentries/{part or 'overview'}"})
     if view_key in EVENTS_VIEWS or (view_key or "").startswith("orbit-history/"):
-        view_key = None   # Orbit changes has no /explore/ address (it lives at /events/, D-107): the summary
+        view_key = None   # Orbit changes has no /in-orbit/ address (the Events layout draws it, D-107): the summary
     key = view_key if view_key in drawn and view_key != "faq" else ("summary" if view_key not in VIEWS else None)
     if key in drawn:
         return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host",
@@ -137,7 +136,7 @@ def create_explore_layout(view_key=None):
             html.Ul([html.Li([html.Span(e["name"], className="st-tile-name"),
                               html.Span(n(e["count"]), className="st-tile-n")]) for e in views[key]["entries"][:5]],
                     className="st-tile-top"),
-            dcc.Link(f"All {title.lower()}", href=f"/explore/{key}", className="st-tile-link"),
+            dcc.Link(f"All {title.lower()}", href=f"/in-orbit/{key}", className="st-tile-link"),
         ], className="st-tile", id=f"explore-card-{key}") for key, (title, text, _) in VIEWS.items()
             if views[key]["groups"]]
         return _page("Explore the catalogue",

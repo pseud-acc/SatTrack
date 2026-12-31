@@ -178,7 +178,7 @@ def test_longitude_is_degrees_east_from_0_to_360(east, expected):
 def test_the_three_pages_share_one_row_of_tabs(client, soon):
     """D-138: Coming down soon, Re-entered objects and In numbers carry the same tabs in the same order, straight after the
     crumbs, with the page you are on marked; an object's page has them with none marked."""
-    want = [("/events/reentries/soon", "Coming down soon"), ("/events/reentries/history", "Re-entered objects"), ("/explore/reentries", "In numbers")]
+    want = [("/re-entries", "Coming down soon"), ("/re-entries/past", "Re-entered objects"), ("/re-entries/numbers", "In numbers")]
     for part, here in (("soon", 0), ("history", 1), ("overview", 2), (str(soon.index[0]), None)):
         html = fragment(client, part)
         nav = re.search(r'<nav class="st-topics"[^>]*>(.*?)</nav>', html, re.S)
@@ -207,8 +207,8 @@ def test_the_page_carries_every_open_forecast_and_no_dead_links(client, soon, la
             if href.startswith("https://"):
                 assert 'target="_blank"' in tag and "noopener" in tag, tag
                 continue
-            assert re.fullmatch(r"/data/[a-z_]+(\?[\w=&;%.,+-]+)?|/explore|/events|/events/reentries/(soon|history(#object=\d+)?|\d+)|/satellite/\d+"
-                                r"|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/explore/[a-z-]+", href), (part, href)
+            assert re.fullmatch(r"/data/[a-z_]+(\?[\w=&;%.,+-]+)?|/|/in-orbit|/launches/left-in-orbit|/re-entries(/past(#object=\d+)?|/numbers|/\d+)?|/satellite/\d+"
+                                r"|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/in-orbit/[a-z-]+", href), (part, href)
 
 
 def test_an_objects_page_gives_its_latest_forecast_and_every_message(client, latest):
@@ -240,7 +240,7 @@ def test_an_objects_page_gives_its_latest_forecast_and_every_message(client, lat
 def test_an_object_without_a_forecast_and_an_address_that_is_not_one(client):
     words = visible(fragment(client, "25544"))                           # the ISS: in orbit, no forecast, no fall
     assert "Nothing to show for this object" in words and "All forecasts" in words
-    assert client.get("/events/reentries/25544").status_code == 404
+    assert client.get("/re-entries/25544").status_code == 404
     for part in ("nonsense", "soon/abc", "soon/1/2", "1/2"):
         fragment(client, part, status=404)
 
@@ -269,10 +269,10 @@ def test_re_entered_objects_carries_the_last_12_months(client):
 
 
 def test_each_address_fetches_its_part(callbacks, soon):
-    for path, cid, part in (("/explore/reentries", "page-explore-reentries", "overview"),   # under History (D-123)
-                            ("/events/reentries/soon", "page-explore-reentries-soon", "soon"),
-                            ("/events/reentries/history", "page-explore-reentries-history", "history"),
-                            (f"/events/reentries/{soon.index[0]}", "page-explore-reentries-forecast", str(soon.index[0]))):
+    for path, cid, part in (("/re-entries/numbers", "page-explore-reentries", "overview"),   # under History (D-123)
+                            ("/re-entries", "page-explore-reentries-soon", "soon"),
+                            ("/re-entries/past", "page-explore-reentries-history", "history"),
+                            (f"/re-entries/{soon.index[0]}", "page-explore-reentries-forecast", str(soon.index[0]))):
         assert by_id(page(callbacks, path), cid)["props"]["data-st-fragment"] == BASE + part
 
 
@@ -350,18 +350,18 @@ def test_no_forecasts_right_now(client, monkeypatch):
     html = fragment(client, "soon")
     words = visible(html)
     assert "0 objects with an open forecast" in words and "Coming down soon" in words and "No recent falls to show." in words
-    assert 'id="fx-where"' not in html and 'href="/events/reentries/history"' in html   # no empty map
+    assert 'id="fx-where"' not in html and 'href="/re-entries/past"' in html   # no empty map
     assert "coming down soon" not in client.get("/explore/fragment/summary").get_data(as_text=True)
 
 
 def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypatch):
     """An export without reentry_predictions (or one that cannot be read): the D-075 view at every address under
-    /events/reentries, no forecast fragments, no line on the card or the home page."""
+    /re-entries, no forecast fragments, no line on the card or the home page."""
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "forecasts", None)
     for part in ("overview", "soon", "history", "38248"):
         fragment(client, part, status=404)
-    for path in ("/explore/reentries", "/events/reentries/soon", "/events/reentries/history"):
+    for path in ("/re-entries/numbers", "/re-entries", "/re-entries/past"):
         assert by_id(page(callbacks, path), "page-explore-reentries")["props"]["data-st-fragment"] == "/explore/fragment/reentries"
     summary = client.get("/explore/fragment/summary").get_data(as_text=True)
     assert "coming down soon" not in summary and "fx-soon" not in summary
@@ -387,7 +387,7 @@ def test_the_explore_card_and_the_home_row_count_the_forecasts(client, callbacks
     home = page(callbacks, "/")   # the front page's re-entry story (D-129)
     assert f"{len(soon)} forecasts" in text(by_id(home, "home-pick-down"))
     go = by_id(home, "home-story-down-go")
-    assert text(go) == f"See all {len(soon)} re-entry forecasts" and go["props"]["href"] == "/events/reentries/soon"
+    assert text(go) == f"See all {len(soon)} re-entry forecasts" and go["props"]["href"] == "/re-entries"
 
 
 def test_the_satellite_page_section(forecasts, latest):
@@ -409,7 +409,7 @@ def test_the_satellite_page_section(forecasts, latest):
         else:
             w = row["decay_window_minutes"]
             assert line == f"Around {when} UTC, {window(w)}"
-        assert f'href="/events/reentries/{sid}"' in html and "USSPACECOM via Space-Track.org, TIP message" in html
+        assert f'href="/re-entries/{sid}"' in html and "USSPACECOM via Space-Track.org, TIP message" in html
     assert satellite_section(forecasts, 25544, at) == "" and satellite_section(None, 38248, at) == ""
 
 
@@ -428,7 +428,7 @@ def test_a_satellites_own_page_shows_its_forecast(client, monkeypatch):
     last = max(doc["records"], key=lambda r: r["message_epoch"])
     assert 'id="sat-sec-forecast"' in shown
     assert f"Around {stamp(datetime.fromisoformat(last['predicted_decay_epoch']))} UTC" in shown
-    assert f'href="/events/reentries/{sid}"' in shown
+    assert f'href="/re-entries/{sid}"' in shown
     assert shown.index('id="sat-headline"') < shown.index('id="sat-sec-forecast"') < shown.index('id="sat-sec-cite"')
 
 

@@ -10,11 +10,12 @@ import pytest
 from playwright.sync_api import expect
 
 TIMEOUT = 20_000
-TABS = [("Coming down soon", "/events/reentries/soon"), ("Re-entered objects", "/events/reentries/history"), ("In numbers", "/explore/reentries")]
+TABS = [("Coming down soon", "/re-entries"), ("Re-entered objects", "/re-entries/past"), ("In numbers", "/re-entries/numbers")]
 
 
-def open_part(page, base_url, part="/soon"):
-    page.goto(base_url + "/events/reentries" + part, wait_until="domcontentloaded")
+def open_part(page, base_url, part=""):
+    """part: "" (Coming down soon), "/past" (Re-entered objects) or "/<catalogue number>" (one object)."""
+    page.goto(base_url + "/re-entries" + part, wait_until="domcontentloaded")
     expect(page.locator(".st-topics")).to_be_visible(timeout=TIMEOUT)
 
 
@@ -65,17 +66,17 @@ def test_the_tabs_lead_to_each_page_from_every_page(page, base_url):
 
 
 def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_url):
-    """D-108: the Events pages moved from /explore/ to /events/. A shared old link answers with a permanent redirect
+    """The re-entry pages moved twice (D-108, D-147). A shared old link answers with a permanent redirect
     (the server keeps the sub-path and the query string; the browser keeps the #hash) and the page draws."""
     response = page.goto(base_url + "/explore/reentries/history?from=share#top", wait_until="domcontentloaded")
     assert response.request.redirected_from is not None
-    assert response.request.redirected_from.redirected_to.url.endswith("/events/reentries/history?from=share")
+    assert response.request.redirected_from.redirected_to.url.endswith("/re-entries/past?from=share")
     assert (response.request.redirected_from.response().status, page.url) == (
-        301, base_url + "/events/reentries/history?from=share#top")
+        301, base_url + "/re-entries/past?from=share#top")
     expect(page.locator(".x-ptitle")).to_contain_text(re.compile("come down|Re-entered objects"), timeout=TIMEOUT)
-    expect(page.locator("#nav-events.active")).to_have_count(1)
-    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
-    assert page.url == base_url + "/explore/reentries"
+    expect(page.locator("#nav-reentries.active")).to_have_count(1)
+    page.goto(base_url + "/re-entries/numbers", wait_until="domcontentloaded")
+    assert page.url == base_url + "/re-entries/numbers"
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     assert page.errors == []
 
@@ -161,7 +162,7 @@ def test_a_city_reassures_first_and_clears(page, base_url):
 
 def test_the_notes_and_the_context_open_in_sight_and_close(page, base_url):
     heights(page)
-    for part in ("/soon", "/history", "/48572"):
+    for part in ("", "/past", "/48572"):
         open_part(page, base_url, part)
         page.wait_for_timeout(800)
         for tab in page.locator(".x-re-ctx [role=tab]").all():
@@ -187,7 +188,7 @@ def test_an_objects_page_opens_from_the_list_and_leads_back(page, base_url):
     row = page.locator("#fx-list .x-re-rw", has=page.locator("a.x-re-go")).nth(1)
     name = row.locator("b").first.inner_text()
     row.locator("a.x-re-go").click()
-    expect(page).to_have_url(re.compile(r"/events/reentries/\d+$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/re-entries/\d+$"), timeout=TIMEOUT)
     expect(page.locator("#fx-name")).to_contain_text(name, timeout=TIMEOUT)
     expect(page.locator("#fx-messages tbody tr").first).to_be_visible()
     expect(page.locator("#fx-funnel svg")).to_be_visible()
@@ -198,7 +199,7 @@ def test_an_objects_page_opens_from_the_list_and_leads_back(page, base_url):
 
 
 def test_explore_and_home_lead_to_the_section(page, base_url):
-    page.goto(base_url + "/explore", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
     line = page.locator("#explore-card-forecasts")
     expect(line).to_contain_text("coming down soon", timeout=TIMEOUT)
     line.click()
@@ -208,7 +209,7 @@ def test_explore_and_home_lead_to_the_section(page, base_url):
     go = page.locator("#home-story-down-go")
     expect(go).to_contain_text("re-entry forecast", timeout=TIMEOUT)
     go.click()
-    expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/re-entries$"), timeout=TIMEOUT)
     ready(page)
     assert page.errors == []
 
@@ -228,7 +229,7 @@ FITS = """() => { const W = document.documentElement.clientWidth, bad = [];
 def test_every_part_fits(browser, base_url, width):
     phone = width < 600
     pg = browser.new_page(viewport={"width": width, "height": 640 if width == 320 else 844}, is_mobile=phone, has_touch=phone)
-    for part in ("/events/reentries/soon", "/events/reentries/history", "/events/reentries/48572", "/events/reentries/6633", "/explore/reentries"):
+    for part in ("/re-entries", "/re-entries/past", "/re-entries/48572", "/re-entries/6633", "/re-entries/numbers"):
         pg.goto(base_url + part, wait_until="domcontentloaded")
         expect(pg.locator(".x-ptitle")).to_be_visible(timeout=TIMEOUT)
         pg.wait_for_timeout(1500)

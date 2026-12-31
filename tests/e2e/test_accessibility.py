@@ -27,7 +27,7 @@ def test_every_menu_page_has_one_main_part_a_heading_and_a_skip_link_first(page,
     page.goto(base_url + "/")
     expect(page.locator("#app-footer")).to_be_visible(timeout=TIMEOUT)
     paths = menu_pages(page)
-    assert {"/", "/sat_visualisation", "/passes", "/events", "/events/launches", "/fleets", "/explore", "/data", "/about"} <= set(paths)
+    assert {"/", "/sat_visualisation", "/passes", "/launches", "/fleets", "/in-orbit", "/data", "/about"} <= set(paths)
     for path in paths:
         page.goto(base_url + path)
         page.wait_for_function(READY, timeout=TIMEOUT)
@@ -50,7 +50,7 @@ def test_every_menu_page_has_one_main_part_a_heading_and_a_skip_link_first(page,
 def test_there_are_never_two_main_parts_while_a_page_loads(page, base_url):
     page.add_init_script("""window.__most = 0; (function look() { const n = [...document.querySelectorAll('main')]
         .filter(m => m.getAttribute('role') !== 'none').length; window.__most = Math.max(window.__most, n); requestAnimationFrame(look); })();""")   # at every frame drawn
-    for path in ("/", "/passes", "/explore", "/events/close-passes"):
+    for path in ("/", "/passes", "/in-orbit", "/in-orbit/close-passes"):
         page.goto(base_url + path)
         page.wait_for_function(READY, timeout=TIMEOUT)
         assert page.evaluate("window.__most") == 1, path
@@ -93,17 +93,17 @@ def test_the_globe_and_the_flat_map_say_what_they_are(page, viewer_url):
 
 
 @pytest.mark.parametrize("path", ["/", "/sat_visualisation", "/fleets"])
-@pytest.mark.parametrize("width", [1366, 768])
+@pytest.mark.parametrize("width", [1366, 1024, 768])   # 1024 px: all seven labels at their closest
 def test_the_bars_arrows_and_name_are_24_px_or_more_and_cover_nothing(browser, base_url, path, width):
     context = browser.new_context(viewport={"width": width, "height": 800})
     pg = context.new_page()
     try:
         pg.goto(base_url + path)
         expect(pg.locator("#nav-data-more")).to_be_visible(timeout=TIMEOUT)
-        found = pg.evaluate("""() => [...document.querySelectorAll('.st-nav-more, #nav-home')].map(e => { const r = e.getBoundingClientRect();
+        found = pg.evaluate("""() => [...document.querySelectorAll('.st-nav-more, #nav-home')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect();
             const next = e.closest('.nav-item') && e.closest('.nav-item').nextElementSibling;
             return {id: e.id, w: r.width, h: r.height, gap: next && next.getClientRects().length ? next.getBoundingClientRect().left - r.right : 99}; })""")
-        assert len(found) == 6
+        assert len(found) == (7 if width >= 1024 else 6)   # the brand and each list's arrow; What satellites do is in More below 1024 px (D-147)
         for b in found:
             assert b["w"] >= 24 and b["h"] >= 24 and b["gap"] >= 0, b
     finally:

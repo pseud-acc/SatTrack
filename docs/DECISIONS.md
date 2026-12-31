@@ -3213,3 +3213,10 @@ the list together. Each launch has a page under its number. The globe is one siz
 **Component:** `app/core/satellite_uses.py`, `app/core/who_its_for.py`. Record: [D-144](decisions/D-144-what-satellites-do-and-who-its-for.md).
 A menu entry and front-page links for six everyday uses, each with a live page, and a guide for each kind of visitor from the foot of every page. Every
 figure and named satellite is counted or chosen by rule from the current data. On a phone, Tools and Data share a More tab.
+
+## D-147 The menu by topic, and every address under its topic
+**Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
+**Component:** `app/layouts/layout_navbar.py`, `app/core/addresses.py`. Record: [D-147](decisions/D-147-menu-by-topic.md).
+Seven labels, each a subject: Tracker, Passes, Launches, In orbit, Re-entries, What satellites do, Data. No list has more than six entries. The Events
+page is retired and every page's address moves under its subject, each old address answering 301. Where the bar has no room the last labels fold into
+More; no name is shrunk. Supersedes the menu parts of D-121 and D-144; fires D-143's "menu arranged by topic" trigger.

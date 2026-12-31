@@ -48,7 +48,7 @@ def test_the_recent_page_gets_cesium_and_satellite_js(client, pages_on):
     assert 'data-cesium=""' not in text and re.search(r'data-cesium="/static/vendor/cesium-[^"]+/"', text)
     assert 'data-satjs=""' not in text and re.search(r'data-satjs="/static/vendor/satellite\.js-[^"]+/"', text)
     assert 'data-oc-view="recent"' in text
-    assert '<a href="/events">Events</a> <span>/</span> Orbit changes' in text
+    assert '<a href="/in-orbit">In orbit</a> <span>/</span> Orbit changes' in text
 
 
 def test_the_history_page_and_its_address_per_satellite(client, pages_on):
@@ -60,7 +60,7 @@ def test_the_history_page_and_its_address_per_satellite(client, pages_on):
         assert getattr(page, "data-st-fragment") == "/explore/fragment/orbit-history"
     # a number that isn't one doesn't open the history page
     assert getattr(create_events_layout("orbit-history/abc"), "data-st-fragment", None) != "/explore/fragment/orbit-history"
-    # Events pages live under /events/ (owner, 19 Dec 2026): the pages have no /explore/ address at all
+    # Events pages live under /events/ (owner, 19 Dec 2026): the pages have no /in-orbit/ address at all
     for key in ("orbit-changes", "orbit-history", "orbit-history/25544"):
         assert getattr(create_explore_layout(key), "data-st-fragment", None) == "/explore/fragment/summary"
 
@@ -69,7 +69,7 @@ def test_both_tabs_link_to_each_other(client, pages_on):
     for view, on in (("orbit-changes", "Recent manoeuvres"), ("orbit-history", "Orbit history")):
         text = client.get(f"/explore/fragment/{view}").get_data(as_text=True)
         tabs = dict(re.findall(r'<a class="x-oc-tab" href="([^"]+)"[^>]*>([^<]+)</a>', text))
-        assert tabs == {"/events/orbit-changes": "Recent manoeuvres", "/events/orbit-history": "Orbit history"}
+        assert tabs == {"/in-orbit/orbit-changes": "Recent manoeuvres", "/in-orbit/orbit-history": "Orbit history"}
         assert re.search(rf'aria-selected="true" aria-current="page">{on}<', text)
 
 
@@ -113,10 +113,9 @@ def test_the_menu_and_the_section(client, pages_on):
     from app.callbacks.callback_navbar import section_for
     from app.layouts.layout_navbar import orbit_change_links
     from app.callbacks.callback_navbar import page_for
-    assert orbit_change_links() == [("events-orbit-changes", "Orbit changes", "/events/orbit-changes")]
-    for path in ("/events/orbit-changes", "/events/orbit-history", "/events/orbit-history/25544"):
-        assert page_for(path) == "events" and section_for(path) == "events"
-    assert section_for("/explore/orbit-changes") == "history"     # no /explore/ address: it is just the summary there
+    assert orbit_change_links() == [("events-orbit-changes", "Orbit changes", "/in-orbit/orbit-changes")]
+    for path in ("/in-orbit/orbit-changes", "/in-orbit/orbit-history", "/in-orbit/orbit-history/25544"):
+        assert page_for(path) == "events" and section_for(path) == "orbit"
 
 
 def test_the_close_pass_page_links_to_orbit_history_only_when_it_exists(client, pages_on):

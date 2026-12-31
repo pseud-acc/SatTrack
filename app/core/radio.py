@@ -1,4 +1,4 @@
-"""Satellite radio (D-126, D-128): the Radio satellites page (/radio, under Tools), the Radio section of every
+"""Satellite radio (D-126, D-128): the Radio satellites page (/radio, under Passes), the Radio section of every
 satellite's page, and the one data file the page's script reads (/radio/signals.json).
 
 Three datasets from the pipeline, each under its own licence and never merged into one file of ours that hides whose
@@ -371,8 +371,8 @@ def render_missing():
 
 
 def links():
-    """(id, label, href) for the Tools menu, while the page has something to show."""
-    return (("nav-tools-radio", "Radio satellites", ROUTE),) if current() is not None else ()
+    """(key, label, href) under Passes in the bar, while the page has something to show."""
+    return (("radio", "Radio satellites", ROUTE),) if current() is not None else ()
 
 
 def register_radio_routes(app):
@@ -384,13 +384,13 @@ def register_radio_routes(app):
     def radio_page():
         radio = current()
         if radio is None:
-            return html_response(shell.document("Radio satellites · SatTrack", render_missing(), index=False, current="nav-tools"),
+            return html_response(shell.document("Radio satellites · SatTrack", render_missing(), index=False, current="nav-passes"),
                                  status=404)
         text = shell.document(
             "Amateur radio satellites: frequencies and passes · SatTrack", render_page(radio, now(), radio_config()),
             description=f"{len(radio.amateur)} amateur radio satellites: which ones people are hearing now, their frequencies, "
                         "and when they next pass over you, with Doppler. Includes the ISS, SO-50 and RS-44.",
-            canonical=f"{SITE}{ROUTE}", current="nav-tools")
+            canonical=f"{SITE}{ROUTE}", current="nav-passes")
         return html_response(text, request.headers.get("If-None-Match"))
 
     @server.route(ROUTE + "/signals.json")

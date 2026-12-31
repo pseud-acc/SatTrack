@@ -174,6 +174,7 @@ still runs, with the "map isn't available" message in place of the globe.
 |---|---|
 | `/` | The front page: the live globe turns to each of up to eight stories (D-129), the search, data sources and their required credits |
 | `/sat_visualisation` | Live tracker: filter panel; Globe, Flat map and List tabs |
+| `/launches/...`, `/re-entries/...`, `/in-orbit/...` | Each subject's pages under its own name (D-147). The addresses they had before (`/events/...`, `/explore/...`) answer 301 from the one list in `core/addresses.py`, which the redirect and its test both read; add a moved address there and nowhere else. `/explore/fragment/...` is the pages' own file, not a page |
 | `/passes`, `/passes?sat=<SATCAT number>` | Passes (D-081): when a satellite passes over the visitor's place. One host element; everything else is `static/passes/` in the browser. No callbacks |
 | `/radio`, `/radio/signals.json` | Radio satellites (D-128): which are being heard, where to tune, when they next pass. Written on the server (`core/radio.py`); `static/pages/radio.js` adds passes, Doppler and the filters. No callbacks |
 | `/satellite/<SATCAT number>` | One object's page (D-062): the details card's facts with sources and a citation. Not a Dash page: `core/satellite_page.py` writes the whole HTML document on the server, so search engines and link previews can read it; `static/pages/satellite.js` adds the copy buttons |
@@ -186,7 +187,7 @@ still runs, with the "map isn't available" message in place of the globe.
 |---|---|---|
 | `callback_table` | the `filter-spec` store, tab | the List tab's rows (a store the browser puts into the AG Grid, D-105), the export sheet's spec, position time, whole-list count and how many of those have no position, the credits line; loads the grid's script and places the grid when the tab first opens |
 | `callback_filters` | every panel control, chip remove buttons, Clear all, junk switch, toggles | the `filter-spec` store; the live count, type counts, hints, chips and "More filters" summaries (D-051); junk mode, chip removal and Clear all |
-| `callback_navbar` | URL | the lit label (Tracker, Events, History, Data; the brand on the home page) |
+| `callback_navbar` | URL | the lit label (Tracker, Passes, Launches, In orbit, Re-entries, Data; More where it holds the page's label; the brand on the home page) |
 | `callback_viewer` | the `viewer-config` and `filter-spec` stores, the view tab | loads the viewer and hands it the spec; Globe or Flat map (clientside) |
 
 Filters: object type (payloads, rocket bodies, debris; Space junk mode), status (Active / Inactive / All), orbit

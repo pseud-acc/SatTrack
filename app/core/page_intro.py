@@ -29,7 +29,7 @@ from app.core.state import get_app_data
 
 NAME = "SatTrack"
 WORDS_ID = "st-words"   # the intro's main part, where "Skip to content" leads with scripts off
-WAYS_BACK = (("/sat_visualisation", "Live tracker"), ("/passes", "Passes over me"), ("/events", "Events"))   # on "no page at this address"
+WAYS_BACK = (("/sat_visualisation", "Live tracker"), ("/passes", "Passes over me"), ("/launches", "Launches"))   # on "no page at this address"
 CAUTION = "This is a screening of public data, not a collision warning, and must not be used to assess collision risk."
 
 
@@ -48,7 +48,7 @@ def _groups(d, key):
 def menu():
     """[(label, address or None, [(label, address)])]: the bar's labels in order, each with the pages its menu lists,
     then the footer's links under "This site". A page is listed once, where it comes first; the "All ..." entries are
-    the label's own page. Tools has no page of its own. The phone's More tab is left out: it repeats other labels' pages."""
+    the label's own page. More is left out: it repeats other labels' pages."""
     from app.layouts.layout_navbar import FOOTER_LINKS, bar_model
     out, seen = [], set()
     for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", [])]) for s in bar_model() if not s.get("phone")] + [
@@ -125,17 +125,6 @@ def passes(d):
              "SatTrack works out that lighting for each pass, so it can tell you which ones you should be able to see.",
              "On a phone, Look now uses the compass to show which way to turn and how far to look up. Times are worked out in your browser, "
              "and your location isn’t sent to SatTrack."])
-
-
-def events(d):
-    return ("Space events: launches, re-entries, close passes · SatTrack",
-            "What is going up, coming down, passing close and changing orbit: the latest launches, re-entry forecasts and close passes, each with its source.",
-            "Events",
-            ["What is going up, what is coming down, what is passing close, and which satellites changed orbit.",
-             "Orbit changes every day. Rockets add satellites, old ones fall back, and objects cross paths at several kilometres a second. "
-             "These pages gather that in one place, so you can see what is happening now and what is expected next.",
-             "Each kind of event has a row with its latest figure, and opens a page of its own with a globe, map or picture and the full list.",
-             "Forecasts are shown with how sure they are, and each page explains where its figures come from."])
 
 
 def launches(d):
@@ -361,16 +350,16 @@ def privacy(d):
              "This page says what else stays in your browser, what the server has to handle to send you a page, and how to ask a question."])
 
 
-PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/events": events, "/events/launches": launches, "/events/launches/every": every_launch,
-         "/events/launches/rockets": rockets,
-         "/events/reentries/soon": soon, "/events/reentries/history": reentered, "/events/close-passes": close,
-         "/events/orbit-changes": orbit_changes, "/events/orbit-history": orbit_history, "/explore": summary,
-         "/explore/reentries": numbers, **{f"/explore/{k}": v for k, v in VIEWS.items()},
+PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/launches": launches, "/launches/every": every_launch,
+         "/launches/rockets": rockets,
+         "/re-entries": soon, "/re-entries/past": reentered, "/in-orbit/close-passes": close,
+         "/in-orbit/orbit-changes": orbit_changes, "/in-orbit/orbit-history": orbit_history, "/in-orbit": summary,
+         "/re-entries/numbers": numbers, **{"/launches/left-in-orbit" if k == "launches" else f"/in-orbit/{k}": v for k, v in VIEWS.items()},
          "/sources": sources, "/faq": faq, "/about": about, "/privacy": privacy}
 # one object's page under these: the parent's words, with the object's name or number in the title
-ONE = {"/events/orbit-history": "Orbit history"}
-REENTRY = "/events/" + "reentries"   # .../<SATCAT number>: one object's re-entry, with words of its own (app/core/reentry_pages.py)
-LAUNCH = "/events/" + "launches"   # .../<launch number, as 1958-bet>: one launch, with words of its own (app/core/launch_pages.py; D-143)
+ONE = {"/in-orbit/orbit-history": "Orbit history"}
+REENTRY = "/re-entries"   # .../<SATCAT number>: one object's re-entry, with words of its own (app/core/reentry_pages.py)
+LAUNCH = "/launches"   # .../<launch number, as 1958-bet>: one launch, with words of its own (app/core/launch_pages.py; D-143)
 
 
 def clean(path):

@@ -85,9 +85,6 @@ def test_the_total_is_the_same_wherever_it_appears(client, callbacks, confirmed)
     from tests.app.test_pages import page, text
     waiting = len(confirmed - {r["satcat_id"] for r in rows("reentries_past")})
     summary = sum(r["object_count"] for r in rows("reentry_summary"))       # GCAT's own total, which the sample holds in full
-    data = get_app_data()["data"]
-    assert data["reentry_totals"] is not None
-    assert f"{summary + waiting:,}" in text(page(callbacks, "/events"))
     numbers = words(client.get("/explore/fragment/reentries/overview").get_data(as_text=True))
     assert f"{summary:,}" in numbers and "The totals on this page are GCAT’s alone" in numbers and f"confirmed {waiting} more recent falls" in numbers
 
@@ -133,19 +130,19 @@ def test_the_two_files_hold_every_fall_and_every_big_object(confirmed):
 def test_every_object_has_a_page_and_the_sitemap_lists_it(client):
     ids = {r["satcat_id"] for r in rows("reentry_predictions")} | {r["satcat_id"] for r in rows("reentries_recent") if r["satcat_id"]}
     sitemap = client.get("/sitemap.xml").get_data(as_text=True)
-    assert {int(i) for i in re.findall(r"/events/reentries/(\d+)</loc>", sitemap)} == ids
+    assert {int(i) for i in re.findall(r"/re-entries/(\d+)</loc>", sitemap)} == ids
     titles = set()
     for i in sorted(ids):
-        r = client.get(f"/events/reentries/{i}")
+        r = client.get(f"/re-entries/{i}")
         text = r.get_data(as_text=True)
         assert r.status_code == 200, i
         titles.add(re.search(r"<title>(.*?)</title>", text).group(1))
-        assert re.search(rf'rel="canonical" href="[^"]*/events/reentries/{i}"', text), i
+        assert re.search(rf'rel="canonical" href="[^"]*/re-entries/{i}"', text), i
         assert client.get(f"/explore/fragment/reentries/{i}").status_code == 200, i
     assert len(titles) > 0.9 * len(ids)                                     # a few pieces share one name in GCAT
-    skylab = client.get("/events/reentries/6633")                            # older than 12 months: a page, though not in the sitemap
+    skylab = client.get("/re-entries/6633")                            # older than 12 months: a page, though not in the sitemap
     assert skylab.status_code == 200 and "Skylab came down on 11 July 1979" in words(skylab.get_data(as_text=True))
-    assert client.get("/events/reentries/99999999").status_code == 404
+    assert client.get("/re-entries/99999999").status_code == 404
 
 
 def test_a_page_outlives_its_forecast_messages(confirmed):

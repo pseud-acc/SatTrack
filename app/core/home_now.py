@@ -1,4 +1,4 @@
-"""Figures and words shared by the front page (app/core/home_stories.py) and the Events page (app/core/events_entry.py):
+"""Figures and words shared by the front page (app/core/home_stories.py) and the In orbit page's rows (app/core/events_entry.py):
 summaries of the close pass and orbit change files, the counts worked out once at start-up, and how times, distances and
 shares are written. A figure the data can't give is None, so nothing is made up. Times are UTC.
 """

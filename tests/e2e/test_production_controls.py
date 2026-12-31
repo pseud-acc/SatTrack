@@ -404,7 +404,7 @@ def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda exc: errors.append(str(exc)))
-        pg.goto(orbit_url + "/events/orbit-changes", wait_until="domcontentloaded")
+        pg.goto(orbit_url + "/in-orbit/orbit-changes", wait_until="domcontentloaded")
         expect(pg.locator(".x-oc-key")).to_have_count(1, timeout=CHANGE_TIMEOUT)
         key, btn = pg.locator(".x-oc-key"), pg.locator(".x-oc-keybtn")
         if phone:
@@ -451,7 +451,7 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
     shows its own pane; every measure chip on its Over time tab redraws the chart with its own figures (its strip label
     and a chart unlike the other chip's), and a page with one measure shows no chip at all.
     (23 Dec 2026: folded in test_journeys.py's finding-and-tab-row test and this file's chip test, one load per page.)"""
-    from test_journeys import EXPLORE_PAGES, OVER_TIME_PAGES, PANEL_PAGES
+    from test_journeys import EXPLORE_PAGES, OVER_TIME_PAGES, PANEL_PAGES, view_of
     for path in EXPLORE_PAGES:
         page.goto(base_url + path, wait_until="domcontentloaded")
         expect(page.locator(".x-tabrow")).to_be_visible(timeout=CHANGE_TIMEOUT)
@@ -459,7 +459,7 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
         assert page.locator(".x-finding").inner_text().strip(), path
         controls = page.evaluate("""() => [...document.querySelectorAll('.x-tabrow a, .x-tabrow button, .x-tabrow [role=tab], .x-tabrow input')]
             .filter(e => e.getBoundingClientRect().width > 0).map(e => e.id)""")
-        view = path.rsplit("/", 1)[1]
+        view = view_of(path)
         want = DATA_BUTTONS.get(view)
         if want:
             assert controls[-1:] == [f"data-{view}"], (path, controls)
@@ -476,7 +476,7 @@ def test_explore_tab_rows_hold_no_dead_control(page, base_url):
             if want:
                 _opens_its_data_page(page, base_url, view, want[0])
             continue
-        view = path.rsplit("/", 1)[1]
+        view = view_of(path)
         assert controls == [f"tab-{view}-now", f"tab-{view}-over"], (path, controls)
         for key, other in (("over", "now"), ("now", "over")):
             page.locator(f"#tab-{view}-{key}").click()
@@ -564,11 +564,11 @@ def test_every_panels_control_has_an_effect_check(page, base_url):
     beside the head's total) is a kind in PANEL_CONTROLS, which names the test that checks what it does; a chart's
     links open a page that exists."""
     import tests.e2e.test_explore_panels as panel_tests
-    from test_journeys import PANEL_PAGES
+    from test_journeys import PANEL_PAGES, view_of
     for name in PANEL_CONTROLS.values():
         assert "/" in name or callable(getattr(panel_tests, name, None)), name
     for path in sorted(PANEL_PAGES):
-        view = path.rsplit("/", 1)[1]
+        view = view_of(path)
         page.goto(base_url + path + "?view=over-time", wait_until="load")
         expect(page.locator(f"#pane-{view}-over svg.x-pn-svg *").first).to_be_attached(timeout=CHANGE_TIMEOUT)
         for ident in page.evaluate(PANEL_CONTROLS_JS, view):
@@ -631,10 +631,10 @@ def test_every_control_on_the_launches_page_has_an_effect_check(page, base_url):
     seen = set()
     for press in ("list", None, "#launch-rocket-1", "#launch-rockets-all"):   # Coming up, then Rockets and failures (D-143)
         if press == "list":
-            page.goto(base_url + "/events/launches", wait_until="domcontentloaded")
+            page.goto(base_url + "/launches", wait_until="domcontentloaded")
             expect(page.locator("#launches-next")).to_be_visible(timeout=CHANGE_TIMEOUT)
         elif press is None:
-            page.goto(base_url + "/events/launches/rockets", wait_until="domcontentloaded")
+            page.goto(base_url + "/launches/rockets", wait_until="domcontentloaded")
             expect(page.locator(".st-ln-vd h3")).to_be_visible(timeout=CHANGE_TIMEOUT)
         else:
             page.locator(press).click()
@@ -651,8 +651,8 @@ def test_every_control_on_the_past_launches_pages_has_an_effect_check(page, base
     import tests.e2e.test_launch_history as past
     assert all(callable(getattr(past, name, None)) for name in past.CONTROLS.values())
     seen = set()
-    for path in ("/events/launches/every", "/events/launches/every?q=hubble&year=2022", "/events/launches/every?year=all&group=site",
-                 *(f"/events/launches/{s}" for s in past.PAGES)):
+    for path in ("/launches/every", "/launches/every?q=hubble&year=2022", "/launches/every?year=all&group=site",
+                 *(f"/launches/{s}" for s in past.PAGES)):
         page.goto(base_url + path, wait_until="domcontentloaded")
         past.ready(page)
         for ident in page.evaluate(past.CONTROLS_JS):
@@ -661,23 +661,21 @@ def test_every_control_on_the_past_launches_pages_has_an_effect_check(page, base
     assert len(seen) > 45 and page.errors == []
 
 
-# The top bar's and the footer's controls (D-121: five labels, the Tools menu, the search, the footer's site links), each with the test
+# The top bar's and the footer's controls (D-147: seven labels, More, the search, the footer's site links), each with the test
 # that checks what it does. A control added to either without an entry here fails the coverage check below.
 BAR_CONTROLS = {
     "nav-home": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
     "nav-viz": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
-    "nav-fleets": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
-    "nav-events": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
-    "nav-history": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
-    "nav-data": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
-    "nav-tools": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
-    "nav-tools-passes": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
-    "nav-tools-radio": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-passes": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-launches": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-orbit": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-reentries": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
     "nav-why": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
-    "nav-etc": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
-    "nav-etc-passes": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
-    "nav-etc-radio": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
-    "nav-etc-data": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-data": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-etc": "tests/e2e/test_top_bar.py::test_more_opens_by_click_tap_and_keyboard_and_each_entry_opens_its_page",
+    "nav-etc-why": "tests/e2e/test_top_bar.py::test_more_opens_by_click_tap_and_keyboard_and_each_entry_opens_its_page",
+    "nav-etc-radio": "tests/e2e/test_top_bar.py::test_more_opens_by_click_tap_and_keyboard_and_each_entry_opens_its_page",
+    "nav-etc-data": "tests/e2e/test_top_bar.py::test_more_opens_by_click_tap_and_keyboard_and_each_entry_opens_its_page",
     "foot-for": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
     "top-search-input": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
     "top-search-open": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
@@ -694,7 +692,7 @@ BAR_CONTROLS = {
 # they are matched by their ids' pattern) open by mouse, keyboard and touch in these two tests
 PREVIEW_TESTS = ("tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_mouse_and_keyboard",
                  "tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone")
-PREVIEW_ID = re.compile(r"^nav-(why|fleets|events|history|data)-(more|pv-[a-z0-9-]+)$")
+PREVIEW_ID = re.compile(r"^nav-(passes|launches|orbit|reentries|why|data)-(more|pv-[a-z0-9-]+)$")
 
 
 def bar_check(ident):
@@ -712,8 +710,8 @@ BAR_CONTROLS_JS = """() => [...document.querySelectorAll('nav.st-topbar a[href],
 def test_every_bar_and_footer_control_has_an_effect_check(browser, orbit_url, width):
     """On a Dash page and the server-written pages, at a laptop's and a phone's width: every control in the top bar
     and the footer is in BAR_CONTROLS, which names the test that checks what it does (the file and the test exist).
-    One menu is left (D-121): Tools, its button and its one entry; no <summary>. Run as production is configured, with
-    Orbit changes switched on (SATTRACK_ORBIT_CHANGES=1), so the Events preview lists it."""
+    One menu button is left: More (D-147); no <summary>. Run as production is configured, with Orbit changes switched
+    on (SATTRACK_ORBIT_CHANGES=1), so In orbit's list names it."""
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
     for where in set(BAR_CONTROLS.values()) | set(PREVIEW_TESTS):
@@ -735,9 +733,10 @@ def test_every_bar_and_footer_control_has_an_effect_check(browser, orbit_url, wi
                 assert bar_check(ident), (path, ident)
             seen |= set(found)
         assert set(BAR_CONTROLS) <= seen   # and every entry is a control somewhere
-        assert {f"nav-{k}-pv-all" for k in ("fleets", "events", "history")} <= seen   # the preview menus
+        assert "nav-orbit-pv-all" in seen   # In orbit's list ends with the page of them all
         assert {"nav-data-pv-datasets", "nav-data-pv-dictionary", "nav-data-pv-sources"} <= seen   # the Data menu: data_links() alone
-        assert {"nav-events-pv-launches", "nav-events-pv-soon", "nav-events-pv-history", "nav-events-pv-close-passes",
-                "nav-events-pv-orbit-changes"} <= seen   # every kind of event, as on /events (orbit changes is live)
+        assert {"nav-orbit-pv-fleets", "nav-orbit-pv-stations", "nav-orbit-pv-close-passes", "nav-orbit-pv-orbit-changes",
+                "nav-orbit-pv-junk"} <= seen   # In orbit's list (orbit changes is live)
+        assert {"nav-passes-pv-passes", "nav-passes-pv-radio"} <= seen and len({i for i in seen if i.startswith("nav-launches-pv-")}) == 4
     finally:
         context.close()

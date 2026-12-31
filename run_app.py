@@ -42,7 +42,7 @@ from app.layouts.layout_pages import (create_about_layout, create_events_layout,
                                       create_privacy_layout, create_sources_layout)
 from app.layouts.layout_passes import create_passes_layout
 from app.layouts.components.footer import create_footer
-from app.callbacks.callback_navbar import moved_to, page_for, page_title, view_key
+from app.callbacks.callback_navbar import events_key, moved_to, page_for, page_title, view_key
 
 ## >>>>>>>> Initialize App <<<<<<<<<<<<
 
@@ -157,8 +157,8 @@ load_grid_on_demand(app)   # the List tab's grid script only when the tab opens 
 from app.core.visit_count import register_visit_count  # noqa: E402
 register_visit_count(server)   # D-137: off unless SATTRACK_VISIT_COUNT names a store
 
-# The Events pages moved from /explore/ to /events/ (D-108): the old addresses answer with a permanent redirect
-# before Dash renders, keeping the sub-path and the query string (the browser keeps the #hash). Registered after the
+# Pages that moved (the menu by topic, D-147; app/core/addresses.py holds the list): the old addresses answer with a
+# permanent redirect before Dash renders, keeping the query string (the browser keeps the #hash). Registered after the
 # HTTPS redirect (register_viewer), so plain HTTP goes to HTTPS first. 301 for GET and HEAD; 308 (also permanent,
 # keeps the method) for anything else, as D-074 does.
 @server.before_request
@@ -215,7 +215,9 @@ def explore_fragment(view):
         # each object in the close-pass card links to its orbit history, only when that page exists
         fragment = fragment.replace('id="cp-ev"', 'id="cp-ev" data-oh="1"', 1)
     if view == "summary":   # the Re-entries card's "N coming down soon" line depends on the time (D-077)
-        from app.core import explore_forecasts
+        from app.core import explore_forecasts, explore_landing
+        for slot, rows in explore_landing.live_rows(data, explore_forecasts.now()).items():   # Fleets, stations, close passes, orbit changes (D-147)
+            fragment = fragment.replace(slot, rows, 1)
         count = explore_forecasts.soon_count(data.get("forecasts"))
         fragment = fragment.replace(
             "<!--fx-soon-->", f'<span class="x-fx-soon" id="explore-card-forecasts">{count} coming down soon</span>' if count else "")
@@ -279,12 +281,11 @@ def display_page(pathname, search=None):
         / - Home page (landing/welcome)
         /sat_visualisation - Live satellite tracking (3D/2D/Table)
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
-        /explore, /explore/<view> - the catalogue summary and its views (D-059)
-        /events/reentries/..., /events/close-passes - the Events pages (D-108; the old /explore/ addresses redirect; D-123)
-        /events - the Events page: one card per kind of event (D-112)
-        /events/orbit-changes, /events/orbit-history[/<id>] - Events > Orbit changes (D-107)
-        /events/launches, /events/launches/rockets - Launches: Coming up, Rockets and failures (D-118, D-135, D-143)
-        /events/launches/every, /events/launches/<launch number> - every launch since 1957, and each one's page (D-143)
+        /in-orbit, /in-orbit/<view> - the catalogue summary and its views (D-059)
+        /re-entries/..., /in-orbit/close-passes - each under its subject (D-147; the old addresses redirect)
+        /in-orbit/orbit-changes, /in-orbit/orbit-history[/<id>] - Events > Orbit changes (D-107)
+        /launches, /launches/rockets - Launches: Coming up, Rockets and failures (D-118, D-135, D-143)
+        /launches/every, /launches/<launch number> - every launch since 1957, and each one's page (D-143)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
         /privacy - what is counted, what stays in the browser, what the hosting company handles (D-137)
     """
@@ -293,10 +294,10 @@ def display_page(pathname, search=None):
         return create_dash_layout_sat_visualisations(app, search)
     if page == "passes":
         return create_passes_layout()
-    if page == "explore":   # /explore is the summary; /explore/<view> one view, /events/<view> an Events page (D-108)
+    if page == "explore":   # /in-orbit is the summary, /in-orbit/<view> one view; the re-entry pages; What launches left in orbit
         return create_explore_layout(view_key(pathname))   # an unknown view shows the summary
-    if page == "events":    # /events: the Events page (D-112); /events/orbit-changes, /events/orbit-history[/<id>] (D-107)
-        return create_events_layout((pathname or "").rstrip("/")[len("/events"):].lstrip("/"), search)
+    if page == "events":    # the Launches pages (D-143); /in-orbit/orbit-changes, /in-orbit/orbit-history[/<id>] (D-107)
+        return create_events_layout(events_key(pathname), search)
     if page == "sources":
         return create_sources_layout()
     if page == "faq":

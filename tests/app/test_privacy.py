@@ -7,7 +7,7 @@ from _support import REPO_ROOT
 from app.layouts.layout_pages import KEPT_IN_BROWSER, create_privacy_layout
 
 SITE = "https://www.sattrackapp.com"
-PATHS = ["/", "/sat_visualisation", "/passes", "/events/launches", "/explore", "/fleets", "/radio", "/data", "/privacy", "/no-such-page"]
+PATHS = ["/", "/sat_visualisation", "/passes", "/launches", "/in-orbit", "/fleets", "/radio", "/data", "/privacy", "/no-such-page"]
 CHOICE = REPO_ROOT / "assets" / "12_analytics_choice.js"
 CLICKS = REPO_ROOT / "assets" / "12_click_count.js"
 GOOGLE = re.compile(r"google-?analytics|googletagmanager|gtag|dataLayer|G-LF4EP2J2F8", re.I)

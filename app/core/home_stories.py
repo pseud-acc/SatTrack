@@ -174,7 +174,7 @@ def launch_story(data, at):
     globe = {"site": {"lat": r["lat"], "lon": r["lon"]}} if r.get("lat") is not None and r.get("lon") is not None else {}
     return {**story,
             "go": f"See all {_many(len(soon), 'launch', 'launches')} in the next {L.AHEAD_DAYS} days" if len(soon) > 1 else "See upcoming launches",
-            "href": "/events/launches", "globe": {**globe, "label": place or (r["country"] or ""), "note": f"{r['rocket']}, {L.time_words(r)}"}}
+            "href": "/launches", "globe": {**globe, "label": place or (r["country"] or ""), "note": f"{r['rocket']}, {L.time_words(r)}"}}
 
 
 def the(country):
@@ -218,7 +218,7 @@ def near_story(data, at):
             "fact": f"{t:%H:%M} UTC {'today' if today else 'tomorrow' if t.date() == at.date() + timedelta(days=1) else f'{t.day} {t:%b}'}",
             "heading": "Two objects are about to pass very close",
             "text": f"{a[0].upper()}{a[1:]} and {b} are predicted to pass **{_gap(r['miss_km'])}** apart at **{when}**.{real}",
-            "go": "See today’s close passes" if today else "See the close passes", "href": "/events/close-passes",
+            "go": "See today’s close passes" if today else "See the close passes", "href": "/in-orbit/close-passes",
             "globe": {"pass": [{"at": o["position_ecef_km"], "way": o["velocity_ecef_km_s"]} for o in (r["a"], r["b"])],
                       "label": f"Predicted {_gap(r['miss_km'])} apart", "note": f"{_n(r['a']['height_km'])} km up"}}
 
@@ -241,7 +241,7 @@ def down_story(data, at):
             "text": f"Expected at about **{due:%H:%M} UTC {'today' if today else f'on {due.day} {due:%B}'}**"
                     + (f", **±{give}**." if window else ".") + why,
             "go": f"See all {_many(len(soon), 're-entry forecast')}" if len(soon) > 1 else "See the re-entry forecast",
-            "href": "/events/reentries/soon", "globe": {"satcat_id": o["id"], "label": o["name"]}}
+            "href": "/re-entries", "globe": {"satcat_id": o["id"], "label": o["name"]}}
 
 
 def you_story(data, at):
@@ -271,7 +271,7 @@ def past_story(data, at):
     return {"key": "past", "section": "past", "title": f"Since {first}", "fact": f"{at.year - first} years",
             "heading": "Watch orbit fill up",
             "text": f"Each dot appears in the year it was launched.{gone}",
-            "go": "Explore the history", "href": "/explore", "globe": {"first_year": first, "year": at.year}}
+            "go": "Explore the history", "href": "/in-orbit", "globe": {"first_year": first, "year": at.year}}
 
 
 STORIES = (now_story, fleet_story, launch_story, near_story, down_story, you_story, radio_story, past_story)

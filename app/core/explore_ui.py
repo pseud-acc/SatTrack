@@ -133,11 +133,11 @@ def data_link(available, dataset: str, **filters: str) -> str:
 
 
 def page(view: str, agg: dict, crumb: str, title: str, finding: str, data_href: str, now: str, sub: str = "",
-         section: tuple[str, str] = ("Explore", "/explore"), data_over_href: str = "", topic: str = "") -> str:
+         section: tuple[str, str] = ("In orbit", "/in-orbit"), data_over_href: str = "", topic: str = "") -> str:
     """One Explore view page: head, tab row, then the Now pane (and the Over time pane once one is registered).
     finding and sub are HTML (callers escape names); data_href (the Now view's data) and data_over_href (the Over time
     view's, if different) are already escaped (data_link). section: the
-    crumbs' first item, its name and address; Explore (Re-entries in numbers too, under History since D-123), or Events. topic: the row of tabs of a page that is one of a subject's
+    crumbs' first item, its name and address: In orbit, or the site's name for a page of Launches or Re-entries (D-147). topic: the row of tabs of a page that is one of a subject's
     (app/core/topic_tabs.py); it takes the place of the lone "Now" label."""
     over = OVER_TIME.get(view)
     over_html = over(agg) if over else ""

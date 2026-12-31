@@ -159,10 +159,10 @@ def _land(topo, antarctica=False):
 
 
 # ---------------------------------------------------------------- the view
-# The line above the title. The D-075 view (shown at /events/reentries/history when no forecasts are published) sits in
-# Events (D-115); Re-entries in numbers is under History at /explore/reentries (D-122). With forecasts published app/core/explore_forecasts.py
-# puts the Events tabs in CRUMBS' place on Re-entered objects (D-077).
-CRUMBS = '<div class="crumbs"><a href="/events">Events</a> <span>/</span> Re-entries</div>'
+# The line above the title. The D-075 view (shown at /re-entries/past when no forecasts are published) sits in
+# Re-entries (D-147), as Re-entries in numbers does at /re-entries/numbers. With forecasts published app/core/explore_forecasts.py
+# puts the subject's tabs in CRUMBS' place on Re-entered objects (D-077).
+CRUMBS = '<div class="crumbs"><a href="/">SatTrack</a> <span>/</span> Re-entries</div>'
 
 
 EVENTS_SLOT = "<!--rx-events-->"   # where the numbers page says which falls its totals leave out (explore_forecasts)
@@ -221,10 +221,9 @@ def render(R, topo, part="all", data_href=""):
     now = "".join(out) + src[:-len("</div></div>")]
     sub = (f"{n(R['total'])} have come down since {R['first_year']}. " if "recent_count" in R else "") + lede
     return ('<div class="frame"><div class="page">'
-            + explore_ui.page("reentries", R, "Re-entries in numbers", "Re-entries in numbers", finding,
+            + explore_ui.page("reentries", R, "Re-entries", "Re-entries in numbers", finding,
                               data_href, now, sub=sub,
-                              section=("Explore", "/explore"))   # an aggregate: under History at /explore/reentries (D-123),
-                              # its crumbs as the other History views'
+                              section=("SatTrack", "/"))   # one of Re-entries' three pages (D-147)
             + "</div></div>")
 
 
@@ -577,4 +576,4 @@ def _where(R, topo):
                   + "".join(f'<button type="button" data-rx-key="ls" data-rx-val="{k}" aria-pressed="{"true" if k == "all" else "false"}">{lab}</button>'
                             for k, lab, _ in variants) + "</span>")
     return ('<div class="panel rx-where rx-group" id="rx-where" data-rx-ls="all">' + "".join(b.replace("@@SWITCH@@", switch) for b in blocks)
-            + f'<p class="cap"><a href="/events/reentries/history" id="rx-where-globe">See each of the {n(len(rows))} places on a globe</a></p></div>')
+            + f'<p class="cap"><a href="/re-entries/past" id="rx-where-globe">See each of the {n(len(rows))} places on a globe</a></p></div>')

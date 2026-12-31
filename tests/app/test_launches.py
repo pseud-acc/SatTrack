@@ -1,5 +1,5 @@
 """Upcoming launches (D-118; owner's picks 23 Dec 2026: source=B Launch Library 2, horizon=30+later, layout=B,
-payload=show): the Events page's Coming up strip and Events > Upcoming launches (/events/launches), through the router
+payload=show): the Events page's Coming up strip and Events > Upcoming launches (/launches), through the router
 callback, on the sample (Launch Library 2's upcoming list of 23 Dec 2026, 17:33 UTC, 99 launches not yet flown; the
 launches' clock frozen 20 minutes after it, tests/app/conftest.py).
 
@@ -86,91 +86,56 @@ def test_the_sample_is_the_23_dec_list_with_every_kind_of_date(expected):
     assert any(r["flag_payload_announced"] == 0 for r in expected["soon"])
 
 
-# ---- the Upcoming launches row on /events (D-121: every kind of event one row, launches first, always shown) --------
+# ---- a schedule that is missing or old ---------------------------------------------------------------------------
 
-def launch_row(callbacks):
-    return by_id(page(callbacks, "/events"), "events-card-launch-go")
-
-
-def row_text(callbacks):
-    r = launch_row(callbacks)
-    return prose(r["props"]["children"][1]), prose(r["props"]["children"][2]), r["props"]["href"]
-
-
-def test_the_launches_row_leads_with_the_30_day_figure_and_the_next_launch(callbacks, expected):
-    p = page(callbacks, "/events")
-    rows = [n["props"]["id"] for n in walk(p) if (n.get("props", {}).get("className") or "").startswith("st-ev-row ")]
-    assert rows[0] == "events-card-launch-go"   # first, at the same level as the others
-    line, fig, href = row_text(callbacks)
-    n = len(expected["soon"]) + len(expected["months"])
-    r = expected["soon"][0]
-    mission = r["ll2_mission_name"] if r["flag_payload_announced"] else "Payload not announced"
-    assert line.startswith("Upcoming launches Next: ") and line.endswith(f", {r['ll2_rocket_full_name']}, {mission}")
-    assert fig == f"{n:,} launches in 30 days" and href == "/events/launches"
-    assert prose(by_id(p, "events-lede")) == (
-        "What is going up, what is coming down, what is passing close, and which satellites changed orbit.")
-
-
-def test_the_events_credits_name_launch_library_2_with_the_fetch_time(callbacks):
-    credit = prose(by_id(page(callbacks, "/events"), "events-credits"))
-    assert "Upcoming launches: Launch Library 2 (The Space Devs), as of 23 Dec 2026, 17:33 UTC" in credit
-
-
-def test_without_the_dataset_the_row_stays_and_says_so(callbacks, monkeypatch):
+def test_without_the_dataset_the_page_says_so_in_one_sentence(callbacks, monkeypatch):
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "launches", None)
-    p = page(callbacks, "/events")
-    assert row_text(callbacks) == ("Upcoming launches Schedule not available right now", "\u2013 launches in 30 days",
-                                   "/events/launches")
-    assert "Launch Library 2" not in prose(by_id(p, "events-sources"))
-    assert prose(by_id(page(callbacks, "/events/launches"), "launches-none")) == "The launch schedule isn't available right now."
+    assert prose(by_id(page(callbacks, "/launches"), "launches-none")) == "The launch schedule isn't available right now."
 
 
 def test_a_list_older_than_48_hours_is_not_shown(callbacks, monkeypatch, expected):
     monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=48, minutes=1)))
-    assert row_text(callbacks)[0] == "Upcoming launches Schedule not shown: last fetched 23 Dec 2026, 17:33 UTC"
-    p = page(callbacks, "/events/launches")
+    p = page(callbacks, "/launches")
     assert prose(by_id(p, "launches-none")) == (
         "The launch schedule is out of date: it was last fetched on 23 Dec 2026, 17:33 UTC, so it isn't shown.")
     assert not rows(p)
     monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=47)))
-    assert row_text(callbacks)[0].startswith("Upcoming launches Next: ")
+    assert rows(page(callbacks, "/launches"))
 
 
 def test_the_as_of_line_turns_amber_after_12_hours(callbacks, monkeypatch, expected):
     """The page always says when the schedule was fetched; past 12 hours (two missed 6-hourly fetches) the line is
-    amber and says for how long, and the Events row says how old its schedule is; at 48 hours the list goes (above)."""
-    p = page(callbacks, "/events/launches")
+    amber and says for how long; at 48 hours the list goes (above)."""
+    p = page(callbacks, "/launches")
     line = by_id(p, "launches-asof")
     assert prose(line) == "Schedule as of 23 Dec 2026, 17:33 UTC" and "st-ev-lasof-late" not in line["props"]["className"]
-    assert "schedule as of" not in row_text(callbacks)[0]
     monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=12)))
-    assert "st-ev-lasof-late" not in by_id(page(callbacks, "/events/launches"), "launches-asof")["props"]["className"]
+    assert "st-ev-lasof-late" not in by_id(page(callbacks, "/launches"), "launches-asof")["props"]["className"]
     monkeypatch.setattr(launch_list, "datetime", frozen_datetime(expected["fetched"] + timedelta(hours=14, minutes=5)))
-    line = by_id(page(callbacks, "/events/launches"), "launches-asof")
+    line = by_id(page(callbacks, "/launches"), "launches-asof")
     assert "st-ev-lasof-late" in line["props"]["className"]
     assert prose(line) == "Schedule as of 23 Dec 2026, 17:33 UTC, not updated for 14 hours"
-    assert row_text(callbacks)[0].endswith("(schedule as of 23 Dec 2026, 17:33 UTC)")
 
 
-# ---- Events > Upcoming launches -----------------------------------------------------------------------------------
+# ---- Launches > Upcoming ------------------------------------------------------------------------------------------
 
 def test_the_page_has_its_breadcrumb_and_title(callbacks, monkeypatch):
     """The heading is what the page says first; the page's name is in the breadcrumb. Without past launches it is the heading."""
     from app.core.state import get_app_data
-    p = page(callbacks, "/events/launches")
+    p = page(callbacks, "/launches")
     assert p["props"]["id"] == "page-events-launches"
     crumbs = by_id(p, "launches-crumbs")
-    assert prose(crumbs) == "Events / Launches" and links(crumbs) == ["/events"]
+    assert prose(crumbs) == "SatTrack / Launches" and links(crumbs) == ["/"]
     assert text(by_id(p, "launches-title")).startswith("A rocket sets off for orbit about every ")
-    assert page(callbacks, "/events/launches/")["props"]["id"] == "page-events-launches"
+    assert page(callbacks, "/launches/")["props"]["id"] == "page-events-launches"
     monkeypatch.setitem(get_app_data()["data"], "launch_records", None)
-    assert text(by_id(page(callbacks, "/events/launches"), "launches-title")) == "Upcoming launches"
+    assert text(by_id(page(callbacks, "/launches"), "launches-title")) == "Upcoming launches"
 
 
 def test_every_launch_is_listed_once_soonest_first_under_its_month(callbacks, expected):
     """By the end of the time each is known to, so within a month a launch with a day comes before one without."""
-    section = by_id(page(callbacks, "/events/launches"), "launches-next")
+    section = by_id(page(callbacks, "/launches"), "launches-next")
     listed = rows(section)
     by = {r["ll2_launch_id"]: r for r in expected["all"]}
     ids = [n["props"]["data-launch"] for n in listed]
@@ -191,7 +156,7 @@ def test_every_launch_is_listed_once_soonest_first_under_its_month(callbacks, ex
 
 def test_each_row_says_when_how_firm_what_and_where(callbacks, expected):
     by = {r["ll2_launch_id"]: r for r in expected["all"]}
-    p = page(callbacks, "/events/launches")
+    p = page(callbacks, "/launches")
     for i, block in enumerate(rows(p)):
         r = by[block["props"]["data-launch"]]
         net, known = t(r["ll2_net"]), r["ll2_net_precision"]
@@ -215,11 +180,11 @@ def test_a_launch_that_has_passed_its_hour_is_gone(callbacks, expected):
     """The sample's Electron of 05:16 UTC on 23 Dec flew (LL2: Success), so the pipeline dropped it; a launch timed
     before the clock less an hour isn't listed either."""
     names = {r["ll2_launch_id"] for r in sample()["records"] if ends(r) <= expected["at"]}
-    assert not names & {n["props"]["data-launch"] for n in rows(page(callbacks, "/events/launches"))}
+    assert not names & {n["props"]["data-launch"] for n in rows(page(callbacks, "/launches"))}
 
 
 def test_the_filters_list_every_purpose_and_rocket_with_its_count(callbacks):
-    p = page(callbacks, "/events/launches")
+    p = page(callbacks, "/launches")
     for ident, field, everything in (("launch-purpose", "data-purpose", "Any purpose"), ("launch-rocket", "data-group", "Any rocket")):
         held = [n["props"][field] for n in rows(p)]
         options = {o["props"]["value"]: o["props"]["children"] for o in by_id(p, ident)["props"]["children"]}
@@ -238,7 +203,7 @@ def test_every_launch_says_what_its_line_is_or_why_there_is_none(callbacks):
 
 
 def test_the_page_credits_its_sources(callbacks):
-    p = page(callbacks, "/events/launches")
+    p = page(callbacks, "/launches")
     assert prose(by_id(p, "launches-credit")).startswith("Upcoming launches: Launch Library 2 (The Space Devs), as of 23 Dec 2026, 17:33 UTC. "
                                                          "Past launches: GCAT (J. McDowell, planet4589.org), CC BY 4.0, to ")
     assert "must not be used for conjunction" in prose(by_id(p, "launches-credit"))
@@ -251,7 +216,7 @@ def test_the_page_credits_its_sources(callbacks):
 
 def test_a_launch_downloads_as_a_calendar_file(client, expected):
     r = next(r for r in expected["soon"] if r["ll2_net_precision"] != "DAY")
-    got = client.get(f"/events/launches/{r['ll2_launch_id']}.ics")
+    got = client.get(f"/launches/{r['ll2_launch_id']}.ics")
     assert got.status_code == 200 and got.mimetype == "text/calendar" and "attachment" in got.headers["Content-Disposition"]
     body = got.get_data(as_text=True)
     assert all(len(line.encode()) <= 75 for line in body.split("\r\n")) and "\n" not in body.replace("\r\n", "")
@@ -262,8 +227,8 @@ def test_a_launch_downloads_as_a_calendar_file(client, expected):
 
 def test_no_calendar_file_without_a_time_or_for_an_unknown_launch(client, expected):
     undated = next(r for r in expected["all"] if r["ll2_net_precision"] == "M")
-    assert client.get(f"/events/launches/{undated['ll2_launch_id']}.ics").status_code == 404
-    assert client.get("/events/launches/nothing.ics").status_code == 404
+    assert client.get(f"/launches/{undated['ll2_launch_id']}.ics").status_code == 404
+    assert client.get("/launches/nothing.ics").status_code == 404
 
 
 def test_calendar_text_is_escaped():
@@ -275,7 +240,7 @@ def test_one_launch_with_only_its_month_reads_well(callbacks, monkeypatch):
     from app.core.state import get_app_data
     only = launch_list.Launches({"records": [{**rec("2027-06-30T00:00:00", "M"), "fetched_at": "2026-12-23T17:33:11"}]})
     monkeypatch.setitem(get_app_data()["data"], "launches", only)
-    p = page(callbacks, "/events/launches")
+    p = page(callbacks, "/launches")
     assert prose(by_id(p, "launch-count")) == "1 launch is planned." and len(rows(p)) == 1
     assert "Next up is" not in prose(by_id(p, "launches-lede"))   # nobody has named its day
     assert not [n for n in walk(p) if n.get("props", {}).get("id") == "launch-all"]
@@ -285,7 +250,7 @@ def test_a_schedule_with_nothing_planned_says_so(callbacks, monkeypatch):
     from app.core.state import get_app_data
     gone = launch_list.Launches({"records": [{**rec("2026-01-01T00:00:00"), "fetched_at": "2026-12-23T17:33:11"}]})
     monkeypatch.setitem(get_app_data()["data"], "launches", gone)
-    assert prose(by_id(page(callbacks, "/events/launches"), "launches-none")) == "No launch is planned in our schedule right now."
+    assert prose(by_id(page(callbacks, "/launches"), "launches-none")) == "No launch is planned in our schedule right now."
 
 
 def test_each_page_stays_when_the_others_data_is_missing(callbacks, monkeypatch):
@@ -294,17 +259,17 @@ def test_each_page_stays_when_the_others_data_is_missing(callbacks, monkeypatch)
     held = get_app_data()["data"]
     listed = held["launches"]
     ids = lambda p: {n["props"]["id"] for n in walk(p) if n.get("props", {}).get("id")}  # noqa: E731
-    both = ids(page(callbacks, "/events/launches"))
+    both = ids(page(callbacks, "/launches"))
     assert {"launches-next", "launch-rows", "launch-pane-why", "launch-pane-firm", "launch-go-last", "launch-go-high"} <= both
-    rockets = "/events/launches/rockets"
+    rockets = "/launches/rockets"
     assert {"launches-reliability", "launches-failures", "launches-lede"} <= ids(page(callbacks, rockets)) and not {"launches-next", "launches-reliability"} <= both
     monkeypatch.setitem(held, "launches", None)
-    past = ids(page(callbacks, "/events/launches"))
+    past = ids(page(callbacks, "/launches"))
     assert {"launches-reliability", "launches-failures"} <= ids(page(callbacks, rockets))
     assert "launches-none" in past and not {"launch-rows", "launch-pane-firm", "launch-go-next"} & past
     monkeypatch.setitem(held, "launches", listed)
     monkeypatch.setitem(held, "launch_records", None)
-    p = page(callbacks, "/events/launches")
+    p = page(callbacks, "/launches")
     alone = ids(p)
     assert {"launches-next", "launch-rows", "launch-pane-firm"} <= alone and not {"launch-pane-why", "launch-go-last", "launch-go-high"} & alone
     assert "launches-none" in ids(page(callbacks, rockets)) and not {"launches-reliability", "launches-failures"} & ids(page(callbacks, rockets))
@@ -314,41 +279,37 @@ def test_each_page_stays_when_the_others_data_is_missing(callbacks, monkeypatch)
 def test_without_the_dataset_the_page_says_so(callbacks, monkeypatch):
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "launches", None)
-    p = page(callbacks, "/events/launches")
+    p = page(callbacks, "/launches")
     assert prose(by_id(p, "launches-none")) == "The launch schedule isn't available right now."
     assert "Launch Library 2" in prose(by_id(p, "launches-credit"))
 
 
 def test_the_page_answers_200(client):
-    assert client.get("/events/launches").status_code == 200
+    assert client.get("/launches").status_code == 200
 
 
 # ---- routing, the menu, the sitemap and Sources --------------------------------------------------------------------
 
-def test_the_page_lights_the_events_label(callbacks):
-    status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": "/events/launches"})
+def test_the_page_lights_the_launches_label(callbacks):
+    status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": "/launches"})
     assert status == 200
-    assert out["nav-events.active"] is True and out["nav-history.active"] is False
+    assert out["nav-launches.active"] is True and out["nav-orbit.active"] is False
 
 
-def test_upcoming_launches_is_one_click_from_events_and_in_search(monkeypatch):
-    """Its row on /events, its entry in the Events preview menu and in search: always, data or not (owner, 24 Dec 2026)."""
+def test_upcoming_launches_is_the_launches_label_and_in_search(monkeypatch):
+    """The Launches label opens it, its list names it first, and search finds it: always, data or not (owner, 24 Dec 2026)."""
     import json
-    from plotly.utils import PlotlyJSONEncoder
-    import app.layouts.layout_events as layout_events
     from app.core.state import get_app_data
-    from app.layouts.layout_navbar import preview_items, search_extras
+    from app.layouts.layout_navbar import bar_model, search_extras
     monkeypatch.setitem(get_app_data()["data"], "launches", None)
-    assert {"name": "Upcoming launches", "href": "/events/launches", "words": "launches rockets coming up schedule"} \
+    assert {"name": "Upcoming launches", "href": "/launches", "words": "launches rockets coming up schedule"} \
         in json.loads(search_extras())["pages"]
-    assert preview_items("nav-events", "/events")[0] == {"id": "nav-events-pv-launches", "label": "Upcoming launches",
-                                                         "href": "/events/launches"}
-    tree = json.dumps(layout_events.create_events_entry_layout(), cls=PlotlyJSONEncoder)
-    assert '"id": "events-card-launch-go"' in tree and '"/events/launches"' in tree
+    label = next(s for s in bar_model() if s["id"] == "nav-launches")
+    assert label["href"] == "/launches" and label["items"][0]["href"] == "/launches"
 
 
 def test_the_sitemap_lists_the_page(client):
-    assert "<loc>https://www.sattrackapp.com/events/launches</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
+    assert "<loc>https://www.sattrackapp.com/launches</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
 
 
 def test_sources_names_launch_library_2_on_a_card_and_says_it_is_compiled(callbacks):
@@ -360,11 +321,11 @@ def test_sources_names_launch_library_2_on_a_card_and_says_it_is_compiled(callba
     assert links(line) == ["https://thespacedevs.com"]
 
 
-def test_page_for_routes_the_launches_pages_to_events():
+def test_page_for_routes_the_launches_pages_to_their_layout():
     from app.callbacks.callback_navbar import page_for, section_for
-    assert page_for("/events/launches") == "events" and page_for("/events/launches/") == "events"
-    assert section_for("/events/launches") == "events"
-    assert page_for("/events/launches/rockets") == page_for("/events/launches/1958-bet") == "events" and page_for("/events/launchesx") == "explore"
+    assert page_for("/launches") == "events" and page_for("/launches/") == "events"
+    assert section_for("/launches") == "launches"
+    assert page_for("/launches/rockets") == page_for("/launches/1958-bet") == "events" and page_for("/launchesx") == "home"
 
 
 # ---- the rules, on made-up records --------------------------------------------------------------------------------

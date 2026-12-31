@@ -46,7 +46,7 @@ def expect_year(page, year, r, last):
 
 
 def open_landing(page, base_url):
-    page.goto(base_url + "/explore", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
     expect(page.locator("#explore-lifecycle")).to_be_visible(timeout=TIMEOUT)
 
 
@@ -89,9 +89,9 @@ def test_the_arrow_keys_move_the_year(page, base_url, rows):
     assert page.errors == []
 
 
-VIEWS = (("launches", "/explore/launches"), ("countries", "/explore/countries"),
-         ("missions", "/explore/missions"), ("orbits", "/explore/orbits"), ("constellations", "/explore/constellations"),
-         ("systems", "/explore/systems"), ("junk", "/explore/junk"), ("reentries", "/explore/reentries"))
+VIEWS = (("launches", "/launches/left-in-orbit"), ("countries", "/in-orbit/countries"),
+         ("missions", "/in-orbit/missions"), ("orbits", "/in-orbit/orbits"), ("constellations", "/in-orbit/constellations"),
+         ("systems", "/in-orbit/systems"), ("junk", "/in-orbit/junk"), ("reentries", "/re-entries/numbers"))
 
 
 def test_each_view_row_leads_to_its_page(page, base_url):
@@ -130,7 +130,7 @@ def test_the_four_figures_sit_level(browser, base_url, width):
     """History's row of figures: every figure and every label on the same line as the others in its row (owner,
     24 Dec 2026: "remove the text below working now as it means the numbers arent aligned")."""
     pg = browser.new_page(viewport={"width": width, "height": 900})
-    pg.goto(base_url + "/explore", wait_until="domcontentloaded")
+    pg.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
     expect(pg.locator(".x-lstages .x-lstage").first).to_be_visible(timeout=TIMEOUT)
     boxes = pg.evaluate("""() => [...document.querySelectorAll('.x-lstages .x-lstage')].map(s => {
         const r = s.getBoundingClientRect(), b = s.querySelector('b').getBoundingClientRect(),
