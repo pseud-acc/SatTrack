@@ -24,7 +24,7 @@ these pages were about one thing.
 
 ## Decision
 - **One set of choices** (words, year or years, month, launching country, site, rocket, purpose, outcome) decides what the globe draws and what the list holds, and is
-  kept in the address. The page opens on the last whole year. A search looks across every year until a year is chosen again.
+  kept in the address. The page opens on the current year (owner, 31 Dec 2026; it was the last whole year). A search looks across every year until a year is chosen again.
 - **One size for the globe.** Its box has one height for each kind of screen, and its centre and radius come from the box alone, never from the launches drawn. A browser
   test measures it still, while playing and on several launches' pages.
 - **Heights are squeezed**, so that a low orbit can be told from a high one and every path fits. On a launch's page high orbits are drawn closer in. Both pages say so.
