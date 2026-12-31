@@ -26,7 +26,7 @@
 .al-btn:hover { background: var(--st-hover); }
 #al-own-list { grid-column: 1 / -1; padding: 4px 0 8px; font-size: 15px; }
 #al-own-list label { display: block; margin-bottom: 6px; }
-.al-text { min-height: 32px; padding: 0; border: 0; background: none; color: var(--st-accent-hi); font: inherit; }
+.al-text { min-height: 40px; padding: 0; border: 0; background: none; color: var(--st-accent-hi); font: inherit; }
 .al-text:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* where they go */
@@ -61,6 +61,7 @@
 .al-foot { display: none; }
 .gd-page .gd-small { font-size: 14px; color: var(--st-muted); }
 .al-page [hidden] { display: none; }
+#al-back { display: inline-flex; align-items: center; min-height: 40px; }
 
 @media (max-width: 1023.98px) {
   html:has(.al-foot) { scroll-padding-bottom: calc(var(--st-tabs-h) + 76px); }   /* what the keyboard reaches is never under the strip */

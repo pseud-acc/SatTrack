@@ -5,11 +5,14 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from _passes_support import LONDON, NOW_MS, TIMEOUT, Visit, expected, records, star
+from _passes_support import LONDON, TIMEOUT, Visit, expected, records, star
 
 FLOWS = "() => document.documentElement.scrollWidth <= innerWidth"
 CUT = """() => [...document.querySelectorAll('main *')].filter(e => e.offsetWidth > 2 && !e.children.length && e.matches(':not(select)')
   && getComputedStyle(e).overflow !== 'visible' && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.slice(0, 40))"""
+
+SMALL = """() => [...document.querySelectorAll('#al-main :is(button, a, select, label)')].filter(e => e.checkVisibility() && !e.closest('.al-who label')
+  && e.getBoundingClientRect().height < 39.5).map(e => e.id || e.textContent.slice(0, 30))"""
 
 
 @pytest.fixture
@@ -137,13 +140,14 @@ def test_each_way_of_getting_the_news_gives_a_working_address(visit, base_url):
 
 @pytest.mark.parametrize("width", [320, 390, 768, 1024, 1366])
 def test_everything_ticked_fits_and_every_control_has_a_name(visit, width):
-    page = visit("/alerts?for=skywatchers", width=width).page
+    page = visit("/alerts?for=skywatchers&from=guide", width=width).page
     for box in page.locator(".al-check input:not(#al-own)").all():
         box.check()
     expect(page.locator("#al-msgs li").first).to_be_visible(timeout=TIMEOUT)
     for way in ("apple", "google", "other", "reader"):
         page.locator(f"#al-to-{way}").check()
         assert page.evaluate(FLOWS) and page.evaluate(CUT) == [], way
+        assert width >= 768 or page.evaluate(SMALL) == [], way   # a thumb's targets
     jump = page.locator("#al-jump")
     assert jump.is_visible() == (width < 1024)   # beside the list on a computer, a press away under it
     if width < 1024:
@@ -152,7 +156,7 @@ def test_everything_ticked_fits_and_every_control_has_a_name(visit, width):
         expect(page.locator("#al-how-h")).to_be_in_viewport()
 
 
-def test_a_place_kept_by_passes_is_used_and_passes_leads_here(visit, base_url):
+def test_the_link_to_alerts_carries_the_place_kept_here(visit, base_url):
     v = visit("/alerts?tick=bright")
     page = v.page
     page.evaluate(f"() => localStorage.setItem('sattrack.passes.v1', JSON.stringify({{v: 1, place: {{lat: {LONDON[0]}, lon: {LONDON[1]}, name: 'London'}}, recent: []}}))")
@@ -160,4 +164,4 @@ def test_a_place_kept_by_passes_is_used_and_passes_leads_here(visit, base_url):
     page.locator("#p-alerts-link").click(timeout=TIMEOUT)
     expect(page.locator("#al-back")).to_have_attribute("href", "/passes")
     expect(page.locator("#al-ways")).to_contain_text("From London", timeout=TIMEOUT)
-    assert ticked(page) == ["bright"] and v.errors == [] and NOW_MS
+    assert ticked(page) == ["bright"] and v.errors == []

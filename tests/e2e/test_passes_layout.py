@@ -12,6 +12,7 @@ import pytest
 from playwright.sync_api import expect
 
 import test_look_now
+import test_alerts
 import test_passes
 import test_passes_many
 from _passes_support import TIMEOUT, Visit, records, star, stations, which
@@ -207,6 +208,7 @@ def test_keyboard_focus_stays_on_a_control_after_it_is_used(visit):
 HERE = "test_passes_layout"
 # Every control the page can show, by the stem of its id, and the test that checks what it does
 CONTROLS = {
+    "p-alerts-link": "test_the_link_to_alerts_carries_the_place_kept_here",
     "p-tz-use": "test_the_time_zone_gives_a_rough_guess_in_one_tap",
     "p-tile-geo": "test_my_location_is_asked_for_on_a_tap_and_rounded_to_about_1_km",
     "p-tile-map": "test_a_tap_on_the_map_sets_the_place",
@@ -346,7 +348,7 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
     assert not unseen, f"listed controls the tour never saw: {unseen}"
     for name in set(CONTROLS.values()) - {HERE}:
         assert callable(getattr(test_passes, name, None) or getattr(test_look_now, name, None)
-                        or getattr(test_passes_many, name, None)), name
+                        or getattr(test_passes_many, name, None) or getattr(test_alerts, name, None)), name
 
 
 @pytest.mark.parametrize("width", [1366, 1440])
