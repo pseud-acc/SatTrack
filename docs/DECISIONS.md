@@ -3219,4 +3219,5 @@ figure and named satellite is counted or chosen by rule from the current data. O
 **Component:** `app/layouts/layout_navbar.py`, `app/core/addresses.py`. Record: [D-147](decisions/D-147-menu-by-topic.md).
 Seven labels, each a subject: Tracker, Passes, Launches, In orbit, Re-entries, What satellites do, Data. No list has more than six entries. The Events
 page is retired and every page's address moves under its subject, each old address answering 301. Where the bar has no room the last labels fold into
-More; no name is shrunk. Supersedes the menu parts of D-121 and D-144; fires D-143's "menu arranged by topic" trigger.
+More; no name is shrunk. Launches has a short page of its own at `/launches`, written by the server (the next launch counting down, a row per
+page); Coming up is at `/launches/upcoming`. Supersedes the menu parts of D-121 and D-144; fires D-143's "menu arranged by topic" trigger.

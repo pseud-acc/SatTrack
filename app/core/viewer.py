@@ -206,7 +206,7 @@ def profile_globe_config():
 HOME_PATH = "/"
 # home_stories.js's static imports. Imported by the relative name, so their URLs carry no ?v= (tests/app/test_home.py
 # checks this list against the file's imports)
-HOME_GLOBE_IMPORTS = ("story_globe.js",)
+HOME_GLOBE_IMPORTS = ("story_globe.js", "countdown.js")
 
 
 def home_preload_urls(manifest):

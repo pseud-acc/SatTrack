@@ -82,7 +82,7 @@ def create_events_layout(view_key, search=None):
     doesn't draw shows the In orbit page, as an unknown /in-orbit/ view does."""
     if not view_key:
         return create_explore_layout(None)
-    if view_key == "launches":   # Events > Upcoming launches (D-118): drawn per request, from the launches' own clock
+    if view_key == "launches/upcoming":   # Launches > Coming up (D-118): drawn per request, from the launches' own clock
         from app.layouts.layout_launches import create_launches_layout
         return create_launches_layout()
     if view_key == "launches/rockets":

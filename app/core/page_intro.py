@@ -350,7 +350,7 @@ def privacy(d):
              "This page says what else stays in your browser, what the server has to handle to send you a page, and how to ask a question."])
 
 
-PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/launches": launches, "/launches/every": every_launch,
+PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/launches/upcoming": launches, "/launches/every": every_launch,
          "/launches/rockets": rockets,
          "/re-entries": soon, "/re-entries/past": reentered, "/in-orbit/close-passes": close,
          "/in-orbit/orbit-changes": orbit_changes, "/in-orbit/orbit-history": orbit_history, "/in-orbit": summary,
@@ -497,7 +497,8 @@ def llms_txt(d):
 
 
 # What the pages the server writes in full are, for /llms.txt (their own HTML says the rest)
-SERVER_PAGES = {"/fleets": "Constellations, satellite systems and operators, each with its satellites and how it has grown.",
+SERVER_PAGES = {"/launches": "The next rocket launch with a countdown, the schedule, every launch since 1957, each rocket’s record and what launches left in orbit.",
+                "/fleets": "Constellations, satellite systems and operators, each with its satellites and how it has grown.",
                 "/radio": "Amateur radio satellites, their frequencies and when they pass over you.",
                 "/data": "Every dataset as CSV or JSON, with definitions and an open API.",
                 "/data/dictionary": "What each column of the datasets means."}

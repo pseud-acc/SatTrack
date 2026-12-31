@@ -139,7 +139,7 @@ def fleet_story(data, at):
 
 
 def launch_story(data, at):
-    """The next launch. With a time, its heading and its line in the list count down (static/viewer/home_stories.js keeps
+    """The next launch. With a time, its heading and its line in the list count down (static/viewer/countdown.js keeps
     them going); once the time has passed they say so, until the next launch takes over an hour later (launches.period_end)."""
     from app.core import launches as L
     launches = L.shown(data.get("launches"), at)
@@ -174,7 +174,7 @@ def launch_story(data, at):
     globe = {"site": {"lat": r["lat"], "lon": r["lon"]}} if r.get("lat") is not None and r.get("lon") is not None else {}
     return {**story,
             "go": f"See all {_many(len(soon), 'launch', 'launches')} in the next {L.AHEAD_DAYS} days" if len(soon) > 1 else "See upcoming launches",
-            "href": "/launches", "globe": {**globe, "label": place or (r["country"] or ""), "note": f"{r['rocket']}, {L.time_words(r)}"}}
+            "href": "/launches/upcoming", "globe": {**globe, "label": place or (r["country"] or ""), "note": f"{r['rocket']}, {L.time_words(r)}"}}
 
 
 def the(country):

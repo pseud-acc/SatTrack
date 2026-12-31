@@ -243,8 +243,9 @@ def _owner(o):
 
 
 def _crumbs(last=None):
-    here = f'<a href="{BASE}" id="lv-crumb-launches">Launches</a> / {esc(last)}' if last else "Launches"
-    return f'<nav class="st-lv-cr" aria-label="Where you are"><a href="/" id="lv-crumb-home">SatTrack</a> / {here}</nav>'
+    """"Launches / Every launch", or "Launches / Every launch / <one launch>": the subject's way in first."""
+    here = f'<a href="{EVERY}" id="lv-crumb-every">Every launch</a> / {esc(last)}' if last else "Every launch"
+    return f'<nav class="st-lv-cr" aria-label="Where you are"><a href="{BASE}" id="lv-crumb-launches">Launches</a> / {here}</nav>'
 
 
 def _page(kind, config, body):

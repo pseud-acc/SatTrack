@@ -631,7 +631,7 @@ def test_every_control_on_the_launches_page_has_an_effect_check(page, base_url):
     seen = set()
     for press in ("list", None, "#launch-rocket-1", "#launch-rockets-all"):   # Coming up, then Rockets and failures (D-143)
         if press == "list":
-            page.goto(base_url + "/launches", wait_until="domcontentloaded")
+            page.goto(base_url + "/launches/upcoming", wait_until="domcontentloaded")
             expect(page.locator("#launches-next")).to_be_visible(timeout=CHANGE_TIMEOUT)
         elif press is None:
             page.goto(base_url + "/launches/rockets", wait_until="domcontentloaded")
@@ -737,6 +737,6 @@ def test_every_bar_and_footer_control_has_an_effect_check(browser, orbit_url, wi
         assert {"nav-data-pv-datasets", "nav-data-pv-dictionary", "nav-data-pv-sources"} <= seen   # the Data menu: data_links() alone
         assert {"nav-orbit-pv-fleets", "nav-orbit-pv-stations", "nav-orbit-pv-close-passes", "nav-orbit-pv-orbit-changes",
                 "nav-orbit-pv-junk"} <= seen   # In orbit's list (orbit changes is live)
-        assert {"nav-passes-pv-passes", "nav-passes-pv-radio"} <= seen and len({i for i in seen if i.startswith("nav-launches-pv-")}) == 4
+        assert {"nav-passes-pv-passes", "nav-passes-pv-radio"} <= seen and len({i for i in seen if i.startswith("nav-launches-pv-")}) == 5
     finally:
         context.close()

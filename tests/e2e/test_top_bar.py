@@ -254,9 +254,9 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
                 assert 2 <= items.count() <= 6, i
                 if i == "nav-why":   # its uses, each a page of its own; the label is the page of them all (D-144)
                     assert all("/what-satellites-do/" in a.get_attribute("href") for a in items.all())
-                elif i == "nav-orbit":   # the busiest pages, then the page of them all
+                elif i in ("nav-orbit", "nav-launches"):   # its pages, then the label's own page: the page of them all
                     expect(items.last).to_have_attribute("href", label.get_attribute("href"))
-                else:   # the label's own page first: the list is the subject's tabs
+                else:   # the label's own page first: the list is the label's pages
                     expect(items.first).to_have_attribute("href", label.get_attribute("href"))
                 for k in range(items.count()):
                     it = items.nth(k)
@@ -316,7 +316,7 @@ def test_a_list_opens_over_the_analytics_question_not_behind_it(browser, base_ur
                 pg.locator("#top-search-open").click()
             pg.locator("#top-search-input").fill("starl")
             first = rows(pg).first
-            expect(first).to_be_visible(timeout=TIMEOUT)
+            expect(first).to_contain_text("Starlink", timeout=TIMEOUT)   # the answer to what was typed: the list is drawn again when it arrives
             assert first.evaluate("""e => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
                 return !!hit && e.contains(hit); }"""), (path, width)
     finally:

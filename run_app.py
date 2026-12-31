@@ -184,7 +184,9 @@ register_use_routes(app)   # D-144: /what-satellites-do and a page for each use
 from app.core.who_its_for import register_for_routes  # noqa: E402
 register_for_routes(app)   # D-144: /for and its guides
 from app.core.launches import register_launch_routes  # noqa: E402
+from app.core.launches_entry import register_launches_entry  # noqa: E402
 register_launch_routes(server)   # D-130: one launch as a calendar file
+register_launches_entry(app)   # D-147: /launches, the subject's way in
 # The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads
 from app.core.data_pages import register_data_pages  # noqa: E402
 register_data_pages(app)
@@ -284,7 +286,8 @@ def display_page(pathname, search=None):
         /in-orbit, /in-orbit/<view> - the catalogue summary and its views (D-059)
         /re-entries/..., /in-orbit/close-passes - each under its subject (D-147; the old addresses redirect)
         /in-orbit/orbit-changes, /in-orbit/orbit-history[/<id>] - Events > Orbit changes (D-107)
-        /launches, /launches/rockets - Launches: Coming up, Rockets and failures (D-118, D-135, D-143)
+        /launches/upcoming, /launches/rockets - Launches: Coming up, Rockets and failures (D-118, D-135, D-143; /launches itself
+            is written by the server, app/core/launches_entry.py)
         /launches/every, /launches/<launch number> - every launch since 1957, and each one's page (D-143)
         /sources, /faq, /about - sources and credits; questions and answers; who made SatTrack (D-071)
         /privacy - what is counted, what stays in the browser, what the hosting company handles (D-137)

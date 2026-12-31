@@ -174,6 +174,7 @@ still runs, with the "map isn't available" message in place of the globe.
 |---|---|
 | `/` | The front page: the live globe turns to each of up to eight stories (D-129), the search, data sources and their required credits |
 | `/sat_visualisation` | Live tracker: filter panel; Globe, Flat map and List tabs |
+| `/launches` | Launches' own page (D-147): the next launch with the front page's countdown (`static/viewer/countdown.js`, shared), then a row per Launches page with one figure. Not a Dash page: `core/launches_entry.py` writes the whole document; `static/pages/launches.js` keeps the heading counting. A link to it from a Dash page must be a plain link (`layout_navbar.SERVER_PAGE`). Coming up is `/launches/upcoming` |
 | `/launches/...`, `/re-entries/...`, `/in-orbit/...` | Each subject's pages under its own name (D-147). The addresses they had before (`/events/...`, `/explore/...`) answer 301 from the one list in `core/addresses.py`, which the redirect and its test both read; add a moved address there and nowhere else. `/explore/fragment/...` is the pages' own file, not a page |
 | `/passes`, `/passes?sat=<SATCAT number>` | Passes (D-081): when a satellite passes over the visitor's place. One host element; everything else is `static/passes/` in the browser. No callbacks |
 | `/radio`, `/radio/signals.json` | Radio satellites (D-128): which are being heard, where to tune, when they next pass. Written on the server (`core/radio.py`); `static/pages/radio.js` adds passes, Doppler and the filters. No callbacks |

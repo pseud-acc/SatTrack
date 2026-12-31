@@ -183,7 +183,7 @@ def test_without_past_launches_every_launch_says_so_and_nothing_breaks():
 
 def test_each_page_answers_with_its_own_title_and_an_unknown_launch_is_not_found(client):
     titles = {}
-    for path in ("/launches", "/launches/every", "/launches/rockets", "/launches/1958-bet", "/launches/2024-f01"):
+    for path in ("/launches", "/launches/upcoming", "/launches/every", "/launches/rockets", "/launches/1958-bet", "/launches/2024-f01"):
         r = client.get(path)
         body = r.get_data(as_text=True)
         assert r.status_code == 200, path
@@ -201,7 +201,7 @@ def test_the_sitemap_lists_every_launch_once_within_its_limit(client):
     mine = [u.rsplit("/", 1)[1] for u in urls if re.search(r"/launches/\d{4}-", u)]
     assert sorted(mine) == sorted(slug(r["launch_tag"]) for r in PAST["records"])
     assert len(urls) == len(set(urls)) < 50_000
-    for path in ("/launches", "/launches/every", "/launches/rockets", "/launches/left-in-orbit"):
+    for path in ("/launches", "/launches/upcoming", "/launches/every", "/launches/rockets", "/launches/left-in-orbit"):
         assert f"https://www.sattrackapp.com{path}" in urls, path
 
 
@@ -211,15 +211,15 @@ def test_the_old_addresses_still_lead_somewhere(client):
     assert client.get("/launches/left-in-orbit?view=over-time").status_code == 200   # the new address is never redirected
     assert client.get("/launches/left-in-orbit").status_code == 200
     from app.callbacks.callback_navbar import page_for, section_for
-    for path in ("/launches", "/launches/every", "/launches/rockets", "/launches/1958-bet"):
+    for path in ("/launches/upcoming", "/launches/every", "/launches/rockets", "/launches/1958-bet"):
         assert page_for(path) == "events" and section_for(path) == "launches", path
 
 
 def test_the_router_draws_each_address(client, callbacks):
     from app.layouts.layout_pages import create_events_layout
     drawn = {key: json.dumps(create_events_layout(key, q).to_plotly_json(), default=lambda c: c.to_plotly_json()) for key, q in
-             (("launches", None), ("launches/rockets", None), ("launches/every", ""), ("launches/every#c", ""), ("launches/1958-bet", None))}
-    assert "launches-next" in drawn["launches"] and "launches-reliability" not in drawn["launches"]
+             (("launches/upcoming", None), ("launches/rockets", None), ("launches/every", ""), ("launches/every#c", ""), ("launches/1958-bet", None))}
+    assert "launches-next" in drawn["launches/upcoming"] and "launches-reliability" not in drawn["launches/upcoming"]
     assert "launches-reliability" in drawn["launches/rockets"] and "launches-next" not in drawn["launches/rockets"]
     assert "/explore/fragment/launches/every" in drawn["launches/every"] and "/explore/fragment/launches/1958-bet" in drawn["launches/1958-bet"]
     countries = json.dumps(create_events_layout("launches/every", "?view=countries").to_plotly_json(), default=lambda c: c.to_plotly_json())

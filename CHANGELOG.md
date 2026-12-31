@@ -60,6 +60,8 @@ version is deployed.
 ### Changed
 - **The menu is arranged by subject**: Tracker, Passes, Launches, In orbit, Re-entries, What satellites do and Data. Launches and Re-entries each open
   their own pages; fleets, space stations, close passes, orbit changes and space junk are under In orbit.
+- **Launches has a page of its own**: the next launch with its countdown, then the way to what is coming up, every launch since 1957, rockets and
+  failures, and what launches left in orbit. It reads in full without scripts.
 - **In orbit** is the new name of the History page. It now also leads to fleets, space stations, close passes and orbit changes.
 - On a tablet, What satellites do is in **More**. On a phone, More holds it with Radio satellites and Data.
 - Page addresses now sit under their subject, for example `/launches`, `/re-entries` and `/in-orbit/junk`. Old links and bookmarks still work: each

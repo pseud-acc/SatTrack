@@ -10,7 +10,7 @@ import pytest
 from _support import APP_DATA_DIR
 
 SITE = "https://www.sattrackapp.com"
-PAGES = ["/", "/sat_visualisation", "/passes", "/launches", "/re-entries", "/re-entries/past",
+PAGES = ["/", "/sat_visualisation", "/passes", "/launches/upcoming", "/re-entries", "/re-entries/past",
          "/in-orbit/close-passes", "/in-orbit/orbit-changes", "/in-orbit/orbit-history", "/in-orbit", "/re-entries/numbers",
          "/in-orbit/constellations", "/in-orbit/systems", "/in-orbit/countries", "/in-orbit/missions", "/in-orbit/orbits",
          "/launches/left-in-orbit", "/in-orbit/junk", "/sources", "/faq", "/about", "/privacy"]

@@ -111,7 +111,7 @@ def test_redirects_and_missing_pages_are_answers_not_visitors():
     # a page that moved with the menu by topic keeps the group it was saved under before (D-147), so its series carries on
     ("/in-orbit/orbit-history/25544", "/events/orbit-history"), ("/in-orbit/orbits/", "/explore/orbits"), ("/in-orbit", "/explore"),
     ("/re-entries", "/events/reentries/soon"), ("/re-entries/25544", "/events/reentries"), ("/re-entries/past", "/events/reentries/history"),
-    ("/launches", "/events/launches"), ("/launches/1958-bet", "/events/launches"), ("/launches/left-in-orbit", "/explore/launches"),
+    ("/launches/upcoming", "/events/launches"), ("/launches/1958-bet", "/events/launches"), ("/launches", "/launches"), ("/launches/", "/launches"), ("/launches/left-in-orbit", "/explore/launches"),
     ("/events", "other"), ("/explore/orbits", "other"),   # the old addresses themselves only redirect now
     ("/privacy", "/privacy"), ("/a/made-up/address", "other"), ("/satellite", "other")])
 def test_page_groups_are_a_closed_list(path, group):

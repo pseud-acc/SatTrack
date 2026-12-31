@@ -105,7 +105,7 @@ GUIDES = {
         "name": "Curious visitors", "title": "Satellites explained: where to start", "heading": "Start with what they do for you",
         "what": "Wondering what all of them are for.", "gets": ("uses", "orbits", "passes", "launches", "falls"),
         "description": "New to satellites? See what they do for you every day, find them on a live globe, and see when one goes over your home. Nothing to install and no account.",
-        "start": ((USES, "See what satellites do for you"), ("/sat_visualisation", "Look around the live globe"), ("/launches", "See what flies next")),
+        "start": ((USES, "See what satellites do for you"), ("/sat_visualisation", "Look around the live globe"), ("/launches/upcoming", "See what flies next")),
         "good": "Nothing to install, no account and no adverts. Positions are worked out from public orbits, so a satellite can be a few kilometres from its dot."},
 }
 ENTRY = {"title": "Who SatTrack is for, and what each can do",
@@ -213,7 +213,7 @@ def render_journalists(d):
     checks = [("Something is falling to Earth", "Look at the margin on the time. If it is hours, nobody knows where it will come down.", "/re-entries", "Check the forecast"),
               ("A company says how many it has", "Compare the claim with the number launched, still up and still working.", "/fleets", "Check Starlink" if star else "Check the fleets")]
     if d.get("launch_records") is not None:
-        checks.append(("A launch has failed", "See what was aboard, and how that rocket has done before.", "/launches", "Check the rocket’s record"))
+        checks.append(("A launch has failed", "See what was aboard, and how that rocket has done before.", "/launches/rockets", "Check the rocket’s record"))
     checks = [c for c in checks if there(c[2], d)]
     count = {1: "One check", 2: "Two checks", 3: "Three checks"}.get(len(checks))
     listed = "".join(f'<li><h3>{t}</h3><p>{w}</p><a class="gd-link" href="{h + "/starlink" if h == "/fleets" and star else h}">{go}</a></li>' for t, w, h, go in checks)

@@ -535,7 +535,7 @@ def render(A, topo):
                     "in 2007." if fengyun_note(ycount) else ".")
                  + f" Objects with no launch on record ({n(A['no_launch'])}) are left out.")
     launches = frame("launches", "explore", ui.page(
-                     "launches", A, "Launches", "What launches left in orbit", launches_finding, data("objects"),
+                     "launches", A, "Left in orbit", "What launches left in orbit", launches_finding, data("objects"),
                      ui.figures([(icon_svg(CICON["Launches"]), "w", n(A["launches"]), "launches", "have left something in orbit"),
                                  (icon_svg(ICON["Navigation"]), "w", str(len(st)), "launch sites", "with objects still up"),
                                  (icon_svg(CICON["Satellite systems"]), "w", f"{ui.pct(w2020, wdated)}%", "of working satellites",
@@ -554,7 +554,7 @@ def render(A, topo):
                                 years_how, pid="launch-years")
                      + f'<p class="srcline">Launch site and vehicle from GCAT. {n(A["no_launch"])} objects have no launch on record.</p>',
                      sub=f'{n(vw["w"])} of {n(T["w"])}. Every object still up there arrived on a rocket: these are the rockets and sites that brought them. Objects that have re-entered are not counted.',
-                     topic=topic_tabs("launches", "left"), section=("SatTrack", "/")))
+                     topic=topic_tabs("launches", "left"), section=("Launches", "/launches")))
 
 
     # ---- headings, plainer

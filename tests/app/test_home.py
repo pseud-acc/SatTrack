@@ -156,7 +156,7 @@ def test_every_story_is_short_and_no_mark_up_shows(callbacks):
 
 
 LANDS = {"/in-orbit": "Everything put in orbit since 1957", "/re-entries": "Next to fall",
-         "/in-orbit/close-passes": "close passes in", "/launches": "A rocket sets off for orbit"}
+         "/in-orbit/close-passes": "close passes in", "/launches/upcoming": "A rocket sets off for orbit"}
 SERVED = ("/fleets", "/radio")   # server-written pages, not the router's
 PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)
 
@@ -251,7 +251,7 @@ def test_the_next_launch_says_what_when_and_where_and_marks_the_pad():
                         "IRIDE 1. Launches often slip, so check back.")
     assert s["count"] == {"net": "2026-12-28T09:44:00Z", "lead": "The next rocket leaves in ", "about": False, "passed": False}
     assert s["globe"]["site"] == {"lat": 5.236, "lon": -52.775} and s["globe"]["label"] == "Guiana Space Centre"
-    assert s["go"] == "See upcoming launches" and s["href"] == "/launches"
+    assert s["go"] == "See upcoming launches" and s["href"] == "/launches/upcoming"
 
 
 @pytest.mark.parametrize("change,said", [

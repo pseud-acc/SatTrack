@@ -10,7 +10,7 @@ from plotly.utils import PlotlyJSONEncoder
 LABELS = [("Tracker", "/sat_visualisation"), ("Passes", "/passes"), ("Launches", "/launches"), ("In orbit", "/in-orbit"),
           ("Re-entries", "/re-entries"), ("What satellites do", "/what-satellites-do"), ("Data", "/data")]
 LISTS = {"Passes": ["Passes over me", "Radio satellites"],
-         "Launches": ["Coming up", "Every launch", "Rockets and failures", "Left in orbit"],
+         "Launches": ["Coming up", "Every launch", "Rockets and failures", "Left in orbit", "All launches"],
          "In orbit": ["Fleets", "Space stations", "Close passes", "Space junk", "All in orbit"],   # Orbit changes: behind its flag
          "Re-entries": ["Coming down soon", "Re-entered objects", "In numbers"],
          "Data": ["Datasets", "Data dictionary", "Sources"]}
@@ -56,9 +56,10 @@ def test_launches_and_re_entries_list_their_subjects_tabs():
     """One definition (app/core/topic_tabs.py): the list in the bar and the row of tabs on the pages can't differ."""
     from app.core.topic_tabs import SUBJECTS
     lists = {s["id"]: [(i["label"], i["href"]) for i in s.get("items", [])] for s in model()}
-    assert lists["nav-launches"] == [(label, href) for _, label, href in SUBJECTS["launches"][1]]
+    assert lists["nav-launches"] == [(label, href) for _, label, href in SUBJECTS["launches"][1]] + [("All launches", "/launches")]
     assert lists["nav-reentries"] == [(label, href) for _, label, href in SUBJECTS["reentries"][1]]
-    assert SUBJECTS["launches"][1][0][2] == "/launches" and SUBJECTS["reentries"][1][0][2] == "/re-entries"   # the label opens the first tab
+    assert SUBJECTS["reentries"][1][0][2] == "/re-entries"   # the label opens the first tab
+    assert "/launches" not in [href for _, _, href in SUBJECTS["launches"][1]]   # Launches' label opens its own page (tests/app/test_launches_entry.py)
 
 
 def test_more_lists_what_folds_into_it_and_radio(client):
@@ -104,7 +105,7 @@ def test_the_labels_pages_are_the_ones_the_router_draws():
     from app.callbacks.callback_navbar import events_key, page_for, view_key
     assert [page_for(p) for p in ("/launches", "/launches/every", "/launches/2021-006", "/in-orbit/orbit-changes", "/in-orbit/orbit-history/5")] == ["events"] * 5
     assert [events_key(p) for p in ("/launches", "/launches/every/", "/launches/2021-006", "/in-orbit/orbit-history/5", "/in-orbit", "/launches/left-in-orbit")] == [
-        "launches", "launches/every", "launches/2021-006", "orbit-history/5", None, None]
+        "launches/upcoming", "launches/every", "launches/2021-006", "orbit-history/5", None, None]
     assert [page_for(p) for p in ("/in-orbit", "/in-orbit/countries", "/in-orbit/close-passes", "/re-entries", "/re-entries/7", "/launches/left-in-orbit")] == ["explore"] * 6
     assert [view_key(p) for p in ("/in-orbit", "/in-orbit/countries", "/re-entries", "/re-entries/past", "/re-entries/numbers", "/re-entries/7", "/launches/left-in-orbit")] == [
         None, "countries", "reentries/soon", "reentries/history", "reentries", "reentries/7", "launches"]
@@ -125,7 +126,9 @@ def site_pages(client):
 def on_page(client, path):
     """The addresses a page links to: its tabs and rows."""
     from app.core.topic_tabs import SUBJECTS
-    tabs = {"/launches": "launches", "/re-entries": "reentries"}
+    tabs = {"/re-entries": "reentries"}
+    if path == "/launches":   # its own page: a row for each of its pages
+        return hrefs_in(client.get(path).get_data(as_text=True).split("<main ", 1)[1].split("</main>", 1)[0])
     if path in tabs:
         return {href for _, _, href in SUBJECTS[tabs[path]][1]}
     if path == "/in-orbit":
@@ -263,7 +266,7 @@ def test_the_events_page_is_gone_from_every_list(client):
 @pytest.mark.parametrize("fragment, crumb", [
     ("/explore/fragment/countries", '<a href="/in-orbit">In orbit</a> <span>/</span> Countries'),
     ("/explore/fragment/close-passes", '<a href="/in-orbit">In orbit</a> <span>/</span> Close passes'),
-    ("/explore/fragment/launches", '<a href="/">SatTrack</a> <span>/</span> Launches'),
+    ("/explore/fragment/launches", '<a href="/launches">Launches</a> <span>/</span> Left in orbit'),
     ("/explore/fragment/reentries/soon", '<a href="/">SatTrack</a> <span>/</span> Re-entries'),
     ("/explore/fragment/reentries/history", '<a href="/">SatTrack</a> <span>/</span> Re-entries'),
     ("/explore/fragment/reentries/overview", '<a href="/">SatTrack</a> <span>/</span> Re-entries')])

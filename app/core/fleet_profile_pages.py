@@ -977,7 +977,7 @@ class Page:
             when = (day(u["ll2_net"][:7]) if p == "M" else f"{u['ll2_net'][:4]}, date not set" if p[:1] in ("Y", "Q", "H") else day(u["ll2_net"][:10]))
             return f"<div><b>{esc(what or craft)}</b><p>{esc(craft.replace(' Block 5', ''))}, {when}</p></div>"
         return block("Next to go", f'<div class="fp-cards">{"".join(map(one, rows))}</div>',
-                     fine('Upcoming launches: Launch Library 2 (The Space Devs). <a href="/launches">See every upcoming launch</a>'))
+                     fine('Upcoming launches: Launch Library 2 (The Space Devs). <a href="/launches/upcoming">See every upcoming launch</a>'))
 
     def went_wrong(self, bad):
         if not bad:

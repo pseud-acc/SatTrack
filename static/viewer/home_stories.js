@@ -3,6 +3,7 @@
 // On a wide screen all the stories share one place beside the globe and the row under it lists them; on a phone they are
 // stacked under the pinned globe, with the four sections as tabs. Without this script every story and link still reads.
 import { StoryGlobe, place } from "./story_globe.js";
+import { keepCounting } from "./countdown.js";
 
 const HOT = { now: "#74c9a0", next: "#e2b765", you: "#b7a2e3", past: "#86aeea" };
 const SKY = "#68c4f8", GREY = "#b6c1d1", RE = 6378.137;
@@ -14,12 +15,6 @@ function savedPlace() {   // kept by Passes only while "Remember on this device"
     const lat = Number(p && p.lat), lon = Number(p && p.lon);
     return p && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
   } catch (e) { return null; }
-}
-
-// The time left to lift-off, in the words of left_words in app/core/launches.py; "" once it has passed
-export function untilLiftOff(ms, seconds = true) {
-  const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-  return s <= 0 ? "" : d ? `${d} day${d > 1 ? "s" : ""} ${h} h` : h ? `${h} h ${m} min` : seconds ? `${m} min ${s % 60} s` : `${Math.max(m, 1)} min`;
 }
 
 // Every point `angle` radians from the direction of P, just above the ground
@@ -85,14 +80,11 @@ export function mount(root, config, body) {
   // The next launch's countdown: its heading and its line in the list. Text changes only when the words do, and nothing is announced.
   const due = one("#home-story-launch h2[data-net]"), dueLine = one("#home-pick-launch .st-gs-f[data-net]");
   const put = (e, words) => { if (e && e.textContent !== words) e.textContent = words; };
-  function count() {
-    const left = untilLiftOff(Date.parse(due.dataset.net) - Date.now(), due.dataset.about !== "1");
-    put(due, left ? due.dataset.lead + left : "Lift-off time has passed"); put(dueLine, left ? `In ${left}` : "Time has passed");
+  const stopCount = due ? keepCounting(due, (left) => {   // static/viewer/countdown.js, shared with Launches' own page
+    put(dueLine, left ? `In ${left}` : "Time has passed");
     const before = one("#home-story-launch .st-gs-before"), after = one("#home-story-launch .st-gs-after");
     if (before && after) { before.hidden = !left; after.hidden = !!left; }
-  }
-  const clock = due ? setInterval(() => { if (!document.hidden) count(); }, 1000) : null;
-  if (due) { count(); document.addEventListener("visibilitychange", () => { if (!document.hidden && !gone) count(); }); }
+  }) : null;
 
   const barHeight = () => { const b = document.querySelector(".st-topbar"); return b ? b.offsetHeight : 48; };
   const stepping = () => wide.matches && getComputedStyle(stage).position === "sticky";
@@ -131,7 +123,7 @@ export function mount(root, config, body) {
   addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
 
   function stop() {
-    gone = true; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); clearInterval(timer); clearInterval(clock);
+    gone = true; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); clearInterval(timer); if (stopCount) stopCount();
     if (worker) worker.terminate(); if (globe) globe.destroy();
     if (window.sattrackHomeGlobe === status) delete window.sattrackHomeGlobe;
   }

@@ -66,7 +66,7 @@ def orbit_change_links():
 def launch_links():
     """(key, title, href) for Upcoming launches (D-118), always: the page says plainly when the schedule is missing or
     out of date (owner, 24 Dec 2026: Events must never lose its launches)."""
-    return [("events-launches", "Upcoming launches", "/launches")]
+    return [("events-launches", "Upcoming launches", "/launches/upcoming")]
 
 
 # ---- the one definition of the bar ------------------------------------------------------------------------------------
@@ -82,6 +82,7 @@ SECTIONS = (
     ("nav-data", "Data", "/data", "data"),
 )
 SERVER_PAGES = ("/what-satellites-do", "/fleets", "/data", "/radio", "/for")   # pages the server writes in full (a full page load from a Dash page)
+SERVER_PAGE = ("/launches",)   # ... and one whose own pages (/launches/...) are Dash's: this address alone
 
 # Below 1024 px the longest label gives way to More, which lists it (D-147): the seven names don't fit beside the brand,
 # the search icon and the update time, and a name is never cut, wrapped or made smaller. On a phone, where a sixth tab
@@ -186,7 +187,7 @@ def _uses_preview():
     return [_item("nav-why", href.rsplit("/", 1)[-1], title, href) for _, title, href in items()]
 
 
-PREVIEWS = {"nav-passes": (_passes_preview, None), "nav-launches": (_launches_preview, None), "nav-orbit": (_orbit_preview, "All in orbit"),
+PREVIEWS = {"nav-passes": (_passes_preview, None), "nav-launches": (_launches_preview, "All launches"), "nav-orbit": (_orbit_preview, "All in orbit"),
             "nav-reentries": (_reentries_preview, None), "nav-why": (_uses_preview, None), "nav-data": (data_links, None)}
 
 
@@ -278,6 +279,7 @@ def _page_entries():
               for _, title, href in events[:1]]
     pages += [(title, href, "re-entries reentries events") for _, title, href in events[1:]]
     pages += [(title, href, "events conjunctions") for _, title, href in close_pass_links() + orbit_change_links()]
+    pages += [("Launches", "/launches", "rockets launch schedule history")]
     pages += [(title, href, "launches rockets coming up schedule") for _, title, href in launch_links()]
     held = get_app_data()["data"]   # the other Launches pages (D-143), when past launches are published
     pages += [(title, href, words) for title, href, words, key in (
@@ -456,7 +458,7 @@ def _dash_item(i, all_=False):
     cls = "st-nav-pop-item" + (" st-nav-pop-all" if all_ else "") + (" st-nav-pop-phone" if i.get("phone") else "")
     if i.get("external"):
         return html.A(text, href=i["href"], id=i["id"], className=cls, target="_blank", rel="noopener")
-    if "?" in i["href"] or any(i["href"].startswith(p) for p in SERVER_PAGES):
+    if "?" in i["href"] or i["href"] in SERVER_PAGE or any(i["href"].startswith(p) for p in SERVER_PAGES):
         return html.A(text, href=i["href"], id=i["id"], className=cls)
     return dcc.Link(text, href=i["href"], id=i["id"], className=cls)
 
@@ -464,7 +466,7 @@ def _dash_item(i, all_=False):
 def _dash_link(s):
     if "menu" in s:
         return _dash_menu(s)
-    extra = {"external_link": True} if s["href"] in SERVER_PAGES else {}
+    extra = {"external_link": True} if s["href"] in SERVER_PAGES + SERVER_PAGE else {}
     link = dbc.NavLink([html.Span(className="st-nav-ic", **{"aria-hidden": "true"}),
                         html.Span(s["label"], className="st-nav-label")],
                        href=s["href"], id=s["id"], className=f"st-nav-{s['section']}", **extra)

@@ -133,7 +133,7 @@ PASSED, PASSED_SHORT = "Lift-off time has passed", "Time has passed"
 
 def left_words(delta, seconds=True):
     """The time left as "4 days 2 h", "3 h 12 min" or, in the last hour, "12 min 34 s"; "" once it has passed. The same
-    words as untilLiftOff in static/viewer/home_stories.js. seconds=False for a time known only to the hour."""
+    words as untilLiftOff in static/viewer/countdown.js. seconds=False for a time known only to the hour."""
     s = int(delta.total_seconds())
     if s <= 0:
         return ""

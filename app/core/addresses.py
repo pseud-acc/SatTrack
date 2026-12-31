@@ -11,6 +11,7 @@ tested. Every redirect is one hop: the addresses that already redirected before 
 import re
 
 IN_ORBIT, LAUNCHES, REENTRIES = "/in-orbit", "/launches", "/re-entries"
+UPCOMING = LAUNCHES + "/upcoming"   # Coming up; /launches itself is the subject's way in (app/core/launches_entry.py)
 LEFT_IN_ORBIT = LAUNCHES + "/left-in-orbit"
 BY_COUNTRY = LAUNCHES + "/every?view=countries"   # who launched the most: a view of Every launch (D-143)
 VIEWS = ("constellations", "systems", "countries", "missions", "orbits", "junk")   # the In orbit pages that kept their names
@@ -18,7 +19,7 @@ VIEWS = ("constellations", "systems", "countries", "missions", "orbits", "junk")
 # old address: new address, for the pages of 2.54
 MOVED = {
     "/events": "/",
-    "/events/launches": LAUNCHES,
+    "/events/launches": UPCOMING,
     "/events/launches/every": LAUNCHES + "/every",
     "/events/launches/rockets": LAUNCHES + "/rockets",
     "/explore/launches": LEFT_IN_ORBIT,
@@ -75,6 +76,8 @@ def before(page, one_item=False):
     one launch, object or satellite under `page`; one object's re-entry had a group of its own."""
     if one_item and page == REENTRIES:
         return "/events/reentries"
+    if one_item and page == LAUNCHES:   # one launch's page was counted with Coming up, and still is
+        return "/events/launches"
     return next((old for old, new in MOVED.items() if new == page and new != "/"), page)
 
 

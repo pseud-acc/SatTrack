@@ -60,12 +60,14 @@ def view_key(pathname):
 
 
 def events_key(pathname):
-    """The Events layout's key for a path: "launches", "launches/every", "launches/<launch number>", "orbit-changes",
+    """The Events layout's key for a path: "launches/upcoming", "launches/every", "launches/<launch number>", "orbit-changes",
     "orbit-history/<number>"; None for any other path."""
     path = _clean(pathname)
     rest = _under(path, LAUNCHES)
     if rest is not None and path != LEFT_IN_ORBIT:
-        return ("launches/" + rest).rstrip("/")
+        # /launches itself is written by the server (app/core/launches_entry.py) and every link to it is a full page load;
+        # were the router ever asked for it, it draws Coming up, never the front page
+        return "launches/" + (rest.rstrip("/") or "upcoming")
     rest = _under(path, IN_ORBIT)
     return rest if rest and _first(rest) in ORBIT_VIEWS else None
 

@@ -11,7 +11,7 @@ import html
 SUBJECTS = {
     "reentries": ("Re-entries", (("soon", "Coming down soon", "/re-entries"), ("history", "Re-entered objects", "/re-entries/past"),
                                  ("numbers", "In numbers", "/re-entries/numbers"))),
-    "launches": ("Launches", (("up", "Coming up", "/launches"), ("every", "Every launch", "/launches/every"),
+    "launches": ("Launches", (("up", "Coming up", "/launches/upcoming"), ("every", "Every launch", "/launches/every"),
                               ("rockets", "Rockets and failures", "/launches/rockets"), ("left", "Left in orbit", "/launches/left-in-orbit"))),
 }
 
