@@ -48,10 +48,10 @@ def _groups(d, key):
 def menu():
     """[(label, address or None, [(label, address)])]: the bar's labels in order, each with the pages its menu lists,
     then the footer's links under "This site". A page is listed once, where it comes first; the "All ..." entries are
-    the label's own page. Tools has no page of its own."""
+    the label's own page. Tools has no page of its own. The phone's More tab is left out: it repeats other labels' pages."""
     from app.layouts.layout_navbar import FOOTER_LINKS, bar_model
     out, seen = [], set()
-    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", [])]) for s in bar_model()] + [
+    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", [])]) for s in bar_model() if not s.get("phone")] + [
             ("This site", None, [(label, href) for _, label, href, _ in FOOTER_LINKS])]:
         seen.add(href)
         under = []
