@@ -523,7 +523,7 @@ def expected_bands(doc, span, now):
 
 def open_history(page, url, sid):
     page.goto(url + f"/in-orbit/orbit-history/{sid}", wait_until="domcontentloaded")
-    page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=TIMEOUT)
+    page.wait_for_function(f"() => window.sattrackOrbitChanges && window.sattrackOrbitChanges.loaded === {sid}", timeout=GLOBE_TIMEOUT)   # the page draws a globe: its patience, since two tests run at once
 
 
 def test_the_gradual_rule_finds_the_design_rounds_stretches(page, orbit_url):

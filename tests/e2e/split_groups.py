@@ -1,30 +1,52 @@
-"""Tools for running the browser tests in parallel groups (app-e2e.yml, pytest-split).
+"""The groups the browser tests run in (app-e2e.yml): one parallel job per subject, so a failed check says what broke.
 
-Two commands, standard library only:
+GROUPS below is the one list. Every tests/e2e/test_*.py is in exactly one group; tests/app/test_e2e_split_groups.py fails
+when a new file is in none, or when app-e2e.yml's jobs differ from the list. Commands, standard library only:
 
-    durations  Turn JUnit XML from a CI run into pytest-split's durations file (test id -> seconds).
-    check      Fail unless the groups' JUnit XML, taken together, holds every collected test exactly once.
+    files   The test files of one group, for pytest's command line.
+    list    The groups' keys, one a line.
+    times   Seconds of tests in each group and file, from a CI run's JUnit XML: move a file when one group grows long.
+    check   Fail unless the groups' JUnit XML, taken together, holds every collected test exactly once.
 
-Refresh the durations (after adding or removing many tests, or when the groups' times drift apart):
+For times:
 
-    gh run list --workflow pr.yml --status success --limit 5          # or merge.yml; pick a run that ran app e2e
     gh run download <run id> -p 'e2e-junit*' -D "$TMP/e2e-junit"      # one folder per group
-    python tests/e2e/split_groups.py durations "$TMP"/e2e-junit/*/*.xml --out tests/e2e/.test_durations
+    python tests/e2e/split_groups.py times "$TMP"/e2e-junit/*/*.xml
 
 Each JUnit time is the test's setup, call and teardown together (pytest's junit_duration_report default, "total").
-A test missing from the file is given the average of the others, so a new test never stops the split.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]  # the repo root, pytest's rootdir (it holds pyproject.toml)
+
+# key: (the name shown in the pull request's checks, the test files without "test_" and ".py")
+GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "tracker-globe": ("Tracker: globe and time bar", ("viewer", "timebar", "offline", "request_recorder")),
+    "tracker-finding": ("Tracker: search, filters and satellite details", (
+        "selection", "panel_tabs", "filter_spec_browser", "list_grid", "satellite_page", "satellite_uses")),
+    "layout": ("Tracker layout and the menu bar", (
+        "floating_no_overlap", "zoom_clear_of_key", "bottom_controls_on_screen", "phone_sheet_fits", "top_bar")),
+    "passes": ("Front page, passes and radio", ("home", "passes", "passes_layout", "passes_many", "look_now", "radio")),
+    "launches": ("Launches and re-entries", ("launches", "launches_entry", "launch_history", "explore_forecasts", "explore_reentries",
+        "reentries_entry")),
+    "orbits": ("Orbit changes and close passes", ("orbit_changes", "close_passes", "close_pass_history")),
+    "fleets": ("Fleets and in orbit", (
+        "fleet_pages", "fleet_profiles", "explore_cards_fit", "explore_countries_orbits", "explore_landing",
+        "explore_missions_operators", "explore_now", "explore_over_time", "explore_panels")),
+    "whole-site": ("Whole site: every control, journeys, privacy, accessibility", (
+        "production_controls", "journeys", "privacy", "accessibility", "csp_enforced", "click_count", "page_intro", "who_its_for")),
+}
+
+
+def group_files(key: str) -> list[str]:
+    return [f"tests/e2e/test_{name}.py" for name in GROUPS[key][1]]
 
 
 def junit_cases(path: Path) -> list[tuple[str, str, float]]:
@@ -50,15 +72,14 @@ def nodeid(classname: str, name: str) -> str:
     raise SystemExit(f"no test file for JUnit classname {classname!r}")
 
 
-def durations(junit: list[Path], out: Path) -> None:
-    times: dict[str, float] = {}
+def times(junit: list[Path]) -> dict[str, dict[str, float]]:
+    """Seconds of tests per file in each group, longest group first."""
+    by_file: Counter[str] = Counter()
     for path in junit:
         for classname, name, seconds in junit_cases(path):
-            times[nodeid(classname, name)] = round(seconds, 3)
-    if not times:
-        raise SystemExit("no test cases in the JUnit files")
-    out.write_text(json.dumps(dict(sorted(times.items())), indent=1) + "\n", encoding="utf-8")
-    print(f"{len(times)} tests, {sum(times.values()):.0f} s in all -> {out}")
+            by_file[nodeid(classname, name).split("::")[0]] += seconds
+    found = {key: {f: by_file[f] for f in sorted(group_files(key), key=lambda f: -by_file[f])} for key in GROUPS}
+    return dict(sorted(found.items(), key=lambda kv: -sum(kv[1].values())))
 
 
 def check(collected: list[Path], junit: list[Path]) -> int:
@@ -89,15 +110,26 @@ def check(collected: list[Path], junit: list[Path]) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    d = sub.add_parser("durations", help="JUnit XML -> pytest-split durations file")
-    d.add_argument("junit", nargs="+", type=Path)
-    d.add_argument("--out", type=Path, default=ROOT / "tests/e2e/.test_durations")
+    f = sub.add_parser("files", help="the test files of one group")
+    f.add_argument("group", choices=GROUPS)
+    sub.add_parser("list", help="the groups' keys")
+    t = sub.add_parser("times", help="seconds of tests in each group and file")
+    t.add_argument("junit", nargs="+", type=Path)
     c = sub.add_parser("check", help="every collected test ran exactly once across the groups")
     c.add_argument("--collected", nargs="+", type=Path, required=True)
     c.add_argument("--junit", nargs="+", type=Path, required=True)
     args = parser.parse_args()
-    if args.command == "durations":
-        durations(args.junit, args.out)
+    if args.command == "files":
+        print("\n".join(group_files(args.group)))
+        return 0
+    if args.command == "list":
+        print("\n".join(GROUPS))
+        return 0
+    if args.command == "times":
+        for key, files in times(args.junit).items():
+            print(f"{sum(files.values()):6.0f} s  {GROUPS[key][0]}")
+            for file, seconds in files.items():
+                print(f"{seconds:10.0f} s  {file}")
         return 0
     return check(args.collected, args.junit)
 
