@@ -12,7 +12,7 @@ LABELS = [("Tracker", "/sat_visualisation"), ("Passes", "/passes"), ("Launches",
 LISTS = {"Passes": ["Passes over me", "Radio satellites"],
          "Launches": ["Coming up", "Every launch", "Rockets and failures", "Left in orbit", "All launches"],
          "In orbit": ["Fleets", "Space stations", "Close passes", "Space junk", "All in orbit"],   # Orbit changes: behind its flag
-         "Re-entries": ["Coming down soon", "Re-entered objects", "In numbers"],
+         "Re-entries": ["Coming down soon", "Re-entered objects", "In numbers", "All re-entries"],
          "Data": ["Datasets", "Data dictionary", "Sources"]}
 
 
@@ -57,9 +57,9 @@ def test_launches_and_re_entries_list_their_subjects_tabs():
     from app.core.topic_tabs import SUBJECTS
     lists = {s["id"]: [(i["label"], i["href"]) for i in s.get("items", [])] for s in model()}
     assert lists["nav-launches"] == [(label, href) for _, label, href in SUBJECTS["launches"][1]] + [("All launches", "/launches")]
-    assert lists["nav-reentries"] == [(label, href) for _, label, href in SUBJECTS["reentries"][1]]
-    assert SUBJECTS["reentries"][1][0][2] == "/re-entries"   # the label opens the first tab
-    assert "/launches" not in [href for _, _, href in SUBJECTS["launches"][1]]   # Launches' label opens its own page (tests/app/test_launches_entry.py)
+    assert lists["nav-reentries"] == [(label, href) for _, label, href in SUBJECTS["reentries"][1]] + [("All re-entries", "/re-entries")]
+    # each label opens its subject's own page, never a tab (UX rule N8; tests/app/test_launches_entry.py, test_reentries_entry.py)
+    assert not {"/launches", "/re-entries"} & {href for subject in ("launches", "reentries") for _, _, href in SUBJECTS[subject][1]}
 
 
 def test_more_lists_what_folds_into_it_and_radio(client):
@@ -126,11 +126,8 @@ def site_pages(client):
 def on_page(client, path):
     """The addresses a page links to: its tabs and rows."""
     from app.core.topic_tabs import SUBJECTS
-    tabs = {"/re-entries": "reentries"}
-    if path == "/launches":   # its own page: a row for each of its pages
+    if path in ("/launches", "/re-entries"):   # a subject's own page: a row for each of its pages
         return hrefs_in(client.get(path).get_data(as_text=True).split("<main ", 1)[1].split("</main>", 1)[0])
-    if path in tabs:
-        return {href for _, _, href in SUBJECTS[tabs[path]][1]}
     if path == "/in-orbit":
         return hrefs_in(client.get("/explore/fragment/summary").get_data(as_text=True))
     if path == "/":
@@ -267,9 +264,9 @@ def test_the_events_page_is_gone_from_every_list(client):
     ("/explore/fragment/countries", '<a href="/in-orbit">In orbit</a> <span>/</span> Countries'),
     ("/explore/fragment/close-passes", '<a href="/in-orbit">In orbit</a> <span>/</span> Close passes'),
     ("/explore/fragment/launches", '<a href="/launches">Launches</a> <span>/</span> Left in orbit'),
-    ("/explore/fragment/reentries/soon", '<a href="/">SatTrack</a> <span>/</span> Re-entries'),
-    ("/explore/fragment/reentries/history", '<a href="/">SatTrack</a> <span>/</span> Re-entries'),
-    ("/explore/fragment/reentries/overview", '<a href="/">SatTrack</a> <span>/</span> Re-entries')])
+    ("/explore/fragment/reentries/soon", '<a href="/re-entries">Re-entries</a> <span>/</span> Coming down soon'),
+    ("/explore/fragment/reentries/history", '<a href="/re-entries">Re-entries</a> <span>/</span> Re-entered objects'),
+    ("/explore/fragment/reentries/overview", '<a href="/re-entries">Re-entries</a> <span>/</span> In numbers')])
 def test_each_page_says_where_it_sits_now(client, fragment, crumb):
     text = client.get(fragment).get_data(as_text=True)
     assert crumb in text and ">Events<" not in text and ">Explore<" not in text

@@ -1078,7 +1078,7 @@ class Page:
     # ---- risks ------------------------------------------------------------------------------------------------
     def risks(self):
         return self.close() + self.falling() + self.dead() + self.came_down() + (
-            '<p class="fp-links"><a id="fleet-reentries-soon" href="/re-entries">See everything about to fall</a> '
+            '<p class="fp-links"><a id="fleet-reentries-soon" href="/re-entries/soon">See everything about to fall</a> '
             '<a id="fleet-reentries-history" href="/re-entries/past">See everything that has fallen</a></p>')
 
     def close(self):

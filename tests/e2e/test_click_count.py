@@ -62,7 +62,7 @@ def test_copying_a_link_and_taking_data_on_a_satellite_page(page, base_url, sent
 
 
 def test_opening_a_re_entry_counts_but_a_link_to_one_does_not(page, base_url, sent):
-    page.goto(base_url + "/re-entries")
+    page.goto(base_url + "/re-entries/soon")
     page.wait_for_function("() => window.sattrackReentries && document.querySelector('.x-re button[data-id]')", timeout=TIMEOUT)
     page.wait_for_timeout(300)
     assert sent == []   # the one shown at first is the page's choice

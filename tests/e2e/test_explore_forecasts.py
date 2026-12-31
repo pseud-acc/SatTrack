@@ -10,12 +10,12 @@ import pytest
 from playwright.sync_api import expect
 
 TIMEOUT = 20_000
-TABS = [("Coming down soon", "/re-entries"), ("Re-entered objects", "/re-entries/past"), ("In numbers", "/re-entries/numbers")]
+TABS = [("Coming down soon", "/re-entries/soon"), ("Re-entered objects", "/re-entries/past"), ("In numbers", "/re-entries/numbers")]
 
 
 def open_part(page, base_url, part=""):
-    """part: "" (Coming down soon), "/past" (Re-entered objects) or "/<catalogue number>" (one object)."""
-    page.goto(base_url + "/re-entries" + part, wait_until="domcontentloaded")
+    """part: "" (Coming down soon, at /re-entries/soon), "/past" (Re-entered objects) or "/<catalogue number>" (one object)."""
+    page.goto(base_url + "/re-entries" + (part or "/soon"), wait_until="domcontentloaded")
     expect(page.locator(".st-topics")).to_be_visible(timeout=TIMEOUT)
 
 
@@ -209,7 +209,7 @@ def test_explore_and_home_lead_to_the_section(page, base_url):
     go = page.locator("#home-story-down-go")
     expect(go).to_contain_text("re-entry forecast", timeout=TIMEOUT)
     go.click()
-    expect(page).to_have_url(re.compile(r"/re-entries$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/re-entries/soon$"), timeout=TIMEOUT)
     ready(page)
     assert page.errors == []
 
@@ -229,7 +229,7 @@ FITS = """() => { const W = document.documentElement.clientWidth, bad = [];
 def test_every_part_fits(browser, base_url, width):
     phone = width < 600
     pg = browser.new_page(viewport={"width": width, "height": 640 if width == 320 else 844}, is_mobile=phone, has_touch=phone)
-    for part in ("/re-entries", "/re-entries/past", "/re-entries/48572", "/re-entries/6633", "/re-entries/numbers"):
+    for part in ("/re-entries/soon", "/re-entries/past", "/re-entries/48572", "/re-entries/6633", "/re-entries/numbers"):
         pg.goto(base_url + part, wait_until="domcontentloaded")
         expect(pg.locator(".x-ptitle")).to_be_visible(timeout=TIMEOUT)
         pg.wait_for_timeout(1500)
