@@ -153,10 +153,10 @@ main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole p
   .st-nav button.nav-link { gap: 2px; margin: 0; }
 }
 @media (max-width: 359.98px) and (min-height: 500px) { .st-nav .nav-link, .st-nav button.nav-link { font-size: 11px; } }
-@media (min-width: 768px) and (max-width: 899.98px) {   /* seven labels and the icon: closer, and the time without its word */
-  .st-nav { gap: 10px; }
+@media (min-width: 768px) and (max-width: 899.98px) {   /* seven labels and the icon: closer, and the update's day alone */
+  .st-nav { gap: 12px; }   /* no less: the arrows reach 12 px into it */
   .st-nav .nav-link, .st-nav button.nav-link { font-size: 13.5px; }
-  .st-fresh-word { display: none; }
+  .st-fresh-word, .st-fresh-clock { display: none; }
 }
 .st-nav-why { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 9l6 6M4 9l3-3 4 4-3 3zM13 14l3-3 4 4-3 3zM5 15a5 5 0 004 4'/%3E%3C/svg%3E"); }
 .st-nav-etc { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='5' cy='12' r='1.9'/%3E%3Ccircle cx='12' cy='12' r='1.9'/%3E%3Ccircle cx='19' cy='12' r='1.9'/%3E%3C/svg%3E"); }
