@@ -21,15 +21,15 @@ with cte_final as (
         , cast(nullif("sat_satellite_name", '') as varchar) as icfs_sat_satellite_name
         , cast(nullif("312_nature_of_service_list", '') as varchar) as icfs_312_nature_of_service_list
         , cast(nullif("s1__s1_orbit_type", '') as varchar) as icfs_s1_orbit_type
-        , cast("312_vhf_band" = 'true' as integer) as flag_icfs_312_vhf_band
-        , cast("312_uhf_band" = 'true' as integer) as flag_icfs_312_uhf_band
-        , cast("312_l_band" = 'true' as integer) as flag_icfs_312_l_band
-        , cast("312_s_band" = 'true' as integer) as flag_icfs_312_s_band
-        , cast("312_c_band" = 'true' as integer) as flag_icfs_312_c_band
-        , cast("312_x_band" = 'true' as integer) as flag_icfs_312_x_band
-        , cast("312_ku_band" = 'true' as integer) as flag_icfs_312_ku_band
-        , cast("312_ka_band" = 'true' as integer) as flag_icfs_312_ka_band
-        , cast("312_v_band" = 'true' as integer) as flag_icfs_312_v_band
+        , cast(try_cast(nullif("312_vhf_band", '') as boolean) as integer) as flag_icfs_312_vhf_band
+        , cast(try_cast(nullif("312_uhf_band", '') as boolean) as integer) as flag_icfs_312_uhf_band
+        , cast(try_cast(nullif("312_l_band", '') as boolean) as integer) as flag_icfs_312_l_band
+        , cast(try_cast(nullif("312_s_band", '') as boolean) as integer) as flag_icfs_312_s_band
+        , cast(try_cast(nullif("312_c_band", '') as boolean) as integer) as flag_icfs_312_c_band
+        , cast(try_cast(nullif("312_x_band", '') as boolean) as integer) as flag_icfs_312_x_band
+        , cast(try_cast(nullif("312_ku_band", '') as boolean) as integer) as flag_icfs_312_ku_band
+        , cast(try_cast(nullif("312_ka_band", '') as boolean) as integer) as flag_icfs_312_ka_band
+        , cast(try_cast(nullif("312_v_band", '') as boolean) as integer) as flag_icfs_312_v_band
         , cast(_loaded_at as timestamp) as _loaded_at
         , _run_id
     from {{ source('fcc', 'icfs_filing') }}

@@ -290,7 +290,7 @@ def store(con, ctx: RunContext, rows: list[dict], page: int) -> tuple[list[str],
 
 def _write_history(con, ctx: RunContext) -> None:
     """The raw history's copy of this run: only the filings that were new or had changed, so every state the FCC showed
-    us is kept once (a whole copy of the table four times a day would repeat 7,000 rows that did not move)."""
+    us is kept once, for as long as the raw history is kept (a whole copy of the table four times a day would repeat 7,000 rows that did not move)."""
     out_dir = raw_writer.RAW_HISTORY_DIR / SCHEMA / FILING
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{ctx.run_id.replace(':', '')}.parquet"

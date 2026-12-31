@@ -85,7 +85,7 @@ The FCC publishes no terms for this address. A refusal is never worked around.
 
 ## Consequences
 - **`fcc_filings` grows** from a few hundred records to about 7,300, and gains 25 fields; none is renamed or removed. `notices` can now be
-  empty. The schema number stays 1 (additive). Estimated 10 MB plain. No page reads it yet.
+  empty. The schema number stays 1 (additive). About 12 MB plain, estimated from the ten test filings. No page reads it yet.
 - **Reuse.** As D-140: a work of the US Government has no copyright in the US (17 U.S.C. 105). An application's description and name are the
   applicant's words, filed publicly with the FCC. **Not confirmed:** the FCC has said nothing about automated use of this address.
 - **Load on the FCC.** 24 requests a day for four days, then 9 a day. D-140's notices loader, about 300 a day, is unchanged.
