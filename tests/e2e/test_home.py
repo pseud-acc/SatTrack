@@ -138,12 +138,18 @@ def test_the_opening_shows_the_sun_and_moves_on_to_the_turning_view(page, base_u
     open_home(page, base_url)
     first = page.evaluate("""() => { const g = window.sattrackHomeGlobe.globe, l = g.lights;
         return {path: !!g.path, opening: g.opening, sky: !!g.sky, moonIn: !!g.tex.moon, night: !!g.tex.night, sun: l.sun, earth: l.earth,
-                w: g.canvas.clientWidth, h: g.canvas.clientHeight, lon: g.cam.lon, zoom: g.cam.zoom}; }""")
+                w: g.canvas.clientWidth, h: g.canvas.clientHeight, lon: g.cam.lon, zoom: g.cam.zoom, frames: g.frames}; }""")
     assert first["path"] and first["opening"] == {"sun": True, "moon": True} and first["sky"] and first["moonIn"] and first["night"], first
     (x, y), (ex, ey, r) = first["sun"], first["earth"]
     assert 0 < x < first["w"] and 0 < y < first["h"] and math.hypot(x - ex, y - ey) > r, first   # in frame, off the Earth
-    page.wait_for_timeout(1500)
-    assert page.evaluate("window.sattrackHomeGlobe.globe.cam.lon") != first["lon"], "it sets off at once"
+    # it sets off at once: within its next few frames, counted, since a busy machine can take over a second to draw one
+    for _ in range(100):
+        lon, drawn = page.evaluate("(() => { const g = window.sattrackHomeGlobe.globe; return [g.cam.lon, g.frames]; })()")
+        if drawn >= first["frames"] + 5:
+            break
+        page.wait_for_timeout(100)
+    assert drawn >= first["frames"] + 5, "the globe keeps drawing"
+    assert lon != first["lon"], "it sets off at once"
     for _ in range(100):
         if not page.evaluate("!!window.sattrackHomeGlobe.globe.path"):
             break
