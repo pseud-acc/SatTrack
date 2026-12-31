@@ -266,13 +266,19 @@
     DATA_COLS.forEach(function (k) {
       if (fm[k]) list.push([chipText(k, fm[k]), function () { api.setColumnFilterModel(k, null).then(function () { api.onFilterChanged(); }); }]);
     });
-    chips.textContent = "";
-    chips.hidden = list.length === 0;
-    list.forEach(function (c) {
-      chips.append(el("span", { class: "st-lg-chip" }, [c[0], el("button", { type: "button", "aria-label": "Remove " + c[0], on: { click: c[1] } }, [svg("x")])]));
-    });
-    if (list.length > 1) chips.append(el("button", { type: "button", class: "clear", text: "Clear all",
-      on: { click: function () { api.setFilterModel(null); setSearch(""); } } }));
+    // drawn again only when they change: the grid also reports an update when no filter did, and one between a
+    // press and its release would take the button away and lose the click
+    var said = JSON.stringify(list.map(function (c) { return c[0]; }));
+    if (chips.said !== said || chips.grid !== api) {
+      chips.said = said; chips.grid = api;
+      chips.textContent = "";
+      chips.hidden = list.length === 0;
+      list.forEach(function (c) {
+        chips.append(el("span", { class: "st-lg-chip" }, [c[0], el("button", { type: "button", "aria-label": "Remove " + c[0], on: { click: c[1] } }, [svg("x")])]));
+      });
+      if (list.length > 1) chips.append(el("button", { type: "button", class: "clear", text: "Clear all",
+        on: { click: function () { api.setFilterModel(null); setSearch(""); } } }));
+    }
     var sheet = $("list-sheet"); if (sheet && !sheet.hidden) fillSheet();
   }
 
