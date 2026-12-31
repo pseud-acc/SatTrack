@@ -16,9 +16,8 @@ the sheet to stop moving instead of a fixed 350 ms. Since 23 Dec 2026 the sizes 
 (412x915, 360x800, 360 with 115% text, 740x360: the same page options) run this walk (sheet_walk) on that test's
 load, right after its first check, and give the page back as it was; 375x667 loads here. 390x844 went with that
 test's 390 load (31 Dec 2026, D-145: it lays out as 412 and 360 do). 320x568, the narrowest supported phone, is new
-and is a known limit (KNOWN_LIMIT below, a strict xfail).
+and loads here; the sheet was made to fit it the same day.
 """
-import contextlib
 
 import pytest
 
@@ -27,19 +26,8 @@ from test_journeys import open_pane
 
 # The sizes walked on test_floating_no_overlap.py's load (FLOATING_SIZES there), and the one walked only here
 ON_FLOATING_LOAD = [((412, 915), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
-SIZES = [((375, 667), 1)]
-# 320 x 568, the narrowest and shortest supported phone: a known limit, found when the size was first checked (31 Dec
-# 2026). The Filter sheet opens 329 px tall (58% of 568) and does not grow to show its first group whole: Object type
-# ends 30 px below the screen's bottom edge (at 360 x 568 it is 0.3 px over; 320 x 800, 390 x 568 and 375 x 667 pass).
-# Strict, so the fix cannot land unnoticed: take the mark off then, and add the size to ON_FLOATING_LOAD.
-KNOWN_LIMIT = pytest.param((320, 568), 1, id="320x568", marks=pytest.mark.xfail(strict=True, reason=(
-    "320x568: the Filter sheet does not grow to show its first group (Object type) whole; its last 30 px are cut")))
-
-
-class Plain:
-    """Stands in for pytest's subtests where one failure must fail the test itself (the strict xfail case)."""
-    def test(self, **_):
-        return contextlib.nullcontext()
+# 320 x 568, the narrowest and shortest supported phone: the sheet grows to show the first group whole (31 Dec 2026)
+SIZES = [((375, 667), 1), ((320, 568), 1)]
 
 FITS = """(tab) => { const s = document.getElementById('tool-drawer'), r = s.getBoundingClientRect(), vv = window.visualViewport;
   const first = document.getElementById({ filter: 'type-filter', colour: 'colour-by-status', find: 'sat-search' }[tab]);
@@ -111,11 +99,9 @@ def sheet_walk(pg, size, zoom, subtests, restore=False):
 
 
 @pytest.mark.parametrize("size,zoom", [pytest.param(size, zoom, id=f"{size[0]}x{size[1]}" + ("-text115" if zoom != 1 else ""))
-                                       for size, zoom in SIZES] + [KNOWN_LIMIT])
+                                       for size, zoom in SIZES])
 def test_the_phone_sheet_opens_inside_the_visible_screen(browser, viewer_url, size, zoom, subtests):
     w, h = size
-    if size == KNOWN_LIMIT.values[0]:
-        subtests = Plain()
     pg = browser.new_page(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))

@@ -78,7 +78,7 @@ models:
         description: '{{ doc("col__inserted_by") }}'
 
   - name: int__fcc__application_request
-    description: "One row per FCC satellite file number (D-140): the request, from the notice that accepted it for filing, and its latest dated outcome, joined by the file number."
+    description: "One row per FCC satellite file number (D-140, D-146): the filing's record, status and dates from the FCC's filing system (ICFS), and the request and its latest dated outcome from the FCC's notices, joined by the file number."
     data_tests:
       - model_health:
           name: mh__int__fcc__application_request__pk_unique
@@ -91,7 +91,7 @@ models:
       - model_health:
           name: mh__int__fcc__application_request__row_count_match
           config: {severity: warn}   # D-140: FCC data never holds a unit
-          arguments: {check: row_count_match, compare_to: "ref('int__fcc__notice_entry')", relationship: lte}
+          arguments: {check: row_count_match, compare_to: "ref('int__fcc__icfs_filing')", relationship: gte}
     columns:
       - name: fcc_file_number
         description: '{{ doc("col__fcc_file_number") }}'
@@ -137,6 +137,131 @@ models:
         description: '{{ doc("col__flag_fcc_caught_up") }}'
       - name: fcc_last_read_at
         description: '{{ doc("col__fcc_last_read_at") }}'
+      - name: fcc_satellite_count_source
+        description: '{{ doc("col__fcc_satellite_count_source") }}'
+      - name: flag_icfs_record
+        description: '{{ doc("col__flag_icfs_record") }}'
+      - name: fcc_request_kind
+        description: '{{ doc("col__fcc_request_kind") }}'
+      - name: icfs_filing_type
+        description: '{{ doc("col__icfs_filing_type") }}'
+      - name: icfs_applicant_name
+        description: '{{ doc("col__icfs_applicant_name") }}'
+      - name: icfs_applicant_frn
+        description: '{{ doc("col__icfs_applicant_frn") }}'
+      - name: icfs_application_description
+        description: '{{ doc("col__icfs_application_description") }}'
+      - name: icfs_call_sign
+        description: '{{ doc("col__icfs_call_sign") }}'
+      - name: icfs_sat_satellite_name
+        description: '{{ doc("col__icfs_sat_satellite_name") }}'
+      - name: icfs_312_class_of_station
+        description: '{{ doc("col__icfs_312_class_of_station") }}'
+      - name: icfs_312_nature_of_service_list
+        description: '{{ doc("col__icfs_312_nature_of_service_list") }}'
+      - name: fcc_orbit_type
+        description: '{{ doc("col__fcc_orbit_type") }}'
+      - name: fcc_frequency_bands
+        description: '{{ doc("col__fcc_frequency_bands") }}'
+      - name: icfs_state
+        description: '{{ doc("col__icfs_state") }}'
+      - name: icfs_last_action
+        description: '{{ doc("col__icfs_last_action") }}'
+      - name: icfs_last_action_date
+        description: '{{ doc("col__icfs_last_action_date") }}'
+      - name: icfs_date_filed
+        description: '{{ doc("col__icfs_date_filed") }}'
+      - name: icfs_grant_date
+        description: '{{ doc("col__icfs_grant_date") }}'
+      - name: icfs_term_begin
+        description: '{{ doc("col__icfs_term_begin") }}'
+      - name: icfs_term_end
+        description: '{{ doc("col__icfs_term_end") }}'
+      - name: icfs_accepted_pn_date
+        description: '{{ doc("col__icfs_accepted_pn_date") }}'
+      - name: icfs_action_pn_date
+        description: '{{ doc("col__icfs_action_pn_date") }}'
+      - name: icfs_read_at
+        description: '{{ doc("col__icfs_read_at") }}'
+      - name: flag_icfs_caught_up
+        description: '{{ doc("col__flag_icfs_caught_up") }}'
+      - name: icfs_fetched_at
+        description: '{{ doc("col__icfs_fetched_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+
+  - name: int__fcc__icfs_filing
+    description: "One row per satellite file number in the FCC's filing system, ICFS (D-146): the FCC's own fields, and the kind of request, the orbit type and the frequency bands worked out from them by fixed rules."
+    data_tests:
+      - model_health:
+          name: mh__int__fcc__icfs_filing__pk_unique
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_unique, columns: [fcc_file_number]}
+      - model_health:
+          name: mh__int__fcc__icfs_filing__pk_not_null
+          config: {severity: warn}   # D-140: FCC data never holds a unit
+          arguments: {check: pk_not_null, columns: [fcc_file_number]}
+    columns:
+      - name: fcc_file_number
+        description: '{{ doc("col__fcc_file_number") }}'
+      - name: fcc_filing_kind_code
+        description: '{{ doc("col__fcc_filing_kind_code") }}'
+      - name: flag_new_system_request
+        description: '{{ doc("col__flag_new_system_request") }}'
+      - name: fcc_request_kind
+        description: '{{ doc("col__fcc_request_kind") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__fcc__icfs_filing__fcc_request_kind
+              config: {severity: warn}
+              arguments: {values: [new_licence, us_market_access, amendment, modification, temporary_authority, transfer, other]}
+      - name: icfs_filing_type
+        description: '{{ doc("col__icfs_filing_type") }}'
+      - name: icfs_applicant_name
+        description: '{{ doc("col__icfs_applicant_name") }}'
+      - name: icfs_applicant_frn
+        description: '{{ doc("col__icfs_applicant_frn") }}'
+      - name: icfs_application_description
+        description: '{{ doc("col__icfs_application_description") }}'
+      - name: icfs_call_sign
+        description: '{{ doc("col__icfs_call_sign") }}'
+      - name: icfs_sat_satellite_name
+        description: '{{ doc("col__icfs_sat_satellite_name") }}'
+      - name: icfs_312_class_of_station
+        description: '{{ doc("col__icfs_312_class_of_station") }}'
+      - name: icfs_312_nature_of_service_list
+        description: '{{ doc("col__icfs_312_nature_of_service_list") }}'
+      - name: fcc_orbit_type
+        description: '{{ doc("col__fcc_orbit_type") }}'
+        data_tests:
+          - accepted_values:
+              name: accepted_values__int__fcc__icfs_filing__fcc_orbit_type
+              config: {severity: warn}
+              arguments: {values: [GSO, NGSO, GSO and NGSO]}
+      - name: fcc_frequency_bands
+        description: '{{ doc("col__fcc_frequency_bands") }}'
+      - name: icfs_state
+        description: '{{ doc("col__icfs_state") }}'
+      - name: icfs_last_action
+        description: '{{ doc("col__icfs_last_action") }}'
+      - name: icfs_last_action_date
+        description: '{{ doc("col__icfs_last_action_date") }}'
+      - name: icfs_date_filed
+        description: '{{ doc("col__icfs_date_filed") }}'
+      - name: icfs_grant_date
+        description: '{{ doc("col__icfs_grant_date") }}'
+      - name: icfs_term_begin
+        description: '{{ doc("col__icfs_term_begin") }}'
+      - name: icfs_term_end
+        description: '{{ doc("col__icfs_term_end") }}'
+      - name: icfs_accepted_pn_date
+        description: '{{ doc("col__icfs_accepted_pn_date") }}'
+      - name: icfs_action_pn_date
+        description: '{{ doc("col__icfs_action_pn_date") }}'
+      - name: icfs_read_at
+        description: '{{ doc("col__icfs_read_at") }}'
       - name: inserted_date_time
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by

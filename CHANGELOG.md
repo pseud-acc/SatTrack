@@ -55,19 +55,39 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.56.1] - 2026-12-31
+
+### Changed
+- **A re-entry's page** now always says how big the object was. Its size is listed under "What it was", and "Not recorded" shows where the catalogue gives
+  no weight or size. The ⓘ beside the weight says which weight it is: without fuel where the catalogue gives one, otherwise at launch.
+- **Fleet pages name the US regulator**: the FCC, the Federal Communications Commission. A fleet's page that lists licence decisions now says so in its title
+  and description, and the Fleets page says which decisions link to the FCC's own documents.
+- **Sources** now lists the FCC, for US licence decisions and satellite filings, and NASA, for the photographs.
+
+### Fixed
+- **On the narrowest phones (320 px wide)** the tracker's Filter sheet now opens tall enough to show Object type whole, and the tables on fleet
+  pages fit the screen instead of scrolling sideways.
+- The Data page's title and description now say what you can download: every object, re-entries and close passes, free.
+
+## [2.56.0] - 2026-12-31
+
+### Added
+- The download of US satellite filings (`/data/fcc_filings.json`) now covers every satellite filing in the US regulator's own filing system
+  since 1960, not only those in its 2026 notices: who filed, what they asked for in their own words, the kind of request, whether it is for
+  a geostationary orbit, the radio bands and services, where the filing stands and its dates. Each record says when it was last read. The
+  history arrives over about four days. Source: FCC, International Communications Filing System (ICFS).
+
+### Changed
+- In that download, a filing that no 2026 notice names has an empty list of notices and no satellite count: the regulator's filing system
+  holds no count, and none is guessed.
+
 ## [2.55.0] - 2026-12-31
 
 ### Added
 - The front page counts down to the next launch: the time left is the story's heading and its line in the list, in seconds during the last hour. With only a day
   known nothing counts down, and once the time has passed the page says so.
 
-### Changed
-- Every launch opens on the current year, marked "so far", instead of the last whole year.
-
-### Fixed
-- Every launch leaves no gap beside the month when the data has no flight paths to play.
-
-## [2.54.0] - 2026-12-30
+## [2.54.0] - 2026-12-31
 
 ### Added
 - **What satellites do**: a new page in the menu. Choose finding your way, the weather, calls and internet, watching the land, looking into space or living up
@@ -80,6 +100,13 @@ version is deployed.
 ### Changed
 - The front page now offers the six uses: under the button on a computer, in a row to swipe under the globe on a phone.
 - On a phone, Tools and Data are now in **More**, the last tab.
+## [2.53.1] - 2026-12-31
+
+### Changed
+- Every launch opens on the current year, marked "so far", instead of the last whole year.
+
+### Fixed
+- Every launch leaves no gap beside the month when the data has no flight paths to play.
 
 ## [2.53.0] - 2026-12-30
 
@@ -1562,6 +1589,8 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-31: browser tests: every test reviewed; repeats folded into one shared layout check that visits every page at its own sizes plus 320 px; rules and a check that stop them growing back (D-145)
+- 2026-12-31: browser tests: a stalled install of the browser's system packages is retried after 3 minutes, and the "every test ran once" check reads a re-run group's newest results (#304)
 - 2026-12-30: Pipeline: a run that can't make one of the re-entry pages' files keeps the last one published (D-138)
 - 2026-12-30: Pipeline: satellite requests, decisions and rulings from the US regulator (FCC), read once a day from its own notices into an optional dataset; no page shows them yet (D-140)
 - 2026-12-30: Pipeline: a run that can't make the past launches or the FCC filings keeps the last ones published, as for the Fleets pages (D-135, D-140)

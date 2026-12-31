@@ -367,6 +367,49 @@ def test_an_objects_page_opens_the_list_at_itself(page, base_url):
     assert page.errors == []
 
 
+FITS = """() => {
+  const W = document.documentElement.clientWidth, bad = [];
+  if (document.scrollingElement.scrollWidth > W) bad.push('page ' + document.scrollingElement.scrollWidth + '>' + W);
+  for (const e of document.querySelectorAll('.x-re-nb *, #fx-what *')) {
+    const r = e.getBoundingClientRect(), box = e.closest('.x-re-nb, #fx-what').getBoundingClientRect();
+    if (!r.width || e.closest('svg')) continue;
+    if (r.right > box.right + 1 || r.left < box.left - 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible')
+      bad.push(e.tagName + '.' + e.className + ' ' + Math.round(r.right));
+  }
+  return bad;
+}"""
+
+
+def test_an_objects_weight_and_size_fit_at_every_width(browser, base_url):
+    """Only a browser shows it: the weight with its ⓘ and the Size row, or "Not recorded", stay inside their boxes at 320, 390, 768
+    and 1366 px; the drawing's caption leaves the sizes to the Size row; the ⓘ opens."""
+    past = records_of("reentries_past")
+    bare = int(past[past["mass_kg"].isna() & past["length_m"].isna() & past["diameter_m"].isna() & past["satcat_id"].notna()]["satcat_id"].iloc[0])
+    pg = browser.new_page(viewport={"width": 1366, "height": 800})
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.route("**/data/history/*.json", lambda r: r.fulfill(json=None))   # the sample has no height history
+    for sid, size in ((6633, "36.1 m long, 6.6 m wide"), (bare, "Not recorded")):
+        pg.goto(f"{base_url}/events/reentries/{sid}", wait_until="domcontentloaded")
+        row = pg.locator("#fx-what .x-re-facts > div", has_text="Size")
+        expect(row.locator("dd")).to_contain_text(size, timeout=TIMEOUT)
+        if sid == 6633:
+            expect(pg.locator("#fx-sketch figcaption")).to_have_text(re.compile(r"^Drawn to scale, beside a person 1\.7 m tall\."), timeout=TIMEOUT)
+            expect(pg.locator(".x-re-nb dt", has_text="weight").locator(".x-re-in")).to_be_visible()
+        else:
+            expect(pg.locator("#fx-what .x-re-facts > div", has_text="Weight").locator("dd")).to_contain_text("Not recorded")
+        for width in (1366, 768, 390, 320):
+            pg.set_viewport_size({"width": width, "height": 800})
+            pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
+            assert pg.evaluate(FITS) == [], (sid, width)
+        note = row.locator(".x-re-in")                                      # the ⓘ works at phone width
+        note.click()
+        expect(note).to_have_attribute("aria-expanded", "true")
+        pg.set_viewport_size({"width": 1366, "height": 800})
+    assert errors == []
+    pg.close()
+
+
 def test_the_biggest_objects_have_a_map_a_card_a_search_and_a_list(page, base_url):
     open_events(page, base_url)
     page.locator("#fx-big").scroll_into_view_if_needed()

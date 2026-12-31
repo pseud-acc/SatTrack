@@ -83,7 +83,7 @@ Measured on 30 Dec 2026 on 87 real documents, read with about 190 requests; the 
   longer be flagged. Nothing in the watcher or its workflow changes here.
 
 ## Revisit when
-- The FCC offers its filings in a form programs can read.
+- The FCC offers its filings in a form programs can read. **Fired 31 Dec 2026:** its filing system answers programs; see [D-146](D-146-fcc-filing-system.md), proposed.
 - The "every entry read" or report-number check warns: the FCC changed its lists.
 - A page is to show these filings: decide then whether rulings need outcomes, and match companies to our operators.
 - The catch-up has finished: hand the watcher's rulings check over.

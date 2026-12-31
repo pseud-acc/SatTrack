@@ -29,8 +29,8 @@ TIMEOUT = 20_000
 # One width each side of every width a rule changes at on these pages: 08_fleets.css at 480, 600 and 700 px; 04_shell.css
 # at 340, 360, 768, 900, 1024 and 1100. 31 Dec 2026: 320, 560 and 650 added (never tested before); 1366 (with 1280
 # and 1440: no rule above 1100) and 390 (with 360: no rule from 360 to 480) dropped. 1280 stays with 1440 because the
-# /fleets index still grows with the window up to 1304 px. 320 px is the narrowest width the site supports: the pages
-# whose tables do not fit there yet are checked at 320 by test_at_320_px_the_tables_fit_their_boxes (a known fault).
+# /fleets index still grows with the window up to 1304 px. 320 px is the narrowest width the site supports; every
+# page is checked there (the tables were made to fit it the same day).
 WIDTHS = (1440, 1280, 1024, 768, 650, 560, 360)
 NARROWEST = 320
 LONGEST = "tracking-and-data-relay-satellite-system-tdrss"
@@ -286,8 +286,6 @@ OVERFLOW_PAGES = [
     ("/fleets/operator/contel", ("now", "over")),   # an operator found only at launch
     ("/fleets/operator/intelsat-sa-us", ("now", "over", "sats")),   # satellites launched by others: "launched by ..."
 ]
-# the pages that fit at 320 px today (31 Dec 2026): the two with no year-end table and no satellites table
-FITS_AT_320 = ("/fleets", "/fleets/operator")
 
 
 def check_no_overflow(browser, base_url, path, panes, widths):
@@ -323,16 +321,7 @@ def check_no_overflow(browser, base_url, path, panes, widths):
 
 @pytest.mark.parametrize("path, panes", OVERFLOW_PAGES)
 def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
-    check_no_overflow(browser, base_url, path, panes, WIDTHS + ((NARROWEST,) if path in FITS_AT_320 else ()))
-
-
-@pytest.mark.parametrize("path, panes", [p for p in OVERFLOW_PAGES if p[0] not in FITS_AT_320])
-@pytest.mark.xfail(strict=True, reason="At 320 px, the narrowest width the site supports, the year-end table under the chart "
-                   "is 2 or 3 px wider than its box and the Satellites table up to 24 px wider, so each scrolls sideways "
-                   "(found 31 Dec 2026, when 320 px was first tested here). Fix: assets/08_fleets.css, the table rules "
-                   "under max-width 480px; then remove this mark and add the page to FITS_AT_320, or put 320 in WIDTHS.")
-def test_at_320_px_the_tables_fit_their_boxes(browser, base_url, path, panes):
-    check_no_overflow(browser, base_url, path, panes, (NARROWEST,))
+    check_no_overflow(browser, base_url, path, panes, WIDTHS + (NARROWEST,))
 
 
 def test_the_chart_is_drawn_from_the_series(page, base_url):

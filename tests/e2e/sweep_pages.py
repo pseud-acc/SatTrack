@@ -93,7 +93,7 @@ STYLES = {
     "08_explore_close_passes.css": {520: inner(520), 600: inner(600), 700: (frame(700), inner(700)), 701: (frame(700), inner(700)), 760: upto(760),
                                     860: inner(860), 900: inner(900), 980: inner(980), 1000: upto(1000), 1100: frame(1100), 1160: inner(1160)},
     "08_explore_orbit_changes.css": {420: upto(420), 600: inner(600), 900: 900},
-    "08_fleets.css": {480: upto(480), 599.98: upto(599.98), 700: upto(700)},
+    "08_fleets.css": {359.98: upto(359.98), 480: upto(480), 599.98: upto(599.98), 700: upto(700)},   # under 360: tighter table cells, swept at 320
     "08_fleets_entry.css": {760: inner(760), 900: inner(900), 1000: inner(1000)},
     "08_fleets_profile.css": {700: inner(700), 900: inner(900)},
     "08_satellite.css": {480: upto(480), 700: upto(700)},

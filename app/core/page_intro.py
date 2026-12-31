@@ -322,12 +322,13 @@ VIEWS = {
 
 def sources(d):
     return ("Where SatTrack’s satellite data comes from · SatTrack",
-            "Every source behind SatTrack: who publishes it, what it is used for and its licence. Orbits from Space-Track, history from GCAT, launches from Launch Library 2.",
+            "Every source behind SatTrack, with its licence. Orbits from Space-Track, history from GCAT, launches from Launch Library 2, US licence decisions from the FCC.",
             "Sources and credits",
             ["SatTrack takes its data from the original publishers wherever it can. Orbits are updated every six hours; catalogue details, "
              "groupings and radio frequencies once a day.",
              "Today’s orbits and re-entry forecasts come from the US Space Force through Space-Track.org. Launches, owners and history come from GCAT, "
-             "by Jonathan McDowell. Constellations are grouped by CelesTrak, and upcoming launches come from Launch Library 2.",
+             "by Jonathan McDowell. Constellations are grouped by CelesTrak, and upcoming launches come from Launch Library 2. US licence decisions "
+             "and satellite filings come from the FCC, the Federal Communications Commission.",
              "This page lists every source, what it is used for and its licence, so you can check a figure or cite it."])
 
 

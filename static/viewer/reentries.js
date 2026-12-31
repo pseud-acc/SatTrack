@@ -157,8 +157,9 @@ function height(el, v, marks) {
   el.onpointermove = (e) => e.pointerType === "mouse" && go(e); el.onclick = go;
   el.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); k = clamp(k + d * (e.shiftKey ? 30 : 1), 0, v.length - 1); show(); };
 }
-/* a drawing to scale from the recorded sizes, beside a person; "" without a length and a width */
-function sketch([len, dia, sp, shape], name) {
+/* a drawing to scale from the recorded sizes, beside a person; "" without a length and a width. sized: the page gives the sizes in its own words
+   (an object's page, under Size), so the caption doesn't repeat them */
+function sketch([len, dia, sp, shape], name, sized) {
   if (!len || !dia) return "";
   const flat = len < dia * 0.5, pan = /pan|panel|dish|ant/i.test(shape || "") && sp > (flat ? dia : Math.max(dia, len)) * 1.05, L = flat ? dia : len, D = flat ? len : dia, V = pan && !flat ? sp : D, Z = pan && flat ? sp : L;
   const W = 460, H = pan && !flat && V > 12 ? 230 : flat ? 110 : 150, s = Math.min((W - 60) / (Z + 2.4), (H - 40) / Math.max(V, 1.8), 46), bx = (W - (Z + 2.4) * s) / 2, cy = (H - 26) / 2 + 4, ox = bx + 2.4 * s + (Z - L) / 2 * s, g = cy + Math.max(V, 1.8) * s / 2, ph = 1.7 * s, px = bx + 0.5 * s;
@@ -166,7 +167,7 @@ function sketch([len, dia, sp, shape], name) {
   const p = !pan ? "" : flat ? `<rect x="${bx + 2.4 * s}" y="${cy - Math.max(2, D * s / 2)}" width="${Z * s}" height="${Math.max(4, D * s)}" ${f} stroke-dasharray="4 3"/>` : `<rect x="${ox + L * s * 0.4}" y="${cy - V * s / 2}" width="${Math.max(6, L * s * 0.2)}" height="${V * s}" ${f} stroke-dasharray="4 3"/>`;
   return `<figure class="x-re-sk"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)} drawn to scale beside a person">${p}<rect x="${ox}" y="${cy - Math.max(2, D * s / 2)}" width="${Math.max(3, L * s)}" height="${Math.max(4, D * s)}" rx="${Math.min(6, D * s * 0.2)}" ${f}/>`
     + `<g fill="var(--st-fg)"><circle cx="${px}" cy="${g - ph + ph * 0.075}" r="${Math.max(1, ph * 0.075)}"/><path d="M${px - ph * 0.12} ${g - ph * 0.8}h${ph * 0.24}v${ph * 0.36}h${-ph * 0.05}v${ph * 0.44}h${-ph * 0.14}v${-ph * 0.44}h${-ph * 0.05}z"/></g></svg>`
-    + `<figcaption>${flat ? `${dia} m wide, ${len} m thick` : `${len} m long, ${dia} m wide`}${pan ? `, ${sp} m across its panels` : ""}, beside a person 1.7 m tall.${note(`<p>Drawn to scale from the sizes in ${GCAT}. The shape is simplified${pan ? ", and the panels’ depth isn’t recorded" : ""}.</p>`)}</figcaption></figure>`;
+    + `<figcaption>${sized ? "Drawn to scale" : `${flat ? `${dia} m wide, ${len} m thick` : `${len} m long, ${dia} m wide`}${pan ? `, ${sp} m across its panels` : ""}`}, beside a person 1.7 m tall.${note(`<p>Drawn to scale from the sizes in ${GCAT}. The shape is simplified${pan ? ", and the panels’ depth isn’t recorded" : ""}.</p>`)}</figcaption></figure>`;
 }
 
 // ---------------------------------------------------------------- Coming down soon
@@ -268,7 +269,7 @@ function soonPage(root, A) {
 // ---------------------------------------------------------------- one object's page
 function objectPage(root, A) {
   const $ = (s) => root.querySelector(s), NOW = ms(A.now), end = A.end ? ms(A.end) : null, sk = $("#fx-sketch"), fu = $("#fx-funnel");
-  if (sk) { const s = sketch(A.size, A.name); sk.hidden = !s; sk.innerHTML = s; sk.parentNode.classList.toggle("x-one", !s); }
+  if (sk) { const s = sketch(A.size, A.name, true); sk.hidden = !s; sk.innerHTML = s; sk.parentNode.classList.toggle("x-one", !s); }
   let heights = null, marks = [];
   const charts = () => {
     if (fu) { if (A.messages.length === 1 && A.open) clock(fu, A.messages[0], A.type, NOW); else funnel(fu, A.messages, A.type, NOW, A.exact ? end : null); }

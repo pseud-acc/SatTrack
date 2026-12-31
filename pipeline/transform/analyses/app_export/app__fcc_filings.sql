@@ -1,8 +1,14 @@
--- App export: the fcc_filings dataset (docs/app-data-contract.md; decision D-140).
--- One record per satellite file number of the US Federal Communications Commission named in its notices since January 2026:
--- the request, its latest outcome in the FCC's lists of decisions, and every notice that names it, oldest first, each with
--- the FCC's own sentence and address. Keyed by fcc_file_number. fcc_satellite_count is the FCC's own figure for a new system
--- or null; changes to licences never carry one. fetched_at is when SatTrack last read the FCC's new notices (UTC).
+-- App export: the fcc_filings dataset (docs/app-data-contract.md; decisions D-140 and D-146).
+-- One record per satellite file number of the US Federal Communications Commission, keyed by fcc_file_number, from two FCC
+-- sources that are never mixed in one field:
+--   * the icfs_ fields are the FCC's filing system (ICFS) under the FCC's own field names: the filing's record, status and
+--     dates, for every satellite filing since 1960. flag_icfs_record is 0 for a file number ICFS has not given us (yet);
+--   * the other fcc_ fields and `notices` are the FCC's notices since January 2026: the request in the FCC's own sentence,
+--     its latest outcome in the lists of decisions, and every notice that names it, oldest first. `notices` is empty for a
+--     filing no notice read so far names.
+-- fcc_satellite_count is the FCC's own figure from a notice's sentence for a new system, or null (ICFS holds no count);
+-- changes to licences never carry one. fetched_at is when SatTrack last read the FCC's new notices, icfs_fetched_at when it
+-- last read ICFS, icfs_read_at when it last read this filing there (all UTC).
 -- scripts/export_app_csvs.py wraps the rows in the dataset envelope and validates every record against
 -- app/contracts/fcc_filings.schema.json, leaving out a record that fails it.
 with cte_fct__fcc_application as (
@@ -26,6 +32,31 @@ with cte_fct__fcc_application as (
         , fcc_latest_outcome_notice_id
         , flag_fcc_caught_up
         , fcc_last_read_at
+        , fcc_satellite_count_source
+        , flag_icfs_record
+        , fcc_request_kind
+        , icfs_filing_type
+        , icfs_applicant_name
+        , icfs_applicant_frn
+        , icfs_application_description
+        , icfs_call_sign
+        , icfs_sat_satellite_name
+        , icfs_312_class_of_station
+        , icfs_312_nature_of_service_list
+        , fcc_orbit_type
+        , fcc_frequency_bands
+        , icfs_state
+        , icfs_last_action
+        , icfs_last_action_date
+        , icfs_date_filed
+        , icfs_grant_date
+        , icfs_term_begin
+        , icfs_term_end
+        , icfs_accepted_pn_date
+        , icfs_action_pn_date
+        , icfs_read_at
+        , flag_icfs_caught_up
+        , icfs_fetched_at
     from {{ ref('fct__fcc_application') }}
 )
 
@@ -85,11 +116,36 @@ with cte_fct__fcc_application as (
         , cast(a.fcc_latest_outcome as varchar) as fcc_latest_outcome
         , cast(a.fcc_latest_outcome_group as varchar) as fcc_latest_outcome_group
         , cast(a.fcc_latest_outcome_notice_id as varchar) as fcc_latest_outcome_notice_id
-        , n.notices
+        , coalesce(n.notices, []) as notices
         , cast(a.flag_fcc_caught_up as integer) as flag_fcc_caught_up
         , strftime(a.fcc_last_read_at, '%Y-%m-%dT%H:%M:%S') as fetched_at
+        , cast(a.fcc_satellite_count_source as varchar) as fcc_satellite_count_source
+        , cast(a.flag_icfs_record as integer) as flag_icfs_record
+        , cast(a.fcc_request_kind as varchar) as fcc_request_kind
+        , cast(a.icfs_filing_type as varchar) as icfs_filing_type
+        , cast(a.icfs_applicant_name as varchar) as icfs_applicant_name
+        , cast(a.icfs_applicant_frn as varchar) as icfs_applicant_frn
+        , cast(a.icfs_application_description as varchar) as icfs_application_description
+        , cast(a.icfs_call_sign as varchar) as icfs_call_sign
+        , cast(a.icfs_sat_satellite_name as varchar) as icfs_sat_satellite_name
+        , cast(a.icfs_312_class_of_station as varchar) as icfs_312_class_of_station
+        , cast(a.icfs_312_nature_of_service_list as varchar[]) as icfs_312_nature_of_service_list
+        , cast(a.fcc_orbit_type as varchar) as fcc_orbit_type
+        , cast(a.fcc_frequency_bands as varchar[]) as fcc_frequency_bands
+        , cast(a.icfs_state as varchar) as icfs_state
+        , cast(a.icfs_last_action as varchar) as icfs_last_action
+        , strftime(a.icfs_last_action_date, '%Y-%m-%d') as icfs_last_action_date
+        , strftime(a.icfs_date_filed, '%Y-%m-%dT%H:%M:%S') as icfs_date_filed
+        , strftime(a.icfs_grant_date, '%Y-%m-%d') as icfs_grant_date
+        , strftime(a.icfs_term_begin, '%Y-%m-%d') as icfs_term_begin
+        , strftime(a.icfs_term_end, '%Y-%m-%d') as icfs_term_end
+        , strftime(a.icfs_accepted_pn_date, '%Y-%m-%d') as icfs_accepted_pn_date
+        , strftime(a.icfs_action_pn_date, '%Y-%m-%d') as icfs_action_pn_date
+        , strftime(a.icfs_read_at, '%Y-%m-%dT%H:%M:%S') as icfs_read_at
+        , cast(a.flag_icfs_caught_up as integer) as flag_icfs_caught_up
+        , strftime(a.icfs_fetched_at, '%Y-%m-%dT%H:%M:%S') as icfs_fetched_at
     from cte_fct__fcc_application as a
-    inner join cte_notices as n on n.fcc_file_number = a.fcc_file_number
+    left join cte_notices as n on n.fcc_file_number = a.fcc_file_number
 )
 
 select * from cte_final

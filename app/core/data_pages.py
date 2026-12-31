@@ -83,6 +83,11 @@ CATALOGUE = (
      "The constellations and satellite systems SatTrack groups satellites into, with where each comes from."),
 )
 TITLES = {name: title for name, title, _ in CATALOGUE}
+# The landing page's title and description for search results and shared links: what a visitor gets, naming only
+# datasets in CATALOGUE (tests/app/test_data_pages.py checks each one named is there, and the lengths).
+LANDING_TITLE = "Free satellite data: every object, re-entry and close pass · SatTrack"
+LANDING_ABOUT = ("Free satellite data to download as CSV or JSON, no sign-up: every object in orbit now, every object since "
+                 "1957, re-entries and close passes, with each field defined and its source named.")
 WHAT = {name: what for name, _, what in CATALOGUE}
 # The landing page's groups of equal cards (owner's pick, Data section round 4: three named groups). The object details
 # are part of the catalogue (every catalogue file holds them after the catalogue fields), not a dataset of their own.
@@ -499,9 +504,7 @@ def landing(srcs, shell):
     content = ('<h1 class="x-ptitle">Data</h1>'
                '<p class="x-finding" id="data-finding">Every dataset behind SatTrack, free to download as CSV or JSON, '
                'with what each field means and where it comes from. No sign-up and no key.</p>' + "".join(groups))
-    return shell.document("Data · SatTrack", frame("page-data", "datasets", content), current="nav-data",
-                          description="Download SatTrack's satellite datasets as CSV or JSON: the current catalogue, "
-                                      "working satellites, the full history since 1957 and more, with definitions.",
+    return shell.document(LANDING_TITLE, frame("page-data", "datasets", content), current="nav-data", description=LANDING_ABOUT,
                           canonical=f"{SITE}{ROUTE}")
 
 

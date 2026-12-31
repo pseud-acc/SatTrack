@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "ingestion"))
 
 from sattrack_ingest import (amateur_radio, audit, celestrak_groups, celestrak_supgp, extractors,  # noqa: E402
-                             fcc_notices, launch_library, orbit_history, reference_data, runlog)
+                             fcc_icfs, fcc_notices, launch_library, orbit_history, reference_data, runlog)
 from sattrack_ingest.config import BUILD_DB, DATA_DIR, LIVE_DB, OPS_DB, WAREHOUSE_DIR, RunContext, connect  # noqa: E402
 from sattrack_ingest.raw_writer import prune_history  # noqa: E402
 
@@ -293,6 +293,9 @@ def main() -> int:
                                 # amateur radio (D-126) holds no unit: never retried, a refusal keeps the last copy
                                 ("satnogs", amateur_radio.ingest_satnogs, []),
                                 ("amsat", amateur_radio.ingest_amsat, []),
+                                # FCC satellite filings from its filing system, ICFS (D-146), hold no unit: at most 6
+                                # requests a run, never retried; a refusal or a changed shape keeps everything read so far
+                                ("fcc_icfs", fcc_icfs.ingest_icfs, []),
                                 # FCC satellite notices (D-140) hold no unit: last, because it asks for one number at a
                                 # time (at most 500 numbers or 8 minutes a run); a refusal keeps everything read so far
                                 ("fcc", fcc_notices.ingest_fcc, [])]:

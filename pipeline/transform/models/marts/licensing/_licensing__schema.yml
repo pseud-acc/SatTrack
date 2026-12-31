@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: fct__fcc_application
-    description: "One row per FCC satellite file number: what was asked for and its latest outcome, each with the FCC's own sentence and notice (D-140). Changes to a licence have their own file number and never carry a satellite count, so they can't be added up as new fleets."
+    description: "One row per FCC satellite file number: the filing's record, status and dates from the FCC's filing system, ICFS (D-146), and what was asked for and its latest outcome, each with the FCC's own sentence and notice (D-140). Changes to a licence have their own file number and never carry a satellite count, so they can't be added up as new fleets."
     config:
       access: public
     data_tests:
@@ -92,6 +92,81 @@ models:
       - name: fcc_last_read_at
         data_type: timestamp
         description: '{{ doc("col__fcc_last_read_at") }}'
+      - name: fcc_satellite_count_source
+        data_type: varchar
+        description: '{{ doc("col__fcc_satellite_count_source") }}'
+      - name: flag_icfs_record
+        data_type: integer
+        description: '{{ doc("col__flag_icfs_record") }}'
+      - name: fcc_request_kind
+        data_type: varchar
+        description: '{{ doc("col__fcc_request_kind") }}'
+      - name: icfs_filing_type
+        data_type: varchar
+        description: '{{ doc("col__icfs_filing_type") }}'
+      - name: icfs_applicant_name
+        data_type: varchar
+        description: '{{ doc("col__icfs_applicant_name") }}'
+      - name: icfs_applicant_frn
+        data_type: varchar
+        description: '{{ doc("col__icfs_applicant_frn") }}'
+      - name: icfs_application_description
+        data_type: varchar
+        description: '{{ doc("col__icfs_application_description") }}'
+      - name: icfs_call_sign
+        data_type: varchar
+        description: '{{ doc("col__icfs_call_sign") }}'
+      - name: icfs_sat_satellite_name
+        data_type: varchar
+        description: '{{ doc("col__icfs_sat_satellite_name") }}'
+      - name: icfs_312_class_of_station
+        data_type: varchar
+        description: '{{ doc("col__icfs_312_class_of_station") }}'
+      - name: icfs_312_nature_of_service_list
+        data_type: varchar[]
+        description: '{{ doc("col__icfs_312_nature_of_service_list") }}'
+      - name: fcc_orbit_type
+        data_type: varchar
+        description: '{{ doc("col__fcc_orbit_type") }}'
+      - name: fcc_frequency_bands
+        data_type: varchar[]
+        description: '{{ doc("col__fcc_frequency_bands") }}'
+      - name: icfs_state
+        data_type: varchar
+        description: '{{ doc("col__icfs_state") }}'
+      - name: icfs_last_action
+        data_type: varchar
+        description: '{{ doc("col__icfs_last_action") }}'
+      - name: icfs_last_action_date
+        data_type: date
+        description: '{{ doc("col__icfs_last_action_date") }}'
+      - name: icfs_date_filed
+        data_type: timestamp
+        description: '{{ doc("col__icfs_date_filed") }}'
+      - name: icfs_grant_date
+        data_type: date
+        description: '{{ doc("col__icfs_grant_date") }}'
+      - name: icfs_term_begin
+        data_type: date
+        description: '{{ doc("col__icfs_term_begin") }}'
+      - name: icfs_term_end
+        data_type: date
+        description: '{{ doc("col__icfs_term_end") }}'
+      - name: icfs_accepted_pn_date
+        data_type: date
+        description: '{{ doc("col__icfs_accepted_pn_date") }}'
+      - name: icfs_action_pn_date
+        data_type: date
+        description: '{{ doc("col__icfs_action_pn_date") }}'
+      - name: icfs_read_at
+        data_type: timestamp
+        description: '{{ doc("col__icfs_read_at") }}'
+      - name: flag_icfs_caught_up
+        data_type: integer
+        description: '{{ doc("col__flag_icfs_caught_up") }}'
+      - name: icfs_fetched_at
+        data_type: timestamp
+        description: '{{ doc("col__icfs_fetched_at") }}'
       - name: inserted_date_time
         data_type: timestamp
         description: '{{ doc("col__inserted_date_time") }}'

@@ -3218,3 +3218,14 @@ figure and named satellite is counted or chosen by rule from the current data. O
 **Date:** 2026-12-31 · **Status:** Accepted (owner, after a review of every browser test)
 **Component:** `tests/e2e`, `CLAUDE.md`, `docs/UX_RULES.md` L1. Record: [D-145](decisions/D-145-browser-test-rules.md).
 A browser test needs a reason; sizes are chosen each side of a page's layout change points plus 320 px; layout is checked in one shared check; no fixed waits; a time budget in the checks; tests are made cheaper, never weaker.
+
+## D-146 US satellite filings: the FCC's filing system becomes the record, its notices keep the counts
+**Status:** Proposed, awaiting the owner's approval of the PR. **Date:** 2026-12-31. Builds on D-140, which stays in force.
+**Component:** pipeline, `sattrack_ingest/fcc_icfs.py`, mart `fct__fcc_application`, dataset `fcc_filings`. Record: [D-146](decisions/D-146-fcc-filing-system.md).
+
+**Decision.** The pipeline also reads the FCC's own filing system (ICFS), which lists every satellite filing since 1960 with its status and
+dates. The FCC publishes no terms for the address, so it is asked gently: at most 6 requests a run, 10 seconds apart, never retried, stopping
+at once on a refusal and never working round one. The newest filings are read every run; the history arrives over about four days and is then
+read again about every 15 days. The file number joins it to D-140's notices, which stay because only their text states how many satellites a
+request asks for. The two sources are never mixed in one field: the filing system's fields keep the FCC's own names behind `icfs_`. A changed
+answer stores nothing and keeps the last good data. 25 fields are added to `fcc_filings`; none is renamed or removed.

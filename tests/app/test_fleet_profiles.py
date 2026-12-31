@@ -325,3 +325,50 @@ def test_the_facts_sample_follows_the_contract():
     from jsonschema import Draft202012Validator
     schema = json.loads((REPO_ROOT / "app" / "contracts" / "fleet_facts.schema.json").read_text(encoding="utf-8"))
     assert list(Draft202012Validator(schema).iter_errors(read("fleet_facts.json.gz"))) == []
+
+
+# ---- the regulator, named ----------------------------------------------------------------------------------------
+
+def title_and_about(page):
+    return (html.unescape(re.search(r"<title>(.*?)</title>", page).group(1)),
+            html.unescape(re.search(r'<meta name="description" content="([^"]*)"', page).group(1)))
+
+
+def test_a_fleet_with_regulator_decisions_names_the_fcc_in_its_words_title_and_description(get):
+    """A search for a fleet's licences must find its page: the regulator is named in full in the page's own words (not only
+    behind an ⓘ), and the title and description say the page has licences and decisions. Counted here from fleet_facts."""
+    facts = {r["fleet_name"]: r.get("decisions", []) for r in read("fleet_facts.json.gz")["records"]}
+    assert len(facts["Starlink"]) > 5 and facts["OneWeb"] and not facts.get("GPS")
+    for slug, name in SLUGS.items():
+        page = get(f"/fleets/{slug}").get_data(as_text=True)
+        title, about = title_and_about(page)
+        rows = facts.get(name, [])
+        fcc = [d for d in rows if d["regulator"] == "FCC (US)" and "fcc.gov/" in d["url"]]
+        assert len(title) <= 72 and 60 <= len(about) <= 190, (slug, len(title), len(about))
+        if not rows:                                     # no decisions: today's words, and no promise of any
+            assert title == f"{name}: {'constellation' if slug in ('starlink', 'oneweb') else 'satellite system'}, working satellites and history · SatTrack"
+            assert "licence" not in about and "regulator" not in about and "fp-decisions-by" not in page
+            continue
+        assert title == f"{name}: constellation, satellites, licences and history · SatTrack"
+        assert f"Also: its licences and {len(rows)} regulator decisions" in about
+        assert ("with links to the FCC’s documents" in about) == bool(fcc)
+        lead = html.unescape(re.search(r'id="fp-decisions-by">(.*?)</p>', page).group(1))
+        assert "the FCC (Federal Communications Commission), the US regulator" in lead
+        assert ("Ofcom, the UK regulator" in lead) == any(d["regulator"] == "Ofcom (UK)" for d in rows)
+        assert ("links to the FCC’s own document" in lead) == (len(fcc) == sum(d["regulator"] == "FCC (US)" for d in rows))
+        seen = text_of(page)
+        assert seen.index("Federal Communications Commission") < seen.index(rows[-1]["text"])   # named before the first decision
+
+
+def test_the_fleets_index_says_pages_hold_fcc_decisions_only_while_one_does(client, get, stores, sample, monkeypatch):
+    from app.core import fleet_profile_pages as fpp, state
+    page = get("/fleets").get_data(as_text=True)
+    title, about = title_and_about(page)
+    assert "FCC licence decisions" in about and 60 <= len(about) <= 190 and len(title) <= 72
+    assert "each decision by the FCC (Federal Communications Commission), the US regulator, links to the FCC’s own document" in text_of(page)
+    monkeypatch.setattr(fpp, "_facts", fpp.facts())       # put back afterwards
+    fpp.use_facts(None)                                   # no facts published: no decisions on any page, so none promised
+    monkeypatch.setitem(state.get_app_data()["data"], "fleet_pages", stores(sample))
+    page = client.get("/fleets").get_data(as_text=True)
+    assert "FCC" not in title_and_about(page)[1] and "Federal Communications Commission" not in text_of(page)
+    assert "Plans and rulings appear where a regulator or the operator has published them." in text_of(page)
