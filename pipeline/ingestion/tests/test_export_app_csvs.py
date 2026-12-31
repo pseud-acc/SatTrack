@@ -479,7 +479,17 @@ def filing(number="SAT-LOA-20260310-00118", **kw) -> dict:
                fcc_request_notice_url=FCC_URL, fcc_request_sentence=FCC_SENTENCE, fcc_satellite_count=51600,
                flag_satellite_count_is_maximum=1, fcc_latest_decided_date=None, fcc_latest_outcome=None,
                fcc_latest_outcome_group=None, fcc_latest_outcome_notice_id=None, flag_fcc_caught_up=1,
-               fcc_last_read_at=datetime(2026, 12, 30, 10, 0))
+               fcc_last_read_at=datetime(2026, 12, 30, 10, 0),
+               # the filing system's side (D-146), as ICFS gave this filing's neighbours on 31 Dec 2026
+               fcc_satellite_count_source="fcc_notice_sentence", flag_icfs_record=1, fcc_request_kind="new_licence",
+               icfs_filing_type="Launch and Operating Authority", icfs_applicant_name="Blue Origin, LLC",
+               icfs_applicant_frn="0025985060", icfs_application_description="A constellation.", icfs_call_sign="S00830",
+               icfs_sat_satellite_name="Project Sunrise", icfs_312_class_of_station="Non-Geostationary Space Station",
+               icfs_312_nature_of_service_list=["Fixed-Satellite Service"], fcc_orbit_type="NGSO",
+               fcc_frequency_bands=["Ku", "Ka"], icfs_state="Pending Review", icfs_last_action=None,
+               icfs_last_action_date=None, icfs_date_filed=datetime(2026, 3, 19, 21, 4, 50), icfs_grant_date=None,
+               icfs_term_begin=None, icfs_term_end=None, icfs_accepted_pn_date=date(2026, 4, 17), icfs_action_pn_date=None,
+               icfs_read_at=datetime(2026, 12, 31, 4, 0), flag_icfs_caught_up=1, icfs_fetched_at=datetime(2026, 12, 31, 10, 0))
     row.update(kw)
     return row
 
@@ -491,12 +501,21 @@ def add_fcc_marts(con, rows: list[dict]) -> None:
         fcc_filed_date date, fcc_accepted_date date, fcc_request_notice_id varchar, fcc_request_notice_url varchar,
         fcc_request_sentence varchar, fcc_satellite_count integer, flag_satellite_count_is_maximum integer,
         fcc_latest_decided_date date, fcc_latest_outcome varchar, fcc_latest_outcome_group varchar,
-        fcc_latest_outcome_notice_id varchar, flag_fcc_caught_up integer, fcc_last_read_at timestamp)""")
+        fcc_latest_outcome_notice_id varchar, flag_fcc_caught_up integer, fcc_last_read_at timestamp,
+        fcc_satellite_count_source varchar, flag_icfs_record integer, fcc_request_kind varchar, icfs_filing_type varchar,
+        icfs_applicant_name varchar, icfs_applicant_frn varchar, icfs_application_description varchar, icfs_call_sign varchar,
+        icfs_sat_satellite_name varchar, icfs_312_class_of_station varchar, icfs_312_nature_of_service_list varchar[],
+        fcc_orbit_type varchar, fcc_frequency_bands varchar[], icfs_state varchar, icfs_last_action varchar,
+        icfs_last_action_date date, icfs_date_filed timestamp, icfs_grant_date date, icfs_term_begin date, icfs_term_end date,
+        icfs_accepted_pn_date date, icfs_action_pn_date date, icfs_read_at timestamp, flag_icfs_caught_up integer,
+        icfs_fetched_at timestamp)""")
     con.execute("""create table marts.fct__fcc_notice_entry (fcc_file_number varchar, fcc_entry_order integer,
         fcc_notice_id varchar, fcc_notice_kind varchar, fcc_released_date date, fcc_notice_url varchar, flag_fcc_note integer,
         fcc_decided_date date, fcc_outcome varchar, fcc_outcome_group varchar, fcc_sentence varchar)""")
     for i, r in enumerate(rows, 1):
         con.execute(f"insert into marts.fct__fcc_application ({', '.join(r)}) values ({', '.join('?' * len(r))})", list(r.values()))
+        if r["fcc_request_sentence"] is None:     # a filing only the filing system holds: no notice names it
+            continue
         con.execute("insert into marts.fct__fcc_notice_entry values (?, ?, 'DOC-420864', 'accepted_list', date '2026-04-17', ?, 0, "
                     "null, null, null, ?)", [r["fcc_file_number"], i, FCC_URL, r["fcc_request_sentence"]])
 
@@ -1942,11 +1961,31 @@ def test_fcc_filings_are_published_with_the_fccs_sentence_and_credit(run_export)
     reading, the FCC credited and no caution (no Space-Track field)."""
     doc = read_dataset(run_export(*ISS), "fcc_filings")
     assert doc["key"] == "fcc_file_number" and doc["count"] == 1 and doc["caution"] is None and doc["run_id"] == ENRICH_RUN
-    assert doc["attribution"] == ["Satellite filings: US Federal Communications Commission (FCC)"]
+    assert doc["attribution"] == ["Satellite filings: US Federal Communications Commission (FCC)",
+                                  "Source: FCC, International Communications Filing System (ICFS)"]
     r = doc["records"][0]
     assert (r["fcc_satellite_count"], r["fcc_request_sentence"], r["fcc_accepted_date"]) == (51600, FCC_SENTENCE, "2026-04-17")
     assert r["fetched_at"] == "2026-12-30T10:00:00"
     assert [(n["fcc_notice_id"], n["fcc_notice_url"], n["fcc_sentence"]) for n in r["notices"]] == [("DOC-420864", FCC_URL, FCC_SENTENCE)]
+    # the filing system's fields (D-146) ride beside the notice's, under the FCC's own names, and say when they were read
+    assert (r["flag_icfs_record"], r["icfs_state"], r["icfs_applicant_frn"], r["fcc_orbit_type"]) == (1, "Pending Review", "0025985060", "NGSO")
+    assert (r["icfs_312_nature_of_service_list"], r["fcc_frequency_bands"]) == (["Fixed-Satellite Service"], ["Ku", "Ka"])
+    assert (r["icfs_date_filed"], r["icfs_read_at"], r["icfs_fetched_at"]) == ("2026-03-19T21:04:50", "2026-12-31T04:00:00", "2026-12-31T10:00:00")
+    assert r["fcc_satellite_count_source"] == "fcc_notice_sentence"
+
+
+def test_a_filing_only_the_filing_system_holds_is_published_without_notices(run_export):
+    """D-146: most filings are older than the notices read (January 2026 on). They are published with an empty `notices`,
+    no sentence and no count, never left out and never given a count from anywhere else."""
+    old = filing("SAT-LOA-20200526-00055", fcc_filing_type=None, fcc_applicant_name=None, fcc_call_sign=None, fcc_filed_date=None,
+                 fcc_accepted_date=None, fcc_request_notice_id=None, fcc_request_notice_url=None, fcc_request_sentence=None,
+                 fcc_satellite_count=None, flag_satellite_count_is_maximum=None, fcc_satellite_count_source=None,
+                 icfs_applicant_name="Space Exploration Holdings, LLC", icfs_state="Closed", icfs_last_action="DIP")
+    records = read_dataset(run_export(*ISS, filings=[filing(), old]), "fcc_filings")["records"]
+    assert [r["fcc_file_number"] for r in records] == ["SAT-LOA-20200526-00055", "SAT-LOA-20260310-00118"]
+    r = records[0]
+    assert r["notices"] == [] and r["fcc_satellite_count"] is None and r["fcc_request_sentence"] is None
+    assert (r["icfs_applicant_name"], r["icfs_state"], r["icfs_last_action"]) == ("Space Exploration Holdings, LLC", "Closed", "DIP")
 
 
 def test_a_filing_that_breaks_the_contract_is_left_out_alone(run_export, capsys):

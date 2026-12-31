@@ -123,6 +123,14 @@ numbered documents on from the last one found and keeps the text of its satellit
 says how far it got. One request at a time, at most 500 numbers or 8 minutes a run: every run while it catches up on 2026 (about a week), then
 once a day. A failure keeps what was read; a refusal stops requests for 20 hours. All checks on this data warn, never fail.
 
+**US satellite filings from the FCC's filing system** (D-146). `sattrack_ingest/fcc_icfs.py` (stage `ingest:fcc_icfs`, just before the
+notices, holding no unit) reads the FCC's own list of satellite filings (ICFS), 100 a page, newest first, into `raw_fcc.icfs_filing`, one row
+per file number, replaced when read again; `raw_fcc.icfs_read_progress` says how far it got. The FCC publishes no terms for the address, so:
+at most 6 requests a run, 10 seconds apart, never retried; the FCC's allowance header is obeyed; a refusal stops requests for 20 hours and is
+never worked around. Every run reads the newest page; the rest of the run walks the older pages, every run until the history has been read
+once (15 runs, about four days), then once a day (each old filing about every 15 days). A page whose shape changed stores nothing. The file
+number joins it to the notices in `int__fcc__application_request`; the two sources' fields are kept apart (`icfs_` for the filing system).
+
 **Reference files for the Passes page** (D-082, amended 8 Dec 2026). `sattrack_ingest/reference_data.py` (stage
 `ingest:reference`) brings three public-domain files, each a fixed version pinned in `config.py` (`REFERENCE_FILES`:
 version, an HTTPS address that names it, SHA-256), into the warehouse table `reference_data.source_file`: IANA's

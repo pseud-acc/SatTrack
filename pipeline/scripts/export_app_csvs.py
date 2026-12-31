@@ -19,7 +19,7 @@ last good files stay in place.
 A feature dataset marked `optional` (the re-entry datasets, D-064 and D-076, groupings, history_summary, history_yearly,
 fleet_yearly, fleet_daily, fleet_names, debris_breakups and satellite_lifecycle) never stops the files the tracker needs: when its
 marts are not in the database yet, or its records fail their checks, it alone is left out of this export, named in
-the manifest's `skipped_datasets` with the reason and reported on stderr. fcc_filings (D-140), read from free text, goes one
+the manifest's `skipped_datasets` with the reason and reported on stderr. fcc_filings (D-140, D-146), read from free text, goes one
 step further (`leave_out_bad_records`): a record that breaks its contract is left out alone and counted in the manifest.
 The reference datasets (zones, places, wmm: D-082, amended) come from the publishers' files the ingest step keeps in
 the warehouse (sattrack_ingest/reference_data.py), not from an analysis: each is turned into records, wrapped in the
@@ -146,8 +146,10 @@ LAUNCHES_ATTRIBUTION = ["Upcoming launches: Launch Library 2 (The Space Devs)"]
 PAST_LAUNCHES_ATTRIBUTION = ["Past launches: GCAT (J. McDowell, planet4589.org), CC BY 4.0",
                              "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
 
-# US satellite filings (D-140): the FCC's own notices, a US government work. No Space-Track field, so no caution (null).
-FCC_ATTRIBUTION = ["Satellite filings: US Federal Communications Commission (FCC)"]
+# US satellite filings (D-140, D-146): the FCC's own notices and its own filing system, US government works. No Space-Track
+# field, so no caution (null). The FCC publishes no terms for the filing system's address (D-146).
+FCC_ATTRIBUTION = ["Satellite filings: US Federal Communications Commission (FCC)",
+                   "Source: FCC, International Communications Filing System (ICFS)"]
 MAX_BAD_RECORDS = 0.1   # leave_out_bad_records: more than this share failing is a break, not a few odd notices
 
 # Radio (D-126, D-128): three datasets, one per licence. transmitters holds SatNOGS DB's data alone and keeps its CC BY-SA
@@ -250,7 +252,7 @@ DATASETS = {
     # 21 Dec 2026: fewer than 5,000 means a break.
     "launches_past": {"schema": 1, "key": "launch_tag", "min_records": 5_000, "attribution": PAST_LAUNCHES_ATTRIBUTION,
                       "caution": None, "run": "details", "optional": True},
-    # Satellite filings with the US FCC since January 2026 (D-140), built by the enrichment unit. Optional, no floor (a first
+    # Satellite filings with the US FCC (D-140: its notices since January 2026; D-146: its filing system, every filing), built by the enrichment unit. Optional, no floor (a first
     # run may get nothing). Read from free text: a record that breaks the contract is left out alone.
     "fcc_filings": {"schema": 1, "key": "fcc_file_number", "min_records": 0, "attribution": FCC_ATTRIBUTION,
                     "caution": None, "run": "details", "optional": True, "leave_out_bad_records": True},

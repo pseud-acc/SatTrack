@@ -396,6 +396,12 @@ The three characters in an FCC file number that say what kind of request it is, 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}
 
+{% docs col__fcc_frequency_bands %}
+The band boxes ticked on the filing's Form 312 in ICFS, as a list in the form's order: VHF, UHF, L, S, C, X, Ku, Ka, V. Empty when none is ticked. E.g. S, Ku and Ka for `SAT-LOA-20261228-00510`; C and Ku for Intelsat 902.
+
+Source: SatTrack-derived: see `int__fcc__icfs_filing`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
+{% enddocs %}
+
 {% docs col__fcc_last_notice_number %}
 The highest number found to hold an FCC document in the series so far. NULL before the first. E.g. 428637 for `DOC`, a document dated 28 December 2026.
 
@@ -486,6 +492,12 @@ The address of the FCC document's plain-text copy. E.g. https://docs.fcc.gov/pub
 Source: SatTrack-derived: see `stg__fcc__notice`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}
 
+{% docs col__fcc_orbit_type %}
+`GSO` (geostationary), `NGSO` (not geostationary) or `GSO and NGSO`, from the orbit type of the filing's Schedule S entries in ICFS, else from the opening words of its Form 312 class of station. NULL when ICFS gives neither. E.g. `NGSO` for `SAT-LOA-20261228-00510`; `GSO` for Intelsat 902.
+
+Source: SatTrack-derived: see `int__fcc__icfs_filing`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
+{% enddocs %}
+
 {% docs col__fcc_outcome_group %}
 The FCC's outcome in one word, by fixed rules on its opening words: `granted`, `granted_in_part`, `denied`, `dismissed`, `withdrawn` or `surrendered`. NULL without an outcome. E.g. `granted_in_part` for "Granted in Part/ Deferred in Part".
 
@@ -496,6 +508,12 @@ Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs
 When SatTrack downloaded the FCC notice, in UTC. E.g. 2026-12-30 10:00:00.
 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
+{% enddocs %}
+
+{% docs col__fcc_request_kind %}
+The kind of request in plain words, from the code in the file number as ICFS pairs it with a type: `new_licence` (LOA), `us_market_access` (LOI, PDR, PPL), `amendment` (AMD, APL), `modification` (MOD, MPL), `temporary_authority` (STA), `transfer` (ASG, T/C), else `other`. E.g. `new_licence` for `SAT-LOA-20261228-00510`.
+
+Source: SatTrack-derived: see `int__fcc__icfs_filing`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
 {% enddocs %}
 
 {% docs col__fcc_request_notice_id %}
@@ -520,6 +538,12 @@ Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https
 How many satellites a request for a new system asks for, only when the FCC's sentence states one total in figures. NULL otherwise, and always for changes to licences. E.g. 51,600 for Project Sunrise; NULL for SpaceX's "up to one million satellites".
 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
+{% enddocs %}
+
+{% docs col__fcc_satellite_count_source %}
+Where `fcc_satellite_count` comes from: `fcc_notice_sentence` when a notice's sentence states the count, NULL when there is no count. ICFS holds no count, so no other value exists. E.g. `fcc_notice_sentence` for Project Sunrise's 51,600.
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
 {% enddocs %}
 
 {% docs col__first_launch_date %}
@@ -676,6 +700,18 @@ Source: SatTrack-derived: see `int__spacetrack__satellite_catalogue`, `fct__sate
 1 when a system's satellites only host its payload as a guest, so it is no satellite's primary system; else 0. E.g. 1 for MSAS on QZS-3 (NORAD 42917) and for Search & Rescue (SARSAT); 0 for GOES.
 
 Source: SatTrack-derived: see `manual_satellite_grouping`, `stg__sattrack__manual_satellite_grouping`, `int__xsrc__satellite_grouping_purpose`, `int__xsrc__satellite_system_definition`, `dim__satellite_system` (Batch 12).
+{% enddocs %}
+
+{% docs col__flag_icfs_caught_up %}
+1 once SatTrack has read the whole ICFS list, back to its oldest filing, at least once; 0 while the first walk is still going and older filings are missing. The same in every row.
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
+{% enddocs %}
+
+{% docs col__flag_icfs_record %}
+1 when ICFS holds the file number, so the `icfs_` columns are filled; 0 when only notices name it, because the walk through ICFS has not reached it yet or ICFS does not list it. E.g. 1 for `SAT-LOA-20261228-00510`.
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
 {% enddocs %}
 
 {% docs col__flag_in_orbit %}
@@ -1084,6 +1120,36 @@ Source: SatTrack-derived: see `app__history_yearly`. Inputs: GCAT https://planet
 Number of objects (or, for `orbital_launches`, launches) a history_yearly record stands for; never 0. E.g. 4,985 pieces of debris in Earth orbit at the end of 1994 (GCAT, 27 Nov 2026).
 
 Source: SatTrack-derived: see `app__history_yearly`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 24).
+{% enddocs %}
+
+{% docs col__icfs_fetched_at %}
+When SatTrack last got an answer from ICFS, in UTC, whether or not anything had changed. The same in every row. E.g. 2026-12-31 10:00:00.
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
+{% enddocs %}
+
+{% docs col__icfs_passes_completed %}
+How many times SatTrack has walked the whole ICFS list, newest to oldest. 0 during the first catch-up. E.g. 1 about four days after the first run.
+
+Source: SatTrack-derived: see `stg__fcc__icfs_read_progress`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
+{% enddocs %}
+
+{% docs col__icfs_read_at %}
+When SatTrack last read this filing from ICFS, in UTC. Recent filings are read every run, older ones about every 15 days, so a change on an old filing can be that long unseen. E.g. 2026-12-31 10:00:00.
+
+Source: SatTrack-derived: see `int__fcc__icfs_filing`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
+{% enddocs %}
+
+{% docs col__icfs_total_records %}
+How many satellite filings ICFS said it lists (`total_records` in its answer) when last read. E.g. 7,253 on 31 December 2026.
+
+Source: SatTrack-derived: see `stg__fcc__icfs_read_progress`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
+{% enddocs %}
+
+{% docs col__icfs_walk_offset %}
+How many filings, counted from the newest, the current walk through ICFS has covered. Back to 0 when a walk reaches the oldest filing. E.g. 600 after the first run.
+
+Source: SatTrack-derived: see `stg__fcc__icfs_read_progress`. Inputs: FCC ICFS https://api.fcc.gov/icfs-public/exp/api/v1/filing (Batch 39).
 {% enddocs %}
 
 {% docs col__in_orbit_count %}

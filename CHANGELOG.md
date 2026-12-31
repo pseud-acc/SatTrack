@@ -55,6 +55,18 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.56.0] - 2026-12-31
+
+### Added
+- The download of US satellite filings (`/data/fcc_filings.json`) now covers every satellite filing in the US regulator's own filing system
+  since 1960, not only those in its 2026 notices: who filed, what they asked for in their own words, the kind of request, whether it is for
+  a geostationary orbit, the radio bands and services, where the filing stands and its dates. Each record says when it was last read. The
+  history arrives over about four days. Source: FCC, International Communications Filing System (ICFS).
+
+### Changed
+- In that download, a filing that no 2026 notice names has an empty list of notices and no satellite count: the regulator's filing system
+  holds no count, and none is guessed.
+
 ## [2.55.0] - 2026-12-31
 
 ### Added

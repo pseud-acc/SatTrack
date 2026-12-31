@@ -410,11 +410,13 @@ analyses:
       fetched the list. Times are UTC. Credit: "Upcoming launches: Launch Library 2 (The Space Devs)".
   - name: app__fcc_filings
     description: >-
-      The fcc_filings dataset for the app (fcc_filings.json.br / .gz; docs/app-data-contract.md, decision D-140): one record
-      per US Federal Communications Commission satellite file number named in its notices since January 2026, keyed by
-      fcc_file_number: the request, its latest outcome, and every notice that names it with the FCC's own sentence and
-      address. A satellite count only where the FCC states one for a new system. Credit: "Satellite filings: US Federal
-      Communications Commission (FCC)".
+      The fcc_filings dataset for the app (fcc_filings.json.br / .gz; docs/app-data-contract.md, decisions D-140 and D-146):
+      one record per US Federal Communications Commission satellite file number, keyed by fcc_file_number. The icfs_ fields
+      are the FCC's filing system (ICFS): the filing's record, status and dates since 1960, under the FCC's own field names.
+      The other fields are its notices since January 2026: the request, its latest outcome, and every notice that names it
+      with the FCC's own sentence and address. A satellite count only where a notice states one for a new system. Credit:
+      "Satellite filings: US Federal Communications Commission (FCC)" and "Source: FCC, International Communications Filing
+      System (ICFS)".
   - name: app__reentries_past
     description: >-
       The reentries_past dataset for the app (reentries_past.json.br / .gz; docs/app-data-contract.md, decision D-138): one
