@@ -148,12 +148,18 @@ def test_everything_ticked_fits_and_every_control_has_a_name(visit, width):
         page.locator(f"#al-to-{way}").check()
         assert page.evaluate(FLOWS) and page.evaluate(CUT) == [], way
         assert width >= 768 or page.evaluate(SMALL) == [], way   # a thumb's targets
+    page.evaluate("() => scrollTo({ top: 0, behavior: 'instant' })")
     jump = page.locator("#al-jump")
-    assert jump.is_visible() == (width < 1024)   # beside the list on a computer, a press away under it
+    expect(jump).to_be_visible(visible=width < 1024)   # beside the list on a computer, a press away under it
     if width < 1024:
         jump.click()
         expect(page.locator("#al-how")).to_be_focused()
         expect(page.locator("#al-how-h")).to_be_in_viewport()
+        expect(page.locator(".al-foot")).to_be_hidden()   # it has done its job, and leaves no hole where it was
+        gap = page.evaluate("() => document.querySelector('#al-how-h').getBoundingClientRect().top - [...document.querySelectorAll('.al-row')].pop().getBoundingClientRect().bottom")
+        assert 16 <= gap <= 40, gap
+        page.evaluate("() => scrollTo({ top: 0, behavior: 'instant' })")
+        expect(page.locator(".al-foot")).to_be_visible()
 
 
 def test_the_link_to_alerts_carries_the_place_kept_here(visit, base_url):

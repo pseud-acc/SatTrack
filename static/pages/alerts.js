@@ -84,6 +84,16 @@
     $("al-how").focus({ preventScroll: true });
   });
 
+  // On a phone or tablet the strip leaves as the panel it leads to comes up to it
+  const foot = page.querySelector(".al-foot");
+  let watch = null;
+  function watchPanel() {
+    if (watch) watch.disconnect();
+    watch = new IntersectionObserver(([e]) => foot.classList.toggle("is-past", e.isIntersecting || e.boundingClientRect.top < 0),
+      { rootMargin: `0px 0px -${Math.max(0, Math.round(innerHeight - foot.getBoundingClientRect().top))}px 0px` });
+    watch.observe($("al-how"));
+  }
+
   // ---- a satellite of the visitor's own: the site's browsable list (assets/07_search.js) ---------------------------------------
   function chooseSatellite(open) {
     const row = page.querySelector('[data-alert="own"]'), had = row.querySelector("#al-own-list");
@@ -353,6 +363,7 @@
   }
 
   page.classList.add("is-live");
+  if (window.IntersectionObserver) { watchPanel(); addEventListener("resize", watchPanel); }   // once the strip is drawn
   if (history.state && history.state.alertsPlace) history.replaceState(null, "");   // reloaded on the place screen
   addEventListener("pagehide", () => { if (main) { main.w.terminate(); main = null; ready = null; } for (const x of helpers) x.w.terminate(); helpers = []; });
   addEventListener("pageshow", (e) => { if (e.persisted) { S.busy.clear(); work(); } });

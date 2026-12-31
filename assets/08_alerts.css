@@ -66,13 +66,14 @@
 @media (max-width: 1023.98px) {
   html:has(.al-foot) { scroll-padding-bottom: calc(var(--st-tabs-h) + 76px); }   /* what the keyboard reaches is never under the strip */
   .al-two-col { grid-template-columns: minmax(0, 1fr); }
-  .al-how { max-width: 620px; margin-top: 16px; }
-  .al-foot { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; margin: 20px -20px 0; padding: 8px 20px; background: var(--st-bar); border-top: 1px solid var(--st-line); }
+  .al-foot.is-past { visibility: hidden; }   /* where the alerts go is on the screen: the strip has done its job, and it keeps no room of its own */
+  .al-how { max-width: 620px; }
+  .al-foot { position: fixed; inset: auto 0 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 8px 20px; background: var(--st-bar); border-top: 1px solid var(--st-line); }
 }
 @media (max-width: 767.98px) {
   .al-who { grid-template-columns: auto minmax(0, 1fr); }
   .al-who span { grid-column: 1 / -1; }
-  .al-foot { bottom: calc(var(--st-tabs-h) + env(safe-area-inset-bottom, 0px)); margin: 20px -16px 0; padding: 8px 16px; }
+  .al-foot { bottom: calc(var(--st-tabs-h) + env(safe-area-inset-bottom, 0px)); padding: 8px 16px; }
 }
 @media (max-width: 559.98px) { .al-row { grid-template-columns: minmax(0, 1fr); } .al-row :is(.al-select, .al-own) { width: calc(100% - 34px); margin-left: 34px; } }
 @media (max-width: 359.98px) { .al-who { grid-template-columns: minmax(0, 1fr); } }
