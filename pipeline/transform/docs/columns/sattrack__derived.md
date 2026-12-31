@@ -379,7 +379,7 @@ Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https
 {% enddocs %}
 
 {% docs col__fcc_decided_date %}
-The date of the FCC's decision: its date of action, or the notice's release date when a new decision has none, as the lists' own rule says. NULL without an outcome. E.g. 2026-03-24 for `SAT-STA-20260310-00117`.
+The date of the FCC's decision: its date of action, or the notice's release date when a new decision in a list has none, as the lists' own rule says. NULL without an outcome. E.g. 2026-03-24 for `SAT-STA-20260310-00117`.
 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}
@@ -462,6 +462,18 @@ The FCC's own sentence in the entry with the latest outcome (`fcc_sentence`). E.
 Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}
 
+{% docs col__fcc_latest_reissued_date %}
+The day the FCC reissued the latest decision on this file number (`fcc_reissued_date`). NULL when it was not reissued, or a later decision has followed. E.g. 2026-12-28 for `SAT-LOA-20260108-00016`, first approved in part on 25 November 2026.
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 41).
+{% enddocs %}
+
+{% docs col__fcc_latest_reissued_notice_id %}
+The FCC document the latest decision on this file number was reissued as, the one in force. NULL when it was not reissued. E.g. `DA-26-1384` for `SAT-LOA-20260108-00016`.
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 41).
+{% enddocs %}
+
 {% docs col__fcc_next_notice_number %}
 The FCC document number the next run reads on from. E.g. 417600 while catching up on January 2026.
 
@@ -526,6 +538,18 @@ Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs
 When SatTrack downloaded the FCC notice, in UTC. E.g. 2026-12-30 10:00:00.
 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
+{% enddocs %}
+
+{% docs col__fcc_reissued_date %}
+The day the FCC reissued an earlier decision as this document: its adoption date when an erratum says so, or the date on its grant stamp after "as reissued on". NULL otherwise. E.g. 2026-12-28 for `DA-26-1384`; 2026-10-09 for `DA-26-1101`.
+
+Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 41).
+{% enddocs %}
+
+{% docs col__fcc_replaced_by_notice_id %}
+The document in force instead of this one, when an FCC erratum "rescinds" this one and "reissues" it "as" that one. NULL for a document that stands. E.g. `DA-26-1384` for `DA-26-1273`, SpaceX's one-million-satellite order.
+
+Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 41).
 {% enddocs %}
 
 {% docs col__fcc_request_kind %}

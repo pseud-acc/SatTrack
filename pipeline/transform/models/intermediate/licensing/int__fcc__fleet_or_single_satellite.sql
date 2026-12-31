@@ -21,6 +21,7 @@ with cte_int__fcc__application_request as (
         , fcc_filing_type
         , flag_new_system_request
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_call_sign
         , fcc_filed_date
         , fcc_accepted_date
@@ -35,6 +36,8 @@ with cte_int__fcc__application_request as (
         , fcc_latest_outcome_sentence
         , fcc_latest_outcome_notice_id
         , fcc_latest_outcome_notice_url
+        , fcc_latest_reissued_date
+        , fcc_latest_reissued_notice_id
         , fcc_notice_count
         , flag_fcc_caught_up
         , fcc_last_read_at
@@ -162,6 +165,7 @@ with cte_int__fcc__application_request as (
         , a.fcc_filing_type
         , a.flag_new_system_request
         , a.fcc_applicant_name
+        , a.fcc_grantee_name
         , a.fcc_call_sign
         , a.fcc_filed_date
         , a.fcc_accepted_date
@@ -176,6 +180,8 @@ with cte_int__fcc__application_request as (
         , a.fcc_latest_outcome_sentence
         , a.fcc_latest_outcome_notice_id
         , a.fcc_latest_outcome_notice_url
+        , a.fcc_latest_reissued_date
+        , a.fcc_latest_reissued_notice_id
         , a.fcc_notice_count
         , a.flag_fcc_caught_up
         , a.fcc_last_read_at

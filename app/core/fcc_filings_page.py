@@ -117,10 +117,18 @@ def form(ix, filters, came):
             + most + '</div></form>')
 
 
+def reissue(f):
+    """', reissued 28 Dec 2026 as DA 26-1384': the first decision keeps its date, and the document in force is named."""
+    return f", reissued {day(f.reissued)} as {notice_name(f.decision)}" if f.reissued else ""
+
+
 def status(f):
     if f.said:
         when = f" {day(f.decided)}" if f.decided else ""
-        out = fcc.SAID.get(f.said, "Decided") + when
+        out = fcc.SAID.get(f.said, "Decided") + when + reissue(f)
+    elif f.ruling:
+        out = (f"An FCC order of {day(f.ruled)}, {notice_name(f.ruling)}, names this filing: what it decided is in its text"
+               + (f". The FCC’s system lists it as {f.state.lower()}" if f.state else ""))
     elif f.outcome == "waiting":
         out = "Still with the FCC"
     else:
@@ -133,9 +141,19 @@ def status(f):
 def row(f, i):
     count = f": {'up to ' if f.at_most else ''}{dp.n(f.satellites)} satellites" if f.satellites > 1 else ": 1 satellite" if f.satellites else ""
     text = f.text or (f"Satellite: {f.satellite}." if f.satellite else "No description given.")
+    said = ""
+    if fcc.only_points_to_a_document(f.text):
+        said = f" The company’s own words: “{esc(f.text)}”"
+        text = (f"Satellite: {f.satellite}. " if f.satellite else "") + "The description is in a document attached to the filing."
+    decided = ""
+    if f.decision_url and f.decision != f.notice:
+        decided = f' Decision: <a href="{esc(f.decision_url)}" rel="noopener">{esc(notice_name(f.decision))}</a>'
+        decided += f", in place of {esc(notice_name(f.replaced))}, which the FCC withdrew." if f.replaced else "."
+    if f.ruling_url and f.ruling != f.notice:
+        decided = f' Order: <a href="{esc(f.ruling_url)}" rel="noopener">{esc(notice_name(f.ruling))}</a>.'
     source = (f'File {esc(f.file)}. {FCC_NAME}'
               + (f', <a href="{esc(f.notice_url)}" rel="noopener">{esc(notice_name(f.notice))}</a>.' if f.notice_url else ", filing system (ICFS).")
-              + (f" Satellite: {esc(f.satellite)}." if f.satellite and f.text else "") + (f" Call sign {esc(f.call_sign)}." if f.call_sign else ""))
+              + decided + said + (f" Satellite: {esc(f.satellite)}." if f.satellite and f.text and not said else "") + (f" Call sign {esc(f.call_sign)}." if f.call_sign else ""))
     return (f'<li><span class="fv-day">{day(f.last)}</span><b class="fv-who">{esc(f.company) or "Company not given"}</b><div class="fv-say">'
             f'<p>{fcc.KINDS[f.kind]}{count}. {esc(text)}</p>{status(f)}</div><span class="fv-i">{dp.info(f"fv-{i}", source)}</span></li>')
 

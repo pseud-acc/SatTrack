@@ -3107,7 +3107,7 @@
     },
     {
      "field": "fcc_applicant_name",
-     "definition": "The company the FCC names beside, or on the line above, the file number in its lists, as printed. NULL for rulings. E.g. \"Blue Origin, LLC\"; \"BlackSky Global LLC\".",
+     "definition": "The company the FCC names beside, or on the line above, the file number in its lists, as printed. NULL for rulings, which name it in fcc_grantee_name. E.g. \"Blue Origin, LLC\"; \"BlackSky Global LLC\".",
      "source": {
       "derived": false,
       "publishers": [
@@ -3704,6 +3704,45 @@
      "source": {
       "derived": true,
       "publishers": []
+     }
+    },
+    {
+     "field": "fcc_grantee_name",
+     "definition": "The company after \"Licensee/Grantee:\" on the grant stamp, the form page some FCC rulings carry, without the short name the order adds in brackets. NULL for lists and for rulings without a stamp. E.g. \"Space Exploration Holdings, LLC\" in DA-26-1384.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_latest_reissued_date",
+     "definition": "The day the FCC reissued the latest decision on this file number (fcc_reissued_date). NULL when it was not reissued, or a later decision has followed. E.g. 2026-12-28 for SAT-LOA-20260108-00016, first approved in part on 25 November 2026.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_latest_reissued_notice_id",
+     "definition": "The FCC document the latest decision on this file number was reissued as, the one in force. NULL when it was not reissued. E.g. DA-26-1384 for SAT-LOA-20260108-00016.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
      }
     }
    ]

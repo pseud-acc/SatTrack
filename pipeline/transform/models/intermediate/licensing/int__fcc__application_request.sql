@@ -6,7 +6,8 @@
 -- Neither is copied into the other: a notice's fields say what the notice printed, an icfs_ field what the filing system
 -- holds, so every value says where it came from. A file number in only one of them is kept, with the other's fields empty.
 -- An amendment or a change to a licence has a file number of its own, so it is never merged into, or counted with, the
--- request it changes. A ruling's outcome is not read (see int__fcc__notice_entry).
+-- request it changes. A document the FCC has rescinded and reissued is never the latest outcome: the one that replaced it is,
+-- with the day of the first decision and, apart from it, the day of the reissue.
 with cte_int__fcc__notice_entry as (
     select
         fcc_notice_id
@@ -18,12 +19,15 @@ with cte_int__fcc__notice_entry as (
         , fcc_released_date
         , fcc_notice_url
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_call_sign
         , fcc_filed_date
         , fcc_filing_type
         , fcc_decided_date
         , fcc_outcome
         , fcc_outcome_group
+        , fcc_reissued_date
+        , fcc_replaced_by_notice_id
         , fcc_sentence
         , fcc_satellite_count
         , flag_satellite_count_is_maximum
@@ -95,6 +99,7 @@ with cte_int__fcc__notice_entry as (
         , any_value(fcc_filing_kind_code) as fcc_filing_kind_code
         , any_value(flag_new_system_request) as flag_new_system_request
         , arg_max(fcc_applicant_name, struct_pack(d := fcc_released_date, n := fcc_notice_id)) filter (where fcc_applicant_name is not null) as fcc_applicant_name
+        , arg_max(fcc_grantee_name, struct_pack(d := fcc_released_date, n := fcc_notice_id)) filter (where fcc_grantee_name is not null) as fcc_grantee_name
         , arg_max(fcc_call_sign, struct_pack(d := fcc_released_date, n := fcc_notice_id)) filter (where fcc_call_sign is not null) as fcc_call_sign
         , arg_max(fcc_filed_date, struct_pack(d := fcc_released_date, n := fcc_notice_id)) filter (where fcc_filed_date is not null) as fcc_filed_date
         , arg_max(fcc_filing_type, struct_pack(d := fcc_released_date, n := fcc_notice_id)) filter (where fcc_filing_type is not null) as fcc_filing_type
@@ -128,9 +133,13 @@ with cte_int__fcc__notice_entry as (
         , fcc_outcome
         , fcc_outcome_group
         , fcc_sentence
+        -- a reissue counts only while the decision it reissued is still the latest one
+        , max(fcc_reissued_date) over (partition by fcc_file_number, fcc_decided_date) as fcc_reissued_date
+        , arg_max(fcc_notice_id, fcc_reissued_date) over (partition by fcc_file_number, fcc_decided_date) as fcc_reissued_notice_id
     from cte_int__fcc__notice_entry
     where fcc_outcome is not null
         and fcc_decided_date is not null
+        and fcc_replaced_by_notice_id is null
     qualify row_number() over (partition by fcc_file_number order by fcc_decided_date desc, fcc_released_date desc nulls last, fcc_notice_id desc, fcc_entry_order desc) = 1
 )
 
@@ -150,6 +159,7 @@ with cte_int__fcc__notice_entry as (
         , a.fcc_filing_type
         , coalesce(a.flag_new_system_request, i.flag_new_system_request) as flag_new_system_request
         , a.fcc_applicant_name
+        , a.fcc_grantee_name
         , a.fcc_call_sign
         , a.fcc_filed_date
         , r.fcc_released_date as fcc_accepted_date
@@ -164,6 +174,8 @@ with cte_int__fcc__notice_entry as (
         , d.fcc_sentence as fcc_latest_outcome_sentence
         , d.fcc_notice_id as fcc_latest_outcome_notice_id
         , d.fcc_notice_url as fcc_latest_outcome_notice_url
+        , d.fcc_reissued_date as fcc_latest_reissued_date
+        , d.fcc_reissued_notice_id as fcc_latest_reissued_notice_id
         , cast(coalesce(a.fcc_notice_count, 0) as integer) as fcc_notice_count
         , p.flag_fcc_caught_up
         , p.fcc_last_read_at

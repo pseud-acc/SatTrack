@@ -10,6 +10,7 @@ with cte_int__fcc__fleet_or_single_satellite as (
         , fcc_filing_type
         , flag_new_system_request
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_call_sign
         , fcc_filed_date
         , fcc_accepted_date
@@ -24,6 +25,8 @@ with cte_int__fcc__fleet_or_single_satellite as (
         , fcc_latest_outcome_sentence
         , fcc_latest_outcome_notice_id
         , fcc_latest_outcome_notice_url
+        , fcc_latest_reissued_date
+        , fcc_latest_reissued_notice_id
         , fcc_notice_count
         , flag_fcc_caught_up
         , fcc_last_read_at
@@ -64,6 +67,7 @@ with cte_int__fcc__fleet_or_single_satellite as (
         , cast(fcc_filing_type as varchar) as fcc_filing_type
         , cast(flag_new_system_request as integer) as flag_new_system_request
         , cast(fcc_applicant_name as varchar) as fcc_applicant_name
+        , cast(fcc_grantee_name as varchar) as fcc_grantee_name
         , cast(fcc_call_sign as varchar) as fcc_call_sign
         , cast(fcc_filed_date as date) as fcc_filed_date
         , cast(fcc_accepted_date as date) as fcc_accepted_date
@@ -78,6 +82,8 @@ with cte_int__fcc__fleet_or_single_satellite as (
         , cast(fcc_latest_outcome_sentence as varchar) as fcc_latest_outcome_sentence
         , cast(fcc_latest_outcome_notice_id as varchar) as fcc_latest_outcome_notice_id
         , cast(fcc_latest_outcome_notice_url as varchar) as fcc_latest_outcome_notice_url
+        , cast(fcc_latest_reissued_date as date) as fcc_latest_reissued_date
+        , cast(fcc_latest_reissued_notice_id as varchar) as fcc_latest_reissued_notice_id
         , cast(fcc_notice_count as integer) as fcc_notice_count
         , cast(flag_fcc_caught_up as integer) as flag_fcc_caught_up
         , cast(fcc_last_read_at as timestamp) as fcc_last_read_at

@@ -631,7 +631,7 @@ def test_the_export_query_meets_the_contract(env, monkeypatch, filings, notices)
 
 
 def test_the_contract_adds_fields_and_takes_none_away():
-    """The fields fcc_filings had before D-146 are all still there, required, under the same names: 25 came with it and two with D-151."""
+    """The fields fcc_filings had before D-146 are all still there, required, under the same names: 25 came with it and five with D-151."""
     record = json.loads(CONTRACT.read_text(encoding="utf-8"))["$defs"]["record"]
     before = ["fcc_file_number", "fcc_filing_kind_code", "fcc_filing_type", "flag_new_system_request", "fcc_applicant_name",
               "fcc_call_sign", "fcc_filed_date", "fcc_accepted_date", "fcc_request_notice_id", "fcc_request_notice_url",
@@ -640,7 +640,7 @@ def test_the_contract_adds_fields_and_takes_none_away():
               "fetched_at"]
     assert record["required"][:len(before)] == before and list(record["properties"])[:len(before)] == before
     added = record["required"][len(before):]
-    assert len(added) == 27 and all(a.startswith(("icfs_", "fcc_", "flag_icfs_")) for a in added)
+    assert len(added) == 30 and all(a.startswith(("icfs_", "fcc_", "flag_icfs_")) for a in added)
     assert set(record["required"]) == set(record["properties"])
 
 

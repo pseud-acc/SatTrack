@@ -4,8 +4,9 @@
 --   * the icfs_ fields are the FCC's filing system (ICFS) under the FCC's own field names: the filing's record, status and
 --     dates, for every satellite filing since 1960. flag_icfs_record is 0 for a file number ICFS has not given us (yet);
 --   * the other fcc_ fields and `notices` are the FCC's notices since January 2026: the request in the FCC's own sentence,
---     its latest outcome in the lists of decisions, and every notice that names it, oldest first. `notices` is empty for a
---     filing no notice read so far names.
+--     its latest outcome in the lists of decisions or a ruling's grant stamp, and every notice that names it, oldest
+--     first. `notices` is empty for a filing no notice read so far names. A notice the FCC rescinded and reissued names
+--     its replacement in fcc_replaced_by_notice_id and is never the latest outcome.
 -- fcc_satellite_count is the FCC's own figure from a notice's sentence for a new system, or null (ICFS holds no count);
 -- changes to licences never carry one. fetched_at is when SatTrack last read the FCC's new notices, icfs_fetched_at when it
 -- last read ICFS, icfs_read_at when it last read this filing there (all UTC).
@@ -19,6 +20,7 @@ with cte_fct__fcc_application as (
         , fcc_filing_type
         , flag_new_system_request
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_call_sign
         , fcc_filed_date
         , fcc_accepted_date
@@ -31,6 +33,8 @@ with cte_fct__fcc_application as (
         , fcc_latest_outcome
         , fcc_latest_outcome_group
         , fcc_latest_outcome_notice_id
+        , fcc_latest_reissued_date
+        , fcc_latest_reissued_notice_id
         , flag_fcc_caught_up
         , fcc_last_read_at
         , fcc_satellite_count_source
@@ -73,6 +77,8 @@ with cte_fct__fcc_application as (
         , fcc_notice_url
         , flag_fcc_note
         , fcc_decided_date
+        , fcc_adopted_date
+        , fcc_replaced_by_notice_id
         , fcc_outcome
         , fcc_outcome_group
         , fcc_sentence
@@ -90,6 +96,8 @@ with cte_fct__fcc_application as (
                 , fcc_notice_url := fcc_notice_url
                 , flag_fcc_note := flag_fcc_note
                 , fcc_decided_date := strftime(fcc_decided_date, '%Y-%m-%d')
+                , fcc_adopted_date := strftime(fcc_adopted_date, '%Y-%m-%d')
+                , fcc_replaced_by_notice_id := fcc_replaced_by_notice_id
                 , fcc_outcome := fcc_outcome
                 , fcc_outcome_group := fcc_outcome_group
                 , fcc_sentence := fcc_sentence
@@ -149,6 +157,9 @@ with cte_fct__fcc_application as (
         , strftime(a.icfs_fetched_at, '%Y-%m-%dT%H:%M:%S') as icfs_fetched_at
         , cast(a.fcc_fleet_or_single_satellite as varchar) as fcc_fleet_or_single_satellite
         , cast(a.fcc_fleet_or_single_satellite_basis as varchar) as fcc_fleet_or_single_satellite_basis
+        , cast(a.fcc_grantee_name as varchar) as fcc_grantee_name
+        , strftime(a.fcc_latest_reissued_date, '%Y-%m-%d') as fcc_latest_reissued_date
+        , cast(a.fcc_latest_reissued_notice_id as varchar) as fcc_latest_reissued_notice_id
     from cte_fct__fcc_application as a
     left join cte_notices as n on n.fcc_file_number = a.fcc_file_number
 )

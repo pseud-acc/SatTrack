@@ -2,7 +2,7 @@
 
 **Status:** Proposed: the owner chose the design from the mock-ups on 31 Dec 2026; awaiting their look at the preview and the PR
 **Date:** 2026-12-31 · **PRs:** part 1 the field and the Data page (`feature/fcc-filings-data`), part 2 the Fleets pages (`feature/fcc-filings-pages`)
-**Component:** pipeline (`int__fcc__fleet_or_single_satellite`, `fct__fcc_application`), dataset `fcc_filings` (two fields added), `app/core/fcc_filings.py`,
+**Component:** pipeline (`int__fcc__fleet_or_single_satellite`, `fct__fcc_application`), dataset `fcc_filings` (five fields added, and two in each notice), `app/core/fcc_filings.py`,
 `app/core/fcc_filings_page.py`, `static/pages/fcc_filings.js` · **Tier:** light (contained; the fields are additive)
 
 Builds on D-140 (the FCC's notices) and D-146 (the FCC's filing system). It changes one line of D-146: "No fleet flag", because one can now be worked
@@ -30,16 +30,31 @@ on the Sources page. The picks exported from round 5 on 31 Dec 2026:
 4. **Unknown stays unknown**, is counted on the page ("in neither group: nothing in them says") and is never guessed. There is no hand list.
 5. Emails and US phone numbers inside a filing's description are replaced before the file is written. Contacts were never published (D-146).
 
+### Outcomes of rulings, and orders the FCC replaces
+D-140 read no outcome from a ruling, because its sentences are worded too freely. The first preview showed the cost: the list said "Company not given ... No
+outcome given" for SpaceX's one million satellites while the Fleets pages said it was partly approved.
+- **A ruling's outcome, date and company are read only from its grant stamp**, the form page whose facts stand behind printed labels: the file numbers after
+  "ICFS File No(s):", the outcome in capitals, "Licensee/Grantee:", and "Action Date:" (or "Adopted:" when that is blank). No label, no value. Sentences are
+  still never read for an outcome, so an order without a stamp (DA 26-1221, DA 26-398, the Globalstar and Iridium transfers) gives none.
+- **An erratum that rescinds document X and reissues it as Y** puts Y in force and marks X as replaced, when both are held and all three name the same file
+  number. The decision keeps its first date, from the reissued order's own "Action Date:", and the day of the reissue is a field of its own.
+- A filing with no outcome that a ruling names ("Adopted:" at its top) says so and links the order, in place of "No outcome given".
+- Measured on the 431 filings: seven orders have a stamp, covering 17 filings. Three filings gained a company (18 without one, now 15) and four an outcome (80 "No outcome given",
+  now 76), and 12 more now point to the order that names them. Every value read from a stamp was checked against its order by eye; for the 13 filings that a list of decisions also
+  covers, stamp and list agree on the outcome every time.
+
 ### The page `/data/fcc_filings`
 6. It keeps the order of every dataset page. Two things differ, as picked: the rows are a list to search and narrow, because the FCC's words are what
    people come for, and "Get this data" is the standard card opened from one button.
 7. Every filter is in the address and the server writes the answer, so it works without scripts, a link can be shared, and the downloads hold exactly
    the rows shown.
-8. **An outcome is shown only when the FCC's own list of decisions gives one.** The filing system's codes have no published meaning (D-146), so such a filing
+8. **An outcome is shown only when the FCC's own list of decisions, or a ruling's grant stamp, gives one.** The filing system's codes have no published meaning (D-146), so such a filing
    says "No outcome given" with the system's own word for its state. "Pending" is shown as still with the FCC.
 9. The dyno holds the file once, compressed, plus a compressed index of what the list shows. With 7,300 made-up filings the index keeps 0.4 MB and
    needs 16 MB for a quarter of a second while it is built; a search needs 11 MB for under 0.1 s.
 10. With no filings file the page says so and the rest of the site is as before.
+11. A description that is only a pointer ("See narrative.", "See Exhibit A.") is told by its words and reads "The description is in a document attached to the
+    filing." The exact words stay in the row's bubble and in the downloads.
 
 ## Options not taken
 | Option | Why not |

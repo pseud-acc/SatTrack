@@ -8,8 +8,12 @@
 -- An entry starts at a line that opens with a file number and is followed by a "Date filed:" line, so a file number
 -- quoted inside a sentence never starts one. Entries under the heading INFORMATIVE: or CORRECTION: are notes about an
 -- earlier filing, not new actions: they are flagged, and their outcome and date restate the earlier action.
--- Any other notice (a ruling, or a notice accepting one application) gives one row per file number near its top and no
--- outcome: rulings word theirs too freely for a fixed rule.
+-- Any other notice (a ruling, or a notice accepting one application) gives one row per file number near its top.
+-- A ruling's outcome is read only from the FCC's grant stamp, the form page some rulings carry, whose facts stand behind
+-- printed labels ("ICFS File No(s):", the outcome in capitals, "Licensee/Grantee:", "Action Date:"). A ruling without
+-- the stamp, or a file number the stamp doesn't list, gets no outcome: the sentences are worded too freely for a rule.
+-- An erratum that "rescinds" document X and "reissues" it "as" document Y puts Y in X's place, when both are held and
+-- name the erratum's file number: X then carries fcc_replaced_by_notice_id, and Y the day it was reissued.
 --
 -- fcc_sentence is the FCC's own words with only line breaks joined. fcc_satellite_count is filled only for a request for
 -- a new system, and only when that sentence states exactly one count of the system's satellites in figures. Otherwise it
@@ -46,6 +50,8 @@ with cte_stg__fcc__notice as (
         , trim(regexp_extract(left(notice_text, 1500), '\n *RE: *([^\n]+)', 1)) as list_title
         , regexp_matches(left(notice_text, 1500), '(?i)\bACCEPTS?\s+FOR\s+FILING\b') as is_acceptance_title
         , regexp_matches(left(notice_text, 2500), '\bAdopted:') as is_adopted_ruling
+        , regexp_extract(left(notice_text, 4000), '\bAdopted: *([A-Z][a-z]+ \d{1,2}, \d{4})', 1) as adopted_date
+        , regexp_matches(left(notice_text, 1500), '\n *ERRATUM *\n') as is_erratum
     from cte_clean_text
 )
 
@@ -64,7 +70,52 @@ with cte_stg__fcc__notice as (
             when is_acceptance_title and not is_adopted_ruling then 'acceptance_notice'
             else 'ruling'
         end as fcc_notice_kind
+        , cast(try_strptime(nullif(adopted_date, ''), '%B %-d, %Y') as date) as adopted_date
+        , is_erratum
     from cte_heading
+)
+
+, cte_other_text as (
+    -- the parts of a ruling whose facts stand behind printed labels: the grant stamp's top, from its heading to the label
+    -- "Licensee/Grantee:", the rest of the stamp, and the two document numbers of an erratum. A scanned stamp breaks its
+    -- file numbers with spaces ("SAT-AMD-202    10818-00105"), so spaces between two digits are closed. An erratum reads
+    -- "hereby rescinds DA 26-1273, and reissues the Memorandum Opinion and Order ... attached to this Erratum as DA-1384"
+    select
+        fcc_notice_id
+        , fcc_notice_kind
+        , notice_text
+        , adopted_date
+        , case when adopted_date is not null then regexp_replace(regexp_extract(notice_text, '(?s)((?:\n *GRANT\b[^\n]*\n.{0,800}?)?ICFS +File +No\(s\):.*?)Licensee/Grantee:', 1), '(\d) +(\d)', '\1\2', 'g') end as stamp_top
+        , case when adopted_date is not null then regexp_extract(notice_text, '(?s)ICFS +File +No\(s\):.*?Licensee/Grantee:(.*)$', 1) end as stamp_rest
+        , case when is_erratum then regexp_extract(notice_text, '(?is)\brescinds +((?:DA|FCC)[ -]+\d{2}-\d+)\b.{0,60}?\breissues\b.{0,300}?\bas +(?:DA|FCC)[ -]+(?:\d{2}-)?\d+\b', 1) end as rescinded
+        , case when is_erratum then regexp_extract(notice_text, '(?is)\brescinds +(?:DA|FCC)[ -]+\d{2}-\d+\b.{0,60}?\breissues\b.{0,300}?\bas +((?:DA|FCC)[ -]+(?:\d{2}-)?\d+)\b', 1) end as reissued
+    from cte_notice
+    where fcc_notice_kind in ('acceptance_notice', 'ruling')
+)
+
+, cte_other_notice as (
+    select
+        fcc_notice_id
+        , fcc_notice_kind
+        , notice_text
+        , adopted_date
+        , stamp_top
+        -- "GRANTED-IN-PART/DEFERRED-IN-PART", "G R A N T E D": the words in capitals, with their spaces closed
+        , nullif(array_to_string(list_transform(
+            regexp_extract_all(stamp_top, '\b(?:G ?R ?A ?N ?T ?E ?D|D ?E ?N ?I ?E ?D|D ?I ?S ?M ?I ?S ?S ?E ?D|D ?E ?F ?E ?R ?R ?E ?D)(?: *- *IN *- *PART)?\b')
+            , lambda word: replace(word, ' ', '')
+        ), '/'), '') as stamp_outcome
+        -- without the short name the order adds in brackets: "Space Exploration Holdings, LLC (SpaceX)"
+        , nullif(trim(regexp_replace(regexp_replace(regexp_extract(stamp_rest, '^ *([^\n]*?) *(?: {5,}[^\n]*)?(?:Call Sign:|\n)', 1), ' *\([^()]*\)$', ''), ' +', ' ', 'g')), '') as stamp_grantee_name
+        , cast(try_strptime(nullif(regexp_extract(stamp_rest, '\bAction Date: *([A-Z][a-z]+ \d{1,2}, \d{4})', 1), ''), '%B %-d, %Y') as date) as stamp_action_date
+        , cast(try_strptime(nullif(regexp_extract(stamp_rest, '\bAction Date: *[A-Z][a-z]+ \d{1,2}, \d{4} *\(as reissued on ([A-Z][a-z]+ \d{1,2}, \d{4})\)', 1), ''), '%B %-d, %Y') as date) as stamp_reissued_date
+        -- "DA 26-1273" is the document DA-26-1273; a number printed without its year is in the year of the one it replaces
+        , upper(regexp_replace(rescinded, '^([A-Za-z]+)[ -]+', '\1-')) as rescinded_notice_id
+        , upper(regexp_replace(
+            case when regexp_matches(reissued, '\d{2}-\d+$') then reissued else regexp_replace(reissued, '(\d+)$', regexp_extract(rescinded, '(\d{2}-)\d+$', 1) || '\1') end
+            , '^([A-Za-z]+)[ -]+', '\1-'
+        )) as reissued_notice_id
+    from cte_other_text
 )
 
 , cte_list_cut as (
@@ -210,10 +261,34 @@ with cte_stg__fcc__notice as (
         fcc_notice_id
         , notice_text
         , fcc_notice_kind
+        , adopted_date
+        , stamp_top
+        , stamp_outcome
+        , stamp_grantee_name
+        , stamp_action_date
+        , stamp_reissued_date
+        , rescinded_notice_id
+        , reissued_notice_id
         , unnest(list_distinct(regexp_extract_all(left(notice_text, 2500), 'SAT-[A-Z/]{3}-\d{8}-\d{5}'))) as fcc_file_number
-        , len(list_distinct(regexp_extract_all(left(notice_text, 2500), 'SAT-[A-Z/]{3}-\d{8}-\d{5}'))) as file_number_count
-    from cte_notice
-    where fcc_notice_kind in ('acceptance_notice', 'ruling')
+    from cte_other_notice
+)
+
+, cte_other_of_file as (
+    -- beside each document, the others that name the same file number and what an erratum among them replaces
+    select
+        fcc_notice_id
+        , fcc_notice_kind
+        , notice_text
+        , adopted_date
+        , stamp_outcome
+        , stamp_grantee_name
+        , stamp_action_date
+        , stamp_reissued_date
+        , fcc_file_number
+        , contains(stamp_top, fcc_file_number) as is_on_stamp
+        , list(fcc_notice_id) over (partition by fcc_file_number) as held_notice_ids
+        , list(struct_pack(old_id := rescinded_notice_id, new_id := reissued_notice_id)) filter (where rescinded_notice_id <> '' and rescinded_notice_id <> reissued_notice_id) over (partition by fcc_file_number) as replacements
+    from cte_other_file_number
 )
 
 , cte_other_row as (
@@ -225,12 +300,20 @@ with cte_stg__fcc__notice as (
         , cast(null as date) as fcc_filed_date
         , cast(null as varchar) as fcc_call_sign
         , cast(null as varchar) as fcc_applicant_name
+        , case when is_on_stamp then stamp_grantee_name end as fcc_grantee_name
         , cast(null as varchar) as fcc_filing_type
-        , cast(null as date) as fcc_action_date
-        , cast(null as varchar) as fcc_outcome
+        -- a stamp that leaves "Action Date:" blank takes the day the ruling was adopted
+        , case when is_on_stamp and stamp_outcome is not null then coalesce(stamp_action_date, adopted_date) end as fcc_action_date
+        , case when is_on_stamp then stamp_outcome end as fcc_outcome
+        , case when fcc_notice_kind = 'ruling' then adopted_date end as fcc_adopted_date
+        , case
+            when len(list_filter(replacements, lambda r: r.new_id = fcc_notice_id and list_contains(held_notice_ids, r.old_id))) > 0 then adopted_date
+            when is_on_stamp then stamp_reissued_date
+        end as fcc_reissued_date
+        , list_filter(replacements, lambda r: r.old_id = fcc_notice_id and list_contains(held_notice_ids, r.new_id))[1].new_id as fcc_replaced_by_notice_id
         , 0 as flag_fcc_note
         , regexp_extract(notice_text, '\n *(?:1\. +)?((?:Today|(?:By|In) this (?:Public Notice|Order|Memorandum|Declaratory))\b[^\n]*(?:\n[^\n]*[^\s][^\n]*)*)', 1) as prose
-    from cte_other_file_number
+    from cte_other_of_file
 )
 
 , cte_all_row as (
@@ -241,9 +324,13 @@ with cte_stg__fcc__notice as (
         , fcc_filed_date
         , fcc_call_sign
         , fcc_applicant_name
+        , cast(null as varchar) as fcc_grantee_name
         , fcc_filing_type
         , fcc_action_date
         , fcc_outcome
+        , cast(null as date) as fcc_adopted_date
+        , cast(null as date) as fcc_reissued_date
+        , cast(null as varchar) as fcc_replaced_by_notice_id
         , flag_fcc_note
         , prose
     from cte_list_row
@@ -257,9 +344,13 @@ with cte_stg__fcc__notice as (
         , fcc_filed_date
         , fcc_call_sign
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_filing_type
         , fcc_action_date
         , fcc_outcome
+        , fcc_adopted_date
+        , fcc_reissued_date
+        , fcc_replaced_by_notice_id
         , flag_fcc_note
         , prose
     from cte_other_row
@@ -275,9 +366,13 @@ with cte_stg__fcc__notice as (
         , r.fcc_filed_date
         , r.fcc_call_sign
         , r.fcc_applicant_name
+        , r.fcc_grantee_name
         , r.fcc_filing_type
         , r.fcc_action_date
         , r.fcc_outcome
+        , r.fcc_adopted_date
+        , r.fcc_reissued_date
+        , r.fcc_replaced_by_notice_id
         , r.flag_fcc_note
         , r.prose
         , n.fcc_notice_kind in ('accepted_list', 'acceptance_notice') as is_request
@@ -294,10 +389,14 @@ with cte_stg__fcc__notice as (
         , fcc_filed_date
         , fcc_call_sign
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_filing_type
         , fcc_filing_kind_code
         , fcc_action_date
         , fcc_outcome
+        , fcc_adopted_date
+        , fcc_reissued_date
+        , fcc_replaced_by_notice_id
         , flag_fcc_note
         , cast(fcc_filing_kind_code in ('LOA', 'PDR', 'LOI', 'PPL') as integer) as flag_new_system_request
         , is_request
@@ -320,10 +419,14 @@ with cte_stg__fcc__notice as (
         , fcc_filed_date
         , fcc_call_sign
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_filing_type
         , fcc_filing_kind_code
         , fcc_action_date
         , fcc_outcome
+        , fcc_adopted_date
+        , fcc_reissued_date
+        , fcc_replaced_by_notice_id
         , flag_fcc_note
         , case
             when flag_new_system_request = 1 and is_request
@@ -343,10 +446,14 @@ with cte_stg__fcc__notice as (
         , fcc_filed_date
         , fcc_call_sign
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_filing_type
         , fcc_filing_kind_code
         , fcc_action_date
         , fcc_outcome
+        , fcc_adopted_date
+        , fcc_reissued_date
+        , fcc_replaced_by_notice_id
         , flag_fcc_note
         , fcc_sentence
         , flag_new_system_request
@@ -370,6 +477,7 @@ with cte_stg__fcc__notice as (
         , n.fcc_notice_url
         , c.flag_fcc_note
         , c.fcc_applicant_name
+        , c.fcc_grantee_name
         , c.fcc_call_sign
         , c.fcc_filed_date
         , c.fcc_filing_type
@@ -381,7 +489,7 @@ with cte_stg__fcc__notice as (
         -- effective date is specified". A note without a date restates something older, so it gets none
         , coalesce(c.fcc_action_date, case when c.fcc_outcome is not null and c.flag_fcc_note = 0 then n.fcc_released_date end) as fcc_decided_date
         , case
-            when c.fcc_outcome ilike 'Grant%in Part%' then 'granted_in_part'
+            when replace(c.fcc_outcome, '-', ' ') ilike 'Grant%in Part%' then 'granted_in_part'
             when c.fcc_outcome ilike 'Grant%' then 'granted'
             when c.fcc_outcome ilike 'Denied%' then 'denied'
             when c.fcc_outcome ilike 'Dismiss%' then 'dismissed'
@@ -389,6 +497,9 @@ with cte_stg__fcc__notice as (
             when c.fcc_outcome ilike 'Surrender%' then 'surrendered'
             when c.fcc_outcome is not null then 'other'
         end as fcc_outcome_group
+        , c.fcc_adopted_date
+        , c.fcc_reissued_date
+        , c.fcc_replaced_by_notice_id
         , c.fcc_sentence
         -- one count, and no second count anywhere in the sentence that could be the right one
         , case when len(c.counts) = 1 and len(c.all_counts) = 1 then try_cast(replace(c.counts[1], ',', '') as integer) end as fcc_satellite_count

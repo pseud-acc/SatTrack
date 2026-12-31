@@ -1,5 +1,5 @@
 """Tests: the US satellite filings (D-151): app/core/fcc_filings.py and its page, /data/fcc_filings
-(app/core/fcc_filings_page.py), on the sample of 49 real filings (tests/app_data). Expected figures come from the sample
+(app/core/fcc_filings_page.py), on the sample of 50 real filings (tests/app_data). Expected figures come from the sample
 file itself, never from the app's own index."""
 from __future__ import annotations
 
@@ -61,6 +61,39 @@ def test_the_page_lists_the_newest_filings_with_their_words_and_outcome(client):
     assert "Blue Origin, LLC" in sunrise and "New satellites or networks: up to 51,600 satellites" in sunrise and "DOC-420864" in sunrise
     wanted = next(r for r in RECORDS if r["fcc_file_number"] == "SAT-LOA-20260310-00118")["fcc_request_sentence"]
     assert html.escape(wanted) in sunrise                 # the FCC's own sentence, whole
+
+
+def test_a_reissued_order_keeps_its_first_date_and_names_the_document_in_force(client):
+    starmind = next(x for x in rows(page(client, "?rows=60")) if "SAT-LOA-20260108-00016" in x)
+    assert 'class="fv-who">Space Exploration Holdings, LLC<' in starmind
+    assert "Partly approved 25 Nov 2026, reissued 28 Dec 2026 as DA 26-1384" in starmind and "No outcome given" not in starmind
+    bubble = starmind[starmind.index("fl-pop"):]
+    assert 'attachments/DA-26-1384A1.txt" rel="noopener">DA 26-1384</a>, in place of DA 26-1273, which the FCC withdrew' in bubble
+    assert "DA-26-1273A1.txt" not in starmind             # nothing links the withdrawn order as if it stood
+
+
+def test_a_filing_with_a_ruling_but_no_outcome_points_to_the_order(client):
+    leo = next(x for x in rows(page(client, "?rows=60")) if "SAT-MOD-20260129-00065" in x)
+    assert "An FCC order of 5 Jun 2026, DA 26-553, names this filing: what it decided is in its text" in leo and "Still with the FCC" not in leo
+    assert 'attachments/DA-26-553A1.txt"' in leo
+
+
+@pytest.mark.parametrize("text, pointer", [
+    ("See narrative.", True), ("See Exhibit 1 - Narrative (attached)", True), ("See attached narrative.", True), ("See Attachment 1", True),
+    ("Please see attached.", True), ("See Exhibit A.", True), ("Attached", True),
+    ("", False), ("Applicant seeks to add emissions.  See Narrative.", False), ("See narrative. Due to a known defect the form did not allow it.", False),
+    ("Letter of Intent", False), ("See Sirius XM 7", False)])
+def test_a_description_that_only_points_to_a_document_is_known_by_its_words(text, pointer):
+    assert fcc.only_points_to_a_document(text) is pointer
+
+
+def test_a_filing_described_elsewhere_says_so_and_keeps_the_exact_words(client, monkeypatch):
+    use(monkeypatch, [{**RECORDS[0], "fcc_request_sentence": None, "notices": [], "icfs_application_description": "See narrative."}])
+    row = rows(page(client))[0]
+    said, bubble = row.split("fl-pop")
+    assert "The description is in a document attached to the filing." in said and "narrative" not in said
+    assert "The company’s own words: “See narrative.”" in bubble
+    assert "See narrative." in client.get(PATH + "/download.csv").get_data(as_text=True)
 
 
 def test_the_three_buttons_count_what_the_file_says_and_the_rest_is_said_plainly(client):
