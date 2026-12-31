@@ -416,11 +416,12 @@ def freshness_html():
         return ""
     full, short = freshness_parts(value)
     word, rest = short.split(" ", 1)
-    full, word, rest = html_escape(full), html_escape(word), html_escape(rest)
+    day, comma, clock = rest.partition(", ")
+    full, word, day, clock = html_escape(full), html_escape(word), html_escape(day), html_escape(comma + clock)
     return (f'<span class="st-fresh" id="nav-freshness" title="{full}"><span class="st-dot" aria-hidden="true"></span>'
             f'<span class="visually-hidden">{full}</span><span class="st-fresh-full" aria-hidden="true">{full}</span>'
             '<span class="st-fresh-short" aria-hidden="true">'
-            f'<span class="st-fresh-word">{word} </span>{rest}</span></span>')
+            f'<span class="st-fresh-word">{word} </span>{day}<span class="st-fresh-clock">{clock}</span></span></span>')
 
 
 def search_html():
@@ -490,10 +491,12 @@ def create_navbar():
     if value:
         full, short = freshness_parts(value)
         word, rest = short.split(" ", 1)
+        day, comma, clock = rest.partition(", ")
         status = html.Span([html.Span(className="st-dot", **{"aria-hidden": "true"}),
                             html.Span(full, className="visually-hidden"),   # read once, at every width
                             html.Span(full, className="st-fresh-full", **{"aria-hidden": "true"}),
-                            html.Span([html.Span(word + " ", className="st-fresh-word"), rest],
+                            html.Span([html.Span(word + " ", className="st-fresh-word"), day,
+                                       html.Span(comma + clock, className="st-fresh-clock")],
                                       className="st-fresh-short", **{"aria-hidden": "true"})],
                            className="st-fresh", id="nav-freshness", title=full)
     return dbc.Navbar(

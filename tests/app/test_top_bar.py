@@ -187,7 +187,9 @@ def test_both_bars_show_the_update_time_with_one_reading_for_screen_readers(clie
     assert f'<span class="visually-hidden">{full}</span>' in text
     assert text.count(full) == 3   # title, the screen readers' text and the wide screens' text
     dash = json.dumps(create_navbar(), cls=PlotlyJSONEncoder)
-    assert dash.count(full) == 3 and short.split(" ", 1)[1] in dash
+    day, clock = short.split(" ", 1)[1].split(", ")
+    assert dash.count(full) == 3 and f'"{day}"' in dash and f'", {clock}"' in dash   # a tablet shows the day alone (04_shell.css)
+    assert f'{day}<span class="st-fresh-clock">, {clock}</span>' in text
 
 
 def test_the_footer_has_the_site_links_on_every_kind_of_page(client):
