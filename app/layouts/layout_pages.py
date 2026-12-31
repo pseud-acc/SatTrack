@@ -76,9 +76,9 @@ def _table(view, noun, working):
 EVENTS_VIEWS = ("orbit-changes", "orbit-history")   # app/core/orbit_changes.py VIEWS: drawn only with the flag on
 
 
-def create_events_layout(view_key):
+def create_events_layout(view_key, search=None):
     """/events/<view> (owner, 19 Dec 2026: Events pages under /events/): Orbit changes' two tabs, and one satellite's
-    history at /events/orbit-history/<SATCAT number>, and Upcoming launches at /events/launches (D-118). An address it doesn't draw shows the Explore summary, as an
+    history at /events/orbit-history/<SATCAT number>, and the Launches pages under /events/launches (D-118, D-143). An address it doesn't draw shows the Explore summary, as an
     unknown /explore/ view does. An empty key is /events itself: the Events page (D-112, app/layouts/layout_events.py)."""
     if not view_key:
         from app.layouts.layout_events import create_events_entry_layout
@@ -86,6 +86,16 @@ def create_events_layout(view_key):
     if view_key == "launches":   # Events > Upcoming launches (D-118): drawn per request, from the launches' own clock
         from app.layouts.layout_launches import create_launches_layout
         return create_launches_layout()
+    if view_key == "launches/rockets":
+        from app.layouts.layout_launches import create_rockets_layout
+        return create_rockets_layout()
+    if view_key.startswith("launches/"):   # every launch, or one launch: written by the server (app/core/launch_pages.py)
+        from urllib.parse import parse_qs
+        part = view_key[len("launches/"):]
+        if part == "every" and parse_qs((search or "").lstrip("?")[:2000]).get("view") == ["countries"] and get_app_data()["data"].get("launches_by_country"):
+            part = "countries"
+        return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id="page-events-launches-" + (part if part in ("every", "countries") else "one"),
+                        **{"data-st-fragment": f"/explore/fragment/launches/{part}"})
     drawn = get_app_data()["data"].get("explore_html", {})
     if view_key.startswith("orbit-history/") and view_key[14:].isdigit():
         view_key = "orbit-history"   # one satellite's history: the page reads the number from the address

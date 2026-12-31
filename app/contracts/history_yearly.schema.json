@@ -142,7 +142,7 @@
         "object_count": {
           "type": "integer",
           "minimum": 1,
-          "description": "Number of objects, or of launches for orbital_launches."
+          "description": "Number of objects, or of launches for orbital_launches: rockets that set off for Earth orbit or beyond it (GCAT launch categories O and D), whether or not they got there; rockets lost or stopped before lift-off are not counted. The launches of launches_past, so the totals agree."
         }
       }
     }

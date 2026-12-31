@@ -39,6 +39,7 @@ def _prefix(fragment):
 
 
 def render(A, topo):
+    from app.core.topic_tabs import topic_tabs
     from app.core.explore_panels import now_caveat, tied   # the ⓘ where the Now and Over time tabs count different sets
     esc = html.escape
     n = lambda v: f"{v:,}"
@@ -534,7 +535,7 @@ def render(A, topo):
                     "in 2007." if fengyun_note(ycount) else ".")
                  + f" Objects with no launch on record ({n(A['no_launch'])}) are left out.")
     launches = frame("launches", "explore", ui.page(
-                     "launches", A, "Launches", "Launch sites and vehicles", launches_finding, data("objects"),
+                     "launches", A, "Launches", "What launches left in orbit", launches_finding, data("objects"),
                      ui.figures([(icon_svg(CICON["Launches"]), "w", n(A["launches"]), "launches", "have left something in orbit"),
                                  (icon_svg(ICON["Navigation"]), "w", str(len(st)), "launch sites", "with objects still up"),
                                  (icon_svg(CICON["Satellite systems"]), "w", f"{ui.pct(w2020, wdated)}%", "of working satellites",
@@ -552,8 +553,8 @@ def render(A, topo):
                                 "Objects still in orbit, by the year they were launched. Point at a year for its figures.",
                                 years_how, pid="launch-years")
                      + f'<p class="srcline">Launch site and vehicle from GCAT. {n(A["no_launch"])} objects have no launch on record.</p>',
-                     sub=f'{n(vw["w"])} of {n(T["w"])}. The launch sites and rockets behind the objects in orbit today; objects that have re-entered are not counted.',
-                      data_over_href=data("history_yearly", measure="orbital_launches")))
+                     sub=f'{n(vw["w"])} of {n(T["w"])}. Every object still up there arrived on a rocket: these are the rockets and sites that brought them. Objects that have re-entered are not counted.',
+                     topic=topic_tabs("launches", "left")))
 
 
     # ---- headings, plainer
@@ -987,4 +988,9 @@ def render(A, topo):
         # the same view in two parts (owner, 12 Dec 2026), served when re-entry forecasts are published
         views["reentries_numbers"] = render_reentries(RX, topo, "numbers",
                                                      data_href=data("history_yearly", measure="came_down"))
+    # Launches > Every launch, second view: who launched the most (D-143). Not a page of its own: state.py keeps it apart
+    from app.core.explore_over_time import draw_launches
+    over = draw_launches(A)
+    if over:
+        views["launches-countries"] = frame("launches-countries", "explore", over)
     return {k: _prefix(v) for k, v in views.items()}

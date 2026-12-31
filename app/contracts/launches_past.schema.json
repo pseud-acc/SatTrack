@@ -145,10 +145,14 @@
         "launch_flight_name",
         "launch_mission_name",
         "launch_site_name",
+        "launch_pad",
         "launch_site_country",
         "launch_site_latitude",
         "launch_site_longitude",
         "launch_agency_name",
+        "launch_agency_full_name",
+        "launch_agency_state_code",
+        "launch_agency_state_name",
         "launch_category",
         "launch_outcome",
         "launch_success_fraction",
@@ -159,11 +163,14 @@
         "flag_failure_cause_uncertain",
         "insertion_apogee_km",
         "insertion_apogee_flag",
+        "launch_orbit_inclination_deg",
+        "launch_orbit_apogee_km",
         "launch_notes",
         "payload_count",
         "payload_constellation_name",
         "payload_owner_name",
-        "payloads"
+        "payloads",
+        "objects_catalogued_elsewhere"
       ],
       "properties": {
         "launch_tag": {
@@ -259,6 +266,13 @@
           ],
           "description": "The launch site."
         },
+        "launch_pad": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The pad at the site, in GCAT's code, such as LC39A; a trailing ? is GCAT's own doubt."
+        },
         "launch_site_country": {
           "type": [
             "string",
@@ -286,6 +300,27 @@
             "null"
           ],
           "description": "Who launched it."
+        },
+        "launch_agency_full_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's full name for who launched it; the first one named when several did."
+        },
+        "launch_agency_state_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GCAT's code for the state of who launched it, such as US, or SU for the Soviet Union; the first one named when several did."
+        },
+        "launch_agency_state_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "That state's name in GCAT, such as USA or USSR."
         },
         "launch_category": {
           "type": "string",
@@ -368,6 +403,22 @@
           ],
           "description": "GCAT's mark on that height: ? for an estimate."
         },
+        "launch_orbit_inclination_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 180,
+          "description": "Tilt of its orbit from the equator, in degrees: the middle value of the first orbits GCAT records for its satellites, or for its rocket stages when it records none for them."
+        },
+        "launch_orbit_apogee_km": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Highest point of that orbit, in km, worked out the same way."
+        },
         "launch_notes": {
           "type": [
             "string",
@@ -403,6 +454,14 @@
             "$ref": "#/$defs/payload"
           },
           "description": "Each payload, for a failed launch or a pad explosion only; null for the rest."
+        },
+        "objects_catalogued_elsewhere": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "GCAT catalogue numbers (jcat) of objects this launch carried that are designated under another launch, such as satellites let go from the space station. Empty for most launches."
         }
       }
     }

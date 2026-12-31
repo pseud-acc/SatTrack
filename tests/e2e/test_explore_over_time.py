@@ -445,7 +445,7 @@ def test_missions_switches_to_operator_types_and_keeps_the_measure(pg, base_url)
 # The third page with the tab: orbital launches each year, by country launched from and By rocket (the owner's pick B,
 # 22 Dec 2026: a row per rocket that led a year, then Other rockets). Expected figures from the sample's records with
 # plain json.
-L_PATH = "/explore/launches"
+L_PATH = "/events/launches/every?view=countries"   # the second view of Launches > Every launch since D-143; /explore/launches?view=over-time leads here
 
 
 def launch_counts():
@@ -463,30 +463,25 @@ def launch_counts():
 
 
 def open_launches(page, base_url):
-    page.goto(base_url + L_PATH + "?view=over-time", wait_until="domcontentloaded")
+    page.goto(base_url + L_PATH, wait_until="domcontentloaded")
     expect(page.locator("#pane-launches-over")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator("#pane-launches-over svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
 
 
-def test_launches_tab_is_there_and_switches(pg, base_url):
-    pg.goto(base_url + L_PATH, wait_until="domcontentloaded")
-    over = pg.locator("#tab-launches-over")
-    expect(over).to_be_visible(timeout=TIMEOUT)
-    expect(over).to_have_text("Over time")
-    expect(pg.locator("#pane-launches-over")).to_be_hidden()
-    over.click()
-    expect(pg.locator("#pane-launches-over")).to_be_visible()
-    expect(pg.locator("#pane-launches-now")).to_be_hidden()
-    assert "view=over-time" in pg.url
-    expect(pg.locator("#pane-launches-over svg.x-ot-svg path.x-ot-band").first).to_be_attached()
+def test_who_launched_the_most_is_a_view_of_every_launch(pg, base_url):
+    """Launches' old Over time tab, now Every launch's second view (D-143): the old address leads to it, and each view to the other."""
+    pg.goto(base_url + "/explore/launches?view=over-time", wait_until="domcontentloaded")
+    expect(pg).to_have_url(base_url + L_PATH)
     pane = pg.locator("#pane-launches-over")
+    expect(pane.locator("svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
     expect(pane.locator(".x-ot-ab")).to_contain_text("countries and territories have hosted an orbital launch since 1957")
     expect(pane.locator(".x-ot-title span:visible")).to_contain_text("has hosted the most launches every year since")
     expect(pane.locator(".x-srcline")).to_contain_text("GCAT (J. McDowell, planet4589.org)")
-    pg.locator("#tab-launches-now").click()
-    expect(pg.locator("#pane-launches-now")).to_be_visible()
-    expect(pg.locator("#pane-launches-over")).to_be_hidden()
     no_sideways_scroll(pg)
+    pg.locator("#lv-view-every").click()
+    expect(pg.locator("#lv-title")).to_have_text("Every launch since 1957", timeout=TIMEOUT)
+    pg.locator("#lv-view-countries").click()
+    expect(pane).to_be_visible(timeout=TIMEOUT)
     assert pg.errors == []
 
 

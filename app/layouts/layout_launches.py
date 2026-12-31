@@ -1,21 +1,25 @@
-"""Events > Upcoming launches (/events/launches; D-135, owner's yes to round 4, 29 Dec 2026): why launches matter, then every
-planned launch in one list beside a globe, then which rockets are most reliable, then every failed launch since 1957.
+"""Two of the four Launches pages (D-135, owner's yes to round 4, 29 Dec 2026; one subject with four tabs since D-143):
+
+    /events/launches           Coming up: why launches matter, then every planned launch in one list beside a globe
+    /events/launches/rockets   Rockets and failures: which rockets are most reliable, then every failed launch since 1957
 
 The server writes the introduction and the whole list, each launch with its details, so the list reads without scripts;
-static/viewer/launches_page.js narrows it, turns the globe and draws the two sections on past launches from
-/data/launch_records.json (app/core/launch_records.py). The globe turns only when something is pressed, never from scrolling.
-Without the launches_past dataset the page is the list alone. With a schedule that is missing or too old, the list says so
-and the past sections stay.
+static/viewer/launches_page.js narrows it, turns the globe and draws the rockets and failures from /data/launch_records.json
+(app/core/launch_records.py). The globe turns only when something is pressed, never from scrolling. Without the launches_past
+dataset Coming up is the list alone, and Rockets and failures says its records are missing. With a schedule that is missing or
+too old, the list says so.
 """
 import json
+from urllib.parse import quote
 
 from dash import dcc, html
 
 from app.core import launches as L
 from app.core.sources import CAUTION
 from app.core.state import get_app_data
+from app.core.topic_tabs import topic_nav
 
-TITLE = "Upcoming launches"
+TITLE, ROCKETS = "Upcoming launches", "/events/launches/rockets"
 FIRST = 10   # rows before "Show all" (static/viewer/launches_page.js)
 QUICK = (("Human spaceflight", "purpose", "Human spaceflight"), ("Moon and planets", "purpose", "Moon and planets"),
          ("Starship", "rocket", "Starship"))   # shortcuts to the two filters; one with nothing planned isn't shown
@@ -32,6 +36,15 @@ def _many(n, one, more):
 
 def _press(text, ident, **data):
     return html.Button(text, type="button", className="st-ln-tl", id=ident, **{f"data-{k}": str(v) for k, v in data.items()})
+
+
+def _to_rockets(text, ident, query="", part=""):
+    """A link to Rockets and failures, opened at a rocket, a failure or a section (static/viewer/launches_page.js)."""
+    return html.A(text, href=ROCKETS + (f"?{query}" if query else "") + (f"#{part}" if part else ""), className="st-ln-tl", id=ident)
+
+
+def _crumbs():
+    return html.P([dcc.Link("Events", href="/events", className="st-home-link"), " / Launches"], className="st-ev-crumbs", id="launches-crumbs")
 
 
 # --- the introduction -------------------------------------------------------------------------------------------------
@@ -59,7 +72,7 @@ def _tabs(rec, launches, coming):
             lost = "**{}** satellites".format(last["payload_count"]) if last["payload_count"] > 1 else f"**{last['lost']}**"
             lines.append(f"When one fails, years of work go with it. {when}, {_a(last['rocket'])} rocket was lost with {lost} aboard"
                          + (", and that kind of rocket hasn’t flown since." if again else "."))
-            go.append(_press("See what happened", "launch-go-last", failure=last["launch_tag"]))
+            go.append(_to_rockets("See what happened", "launch-go-last", f"failure={quote(last['launch_tag'])}"))
         out.append(("why", "Why it matters", lines, go + ([_press("See what’s going up next", "launch-go-next", to="launches-next")] if coming else [])))
         c = rec.failure_counts()
         out.append(("how", "What a launch has to do", [
@@ -67,7 +80,7 @@ def _tabs(rec, launches, coming):
             "satellite has to travel at about **28,000 km an hour**, so that it keeps falling around the Earth instead of into it.",
             "Rockets get there in stages, dropping each empty one. Every stage has to light, steer and let go, and one fault can end the flight. "
             f"Engines are behind **{c['engines']:,} of {c['all']:,}** failures since 1957."],
-            [_press("See how high each failure got", "launch-go-high", to="launches-failures")]))
+            [_to_rockets("See how high each failure got", "launch-go-high", part="launches-failures")]))
     if launches is not None:
         day, month = sum(L.day_set(r) for r in coming), sum(r["precision"] == "M" for r in coming)
         out.append(("firm", "How firm the dates are", [
@@ -88,7 +101,6 @@ def _a(rocket):
 
 
 def _intro(rec, launches, coming, at):
-    crumbs = html.P([dcc.Link("Events", href="/events", className="st-home-link"), f" / {TITLE}"], className="st-ev-crumbs", id="launches-crumbs")
     heading, said = TITLE, []
     if rec:
         n, failed = rec.years[rec.newest.year]
@@ -109,7 +121,7 @@ def _intro(rec, launches, coming, at):
                            className="x-cp-note" + ("" if i else " x-on"), role="tabpanel", id=f"launch-pane-{k}", **{"aria-labelledby": f"launch-tab-{k}"})
                   for i, (k, title, lines, go) in enumerate(tabs)], className="x-cp-notes"),
     ], className="x-cp-fr", id="launches-about")
-    return html.Section([crumbs, html.H1(heading, className="x-ptitle", id="launches-title"),
+    return html.Section([_crumbs(), topic_nav("launches", "up"), html.H1(heading, className="x-ptitle", id="launches-title"),
                          html.P(_said(" ".join(said)), className="st-ln-lede", id="launches-lede") if said else None, card],
                         className="st-ln-in st-ln-w")
 
@@ -125,7 +137,7 @@ def _row(r, i, open_, group, rocket, batch, launches, newest):
         else html.P(f"{r['net'].day} {r['net']:%B}, {L.time_words(r)}", className="st-ln-cd", **{"data-net": f"{r['net']:%Y-%m-%dT%H:%M:%S}Z"}),
         html.P(_said(L.what_words(r, batch)), className="st-ln-p"),
         html.Dl([html.Dt("On board"), html.Dd(_said(L.aboard_words(r, batch)))]
-                + ([html.Dt("Rocket"), html.Dd([L.record_words(r, rocket)] + ([" ", _press("See its record", f"launch-record-{i}", rocket=rocket["rank"])] if rocket else []))]
+                + ([html.Dt("Rocket"), html.Dd([L.record_words(r, rocket)] + ([" ", _to_rockets("See its record", f"launch-record-{i}", f"rocket={quote(rocket['rocket'])}")] if rocket else []))]
                    if newest else [])
                 + [html.Dt("The date"), html.Dd(_said(L.firm_words(r)))], className="st-ln-ob"),
         html.Div([html.A("Add to calendar", href=L.calendar_url(r), className="st-la-go", id=f"launch-cal-{i}"),
@@ -141,7 +153,7 @@ def _row(r, i, open_, group, rocket, batch, launches, newest):
         html.Div(details, className="st-ln-dt", id=more, hidden=not open_),
     ], className="st-ln-item" + (" is-more" if i >= FIRST else ""), **{
         "data-launch": r["id"], "data-purpose": L.purpose(r), "data-group": group, "data-day": int(day), "data-path": f"{first}|{rest}",
-        **({"data-rank": rocket["rank"], "data-when": f"{r['net'].day} {r['net']:%B}" if day else L.period_words(r)} if rocket else {})})
+    })
 
 
 def _choices(values, everything, n):
@@ -240,13 +252,13 @@ def _failures(rec):
         className="st-ln-sc", id="launches-failures")
 
 
-def _credits(launches, rec):
+def _credits(launches, rec, lead="Launches often slip. Low orbits are our estimate, from where satellites launched from the same site in the past year fly now. "):
     """Downloads, then where everything comes from: the short credit in view, the rest behind a ⓘ (assets/14_home.js opens it)."""
     credit = ([L.CREDIT + f", as of {L.as_of_words(launches)}."] if launches is not None else [L.CREDIT + "."]) + (
         [f"Past launches: GCAT (J. McDowell, planet4589.org), CC BY 4.0, to {rec.newest.day} {rec.newest:%b} {rec.newest.year}."] if rec else []) + [CAUTION]
     return html.Footer([
         html.P([dcc.Link("Download the data", href="/data", className="st-home-link", id="launches-data")], className="st-ln-dl"),
-        html.P(["Launches often slip. Low orbits are our estimate, from where satellites launched from the same site in the past year fly now. ",
+        html.P([lead,
                 html.Button("ⓘ", type="button", className="st-info", id="launches-src-info",
                             **{"aria-label": "Sources and credits", "aria-expanded": "false", "aria-controls": "launches-src-pop"}),
                 html.Span(["Launch Library 2 gathers each launch from its provider and agencies, from established space journalists "
@@ -279,19 +291,44 @@ def _on_globe(launches):
 
 
 def create_launches_layout():
-    from app.core.viewer import launch_records_url, launches_globe_config, launches_module_url, viewer_state
+    from app.core.viewer import launches_globe_config, launches_module_url, viewer_state
     data, at = get_app_data()["data"], L.now()
     held, rec = data.get("launches"), data.get("launch_records")
     launches = L.shown(held, at)
     coming = L.in_order(launches.upcoming(at)) if launches is not None else []
     state = viewer_state()
-    config = {"module": launches_module_url(), "records": launch_records_url() if rec else None,
+    config = {"module": launches_module_url(), "records": None,
               "globe": {**launches_globe_config(state["manifest"]), "launches": _on_globe(coming)} if state["available"] and coming else None}
     body = [_intro(rec, launches, coming, at),
             _next(coming, rec, launches, at) if coming else _no_schedule(held) if launches is None else html.Section(
                 html.Div([html.H2("What’s going up next"), html.P("No launch is planned in our schedule right now.", className="st-ln-p", id="launches-none"), _as_of(launches, at)],
                          className="st-ln-w"), className="st-ln-sc st-ln-first", id="launches-next")]
-    if rec:
-        body += [_reliability(rec), _failures(rec)]
-    return html.Div(html.Div([*body, _credits(launches, rec)], className="st-la st-ln", id="launches-page",
-                             **{"data-config": json.dumps(config, sort_keys=True)}), className="st-home st-fp st-events", id="page-events-launches")
+    return _shell(config, [*body, _credits(launches, rec)], "page-events-launches")
+
+
+def _shell(config, body, ident):
+    return html.Div(html.Div(body, className="st-la st-ln", id="launches-page", **{"data-config": json.dumps(config, sort_keys=True)}),
+                    className="st-home st-fp st-events", id=ident)
+
+
+def create_rockets_layout():
+    """Rockets and failures: the two sections on past launches that stood under the list until D-143."""
+    from app.core.viewer import launch_records_url, launches_module_url
+    data, at = get_app_data()["data"], L.now()
+    rec, launches = data.get("launch_records"), L.shown(data.get("launches"), at)
+    coming = L.in_order(launches.upcoming(at)) if launches is not None else []
+    head = [_crumbs(), topic_nav("launches", "rockets"), html.H1("Rockets and failures", className="x-ptitle", id="launches-title")]
+    if rec is None:
+        return _shell({"module": launches_module_url(), "records": None, "globe": None}, [html.Section([*head, html.P(
+            "The records of past launches aren’t available right now. Reload the page in a few minutes to try again.", className="st-ln-lede", id="launches-none")],
+            className="st-ln-in st-ln-w"), _credits(launches, None, "")], "page-events-launches-rockets")
+    all_, c = rec.flying(), rec.failure_counts()
+    lede = (f"The record of **{all_['rockets']:,}** rockets that flew in the past two years, flight by flight, and what went wrong on each of the **{c['failed']:,}** launches that "
+            f"have failed since {min(rec.years)}, with how high it got and what was lost.")
+    ranks = [(r, rec.rocket_of(r["rocket"])) for r in coming]
+    config = {"module": launches_module_url(), "records": launch_records_url(), "globe": None, "pages": data.get("launch_history") is not None,
+              "coming": [{"id": r["id"], "rank": v["rank"], "when": f"{r['net'].day} {r['net']:%B}" if L.day_set(r) else L.period_words(r)} for r, v in ranks if v]}
+    jump = html.Div([_press("How reliable each rocket is", "launch-go-rockets", to="launches-reliability"),
+                     _press("Every failure since 1957", "launch-go-failures", to="launches-failures")], className="st-ln-go")
+    return _shell(config, [html.Section([*head, html.P(_said(lede), className="st-ln-lede", id="launches-lede"), jump], className="st-ln-in st-ln-w"),
+                           _reliability(rec), _failures(rec), _credits(launches, rec, "Causes and heights are as GCAT records them. ")], "page-events-launches-rockets")

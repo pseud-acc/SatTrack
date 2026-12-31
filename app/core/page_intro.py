@@ -147,17 +147,37 @@ def launches(d):
     nxt = (f"Next is {soon[0]['rocket']}" + (f" from {soon[0]['site']}" if soon[0].get("site") else "")
            + f", on {soon[0]['net'].day} {soon[0]['net']:%B}." if soon else "")   # a date: this line is quoted days later
     return ("Upcoming rocket launches: dates, sites and likely orbits · SatTrack",
-            _join(nxt, "Every planned launch on a globe, how reliable each rocket is, and every failure since 1957." if rec
-                  else "See every launch on a globe: countdown, launch site and likely orbit."),
+            _join(nxt, "See every planned launch on a globe: countdown, launch site, purpose and likely orbit."),
             "Upcoming launches",
             [_join(f"{_n(len(soon))} {'launch has' if len(soon) == 1 else 'launches have'} a date in the next {L.AHEAD_DAYS} days." if soon else "", nxt),
              "See each one on a globe: where it leaves from, what it’s for and, where past launches allow an estimate, the path it is likely "
              "to take. Choose what a launch is for, or its rocket, to narrow the list.",
              *([f"{rec.years[rec.newest.year][0]:,} rockets have set off for orbit in {rec.newest.year}, and {rec.years[rec.newest.year][1]:,} failed. "
-                f"Compare the {len(rec.rockets):,} rockets that flew in the past two years, and read why each of the {rec.failure_counts()['failed']:,} failed "
-                "launches since 1957 went wrong, in the words of GCAT, Jonathan McDowell’s catalogue."] if rec else []),
+                "Past launches, how reliable each rocket is and what went wrong on each failure have pages of their own."] if rec else []),
              "Launch dates often slip, so each one says how firm it is. Dates come from Launch Library 2. The likely orbits are SatTrack’s own "
              "estimates, from where earlier launches from the same site went."])
+
+
+def every_launch(d):
+    h = d.get("launch_history")   # app/core/launch_history.py; None before the pipeline has published past launches
+    since = f"{_n(h.flights)} launches since {h.first_year}" if h is not None else "Every launch since 1957"
+    return ("Every rocket launch since 1957: search, filter and map · SatTrack",
+            f"Search {since[0].lower() + since[1:]} by rocket, satellite, launch site, country or date. See where each was going and what is still up there.",
+            "Every launch since 1957",
+            [f"{since}, from Sputnik to the latest: what flew, on which rocket, from where, and how it ended.",
+             "Search every year at once, or choose a year, a country, a launch site or a rocket, and see those launches climb from the globe. Each launch has a page "
+             "of its own, with what it carried and what became of it.",
+             "A second view counts who launched the most, year by year. The records are from GCAT, Jonathan McDowell’s catalogue of everything launched into space."])
+
+
+def rockets(d):
+    rec = d.get("launch_records")
+    return ("Which rockets are most reliable? Every launch failure since 1957 · SatTrack",
+            "Compare the rockets flying today, flight by flight, and see what went wrong on every launch that has failed since 1957.",
+            "Rockets and failures",
+            [_say(len(rec.rockets), "Compare the {n} rockets that flew in the past two years, flight by flight.") if rec else "Compare the rockets flying today, flight by flight.",
+             _say(rec.failure_counts()["failed"], "Read why each of the {n} failed launches since 1957 went wrong, how high it got and what was lost.") if rec else "",
+             "The causes are in the words of GCAT, Jonathan McDowell’s catalogue of everything launched into space."])
 
 
 def soon(d):
@@ -287,7 +307,7 @@ VIEWS = {
                     "Height decides what a satellite can do: low ones see detail and answer quickly, high ones can stay over one place.",
                     "A drawing to scale shows each band of orbits around the Earth, with the number of working satellites in it.",
                     lambda d: _say(_working(d), "{n} working satellites are counted.")),
-    "launches": _view("Which rockets and launch sites put satellites in orbit?", "Launch sites and vehicles",
+    "launches": _view("Which rockets and launch sites put satellites in orbit?", "What launches left in orbit",
                       "See which rockets and launch sites put today’s satellites in orbit.",
                       "A handful of rockets now carry most satellites, which shows who can reach space and how often.",
                       "A world map sizes each launch site by how much of what it launched is still up there."),
@@ -341,7 +361,8 @@ def privacy(d):
              "This page says what else stays in your browser, what the server has to handle to send you a page, and how to ask a question."])
 
 
-PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/events": events, "/events/launches": launches,
+PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/events": events, "/events/launches": launches, "/events/launches/every": every_launch,
+         "/events/launches/rockets": rockets,
          "/events/reentries/soon": soon, "/events/reentries/history": reentered, "/events/close-passes": close,
          "/events/orbit-changes": orbit_changes, "/events/orbit-history": orbit_history, "/explore": summary,
          "/explore/reentries": numbers, **{f"/explore/{k}": v for k, v in VIEWS.items()},
@@ -349,6 +370,7 @@ PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/events":
 # one object's page under these: the parent's words, with the object's name or number in the title
 ONE = {"/events/orbit-history": "Orbit history"}
 REENTRY = "/events/" + "reentries"   # .../<SATCAT number>: one object's re-entry, with words of its own (app/core/reentry_pages.py)
+LAUNCH = "/events/" + "launches"   # .../<launch number, as 1958-bet>: one launch, with words of its own (app/core/launch_pages.py; D-143)
 
 
 def clean(path):
@@ -356,12 +378,14 @@ def clean(path):
 
 
 def parent(path):
-    """(the page whose words an address uses, the SATCAT number in it or None); (None, None) for an address the site
-    doesn't have."""
+    """(the page whose words an address uses, the SATCAT number or the launch in it, or None); (None, None) for an address
+    the site doesn't have."""
     path = clean(path)
     if path in PAGES:
         return path, None
     base, _, last = path.rpartition("/")
+    if base == LAUNCH and re.fullmatch(r"(19|20)[0-9]{2}-[a-z0-9-]{1,12}", last):
+        return base, last
     return (base, int(last)) if (base in ONE or base == REENTRY) and re.fullmatch(r"[1-9][0-9]{0,8}", last) else (None, None)
 
 
@@ -370,8 +394,8 @@ def intro(path, d):
     base, satcat_id = parent(path)
     if base is None:
         return None
-    if base == REENTRY:
-        said = _reentry(satcat_id, d)
+    if base in OWN_WORDS and satcat_id is not None:
+        said = OWN_WORDS[base](satcat_id, d)
         return dict(zip(("title", "description", "heading", "text"), said), address=SITE + clean(path)) if said else None
     title, description, heading, text = PAGES[base](d)
     if satcat_id is not None:
@@ -389,6 +413,15 @@ def _reentry(satcat_id, d):
     at = explore_forecasts.now()
     subject = reentry_pages.subject(d["forecasts"], d.get("reentry_records"), satcat_id, at)
     return reentry_pages.object_words(subject, at) if subject else None
+
+
+def _launch(slug, d):
+    """The words of one launch's page, or None when there was no such launch."""
+    from app.core import launch_pages
+    return launch_pages.words(d.get("launch_history"), slug, launch_pages.now())
+
+
+OWN_WORDS = {REENTRY: _reentry, LAUNCH: _launch}
 
 
 def _name(satcat_id, d):
@@ -504,7 +537,7 @@ def install(app):
         if request.endpoint != "/<path:path>" or request.method not in ("GET", "HEAD"):
             return None
         base, satcat_id = parent(request.path)
-        if base is None or (base == REENTRY and _reentry(satcat_id, get_app_data()["data"]) is None):
+        if base is None or (satcat_id is not None and base in OWN_WORDS and OWN_WORDS[base](satcat_id, get_app_data()["data"]) is None):
             return html_response(shell.document(f"Page not found · {NAME}", missing_html(), index=False), status=404)
         return None
 

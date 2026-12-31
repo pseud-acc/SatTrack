@@ -27,7 +27,9 @@ from dash.dependencies import Input, Output, State
 # keeps the #hash itself. The pages are still drawn by the Explore layout, under the same view keys.
 EVENT_VIEWS = ("reentries", "close-passes")
 ORBIT_VIEWS = ("orbit-changes", "orbit-history")   # Events > Orbit changes (D-107): born at /events/, nothing to redirect
-LAUNCH_VIEWS = ("launches",)   # Events > Upcoming launches (D-118): born at /events/, drawn by app/layouts/layout_events.py
+LAUNCH_VIEWS = ("launches",)   # Events > Launches (D-118): born at /events/, drawn by app/layouts/layout_launches.py
+# Who launched the most, once Launches' Over time tab under History, is a view of Every launch (D-143)
+OLD_OVER_TIME, BY_COUNTRY = "/explore/launches", "/events/launches/every?view=countries"
 # Explore pages merged into another (D-114, owner 22 Dec 2026): the Operators page is part of Missions and operators.
 # The old address answers with the same permanent redirect, the query string kept.
 MERGED_VIEWS = {"operators": "missions"}
@@ -55,6 +57,8 @@ def moved_to(path, query=""):
         return NUMBERS + tail
     if (path or "").rstrip("/") == NUMBERS:
         return None   # its home now; only the pages under it moved to /events/reentries/
+    if (path or "").rstrip("/") == OLD_OVER_TIME:
+        return BY_COUNTRY if re.search(r"(^|&)view=over-time(&|$)", query or "") else None
     merged = MERGED_VIEWS.get((path or "").rstrip("/")[len("/explore/"):]) if (path or "").startswith("/explore/") else None
     if merged:
         return f"/explore/{merged}" + (f"?{query}" if query else "")
@@ -88,8 +92,8 @@ def page_for(pathname):
         return "events"   # the Events page (owner's pick A, 22 Dec 2026; D-112): one card per kind of event
     if path.startswith("/events/") and _first(path[len("/events/"):]) in ORBIT_VIEWS:
         return "events"   # Events > Orbit changes (D-107): drawn by create_events_layout, no /explore/ address
-    if path == "/events/launches":
-        return "events"   # Events > Upcoming launches (D-118): drawn by create_events_layout
+    if path == "/events/launches" or path.startswith("/events/launches/"):
+        return "events"   # the Launches pages (D-118, D-143): drawn by create_events_layout
     if path == "/explore" or path.startswith("/explore/") or path.startswith("/events/"):
         return "explore"
     if path in ("/sources", "/faq", "/about", "/privacy"):

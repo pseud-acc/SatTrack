@@ -11,7 +11,17 @@ import html
 SUBJECTS = {
     "reentries": ("Re-entries", (("soon", "Coming down soon", "/events/reentries/soon"), ("history", "Re-entered objects", "/events/reentries/history"),
                                  ("numbers", "In numbers", "/explore/reentries"))),
+    "launches": ("Launches", (("up", "Coming up", "/events/launches"), ("every", "Every launch", "/events/launches/every"),
+                              ("rockets", "Rockets and failures", "/events/launches/rockets"), ("left", "Left in orbit", "/explore/launches"))),
 }
+
+
+def topic_nav(subject, active=None):
+    """The same row for a page Dash draws."""
+    from dash import html as dash
+    name, pages = SUBJECTS[subject]
+    return dash.Nav([dash.A(label, href=href, id=f"st-topic-{subject}-{key}", **({"aria-current": "page"} if key == active else {})) for key, label, href in pages],
+                    className="st-topics", **{"aria-label": name})
 
 
 def topic_tabs(subject, active=None):

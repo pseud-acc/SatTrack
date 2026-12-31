@@ -8,7 +8,7 @@
     el.dataset.stLoaded = "1";
     fetch(el.dataset.stFragment, { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-re").forEach(rePage); el.querySelectorAll(".x-rx-glow").forEach(rxGlow); el.querySelectorAll(".x-cp-ev").forEach(cpPage); el.querySelectorAll(".x-oc-ev").forEach(ocPage); })
+      .then(function (text) { el.innerHTML = text; el.querySelectorAll(".x-rx-list").forEach(rxList); el.querySelectorAll(".x-re").forEach(rePage); el.querySelectorAll(".st-lv").forEach(lvPage); el.querySelectorAll(".x-rx-glow").forEach(rxGlow); el.querySelectorAll(".x-cp-ev").forEach(cpPage); el.querySelectorAll(".x-oc-ev").forEach(ocPage); })
       .catch(function () { el.textContent = "This view could not be loaded."; });
   }
 
@@ -70,6 +70,14 @@
     });
     if (group.classList.contains("x-rx-list")) { group.removeAttribute("data-rx-limit"); rxList(group); }
   });
+
+  // Every launch, and the page of one launch (app/core/launch_pages.py): the globe, the list and the lines (D-143)
+  function lvPage(box) {
+    if (box.dataset.stGlobe) return;
+    box.dataset.stGlobe = "1";
+    import("/static/viewer/launch_history.js").then(function (m) { return m.mount(box); })
+      .catch(function (e) { window.sattrackLaunchHistory = { error: String(e) }; var w = box.querySelector("#lv-panel"); if (w) w.textContent = "The page could not load its list."; });
+  }
 
   // The re-entry pages (app/core/reentry_pages.py): their module is loaded here, on demand; it reads the records the page
   // carries, and draws the lists, the map, the charts and the globe
