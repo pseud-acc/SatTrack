@@ -119,15 +119,16 @@ jobs:
           # and leaves room for the first test's share of the session fixtures (vendor fetch, app start-up).
           # signal, not thread: thread ends the whole run on a timeout, with no summary.
           # --durations / --junitxml: per-test timings, in the log (tests of 1 s or more) and as an artifact.
-          # -n 2 --dist loadfile (pytest-xdist): two tests at once on the runner's four cores, each test file kept
-          # whole in one worker so its module fixtures are built once. Each worker starts its own servers on free
+          # -n 2 --dist worksteal (pytest-xdist): two tests at once on the runner's four cores; a worker that runs out
+          # takes tests from the other, so one long file can't leave a worker idle (loadfile, which keeps each file
+          # whole, cut the four groups to 7.4, 12.0, 12.2 and 12.7 minutes: uneven). Each worker starts its own servers on free
           # ports and its own browser (tests/e2e/conftest.py), so the two share nothing but the files on disk.
           # The vendor files are fetched once first: both workers then find them in place and download nothing.
           "$RUNNER_TEMP/venv-e2e/bin/python" vendor/fetch.py --out "${SATTRACK_VENDOR_DIR:-static/vendor}" ${SATTRACK_VENDOR_CACHE:+--cache "$SATTRACK_VENDOR_CACHE"}
           # shellcheck disable=SC2086  # SPLIT_ARGS is a list of arguments
           "$RUNNER_TEMP/venv-e2e/bin/python" -m pytest tests/e2e -q -ra -p no:cacheprovider -W ignore::DeprecationWarning \
             $SPLIT_ARGS \
-            -n 2 --dist loadfile \
+            -n 2 --dist worksteal \
             --timeout=300 --timeout-method=signal \
             --durations=0 --durations-min=1 \
             --junitxml="$RUNNER_TEMP/e2e/junit.xml"
