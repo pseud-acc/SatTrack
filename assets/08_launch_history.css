@@ -67,6 +67,7 @@
 .st-lv-pcr .st-lv-act { flex: 1; flex-wrap: nowrap; gap: 14px; min-height: 48px; margin: 0; }
 .st-lv-pcr .st-lv-go { white-space: nowrap; }
 .st-lv-mo { flex: none; width: 128px; margin-left: auto; }
+.st-lv-pcr > .st-lv-mo:first-child { margin-left: 0; }   /* no Play button beside it: no hole */
 .st-lv-ck { font-size: 15px; line-height: 1.4; white-space: nowrap; color: var(--st-story-text); }
 .st-lv-ck b { display: block; font-size: 17px; }
 .st-lv-kc { margin: 10px 0 0; padding: 0; list-style: none; }

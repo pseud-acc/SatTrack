@@ -139,7 +139,7 @@ function everyPage(root, config, status) {
       q.q = (p.get("q") || "").slice(0, 80); if (RESULT[p.get("outcome")]) q.outcome = p.get("outcome"); if (GROUPS[p.get("group")]) q.group = p.get("group"); q.many = p.get("only") === "many"; q.beyond = p.get("only") === "beyond";
       const y = /^(\d{4})(?:-(\d{4}))?$/.exec(p.get("year") || "");
       if (y) { const a = clampYear(+y[1]), b = clampYear(+(y[2] || y[1])); q.years = [Math.min(a, b), Math.max(a, b)]; const m = +p.get("month"); if (a === b && m >= 1 && m <= 12) q.month = m; }
-      else if (![...p.keys()].some((k) => ["q", "by", "site", "rocket", "for", "outcome", "only", "year"].includes(k))) q.years = [D.last - 1, D.last - 1];   // the last whole year
+      else if (![...p.keys()].some((k) => ["q", "by", "site", "rocket", "for", "outcome", "only", "year"].includes(k))) q.years = [D.last, D.last];   // this year; in its first days, before a launch, the year just gone
       return q;
     }
     function clampYear(y) { return Math.max(D.first, Math.min(D.last, y)); }
@@ -236,7 +236,7 @@ function everyPage(root, config, status) {
     // ---- beside the globe ----
     const title = () => (!Q.years ? "All years" : Q.month ? `${MONTHS[Q.month - 1]} ${Q.years[0]}` : Q.years[0] === Q.years[1] ? String(Q.years[0]) : Q.years.join(" to "));
     function side() {
-      const one = Q.years && Q.years[0] === Q.years[1];
+      const one = Q.years && Q.years[0] === Q.years[1], today = new Date(), current = one && Q.years[0] === today.getUTCFullYear();
       if (!list.length) {
         panel.innerHTML = `<h2>Nothing matches${Q.years ? ` in ${title()}` : ""}</h2><p class="st-lv-p">${Q.years ? "It may have flown in another year." : "Try fewer words, or clear a choice below."}</p><div class="st-lv-act">${Q.years ? '<button type="button" class="st-lv-tl" id="lv-all-years">Look in all years</button>' : ""}<button type="button" class="st-lv-tl" id="lv-clear-here">Clear every choice</button></div>`;
         return;
@@ -244,7 +244,7 @@ function everyPage(root, config, status) {
       const few = list.length <= 4, going = GOING.map((g, i) => [i, flown.filter((l) => l.going === i).length]).filter((g) => g[1]);
       const key = few ? `<ul class="st-lv-kc" aria-label="Matching launches">${list.map((l) => `<li><a href="${PAGE}${slug(l.tag)}"><i style="background:${GOING[l.going][2]}"></i><span>${esc(l.name)}<small>${day(l.date, 1)}</small></span></a></li>`).join("")}</ul>`
         : D.paths && globe && going.length ? `<ul class="st-lv-kc" aria-label="Where they were going">${going.map(([i, n]) => `<li><button type="button" id="lv-going-${i}" data-going="${i}" aria-pressed="false"><i style="background:${GOING[i][2]}"></i><span>${GOING[i][0]}<small>${GOING[i][1]}</small></span><b>${num(n)}</b></button></li>`).join("")}</ul>` : "";
-      panel.innerHTML = `<h2>${title()}: ${many(counted.length, "launch", "launches")}</h2><div class="st-lv-pcr">${flown.length && D.paths && globe ? '<div class="st-lv-act" id="lv-play"></div>' : ""}${one ? `<label class="st-lv-sel st-lv-mo" for="lv-month">Month<select id="lv-month"><option value="0">Whole year</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>` : ""}</div>${key}<button type="button" class="st-lv-tl" id="lv-see">${few ? "See the details" : `See the list of ${num(counted.length)}`} <span aria-hidden="true">↓</span></button>`;
+      panel.innerHTML = `<h2>${title()}: ${many(counted.length, "launch", "launches")}${current && !Q.month ? " so far" : ""}</h2><div class="st-lv-pcr">${flown.length && D.paths && globe ? '<div class="st-lv-act" id="lv-play"></div>' : ""}${one ? `<label class="st-lv-sel st-lv-mo" for="lv-month">Month<select id="lv-month"><option value="0">Whole year</option>${MONTHS.map((m, i) => `<option value="${i + 1}"${current && i > today.getUTCMonth() ? " disabled" : ""}>${m}</option>`).join("")}</select></label>` : ""}</div>${key}<button type="button" class="st-lv-tl" id="lv-see">${few ? "See the details" : `See the list of ${num(counted.length)}`} <span aria-hidden="true">↓</span></button>`;
       if (one) $("#lv-month").value = Q.month; controls();
     }
     function controls() {   // the play button's place: its words change, its size and place don't
