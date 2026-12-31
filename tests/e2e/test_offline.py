@@ -50,8 +50,8 @@ def test_pages_a_test_opens_itself_are_offline(browser, base_url, opened_with):
         context.close()
 
 
-def test_the_page_fixture_is_offline(page, base_url):
-    _check(page, _record(page.context), base_url)
+# The page fixture opens its page with browser.new_context (conftest.page), the second of the two ways above, so it is
+# offline by the same wrapped call: its own run of _check repeated that one (removed 31 Dec 2026, D-145).
 
 
 def test_off_site_requests_fail_even_without_the_route(browser):

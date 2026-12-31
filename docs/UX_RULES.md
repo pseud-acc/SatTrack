@@ -100,8 +100,8 @@ Pickers show a browsable list; never require knowing a name or number. Place eac
 Alignment discipline is what makes a page feel clean.
 
 ### L1 · Text never overflows
-Overflow means the structure is wrong; redesign, don't shrink. Test with the longest real names (24-character unbroken names) at 1440, 1280, 1024, 901, 768, 390, 360 and 320 px.
-- *Check:* The worst-case test passes at all eight widths.
+Overflow means the structure is wrong; redesign, don't shrink. Test with the longest real names (24-character unbroken names) at one size each side of every point where the page's layout changes, plus 320 px (the owner replaced the fixed list of eight widths on 31 Dec).
+- *Check:* The worst-case test passes at each of those sizes.
 - *Owner:* “an unacceptable design bug” — 22 Dec **(repeat)**
 
 ### L8 · Short windows count

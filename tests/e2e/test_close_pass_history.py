@@ -5,7 +5,7 @@ The sample holds five history days (16, 18, 20, 22 and 23 Dec 2026; 23 Dec still
 were kept). Expected figures come from the sample's files, read here with gzip + json and worked out in plain Python
 (`kind`, `tag`), never from the page. No dead controls: every button in the range row, the calendar, the list's tools and
 the "load more" footer changes what the page shows, as checked here. Next 24 hours stays the page it was. Text never
-overflows at the eight widths, with the longest name in the data.
+overflows at one width in each class of the page's layout and at 320 px, with the longest name in the data.
 """
 import gzip
 import json
@@ -18,7 +18,12 @@ from _support import APP_DATA_DIR
 
 TIMEOUT = 20_000
 HISTORY = APP_DATA_DIR / "close_passes" / "history"
-WIDTHS = [1440, 1366, 1280, 1024, 768, 390, 360]
+# Sizes (D-145, 31 Dec 2026; UX rule L1 as the owner changed it that day: one size each side of every point where the
+# page's layout changes, plus 320 px, in place of the fixed list of eight). The page's container is the window less 64 px
+# and changes at 520, 600, 700, 860, 900, 980 and 1160 px; the window's own change points are 760, 768, 900, 1000, 1024,
+# 1100, 1200 and 1400 px. So 1680 and 1440 are laid out alike (the page stops at 1440 px), as are 1366 and 1280, and 390
+# and 360: the narrower of each stays, where the longest name has the least room. 1024, 768 stay; 320 is new.
+WIDTHS = [1440, 1280, 1024, 768, 360, 320]
 
 
 def index():
@@ -255,24 +260,34 @@ def test_newest_first_closest_first_and_search(page, base_url):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("want", ["farther", "gone", "notrs", "due", "found", "nopred", "held"])
-def test_each_case_is_told_in_its_card(page, base_url, want):
+CASES = {"farther": "no longer within 1 km", "gone": "so no longer a close pass", "notrs": "Not re-screened:",
+         "due": "Re-screen due after", "found": "Found on re-screen; not in the predictions",
+         "nopred": "No predictions were kept before 18 Dec 2026", "held": "worked out again about a day later"}
+
+
+def test_each_case_is_told_in_its_card(page, base_url, subtests):
+    """One load with every row listed, then one row of each of the seven cases pressed in turn, each reported on its own
+    (31 Dec 2026: seven loads of the same page before, one row pressed in each)."""
     open_page(page, base_url, f"?days={DAYS[0]}..{LAST}")
     settled(page)
     show_all_rows(page)
-    i = page.evaluate(f"window.sattrackClosePasses.history().listed.find(x => x.k === '{want}').i")
-    page.locator(f'.x-cp-row[data-i="{i}"]').click()
     card = page.locator(".x-cp-card")
-    expect(card).to_be_visible()
-    text = page.locator(".x-cp-hist").inner_text()
-    expected = {"farther": "no longer within 1 km", "gone": "so no longer a close pass", "notrs": "Not re-screened:",
-                "due": "Re-screen due after", "found": "Found on re-screen; not in the predictions",
-                "nopred": "No predictions were kept before 18 Dec 2026", "held": "worked out again about a day later"}[want]
-    assert expected in text
-    assert ("Predicted " in text) == (want not in ("found", "nopred"))       # the prediction, when there is one
-    expect(card.locator(".x-cp-tag")).to_have_text(tag(want))
-    if want in ("held", "farther", "found", "nopred"):
-        assert "measured for re-screens" in card.locator(".x-cp-unc").inner_text() or "not measured" in card.locator(".x-cp-unc").inner_text()
+    for want, expected in CASES.items():
+        with subtests.test(case=want):
+            i = page.evaluate("(k) => window.sattrackClosePasses.history().listed.find(x => x.k === k).i", want)
+            row = page.locator(f'.x-cp-row[data-i="{i}"]')
+            row.click()
+            expect(card).to_be_visible()
+            expect(row).to_have_attribute("aria-current", "true")          # the card is this row's, not the last case's
+            page.wait_for_function("(i) => window.sattrackClosePasses.selected === i", arg=i, timeout=TIMEOUT)
+            expect(page.locator(".x-cp-hist")).to_contain_text(expected)
+            text = page.locator(".x-cp-hist").inner_text()
+            assert expected in text, f"{want}: the card says {text!r}"
+            assert ("Predicted " in text) == (want not in ("found", "nopred")), f"{want}: the prediction, when there is one: {text!r}"
+            expect(card.locator(".x-cp-tag")).to_have_text(tag(want))
+            if want in ("held", "farther", "found", "nopred"):
+                unc = card.locator(".x-cp-unc").inner_text()
+                assert "measured for re-screens" in unc or "not measured" in unc, f"{want}: {unc!r}"
     assert page.errors == []
 
 
@@ -288,6 +303,7 @@ def test_the_calendar_on_a_phone_chooses_a_range_in_two_taps(browser, base_url):
         expect(cal).to_be_visible()
         stage, cb = pg.locator(".x-cp-stage").bounding_box(), cal.bounding_box()
         assert cb["y"] + cb["height"] <= stage["y"] + 1                 # under the row, above the globe, never over it
+        # with the calendar open, a state the site sweep's plain load does not reach
         assert pg.evaluate("document.documentElement.scrollWidth") <= 361
         rs = {r["day"]: r for r in index()}
         for d, r in rs.items():                                         # each day with data: its count; open days dashed
@@ -324,7 +340,7 @@ CHECK = """(w) => {
           return out; }"""
 
 
-@pytest.mark.parametrize("width", WIDTHS + [1680])
+@pytest.mark.parametrize("width", WIDTHS)
 def test_no_text_overflows_with_the_longest_name(browser, base_url, width):
     ctx = browser.new_context(viewport={"width": width, "height": 900}, is_mobile=width < 600, has_touch=width < 600)
     pg = ctx.new_page()

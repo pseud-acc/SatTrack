@@ -182,8 +182,13 @@ def test_globe_opens_with_active_payloads_coloured_by_status(page, viewer_url):
 
     Also (folded in from test_journeys.py's tracker-opens test, 14 Dec 2026, one cold load instead of two), D-052: the
     globe is the tracker's view. The loading bar is in the page from the start and hides once the satellites are
-    placed; the panel's start boxes are ticked and the globe shows as many objects as the panel counts."""
+    placed; the panel's start boxes are ticked and the globe shows as many objects as the panel counts.
+
+    Also (from test_panel_tabs.py's default-colouring test, 31 Dec 2026, the same fresh page in its starting state):
+    the status key's Active count and the first 40 dots' colours against the sample, worked out with pandas, and the
+    key on the globe and in the Colour pane."""
     from tests.e2e.test_journeys import ORBIT_BUTTONS, START_STATUS
+    from tests.e2e.test_panel_tabs import status_colouring_matches_the_sample
     page.goto(viewer_url + "/sat_visualisation", wait_until="domcontentloaded")
     expect(page.locator("#globe .sattrack-loading")).to_be_attached(timeout=60_000)
     wait_until(page, "() => !!(window.sattrackViewer && (window.sattrackViewer.ready || window.sattrackViewer.error))")
@@ -206,6 +211,7 @@ def test_globe_opens_with_active_payloads_coloured_by_status(page, viewer_url):
     assert page.evaluate("window.sattrackViewer.colours") == {"active": "#e8564a", "inactive": "#7d8aa0"}
     assert page.locator(".sattrack-viewer-legend, .sattrack-viewer-panel input").count() == 0   # toggles: panel
     expect(page.locator("#globe canvas").first).to_be_visible()
+    status_colouring_matches_the_sample(page)
     assert page.errors == []
     check_security(page)
 
@@ -316,17 +322,9 @@ def test_panel_count_chips_and_clear_all_drive_the_globe(page, viewer_url):
     check_security(page)
 
 
-def test_more_filters_rows_show_their_values(page, viewer_url):
-    open_viewer(page, viewer_url)
-    open_filters(page)
-    row = page.locator("#more-owner")
-    expect(page.locator("#more-owner-summary")).to_have_text("Any")
-    expect(page.locator("#owner-filter-multi-dropdown")).to_be_hidden()      # closed until opened
-    row.locator("summary").click()
-    expect(page.locator("#owner-filter-multi-dropdown")).to_be_visible()
-    row.locator("summary").press("Enter")                                    # keyboard closes it again
-    expect(page.locator("#owner-filter-multi-dropdown")).to_be_hidden()
-    assert page.errors == []
+# test_more_filters_rows_show_their_values (the rows start closed and say "Any": text and markup the server renders)
+# is tests/app/test_callback_filters.py's test_more_filters_rows_start_closed_saying_any since 31 Dec 2026 (D-145); a
+# real click opening the Owner row is test_journeys.py's test_open_owner_list_stays_inside_the_panel.
 
 
 def test_credits_replace_cesiums(page, viewer_url):
@@ -447,27 +445,30 @@ def with_failing_objects(doc):
     return {**doc, "records": doc["records"] + bad, "count": doc["count"] + len(bad)}
 
 
-@pytest.mark.parametrize("offset_days", [0, 30])
-def test_parity_with_python_sgp4(page, viewer_url, offset_days):
-    """At the dataset's generation time and 30 days later, with two element sets that must fail on both sides."""
+def test_parity_with_python_sgp4(page, viewer_url, subtests):
+    """At the dataset's generation time and 30 days later, with two element sets that must fail on both sides. One
+    load for both times (31 Dec 2026; it was a load each): snapshot(iso) takes any time, each time reported on its
+    own."""
     doc = with_failing_objects(sample_records())
     page.context.route("**/data/objects.json", lambda route: route.fulfill(
         status=200, body=json.dumps(doc), headers={"Content-Type": "application/json"}))
     open_viewer(page, viewer_url)
     from datetime import datetime, timedelta
-    when = (datetime.fromisoformat(doc["generated_at"].replace("Z", "+00:00")) + timedelta(days=offset_days))
-    when = when.strftime("%Y-%m-%dT%H:%M:%S.000Z")
-    rows = page.evaluate("iso => window.sattrackViewer.snapshot(iso)", when)
-    browser = {r[0]: r[1:] for r in rows}
-    py, py_failed = python_positions(doc["records"], when)
-    assert set(browser) == {r["satcat_id"] for r in doc["records"]}
-    b_failed = {sid for sid, v in browser.items() if not all(x is not None and math.isfinite(x) for x in v)}
-    assert b_failed == py_failed, f"browser-only failures {b_failed - py_failed}, python-only {py_failed - b_failed}"
-    assert {999_001, 999_002} <= py_failed
-    diffs = sorted((math.dist(browser[sid], q), sid) for sid, q in py.items())
-    report(f"\nparity at {when}: {len(diffs)} objects, max {diffs[-1][0] * 1000:.2f} m (satcat {diffs[-1][1]}), "
-          f"failed on both sides {len(py_failed)}")
-    assert diffs[-1][0] <= PARITY_KM
+    for offset_days in (0, 30):
+        with subtests.test(offset_days=offset_days):
+            when = (datetime.fromisoformat(doc["generated_at"].replace("Z", "+00:00")) + timedelta(days=offset_days))
+            when = when.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+            rows = page.evaluate("iso => window.sattrackViewer.snapshot(iso)", when)
+            browser = {r[0]: r[1:] for r in rows}
+            py, py_failed = python_positions(doc["records"], when)
+            assert set(browser) == {r["satcat_id"] for r in doc["records"]}
+            b_failed = {sid for sid, v in browser.items() if not all(x is not None and math.isfinite(x) for x in v)}
+            assert b_failed == py_failed, f"browser-only failures {b_failed - py_failed}, python-only {py_failed - b_failed}"
+            assert {999_001, 999_002} <= py_failed
+            diffs = sorted((math.dist(browser[sid], q), sid) for sid, q in py.items())
+            report(f"\nparity at {when}: {len(diffs)} objects, max {diffs[-1][0] * 1000:.2f} m (satcat {diffs[-1][1]}), "
+                   f"failed on both sides {len(py_failed)}")
+            assert diffs[-1][0] <= PARITY_KM, f"parity {offset_days} days on: {diffs[-1]}"
 
 
 # ---- performance budget (D-027), CI-checkable parts ---------------------------------------------------------------
@@ -710,36 +711,15 @@ def test_startup_against_baseline(browser, budget_url, baseline_url):
 
 # ---- D-052: usable on a phone (owner, 27 Nov 2026) -----------------------------------------------------------------
 
-def test_hover_label_names_the_object_under_the_pointer(page, viewer_url):
-    """Pointing at a dot shows its name and details (pulled forward from roadmap 3.4), from the dataset's record."""
-    open_viewer(page, viewer_url)
-    records = {r["satcat_id"]: r for r in sample_records()["records"]}
-    shown = page.evaluate("window.sattrackViewer.shownIds()")
-    for satcat_id in shown:
-        pos = page.evaluate(f"window.sattrackViewer.screenOf({satcat_id})")
-        if not pos:
-            continue
-        page.evaluate(f"window.sattrackViewer.pointAt({pos['x']}, {pos['y']})")
-        label = page.evaluate("window.sattrackViewer.label")
-        if label and label["satcat_id"] == satcat_id:
-            break
-    else:
-        raise AssertionError("no shown object could be pointed at")
-    box = page.locator("#globe .sattrack-viewer-label")
-    expect(box).to_be_visible()
-    expect(box).to_contain_text(records[satcat_id]["object_name"])
-    expect(box).to_contain_text(f"SATCAT {satcat_id}")
-    page.mouse.move(5, 5)
-    page.evaluate("window.sattrackViewer.pointAt(2, 2)")   # empty space: the label goes
-    expect(box).to_be_hidden()
-    assert page.errors == []
+# test_hover_label_names_the_object_under_the_pointer is part of test_selection.py's
+# test_resting_the_pointer_on_a_dot_draws_its_orbit since 31 Dec 2026 (the same load and the same pointAt call).
 
 
 def test_idle_globe_draws_only_a_few_times_a_second(page, viewer_url):
     """Request-render mode (D-052): untouched, the globe draws when 0.25 s of simulation time has passed, not every
     frame; that is what keeps a phone free for the panel and filters."""
     open_viewer(page, viewer_url)
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(2000)   # the page settles; then 5 s of draws are counted: waits that measure time on purpose
     before = page.evaluate("window.sattrackViewer.frameMs.length")
     page.wait_for_timeout(5000)
     per_second = (page.evaluate("window.sattrackViewer.frameMs.length") - before) / 5

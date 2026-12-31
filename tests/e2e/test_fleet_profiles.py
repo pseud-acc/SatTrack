@@ -15,7 +15,12 @@ from playwright.sync_api import expect
 
 from _support import APP_DATA_DIR
 
-WIDTHS = (1440, 1280, 1024, 901, 768, 390, 360, 320)
+# One width each side of every width a rule changes at on these pages. The page's own rules go by its container, which is
+# the window less 64 px of padding (32 px from 700 px down) and stops at 1240 px: 900 and 700 px of container are windows
+# of 964 and 764 px. 08_fleets.css changes at 480, 600 and 700 px of window; 04_shell.css at 340, 360, 768, 900, 1024, 1100.
+# 31 Dec 2026: 650 and 560 added (481 to 700 px was never tested); 1280 dropped (as 1440: the page has stopped growing
+# and no rule lies between) and 390 (as 360: no rule from 360 to 480).
+WIDTHS = (1440, 1024, 901, 768, 650, 560, 360, 320)
 PANES = {"starlink": ("grow", "above", "orbits", "coverage", "launches", "risks", "compare", "story", "sats", "use"),
          "gps": ("grow", "above", "orbits", "coverage", "launches", "risks", "story", "sats", "use")}
 TIMEOUT = 30_000
@@ -97,6 +102,7 @@ def test_an_operators_short_page_leads_to_its_fleet(page, fleets_url):
         for tab in page.locator(".fl-tabs [id^=tab-fleet-]").evaluate_all("t => t.map(e => e.id)"):
             page.locator(f"#{tab}").click()
             expect(page.locator("#" + tab.replace("tab-", "pane-", 1))).to_be_visible()
+            # with each tab open in turn; the site sweep sees only the first
             assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, (width, tab)
     page.set_viewport_size({"width": 1280, "height": 900})
     page.locator("#fp-fleet").select_option("/fleets/gps")
@@ -122,15 +128,18 @@ def test_a_source_opens_and_closes(page, fleets_url):
 
 
 def test_the_links_lead_to_the_other_pages(page, fleets_url):
-    for slug in ("starlink", "gps", "sdcm"):
-        open_fleet(page, fleets_url, slug, "above")
-        page.locator("#fleet-passes").click()
-        page.wait_for_url(re.compile(r"/(tools/)?passes"))
+    """One load (31 Dec 2026; there were six): the three links under Risks answer, then "Passes over me" is pressed.
+    The same link on GPS, OneWeb and SDCM, with its address and that it answers, is checked over HTTP:
+    tests/app/test_fleet_profiles.py::test_above_you_always_links_to_the_passes_page."""
+    open_fleet(page, fleets_url, "starlink", "risks")
     for link, there in (("fleet-close-passes", "/events/close-passes"), ("fleet-reentries-soon", "/events/reentries"), ("fleet-reentries-history", "/")):
-        open_fleet(page, fleets_url, "starlink", "risks")
         address = page.locator(f"#{link}").get_attribute("href")
-        assert address.startswith(there)
-        assert page.request.get(fleets_url + address.split("#")[0]).status == 200
+        assert address.startswith(there), link
+        assert page.request.get(fleets_url + address.split("#")[0]).status == 200, (link, address)
+    page.locator("#tab-fleet-above").click()
+    expect(page.locator("#pane-fleet-above")).to_be_visible()
+    page.locator("#fleet-passes").click()
+    page.wait_for_url(re.compile(r"/(tools/)?passes"))
 
 
 def test_each_switch_changes_its_picture(page, fleets_url):

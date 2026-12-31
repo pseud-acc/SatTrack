@@ -53,19 +53,10 @@ def in_sight(page, selector):
 
 
 def test_the_tabs_lead_to_each_page_from_every_page(page, base_url):
-    for name, address in TABS:
-        page.goto(base_url + address, wait_until="domcontentloaded")
-        for label, there in TABS:
-            page.locator(".st-topics").get_by_role("link", name=label).click()
-            expect(page).to_have_url(re.compile(re.escape(there) + "$"), timeout=TIMEOUT)
-            expect(page.locator(".st-topics a[aria-current=page]")).to_have_text(label, timeout=TIMEOUT)
-            expect(page.locator(".st-topics a")).to_have_text([t for t, _ in TABS])
-    # leaving the globe page cancels what Cesium was still fetching: skipped by conftest.watch_requests
-    assert page.errors == []
+    """One load, then each tab pressed from each page, its own included: nine presses (31 Dec 2026; there were three loads
+    for the same nine presses, and two more in a test of the old address, which is now the way in).
 
-
-def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_url):
-    """D-108: the Events pages moved from /explore/ to /events/. A shared old link answers with a permanent redirect
+    D-108: the Events pages moved from /explore/ to /events/. A shared old link answers with a permanent redirect
     (the server keeps the sub-path and the query string; the browser keeps the #hash) and the page draws."""
     response = page.goto(base_url + "/explore/reentries/history?from=share#top", wait_until="domcontentloaded")
     assert response.request.redirected_from is not None
@@ -74,9 +65,20 @@ def test_an_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_
         301, base_url + "/events/reentries/history?from=share#top")
     expect(page.locator(".x-ptitle")).to_contain_text(re.compile("come down|Re-entered objects"), timeout=TIMEOUT)
     expect(page.locator("#nav-events.active")).to_have_count(1)
-    page.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
-    assert page.url == base_url + "/explore/reentries"
-    expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
+    soon, history, numbers = TABS
+    walk = [(history, history), (history, numbers), (numbers, numbers), (numbers, soon), (soon, soon), (soon, history),
+            (history, soon), (soon, numbers), (numbers, history)]
+    assert {(a, b) for a, b in walk} == {(a, b) for a in TABS for b in TABS} and all(walk[i][1] == walk[i + 1][0] for i in range(8))
+    for (_, here), (label, there) in walk:
+        assert here in page.url, (here, page.url)   # on the page this press is made from
+        page.locator(".st-topics").get_by_role("link", name=label).click()
+        expect(page).to_have_url(re.compile(re.escape(there) + "$"), timeout=TIMEOUT)
+        expect(page.locator(".st-topics a[aria-current=page]")).to_have_text(label, timeout=TIMEOUT)
+        expect(page.locator(".st-topics a")).to_have_text([t for t, _ in TABS])
+        if there == "/explore/reentries":   # this one never moved: its own address, its own title
+            assert page.url == base_url + "/explore/reentries"
+            expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
+    # leaving the globe page cancels what Cesium was still fetching: skipped by conftest.watch_requests
     assert page.errors == []
 
 
@@ -233,6 +235,10 @@ def test_every_part_fits(browser, base_url, width):
         expect(pg.locator(".x-ptitle")).to_be_visible(timeout=TIMEOUT)
         pg.wait_for_timeout(1500)
         assert pg.evaluate(FITS) == [], part
+        if part == "/explore/reentries":
+            expect(pg.locator(".x-ptitle")).to_have_text("Re-entries in numbers")
+            if phone:   # the charts drawn for a narrow screen show (31 Dec 2026: from test_explore_reentries.py's phone test)
+                expect(pg.locator(".x-chart.x-narrow").first).to_be_visible()
         if phone:
             heights = pg.evaluate("[...document.querySelectorAll('.st-topics a, .x-re-tabs button, .x-re-fr[data-id], .x-re-go, .x-re select')].map(e => e.getBoundingClientRect().height).filter(Boolean)")
             assert heights and min(heights) >= 40, part                # finger-sized

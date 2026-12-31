@@ -281,6 +281,20 @@ def test_constellation_cards_name_the_orbit_type(client, objects, kinds):
         assert f"{name} {len(rows):,} working" in page, name
 
 
+def test_each_constellation_card_links_to_the_tracker_filtered_to_it(client, objects, kinds):
+    """A constellation card opens the tracker with that constellation set, never the whole catalogue: its link is
+    /sat_visualisation?constellation=<the name on the card>, one card for each constellation with a working satellite
+    (moved from tests/e2e/test_journeys.py test_a_summary_link_opens_the_tracker_filtered, 31 Dec 2026; the tracker
+    opening on that address with its chip is tests/e2e/test_fleet_pages.py's)."""
+    text = fragment(client, "constellations")
+    cards = re.findall(r'<a class="x-ccard[^"]*" href="([^"]*)"><div class="x-cc-art">.*?<div class="x-cc-name">([^<]*)</div>', text, re.S)
+    assert cards
+    for href, name in cards:
+        link = urlsplit(html.unescape(href))
+        assert link.path == "/sat_visualisation" and parse_qs(link.query)["constellation"] == [html.unescape(name)], (name, href)
+    assert {html.unescape(name) for _, name in cards} == set(objects[kinds == "w"]["satellite_constellation_name"].dropna())
+
+
 def test_names_are_escaped(agg):
     """A name from the data can never become markup."""
     import copy
@@ -1101,6 +1115,9 @@ def test_junk_by_owner_top_eight_and_the_rest(client, objects, kinds):
     if len(ranked) > 8:
         assert rows[8][0] == f"{len(ranked) - 8} other owners" and rows[8][3] == sum(v for _, v in ranked[8:])
     assert all(r[2] for r in rows if r[3])   # a row with junk shows a square
+    for name, tip, _, num in rows:   # what a row shows on hover: its name first, then lines that give its number
+        lines = tip.split("|")       # (moved from tests/e2e/test_journeys.py's hover test, 31 Dec 2026)
+        assert lines[0] == name and any(f"{num:,}" in line for line in lines[1:]), (name, tip)
     title = re.search(r'id="junk-owners"><div class="x-phead"><h2>([^<]*)</h2>', text).group(1)
     assert title.endswith(f"own {round(100 * sum(v for _, v in ranked[:3]) / int((kinds != 'w').sum()))}% of space junk")
 

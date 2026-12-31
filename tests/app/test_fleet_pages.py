@@ -165,6 +165,7 @@ def test_each_page_has_its_tabs_and_panes_and_no_dead_control(client, expected):
 
 
 def test_the_chart_series_and_the_csv_are_the_history_rows(client, expected):
+    checked = []
     for slug, e in expected.items():
         if not e["history"]:
             assert client.get(f"/fleets/{slug}.csv").status_code == 404
@@ -182,6 +183,19 @@ def test_the_chart_series_and_the_csv_are_the_history_rows(client, expected):
         rows = [ln for ln in lines if not ln.startswith("#")]
         assert rows[0] == "year,working_end_of_year,not_working_end_of_year,entered_orbit,came_down"
         assert [tuple(int(v) for v in r.split(",")) for r in rows[1:]] == e["rows"]
+        # each download link leads to its file, and the chart's own CSV has a row for each day of the chart (the browser
+        # test presses both on one fleet: tests/e2e/test_fleet_pages.py::test_show_as_table_opens_the_charts_figures)
+        links = {a.get("id"): a for a in p.links}
+        assert links["fleet-csv"]["href"] == f"/fleets/{slug}.csv", slug
+        records = fleet_daily()[("constellation" if e["kind"] == "constellation" else "satellite_system", e["name"])]
+        assert links["fleet-daily-csv"]["href"] == f"/fleets/{slug}/daily.csv", slug
+        day_file = client.get(f"/fleets/{slug}/daily.csv")
+        assert day_file.status_code == 200 and day_file.mimetype == "text/csv", slug
+        assert day_file.headers["Content-Disposition"] == f'attachment; filename="sattrack-{slug}-daily.csv"'
+        day_rows = [ln for ln in day_file.get_data(as_text=True).splitlines() if not ln.startswith("#")]
+        assert [r.split(",")[0] for r in day_rows[1:]] == [r["date"] for r in records], slug
+        checked.append(slug)
+    assert "gps" in checked and "starlink" in checked
 
 
 def test_every_page_carries_the_credits_and_a_citation(client, expected):

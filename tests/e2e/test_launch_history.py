@@ -1,7 +1,7 @@
 """E2E: past launches (D-143): Launches > Every launch, where one search and one set of choices drive the globe and the list, and the
 page of one launch. On the sample: every launch that failed since 1957, every launch from 2022, and a few older ones with their objects.
 
-- At seven widths: no sideways scrolling, nothing cut off, no script errors, no missing words.
+- At seven widths: no sideways scrolling, nothing cut off, no script errors, no missing words; at one of them every link on a launch's page answers.
 - The globe is one size and in one place: still, playing, whatever is chosen, on every launch's page (the owner, 30 Dec 2026).
 - Every control works (CONTROLS names the test for each; test_production_controls.py checks none is missing).
 Runs headless (conftest), offline.
@@ -12,7 +12,14 @@ import pytest
 from playwright.sync_api import expect
 
 TIMEOUT = 60_000
-WIDTHS = [(320, 700), (360, 780), (390, 844), (768, 1024), (1024, 768), (1366, 900), (1920, 1000)]
+# One size each side of every width a rule changes at on these pages: 08_launch_history.css at 360 (360 itself is on the
+# narrow side), 820, 1000 and 1100 px; the script's one-column layout at 820; 04_shell.css at 340, 360, 768, 900, 1024
+# and 1100. Each is a fresh load, never a resize: the script lays some parts out once, by the width it starts at.
+# 31 Dec 2026: 900 added (821 to 1000 px was never tested); 1920 dropped (as 1366: no rule above 1100, the words stop
+# growing at 1288 px and nothing on the page goes by the window's height).
+WIDTHS = [(320, 700), (360, 780), (390, 844), (768, 1024), (900, 900), (1024, 768), (1366, 900)]
+LINKS_AT = (1366, 900)   # the size at which test_everything_fits also follows every link of each launch's page
+assert LINKS_AT in WIDTHS
 EVERY = "/events/launches/every"
 # no longer working, with four pieces; a break-up; fifteen objects, some down; a failure with a height; one that rose a metre
 PAGES = ("1958-bet", "1961-omi", "2023-102", "2024-f01", "1957-f01")
@@ -32,8 +39,8 @@ CONTROLS = {
     r"lv-row|lv-key": "test_a_launch_in_the_list_opens_its_page",
     r"lv-lift|lv-tracker|lv-copy": "test_a_launchs_buttons",
     r"lv-life|lv-show-(lines|list)|lv-objects-all": "test_the_lines_and_the_full_list",
-    r"lv-(before|after|from-site|in-year|same-rocket|again(-\d)?|coming)|lv-object": "test_every_link_on_a_launchs_page_answers",
-    r"lv-data": "test_every_link_on_a_launchs_page_answers",
+    r"lv-(before|after|from-site|in-year|same-rocket|again(-\d)?|coming)|lv-object": "test_everything_fits",   # each answers
+    r"lv-data": "test_everything_fits",
 }
 CONTROLS_JS = """() => [...document.querySelectorAll('.st-lv :is(button, select, input, summary, [tabindex], a[href])')].filter((e) => e.getClientRects().length)
     .map((e) => e.id || (e.matches('.st-lv-in') ? 'note' : e.closest('.st-lv-rows') ? 'lv-row' : e.closest('.st-lv-kc') ? 'lv-key' : e.closest('#lv-objects') ? 'lv-object' : '(no id) ' + e.outerHTML.slice(0, 90)))"""
@@ -90,13 +97,26 @@ FITS = """() => { const W = document.documentElement.clientWidth, out = [];
 
 
 @pytest.mark.parametrize("width,height", WIDTHS)
-def test_everything_fits(launches, width, height):
+def test_everything_fits(launches, base_url, width, height):
+    """At the laptop size, every link on each launch's page also answers (31 Dec 2026: folded in from
+    test_every_link_on_a_launchs_page_answers, which loaded the same five pages again to read their links; the links
+    are read once the script has drawn the page, so those it writes are among them)."""
+    seen = set()
     for path in (EVERY, EVERY + "?q=falcon&group=site", EVERY + "?q=nosuchthing", EVERY + "?view=countries", *(f"/events/launches/{s}" for s in PAGES)):
         pg = launches(path, width, height, wait="countries" not in path)
         if "countries" in path:
             expect(pg.locator("#lv-title")).to_be_visible(timeout=TIMEOUT)
         assert pg.evaluate(FITS) == [], path
         assert pg.evaluate("document.querySelectorAll('.st-lv h1').length") == 1
+        if (width, height) == LINKS_AT and path.rsplit("/", 1)[1] in PAGES:
+            hrefs = pg.evaluate("[...document.querySelectorAll('.st-lv a')].map((a) => a.getAttribute('href'))")
+            assert hrefs, f"{path}: no link was read"
+            for href in hrefs:
+                if href not in seen:
+                    seen.add(href)
+                    assert href.startswith("/") and pg.request.get(base_url + href).status == 200, (path, href)
+    if (width, height) == LINKS_AT:
+        assert len(seen) > 15, "fewer links than a launch's pages have"
 
 
 @pytest.mark.parametrize("width,height", [(1366, 900), (390, 844), (320, 700)])
@@ -381,17 +401,6 @@ def test_the_lines_and_the_full_list(launches):
     assert pg.locator("#lv-objects tbody tr:visible").count() == pg.evaluate("JSON.parse(document.querySelector('#lv-data').textContent).objects.length")
     pg.locator("#lv-show-lines").click()
     expect(life).to_be_visible()
-
-
-def test_every_link_on_a_launchs_page_answers(launches, base_url):
-    seen = set()
-    for slug in PAGES:
-        pg = launches(f"/events/launches/{slug}")
-        for href in pg.evaluate("[...document.querySelectorAll('.st-lv a')].map((a) => a.getAttribute('href'))"):
-            if href not in seen:
-                seen.add(href)
-                assert href.startswith("/") and pg.request.get(base_url + href).status == 200, (slug, href)
-    assert len(seen) > 15
 
 
 def test_the_way_back_and_the_two_views(launches):

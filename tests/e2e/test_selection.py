@@ -14,6 +14,7 @@ import gzip
 import importlib
 import json
 import math
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -114,10 +115,10 @@ def test_click_selects_and_the_panel_shows_the_headline_and_sources(page, viewer
     check_security(page)
 
 
-def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
+def card_names_the_operator_as_the_explore_pages_do(page):
     """D-061: the Operator line and the one-line description use the grouped operator name, the one the Explore pages
-    count by; the Owner line keeps GCAT's own name for the organisation."""
-    open_viewer(page, viewer_url)
+    count by; the Owner line keeps GCAT's own name for the organisation. Run on the tracker as it opens, by
+    test_the_orbit_section_names_the_shape_only_when_it_applies (a load of its own until 31 Dec 2026)."""
     records = {r["satcat_id"]: r for r in sample_records()["records"]}
     regrouped = [d for d in detail_records().values()
                  if d["operator_group_name"] and d["operator_group_name"] != d["operator_name"]
@@ -127,7 +128,8 @@ def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
     assert regrouped, "the sample has no payload whose grouped operator name differs from GCAT's own"
     det = regrouped[0]
     page.evaluate(f"window.sattrackViewer.selectSatcat({det['satcat_id']})")
-    wait_detail(page)
+    wait_until(page, "() => { const s = window.sattrackViewer.selection; return s && s.satcat_id === %d && s.detail; }"
+               % det["satcat_id"])
     panel = page.locator("#sattrack-select")
     expect(panel.locator(".sattrack-select-desc")).to_contain_text(det["operator_group_name"])
     expect(panel.locator(".sattrack-select-facts")).to_contain_text(det["owner_org_names"][0])   # Owner: GCAT's own name
@@ -137,7 +139,6 @@ def test_the_card_names_the_operator_as_the_explore_pages_do(page, viewer_url):
         orgs.locator("summary").click()
     expect(orgs.locator("dl")).to_contain_text(det["operator_group_name"])   # Operator: grouped
     expect(orgs.locator("dl")).not_to_contain_text("Launched by")              # same operator today: no second line
-    assert page.errors == []
 
 
 def changed_hands():
@@ -163,12 +164,14 @@ OPERATOR_LINE = """() => { const c = document.getElementById('sattrack-select').
            fits: dd.scrollWidth <= dd.clientWidth + 1 && (!below || below.scrollWidth <= below.clientWidth + 1) }; }"""
 
 
-@pytest.mark.parametrize("width,height", [(1440, 900), (1366, 768), (1280, 800), (1024, 768), (768, 1024), (390, 844),
-                                          (360, 800)])
+# Sizes (31 Dec 2026, D-145): one for each class of the card's layout. 1440, 1366 and 1280 were one class (all over
+# 1100 px, and over the 1270 px where the drawer and the card show together; the card is 400 px wide): 1366 stays. 390
+# and 360 were one class (the phone's sheet, to 576 px): 360, the narrower, stays.
+@pytest.mark.parametrize("width,height", [(1366, 768), (1024, 768), (768, 1024), (360, 800)])
 def test_a_satellite_that_changed_hands_shows_todays_operator_then_who_launched_it(browser, viewer_url, width, height):
     """Owner, 24 Dec 2026: the details card shows today's operator, with "Launched by X" on its own line underneath
-    only when it differs, in the line under the name too, at every width from 1440 to 360 px with the longest names in
-    the sample: nothing runs out of the card and values wrap only between words."""
+    only when it differs, in the line under the name too, at a laptop, a small laptop, a tablet and a 360 px phone
+    with the longest names in the sample: nothing runs out of the card and values wrap only between words."""
     det = changed_hands()
     today, launch = det["current_operator_group_name"], det["operator_group_name"]
     touch = width < 600
@@ -294,19 +297,60 @@ def test_a_shared_link_opens_with_the_object_selected_even_when_filtered_out(pag
 # Each bad link is built around a satellite that is in the sample ({s}), so a parser that wrongly accepted it (a lax
 # Number() or parseInt, a missing length or version check) would select that satellite and fail the test; links naming
 # no sample object could not tell (23 Dec 2026). "#v=1&sat={s}" itself opens with it selected (the shared-link test).
-@pytest.mark.parametrize("hash_", ["#v=2&sat={s}", "#v=1&sat=abc", "#v=1&sat={s}abc", "#v=1&sat=0", "#v=1&sat=0{s}",
-                                   "#v=1&sat={s40}", "#v=1&sat={s}<img src=x>", "#v=1&sat=<img src=x>"])
-def test_a_bad_link_is_ignored(page, viewer_url, hash_):
+BAD_LINKS = ["#v=2&sat={s}", "#v=1&sat=abc", "#v=1&sat={s}abc", "#v=1&sat=0", "#v=1&sat=0{s}",
+             "#v=1&sat={s40}", "#v=1&sat={s}<img src=x>", "#v=1&sat=<img src=x>"]
+SELECTION_MODULE = """() => performance.getEntriesByType('resource').map((e) => e.name)
+  .find((n) => /\\/static\\/viewer\\/selection[^/]*\\.js(\\?|$)/.test(n))"""
+# The address's hash changed as a visitor's browser changes it (a link followed on the open page): resolves once the
+# page's own hashchange handler has run
+SET_HASH = """(hash) => new Promise((done, fail) => {
+  addEventListener('hashchange', () => setTimeout(done, 0), { once: true });
+  setTimeout(() => fail(new Error('the hash did not change: ' + hash)), 5000);
+  location.hash = hash; })"""
+
+
+def test_a_bad_link_is_ignored(page, viewer_url, subtests):
+    """One load for the eight bad links (31 Dec 2026, D-145; it was a load each, with a fixed 500 ms wait). The page
+    reads a link in one place, the selection's fromHash() (static/viewer/selection.js), on opening and whenever the
+    address's hash changes, and that calls parseHash(). So on one open tracker: a good link arriving as the hash
+    selects its satellite (which shows this route can select, and how long it takes); then each bad link arrives the
+    same way and nothing is selected, and parseHash() itself, the page's own copy of the module, refuses each one and
+    accepts the good one. That a good link selects on opening is the shared-link test above."""
     s = str(sample_records()["records"][0]["satcat_id"])
-    hash_ = hash_.format(s=s, s40=s.rjust(40, "0"))   # 40 digits that Number() would read as the sample id
-    page.goto(viewer_url + "/sat_visualisation" + hash_, wait_until="domcontentloaded")
-    wait_until(page, "() => window.sattrackViewer && window.sattrackViewer.ready")
-    page.wait_for_timeout(500)
+    bad = [h.format(s=s, s40=s.rjust(40, "0")) for h in BAD_LINKS]   # 40 digits that Number() would read as the sample id
+    good = f"#v=1&sat={s}"
+    open_viewer(page, viewer_url)
     assert page.evaluate("window.sattrackViewer.selection") is None
+    started = time.time()
+    page.evaluate(SET_HASH, good)
+    wait_until(page, f"() => window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === {s}")
+    took_ms = (time.time() - started) * 1000
+    page.locator("#sattrack-select-close").click()
+    wait_until(page, "() => window.sattrackViewer.selection === null")
+    for link in bad:
+        with subtests.test(link=link, how="arriving as the address's hash"):
+            page.evaluate(SET_HASH, link)
+            assert page.evaluate("window.sattrackViewer.selection") is None, f"{link} selected a satellite"
+    # a selection takes a moment (the worker is asked for the record): several times as long as the good link took,
+    # and never less than the 500 ms each bad link was given before. A wait that measures time on purpose.
+    page.wait_for_timeout(max(500, min(3 * took_ms, 3000)))
+    assert page.evaluate("window.sattrackViewer.selection") is None, "a bad link selected a satellite"
+    module = page.evaluate(SELECTION_MODULE)
+    assert module, "the page loaded static/viewer/selection.js"
+    parsed = page.evaluate("async ([url, links]) => { const m = await import(url); return links.map((l) => m.parseHash(l)); }",
+                           [module, bad + [good]])
+    for link, got in zip(bad, parsed):
+        with subtests.test(link=link, how="parseHash"):
+            assert got is None, f"parseHash accepted {link}: {got}"
+    assert parsed[-1] == {"satcatId": int(s)}, parsed[-1]
     assert page.errors == []
 
 
 def test_link_and_cite_copy_text(page, viewer_url):
+    """Link and Cite copy their text, and the link the card copies works when followed: its path and hash, opened on
+    this server, show the tracker with the same object selected. (Until 29 Nov 2026 the link was the site root, which
+    shows the home page. The follow-through was test_a_copied_link_opens_the_tracker_with_that_object_selected, on a
+    load, click and copy of its own, until 31 Dec 2026.)"""
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     open_viewer(page, viewer_url)
     satcat_id = click_a_shown_object(page)
@@ -316,27 +360,15 @@ def test_link_and_cite_copy_text(page, viewer_url):
     wait_until(page, "() => window.sattrackViewer.copied && window.sattrackViewer.copied.key === 'link'")
     copied = page.evaluate("window.sattrackViewer.copied")
     assert copied["ok"] and copied["text"] == f"https://www.sattrackapp.com/sat_visualisation#v=1&sat={satcat_id}"
+    link = copied["text"]
     page.locator("#sattrack-select-cite").click()
     wait_until(page, "() => window.sattrackViewer.copied.key === 'cite'")
     cite = page.evaluate("window.sattrackViewer.copied")
     assert cite["ok"] and f"SATCAT {satcat_id}" in cite["text"] and "USSPACECOM via Space-Track.org" in cite["text"]
     assert cite["text"].endswith(f": https://www.sattrackapp.com/sat_visualisation#v=1&sat={satcat_id}")
-    assert page.errors == []
-
-
-def test_a_copied_link_opens_the_tracker_with_that_object_selected(page, viewer_url):
-    """The link the card copies must work when followed: its path and hash, opened on this server, show the tracker
-    with the same object selected. (Until 29 Nov 2026 the link was the site root, which shows the home page.)"""
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
-    open_viewer(page, viewer_url)
-    satcat_id = click_a_shown_object(page)
-    wait_detail(page)
-    open_more(page)
-    page.locator("#sattrack-select-link").click()
-    wait_until(page, "() => window.sattrackViewer.copied && window.sattrackViewer.copied.key === 'link'")
-    link = page.evaluate("window.sattrackViewer.copied.text")
-    assert link.startswith("https://www.sattrackapp.com/")
-    # followed in a second tab, so the first is not navigated away from while the globe is still loading its imagery
+    # the copied link, followed in a second tab, so the first is not navigated away from while the globe is still
+    # loading its imagery
+    assert link.startswith("https://www.sattrackapp.com/"), link
     other = page.context.new_page()
     other.goto(viewer_url + link[len("https://www.sattrackapp.com"):], wait_until="domcontentloaded")
     wait_until(other, "() => window.sattrackViewer && window.sattrackViewer.ready")
@@ -467,22 +499,28 @@ def test_minimise_keeps_the_selection_and_the_pill_brings_it_back(page, viewer_u
 # since 14 Dec 2026.
 
 
-def test_the_orbit_section_names_the_shape_only_when_it_applies(page, viewer_url):
+def test_the_orbit_section_names_the_shape_only_when_it_applies(page, viewer_url, subtests):
     """D-067 (owner, 30 Nov 2026: "Show only when it applies"): a highly elliptical object's Orbit section has a Shape
-    line; a near-circular one has none. Highly elliptical: eccentricity 0.50 or more (GCAT), worked out here."""
+    line; a near-circular one has none. Highly elliptical: eccentricity 0.50 or more (GCAT), worked out here.
+
+    The card's other wording check shares the load (31 Dec 2026, D-145), reported on its own: the card names the
+    operator as the Explore pages do (card_names_the_operator_as_the_explore_pages_do, D-061)."""
     open_viewer(page, viewer_url)
     shown = set(page.evaluate("window.sattrackViewer.shownIds()"))
     records = [r for r in sample_records()["records"] if r["satcat_id"] in shown]
     for rec, shape in ((next(r for r in records if r["eccentricity"] >= 0.50), True),
                        (next(r for r in records if r["eccentricity"] < 0.01), False)):
-        page.evaluate(f"window.sattrackViewer.selectSatcat({rec['satcat_id']})")
-        wait_until(page, f"() => window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === {rec['satcat_id']}")
-        orbit = page.locator("#sattrack-select-sec-orbit")
-        expect(orbit).to_contain_text(rec["orbit_class"])
-        if shape:
-            expect(orbit).to_contain_text("Highly elliptical")
-        else:
-            expect(orbit).not_to_contain_text("Highly elliptical")
+        with subtests.test(card="the Orbit section's Shape line", highly_elliptical=shape):
+            page.evaluate(f"window.sattrackViewer.selectSatcat({rec['satcat_id']})")
+            wait_until(page, f"() => window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === {rec['satcat_id']}")
+            orbit = page.locator("#sattrack-select-sec-orbit")
+            expect(orbit).to_contain_text(rec["orbit_class"])
+            if shape:
+                expect(orbit).to_contain_text("Highly elliptical")
+            else:
+                expect(orbit).not_to_contain_text("Highly elliptical")
+    with subtests.test(card="the operator, named as the Explore pages do"):
+        card_names_the_operator_as_the_explore_pages_do(page)
     assert page.errors == []
 
 
@@ -589,11 +627,24 @@ def test_on_phones_the_open_card_scrolls_from_its_name_too(browser, viewer_url):
 
 
 def test_the_page_link_opens_the_selected_objects_page(page, viewer_url):
-    """Roadmap 5.4, D-062: "Page" is a plain link to /satellite/<SATCAT number>, the object's own page."""
+    """Roadmap 5.4, D-062: "Page" is a plain link to /satellite/<SATCAT number>, the object's own page.
+
+    Roadmap 7.1, D-081, on the same load and the same More list (31 Dec 2026; it was a test of its own,
+    test_passes_over_me_links_to_the_passes_page_with_the_satellite_only): "Passes over me" is a plain link to
+    /passes?sat=<SATCAT number>. It carries the satellite and nothing else, and follows the selection; the journey onto
+    the Passes page is tests/e2e/test_passes.py."""
     open_viewer(page, viewer_url)
-    sid = page.evaluate("window.sattrackViewer.shownIds()[0]")
+    sid, other = page.evaluate("window.sattrackViewer.shownIds().slice(0, 2)")
     rec = next(r for r in sample_records()["records"] if r["satcat_id"] == sid)
+    # Passes over me, for another object first: then it has to follow the selection to this one
+    page.evaluate(f"window.sattrackViewer.selectSatcat({other})")
+    open_more(page)
+    passes = page.locator("#sattrack-select-passes")
+    expect(passes).to_be_visible()
+    label, href = passes.locator(".sattrack-select-al").inner_text(), passes.get_attribute("href")
+    assert label == "Passes over me" and href == f"/passes?sat={other}", ("the Passes over me link", label, href)
     page.evaluate(f"window.sattrackViewer.selectSatcat({sid})")
+    expect(passes).to_have_attribute("href", f"/passes?sat={sid}")   # it follows the selection
     open_more(page)
     link = page.locator("#sattrack-select-page")
     expect(link).to_be_visible()
@@ -606,20 +657,6 @@ def test_the_page_link_opens_the_selected_objects_page(page, viewer_url):
     # leaving the tracker cancels whatever the globe was still fetching (imagery tiles): skipped by
     # conftest.watch_requests, anything else fails
     assert page.errors == []
-
-
-def test_passes_over_me_links_to_the_passes_page_with_the_satellite_only(page, viewer_url):
-    """Roadmap 7.1, D-081: "Passes over me" is a plain link to /passes?sat=<SATCAT number>. It carries the satellite
-    and nothing else; the journey onto the Passes page is tests/e2e/test_passes.py."""
-    open_viewer(page, viewer_url)
-    first, second = page.evaluate("window.sattrackViewer.shownIds().slice(0, 2)")
-    page.evaluate(f"window.sattrackViewer.selectSatcat({first})")
-    open_more(page)
-    link = page.locator("#sattrack-select-passes")
-    expect(link).to_be_visible()
-    assert link.locator(".sattrack-select-al").inner_text() == "Passes over me" and link.get_attribute("href") == f"/passes?sat={first}"
-    page.evaluate(f"window.sattrackViewer.selectSatcat({second})")
-    expect(link).to_have_attribute("href", f"/passes?sat={second}")   # it follows the selection
 
 
 # Every control in the selection panel and the test that checks its effect (no dead controls in production). The
@@ -635,7 +672,7 @@ PANEL_CONTROLS = {
     "sattrack-select-link": "test_link_and_cite_copy_text",
     "sattrack-select-cite": "test_link_and_cite_copy_text",
     "sattrack-select-page": "test_the_page_link_opens_the_selected_objects_page",
-    "sattrack-select-passes": "test_passes_over_me_links_to_the_passes_page_with_the_satellite_only",
+    "sattrack-select-passes": "test_the_page_link_opens_the_selected_objects_page",
     "sattrack-select-sections": "test_click_selects_and_the_panel_shows_the_headline_and_sources",   # each section
 }
 OTHER_CONTROLS = {
@@ -700,27 +737,9 @@ def test_full_screen_fills_the_window_with_a_filter_drawer(page, viewer_url):
     assert page.errors == []
 
 
-def test_full_screen_on_a_phone_opens_the_drawer_unfolded(browser, viewer_url):
-    """In full screen on a phone the rail's Filter opens the bottom sheet with the filters showing (no fold to open);
-    one box only, and the sheet's head (its name, More and Close) stays at the top while the sheet scrolls."""
-    context, pg = phone(browser)
-    try:
-        open_viewer(pg, viewer_url)
-        pg.locator("#sattrack-fullscreen").tap()
-        wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
-        open_pane(pg, "filter", tap=True)
-        expect(pg.locator("#type-filter-checkbox")).to_be_visible()
-        assert pg.evaluate("getComputedStyle(document.querySelector('.st-panel')).marginBottom") == "0px"
-        pg.locator("#drawer-size").tap()
-        pg.evaluate("document.querySelector('.st-panel-col').scrollTop = 400")
-        pg.wait_for_timeout(200)
-        assert pg.evaluate("document.querySelector('.st-panel-col').scrollTop") > 0
-        head, col = pg.locator("#drawer-head").bounding_box(), pg.locator(".st-panel-col").bounding_box()
-        assert abs(head["y"] - col["y"]) < 3
-        expect(pg.locator("#sheet-done")).to_be_visible()
-        assert pg.errors == []
-    finally:
-        context.close()
+# test_full_screen_on_a_phone_opens_the_drawer_unfolded (filters showing, one box, the sheet's head kept at the top) is
+# part of test_panel_tabs.py's test_phone_sheet_and_full_screen_drawer_scroll_by_touch since 31 Dec 2026: that test
+# opens the same drawer in a phone's full screen.
 
 
 def test_reset_view_returns_to_the_whole_earth_and_stops_follow(page, viewer_url):
@@ -846,27 +865,36 @@ def point_at_a_shown_object(page):
     raise AssertionError("no shown object could be pointed at")
 
 
-def test_resting_the_pointer_on_a_dot_draws_its_orbit(page, viewer_url):
+def test_resting_the_pointer_on_a_dot_draws_its_orbit(page, viewer_url, subtests):
     """Roadmap 3.16 (owner, 28 Nov 2026): the orbit shows after a short rest (not at once), for the object under the
-    pointer, and goes when the pointer leaves."""
+    pointer, and goes when the pointer leaves.
+
+    One load for the pointer's three checks (31 Dec 2026, D-145), each reported on its own; they share the page and the
+    same pointAt call. A brief pass over a dot draws no orbit (was test_a_brief_pass_over_a_dot_draws_no_orbit).
+    Pointing at a dot shows its name and details at once, from the dataset's record, and the label goes when the
+    pointer leaves (was test_viewer.py's test_hover_label_names_the_object_under_the_pointer). Then the rest."""
     open_viewer(page, viewer_url)
+    records = {r["satcat_id"]: r for r in sample_records()["records"]}
+    box = page.locator("#globe .sattrack-viewer-label")
+    with subtests.test(pointer="a brief pass draws no orbit"):
+        point_at_a_shown_object(page)
+        page.evaluate("window.sattrackViewer.pointAt(2, 2)")                     # gone before the rest is over
+        page.wait_for_timeout(700)   # measures time on purpose: longer than the rest that would have drawn the orbit
+        assert page.evaluate("window.sattrackViewer.hoverOrbit") is None, "an orbit was drawn after a brief pass"
     satcat_id = point_at_a_shown_object(page)
     assert page.evaluate("window.sattrackViewer.hoverOrbit") is None            # not before the rest
+    with subtests.test(pointer="the label names the object at once"):
+        expect(box).to_be_visible()
+        expect(box).to_contain_text(records[satcat_id]["object_name"])
+        expect(box).to_contain_text(f"SATCAT {satcat_id}")
     wait_until(page, "() => !!window.sattrackViewer.hoverOrbit")
     hover = page.evaluate("window.sattrackViewer.hoverOrbit")
     assert hover["satcat_id"] == satcat_id and hover["points"] > 100             # one period, ~180 points
     assert page.evaluate("window.sattrackViewer.selection") is None             # hovering selects nothing
-    page.evaluate("window.sattrackViewer.pointAt(2, 2)")                         # empty space
+    page.mouse.move(5, 5)
+    page.evaluate("window.sattrackViewer.pointAt(2, 2)")                         # empty space: the orbit and the label go
     assert page.evaluate("window.sattrackViewer.hoverOrbit") is None
-    assert page.errors == []
-
-
-def test_a_brief_pass_over_a_dot_draws_no_orbit(page, viewer_url):
-    open_viewer(page, viewer_url)
-    point_at_a_shown_object(page)
-    page.evaluate("window.sattrackViewer.pointAt(2, 2)")                         # gone before the rest is over
-    page.wait_for_timeout(700)
-    assert page.evaluate("window.sattrackViewer.hoverOrbit") is None
+    expect(box).to_be_hidden()
     assert page.errors == []
 
 
@@ -915,6 +943,10 @@ def test_the_switch_lays_the_same_objects_on_a_flat_map_and_back(page, viewer_ur
     viewer top to bottom (pole to pole; a viewer narrower than the map's 2:1 shows a little less than the full width);
     Globe brings the globe back as it opened."""
     open_viewer(page, viewer_url)
+    # D-052 (owner, 27 Nov 2026: every tab was rendered at once), D-080: no Plotly graph in the page and Plotly's script
+    # never loads; the Flat map is the same viewer, with no second canvas (from test_journeys.py, 31 Dec 2026, D-145)
+    assert page.locator(".js-plotly-plot").count() == 0 and page.evaluate("() => !window.Plotly"), "Plotly is in the page"
+    canvases = page.locator("canvas").count()
     start = page.evaluate("window.sattrackViewer.cameraHeight()")
     shown = page.evaluate("window.sattrackViewer.shownIds()")
     tabs = page.locator("#sat-viz-tabs .nav-link")
@@ -926,6 +958,7 @@ def test_the_switch_lays_the_same_objects_on_a_flat_map_and_back(page, viewer_ur
     expect(page.locator("#sat-viz-tabs .nav-link.active")).to_have_text("Flat map")
     expect(page.locator("#globe canvas").first).to_be_visible()                # the globe's pane stays shown under it
     assert page.evaluate("window.sattrackViewer.sceneMode") == "2d"
+    assert page.locator("canvas").count() == canvases, "the Flat map added a canvas"
     assert page.evaluate("window.sattrackViewer.shownIds()") == shown
     # paused, so each dot stays where its position was read
     page.locator("#sattrack-time-play").click()
@@ -952,6 +985,7 @@ def test_the_switch_lays_the_same_objects_on_a_flat_map_and_back(page, viewer_ur
     to_view(page, "3d")
     wait_until(page, f"() => Math.abs(window.sattrackViewer.cameraHeight() - {start}) < {start} * 0.05")
     assert page.evaluate("window.sattrackViewer.shownIds()") == shown
+    assert page.locator(".js-plotly-plot").count() == 0 and page.evaluate("() => !window.Plotly"), "Plotly came with the switch"
     assert page.errors == []
 
 

@@ -1,13 +1,13 @@
 """E2E: the Events page at /events (D-112), as rows (Events pick B of the minimalist redesign, 24 Dec 2026; D-121).
 
-- At 1440, 1366, 1280, 1024, 768, 390 and 360 px, on the sample (Coming down soon and Close passes: two rows) and with
-  Orbit changes switched on (three rows): the rows in the old menu's order, one column, each the page's width, no
-  sideways scrolling, no page errors; in each row the name, line and figure stay inside the row (nothing cut or
-  overflowing), the figure on one line; each row at least 44 px tall (a thumb's target).
-- Each row opens its section (the whole row is the link); Coming down soon opens the dated list (D-115), and the numbers
-  page's crumbs lead back here with Events lit.
-- Every control works (no dead controls): each link on the page answers with a page; Passes over me opens Passes with
-  Tools lit (owner, 24 Dec 2026).
+- At 1366, 1024, 768, 650, 360 and 320 px with Orbit changes switched on (five rows), and at 1366 and 360 px on the
+  sample (four rows): the rows in the old menu's order, one column, each the page's width, no sideways scrolling, no
+  page errors; in each row the name, line and figure stay inside the row (nothing cut or overflowing, no word past the
+  row's border), the figure on one line; each row at least 44 px tall (a thumb's target).
+- Each row opens its section (the whole row is the link), on one journey that also checks: every control on the page
+  is shown and answers (no dead controls), the breadcrumb leads home, Upcoming launches opens its list and comes back,
+  Coming down soon opens the dated list (D-115), and the numbers page's tabs lead back here with Events lit.
+- Passes over me opens Passes with Tools lit (owner, 24 Dec 2026).
 Runs headless (conftest), offline.
 """
 import re
@@ -23,7 +23,33 @@ ORBIT_ON = SAMPLE + ["events-card-orbit-go"]
 # Coming down soon opens the dated list (owner, 22 Dec 2026; D-115)
 GOES = {"launch": "/events/launches", "reentries": "/events/reentries/soon", "history": "/events/reentries/history",
         "close": "/events/close-passes", "orbit": "/events/orbit-changes"}
-WIDTHS = [(1440, 900), (1366, 768), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
+# One size each side of every width a rule changes at on this page: the rows (06_home.css) at 600 and 760 px, the page's
+# padding at 700, the bar (04_shell.css) at 340, 360, 768, 900, 1024 and 1100. 31 Dec 2026: 650 and 320 added (never
+# tested before); 1440 and 1280 dropped (as 1366: no rule above 1100 and the page stops growing at 1080 px) and 390 (as
+# 360: no rule from 360 to 600).
+WIDTHS = [(1366, 768), (1024, 768), (768, 1024), (650, 900), (360, 780), (320, 700)]
+# the sample's own four rows at one laptop and one phone size: the rows are the same boxes as with Orbit changes on,
+# which runs at every size (the order of the rows on each server is also checked over HTTP, tests/app/test_events_entry.py)
+RUNS = [("orbit_url", "five", w, h) for w, h in WIDTHS] + [("base_url", "four", 1366, 768), ("base_url", "four", 360, 780)]
+TITLE = re.compile(r"^A rocket sets off for orbit about every \d+ hours$")
+
+# every text box inside a row against the row's own box: a Range over each text node, so a word that runs past its box
+# is caught even when the box itself doesn't grow (Launch Library 2's names can be long)
+INSIDE = """(sel) => [...document.querySelectorAll(sel)].flatMap(box => {
+    const o = box.getBoundingClientRect();
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    const out = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.textContent.trim()) continue;
+        const r = document.createRange(); r.selectNodeContents(n);
+        for (const x of r.getClientRects()) {
+            if (!x.width) continue;
+            if (x.left < o.left - 0.5 || x.right > o.right + 0.5)
+                out.push({box: box.id || box.className, text: n.textContent.slice(0, 40), left: x.left - o.left,
+                          right: o.right - x.right});
+        }
+    }
+    return out; })"""
 
 # each row's box and its parts' boxes, and whether any text is cut or runs out of it
 ROWS = """() => [...document.querySelectorAll('#events-cards .st-ev-row')].map(a => {
@@ -50,13 +76,18 @@ def open_events(browser, url, width, height):
     return context, pg
 
 
-@pytest.mark.parametrize("server,expected", [("base_url", SAMPLE), ("orbit_url", ORBIT_ON)])
-@pytest.mark.parametrize("width,height", WIDTHS)
-def test_the_rows_in_order_one_column_nothing_cut(request, browser, server, expected, width, height):
+@pytest.mark.parametrize("server,rows_shown,width,height", RUNS)
+def test_the_rows_in_order_one_column_nothing_cut(request, browser, server, rows_shown, width, height):
+    """D-121: Upcoming launches is the first of the Events rows, the same size and structure as the rest (folded in
+    31 Dec 2026 from test_launches.py's row test: no word of any row runs past the row's border)."""
+    expected = {"four": SAMPLE, "five": ORBIT_ON}[rows_shown]
     context, pg = open_events(browser, request.getfixturevalue(server), width, height)
     try:
         rows = pg.evaluate(ROWS)
         assert [r["id"] for r in rows] == expected
+        assert rows[0]["id"] == "events-card-launch-go"
+        assert pg.evaluate(INSIDE, "#events-cards .st-ev-row") == [], f"at {width} px a word runs past its row's border"
+        # kept with the row checks above, at this test's own widths (the site sweep has its own)
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
         assert len({round(r["left"]) for r in rows}) == 1 and max(r["width"] for r in rows) - min(r["width"] for r in rows) <= 1
         # the same structure in every row: icon, name, line, figure and "See ... ->"
@@ -74,41 +105,80 @@ def test_the_rows_in_order_one_column_nothing_cut(request, browser, server, expe
 
 
 def test_each_row_opens_its_section(page, orbit_url):
-    for key, href in GOES.items():
-        page.goto(orbit_url + "/events", wait_until="domcontentloaded")
-        page.wait_for_load_state("networkidle")   # the page's data has arrived before the row moves on (see below)
-        page.locator(f"#events-card-{key}-go").click()
-        expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
-        expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
-        expect(page.locator("#events-title")).to_have_count(0, timeout=TIMEOUT)   # the router swapped the page in
-        page.wait_for_load_state("networkidle")   # and the section's, before the next goto leaves it
+    """One journey through the page (31 Dec 2026: three more tests, each of which opened this page again, are steps of it).
+
+    - No dead controls, on the first load: every link on the page is visible and answers with a page; the rows go to
+      their sections, the Also line to Re-entered objects, Re-entries in numbers, one satellite's orbit and Passes, the
+      breadcrumb home, the credits to Sources.
+    - Each row opens its section (the router swaps the page in).
+    - Upcoming launches opens the list with Events lit, and the list's crumb leads back here; this page's crumb leads home.
+    - Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the Coming down soon row
+      opens the dated list with Events lit. Re-entries in numbers is an aggregate, under History (owner, 24 Dec 2026;
+      D-122): its old address /events/reentries lands on /explore/reentries, "Explore / ...", History lit, and its link
+      to the dated forecasts returns to Events."""
+    events_lit, explore_lit = page.locator("#nav-events"), page.locator("#nav-history")
+
+    def settle():
+        page.wait_for_load_state("networkidle")
         # networkidle has already been reached by a router page change, so wait for each data file the section asked
         # for to have finished (Close passes reads close_passes.json and the history index)
         page.wait_for_function("""() => performance.getEntriesByType('resource')
             .filter(e => e.name.includes('/data/')).every(e => e.responseEnd > 0)""", timeout=TIMEOUT)
+
+    for key, href in GOES.items():
+        page.goto(orbit_url + "/events", wait_until="domcontentloaded")
+        page.wait_for_load_state("networkidle")   # the page's data has arrived before the row moves on (see below)
+        row = page.locator(f"#events-card-{key}-go")
+        if key == "launch":   # the first load: every control on the page
+            expect(page.locator("#events-cards")).to_be_visible(timeout=TIMEOUT)
+            controls = page.evaluate("""() => [...document.querySelectorAll('#page-events a, #page-events button')].map(e => ({
+                id: e.id, href: e.getAttribute('href'), shown: e.offsetParent !== null}))""")
+            assert controls and all(c["shown"] and c["href"] for c in controls), controls
+            hrefs = {c["href"] for c in controls}
+            assert {"/", "/sources", "/events/reentries/soon", "/events/reentries/history",
+                    "/events/close-passes", "/events/orbit-changes", "/events/orbit-history",
+                    "/events/launches", "/passes"} == hrefs, hrefs   # the Upcoming launches row (D-118); Passes (D-121)
+            for link in sorted(hrefs):
+                assert page.request.get(orbit_url + link).status == 200, link
+            expect(row).to_contain_text("See launches")
+        if key == "reentries":
+            expect(row.locator("h3")).to_have_text("Coming down soon", timeout=TIMEOUT)
+        row.click()
+        expect(page).to_have_url(re.compile(re.escape(href) + "$"), timeout=TIMEOUT)
+        expect(page.locator(".x-ptitle").first).to_be_visible(timeout=TIMEOUT)
+        expect(page.locator("#events-title")).to_have_count(0, timeout=TIMEOUT)   # the router swapped the page in
+        settle()   # the section's data too, before the next goto leaves it
+        if key == "launch":   # the list, lit, and both crumbs back
+            expect(page.locator("#launches-title")).to_have_text(TITLE, timeout=TIMEOUT)
+            expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
+            page.locator("#launches-crumbs a").click()
+            expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
+            settle()
+            page.locator("#events-crumbs a").click()
+            expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
+            settle()
+        if key == "reentries":
+            expect(page.locator('.st-topics a[aria-current="page"]')).to_have_text("Coming down soon", timeout=TIMEOUT)
+            expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries")
+            expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
+            expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
+            page.locator("#st-topic-reentries-numbers").click()   # the subject's tabs (D-138) lead to Re-entries in numbers
+            expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
+            settle()
+            page.goto(orbit_url + "/events/reentries", wait_until="domcontentloaded")   # the old address: a permanent redirect
+            expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
+            expect(page.locator(".x-ptitle").first).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
+            expect(page.locator(".x-crumbs").first).to_have_text("Explore / Re-entries in numbers")
+            expect(explore_lit).to_have_class(re.compile(r"\bactive\b"))
+            expect(events_lit).not_to_have_class(re.compile(r"\bactive\b"))
+            settle()
+            page.locator("#st-topic-reentries-soon").click()   # and back to the dated forecasts, in Events
+            expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
+            expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
+            settle()
     # Every failure counts here. The page fixture skips a request cut short by a page change (conftest.watch_requests),
     # but on a slow runner Chromium can report the cancelled data request (close_passes.json) a moment before the page
     # change registers (CI, 23 Dec 2026), so the test lets each page's data finish before leaving it.
-    assert page.errors == []
-
-
-def test_every_control_on_the_page_works(page, orbit_url):
-    """No dead controls: every link on the page is visible and answers with a page; the rows go to their sections, the
-    Also line to Re-entered objects, Re-entries in numbers, one satellite's orbit and Passes, the breadcrumb home, the
-    credits to Sources."""
-    page.goto(orbit_url + "/events", wait_until="domcontentloaded")
-    expect(page.locator("#events-cards")).to_be_visible(timeout=TIMEOUT)
-    controls = page.evaluate("""() => [...document.querySelectorAll('#page-events a, #page-events button')].map(e => ({
-        id: e.id, href: e.getAttribute('href'), shown: e.offsetParent !== null}))""")
-    assert controls and all(c["shown"] and c["href"] for c in controls), controls
-    hrefs = {c["href"] for c in controls}
-    assert {"/", "/sources", "/events/reentries/soon", "/events/reentries/history",
-            "/events/close-passes", "/events/orbit-changes", "/events/orbit-history",
-            "/events/launches", "/passes"} == hrefs, hrefs   # the Upcoming launches row (D-118); Passes (D-121)
-    for href in sorted(hrefs):
-        assert page.request.get(orbit_url + href).status == 200, href
-    page.locator("#events-crumbs a").click()
-    expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
     assert page.errors == []
 
 
@@ -124,33 +194,3 @@ def test_the_events_label_leads_here_and_on_to_passes(page, base_url):
     expect(page.locator("#p-title")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"))
     assert page.errors == []
-
-
-def test_re_entries_lands_on_coming_down_soon_and_the_crumbs_lead_back(page, base_url):
-    """Owner, 22 Dec 2026 ("its odd that clicking on reentries take you to explore"; D-115): the Coming down soon row
-    opens the dated list with Events lit. Re-entries in numbers is an aggregate, under History (owner, 24 Dec 2026; D-122):
-    its old address /events/reentries lands on /explore/reentries, "Explore / ...", History lit, and its link to the
-    dated forecasts returns to Events."""
-    events_lit = page.locator("#nav-events")
-    explore_lit = page.locator("#nav-history")
-    page.goto(base_url + "/events", wait_until="domcontentloaded")
-    go = page.locator("#events-card-reentries-go")
-    expect(go.locator("h3")).to_have_text("Coming down soon", timeout=TIMEOUT)
-    go.click()
-    expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
-    expect(page.locator('.st-topics a[aria-current="page"]')).to_have_text("Coming down soon", timeout=TIMEOUT)
-    expect(page.locator(".x-crumbs").first).to_have_text("Events / Re-entries")
-    expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
-    expect(explore_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    page.locator("#st-topic-reentries-numbers").click()   # the subject's tabs (D-138) lead to Re-entries in numbers
-    expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
-    page.goto(base_url + "/events/reentries", wait_until="domcontentloaded")   # the old address: a permanent redirect
-    expect(page).to_have_url(re.compile(r"/explore/reentries$"), timeout=TIMEOUT)
-    expect(page.locator(".x-ptitle").first).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
-    expect(page.locator(".x-crumbs").first).to_have_text("Explore / Re-entries in numbers")
-    expect(explore_lit).to_have_class(re.compile(r"\bactive\b"))
-    expect(events_lit).not_to_have_class(re.compile(r"\bactive\b"))
-    page.locator("#st-topic-reentries-soon").click()   # and back to the dated forecasts, in Events
-    expect(page).to_have_url(re.compile(r"/events/reentries/soon$"), timeout=TIMEOUT)
-    expect(events_lit).to_have_class(re.compile(r"\bactive\b"))
-    assert page.errors == []   # requests cut short by the navigations are skipped by conftest.watch_requests

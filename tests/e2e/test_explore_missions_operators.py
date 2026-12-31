@@ -82,6 +82,7 @@ def test_no_text_overflows_and_no_sideways_page_scroll_at_any_width(browser, bas
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_timeout(150)   # layout settles (container queries)
             bad = pg.evaluate(OVERFLOWS)
+            # one page resized through the widths, which the site sweep (a fresh load at each size) does not do
             sideways = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             if bad or sideways > 1:
                 problems[width] = {"sideways": sideways, "overflow": bad[:8]}
@@ -126,7 +127,7 @@ def test_on_a_phone_the_whole_grid_fits_its_panel(browser, base_url, width):
         assert got["panelScroll"] == 0 and got["gridScroll"] == 0, got   # no sideways scrolling, page or panel
         assert got["headersOutside"] == [] and got["ellipsis"] == [] and got["splitWords"] == [], got
         assert set(got["upright"]) == {"vertical-rl"}   # mission names written upright over the columns
-        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        # (the page itself no wider than the phone as it opens: the site sweep, tests/e2e/test_site_sweep.py)
         # every column is on screen: the last header and the last cell of the last row sit inside the panel
         panel = pg.locator("#missions-grid").bounding_box()
         last = pg.locator("#missions-grid .x-mgrid tbody tr:last-child td").last.bounding_box()
@@ -153,8 +154,27 @@ def test_the_full_grid_shows_where_it_fits(browser, base_url):
         context.close()
 
 
+def mission_colours_are_not_operator_colours_and_kind_headings_are_bands(page):
+    """Owner-reported: the missions' colours are not the operator kinds', and the kind headings are bands. Read from
+    the page as it opens, before any pointer is on it (its own test until 31 Dec 2026; one load now, D-145)."""
+    got = page.evaluate("""() => {
+        const bg = e => getComputedStyle(e).backgroundColor;
+        return {missions: [...document.querySelectorAll('.x-mgstrip .x-mgseg')].map(bg),
+                edges: [...document.querySelectorAll('.x-mgmix .x-mgcard')].map(e => getComputedStyle(e).borderLeftColor),
+                kinds: [...document.querySelectorAll('#missions-grid circle.x-mg-wide:not(.x-mg-dash)')].map(e => getComputedStyle(e).color),
+                bands: [...document.querySelectorAll('#missions-grid .x-mg-gh th')].map(bg),
+                shares: [...document.querySelectorAll('#missions-grid .x-mg-gh strong')].map(e => getComputedStyle(e).color),
+                title: getComputedStyle(document.querySelector('.x-ptitle')).color,
+                panel: bg(document.querySelector('#missions-grid'))}; }""")
+    assert got["missions"] == got["edges"] and len(set(got["missions"])) == len(got["missions"])
+    assert got["kinds"] and not set(got["missions"]) & set(got["kinds"])
+    assert len(set(got["bands"])) == len(got["bands"]) and got["panel"] not in got["bands"]
+    assert set(got["shares"]) == {got["title"]}   # the share is in the full text colour, not the grid's grey
+
+
 def test_the_summary_strip_fills_its_width_and_shows_figures_on_focus_and_hover(page, base_url):
     open_page(page, base_url)
+    mission_colours_are_not_operator_colours_and_kind_headings_are_bands(page)
     sums = page.evaluate("""() => { const s = document.querySelector('.x-mgstrip'), segs = [...s.querySelectorAll('.x-mgseg')];
         const gap = parseFloat(getComputedStyle(s).columnGap) || 0;
         return {strip: s.getBoundingClientRect().width, segs: segs.map(e => e.getBoundingClientRect().width), gap}; }""")
@@ -170,23 +190,6 @@ def test_the_summary_strip_fills_its_width_and_shows_figures_on_focus_and_hover(
     segs.first.hover()
     assert tip_lines(page)[0] == segs.first.get_attribute("data-tip").split("|")[0]
     assert page.errors == []
-
-
-def test_mission_colours_are_not_operator_colours_and_kind_headings_are_bands(page, base_url):
-    open_page(page, base_url)
-    got = page.evaluate("""() => {
-        const bg = e => getComputedStyle(e).backgroundColor;
-        return {missions: [...document.querySelectorAll('.x-mgstrip .x-mgseg')].map(bg),
-                edges: [...document.querySelectorAll('.x-mgmix .x-mgcard')].map(e => getComputedStyle(e).borderLeftColor),
-                kinds: [...document.querySelectorAll('#missions-grid circle.x-mg-wide:not(.x-mg-dash)')].map(e => getComputedStyle(e).color),
-                bands: [...document.querySelectorAll('#missions-grid .x-mg-gh th')].map(bg),
-                shares: [...document.querySelectorAll('#missions-grid .x-mg-gh strong')].map(e => getComputedStyle(e).color),
-                title: getComputedStyle(document.querySelector('.x-ptitle')).color,
-                panel: bg(document.querySelector('#missions-grid'))}; }""")
-    assert got["missions"] == got["edges"] and len(set(got["missions"])) == len(got["missions"])
-    assert got["kinds"] and not set(got["missions"]) & set(got["kinds"])
-    assert len(set(got["bands"])) == len(got["bands"]) and got["panel"] not in got["bands"]
-    assert set(got["shares"]) == {got["title"]}   # the share is in the full text colour, not the grid's grey
 
 
 def dot_for(pg, operator, mission_label):
@@ -238,8 +241,7 @@ def test_a_tap_on_a_dot_shows_its_figures_on_a_phone(browser, base_url, expected
         context.close()
 
 
-def test_the_old_operators_address_lands_on_missions_and_operators(page, base_url):
-    page.goto(base_url + "/explore/operators", wait_until="domcontentloaded")
-    expect(page.locator(".x-ptitle")).to_have_text("Missions and operators", timeout=TIMEOUT)
-    assert page.url.split("?")[0].endswith("/explore/missions")
-    assert page.errors == []
+# The old /explore/operators address: a 301 to /explore/missions with its query kept, and the Missions page drawn when it
+# is reached inside the app, are both checked without a browser (tests/app/test_explore.py
+# test_operators_address_redirects_permanently_to_missions, tests/app/test_pages.py
+# test_the_old_operators_page_shows_missions_and_operators_inside_the_app); its browser test went on 31 Dec 2026 (D-145).

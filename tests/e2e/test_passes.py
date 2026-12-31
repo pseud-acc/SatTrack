@@ -6,7 +6,8 @@
 - Journeys: the tracker card's "Passes over me" opens the page with the satellite; each way of choosing a place;
   cards that open into numbers; the table, its sorting and the CSV; the reminder file; Remember; the tab opened
   directly ("Worth looking up", Which satellites and When, the satellite picker); the phone's Back button.
-- Privacy: the place is in no request and never in the address; it is stored only while Remember is ticked.
+- Privacy: the place is in no request and never in the address; it is stored only while Remember is ticked. Every
+  visit made with the `visit` fixture ends with: no CSP violation, no request to another host.
 
 Layout on phones and laptops, touch, and the "no dead controls" list are in tests/e2e/test_passes_layout.py.
 Set-up (the clock, the sample's stand-in space stations): tests/e2e/_passes_support.py.
@@ -41,8 +42,16 @@ def visit(browser, base_url):
         made.append(Visit(browser, base_url, **kwargs))
         return made[-1]
     yield make
+    # Every journey that uses this fixture (here, in test_passes_layout.py and in test_passes_many.py), on whatever
+    # screen it ends: the page's last document reported no CSP violation, and the visit asked no other host for
+    # anything (31 Dec 2026; was one test of the picker and the map screens only).
+    faults = []
     for v in made:
+        faults += [f"CSP violation: {c}" for c in v.page.evaluate("window.__csp")]
+        faults += sorted({f"request to another host: {u}" for _, u, _ in v.requests
+                          if not u.startswith(v.base) and not u.startswith(("data:", "blob:", "about:"))})
         v.close()
+    assert faults == [], faults
 
 
 # ---- parity ---------------------------------------------------------------------------------------------------------
@@ -316,12 +325,15 @@ def test_the_time_zone_gives_a_rough_guess_in_one_tap(visit):
 
 
 def test_a_device_with_no_listed_time_zone_gets_no_guess(visit):
+    """A device on UTC gets no time-zone guess, so no country and no big-city chips either. Read once the time-zone
+    table and the place list have both arrived (the page redraws on each), not after a fixed pause."""
     v = visit(tz="UTC")
     page = v.open()
     expect(page.locator(".p-tile")).to_have_count(3)
-    page.wait_for_timeout(800)
-    assert page.locator("#p-tz").count() == 0
+    v.wait("window.sattrackPasses.zones && Array.isArray(window.sattrackPasses.places) && window.sattrackPasses.places.length > 0")
+    assert page.locator("#p-tz").count() == 0, "a guess box on a device whose time zone is not in the list"
     assert page.locator(".p-place .p-lbl").first.inner_text() == "Choose how to set it"
+    assert page.locator("#p-cities").count() == 0, "big-city chips with no country to take them from"
 
 
 def test_my_location_is_asked_for_on_a_tap_and_rounded_to_about_1_km(visit):
@@ -482,14 +494,6 @@ def test_place_names_and_big_city_chips_come_from_the_place_list(visit):
     assert v.errors == []
 
 
-def test_no_chips_where_the_time_zone_has_no_country_in_the_list(visit):
-    """A device on UTC gets no time-zone guess, so no country and no chips; naming still works for a dial place."""
-    v = visit(tz="UTC")
-    page = v.open(f"/passes?sat={star()}")
-    v.wait("Array.isArray(window.sattrackPasses.places) && window.sattrackPasses.places.length > 0")
-    assert page.locator("#p-cities").count() == 0
-
-
 # ---- privacy ---------------------------------------------------------------------------------------------------------
 
 def test_remember_keeps_the_place_on_this_device_only_while_ticked(visit):
@@ -557,26 +561,6 @@ def test_the_place_is_in_no_request_and_never_in_the_address(visit):
         assert not secret.search(body), (url, body[:200])
     for url in urls:
         assert re.fullmatch(rf"{re.escape(v.base)}/passes(\?sat=\d+)?", url), url
-    assert v.errors == []
-
-
-def test_the_page_adds_no_csp_violation_and_calls_no_other_host(visit):
-    v = visit(flag=stations())
-    page = v.open()
-    v.use_time_zone()
-    page.locator("#p-pick-link").click()
-    expect(page.locator(".st-search-row").first).to_be_visible(timeout=TIMEOUT)
-    page.locator("#p-picker-back").click()
-    page.locator("#p-place-change").click()
-    page.locator("#p-tile-map").click()
-    v.wait("[...document.querySelectorAll('#p-map img')].every(e => e.complete)")
-    page.wait_for_timeout(500)
-    assert page.evaluate("window.__csp") == []
-    offsite = {u for _, u, _ in v.requests if not u.startswith(v.base) and not u.startswith(("data:", "blob:"))}
-    assert offsite == set(), offsite
-    # the reference datasets (D-082, amended) come from the app's own routes, like the orbit data
-    asked = {u for _, u, _ in v.requests}
-    assert {f"{v.base}/data/zones.json", f"{v.base}/data/places.json", f"{v.base}/data/wmm.json"} <= asked
     assert v.errors == []
 
 
@@ -683,21 +667,17 @@ def test_objects_flying_together_are_listed_once(visit):
     expect(page.locator(".p-pass-more")).to_contain_text("Flying with it: DOCKED CRAFT.")
 
 
-def test_with_no_station_in_the_data_the_tab_says_so_and_offers_the_picker(visit):
+def test_the_picker_is_the_trackers_browsable_list(visit):
+    """Browse first (owner, 24 Nov 2026): the list is open with the catalogue in it before anything is typed; typing
+    narrows it; a pick becomes the page's satellite and the address carries it. Before that, with the sample as
+    committed (no space station in it), the tab says so and offers the picker. And the three reference datasets
+    (D-082, amended) are asked of the app's own routes, like the orbit data."""
     v = visit()   # the sample as committed: no space station
     page = v.open()
     v.use_time_zone()
     expect(page.locator("#p-empty")).to_have_text(
         "No space station makes a visible pass here tonight. Try a longer time, or pick a satellite.")
     expect(page.locator("#p-pick-link")).to_be_visible()
-
-
-def test_the_picker_is_the_trackers_browsable_list(visit):
-    """Browse first (owner, 24 Nov 2026): the list is open with the catalogue in it before anything is typed; typing
-    narrows it; a pick becomes the page's satellite and the address carries it."""
-    v = visit()
-    page = v.open()
-    v.use_time_zone()
     page.locator("#p-pick-link").click()
     expect(page.locator("#p-title")).to_have_text("Which satellite?")
     rows = page.locator(".st-search-row")
@@ -729,6 +709,10 @@ def test_the_picker_is_the_trackers_browsable_list(visit):
     expect(rows.first).to_be_visible(timeout=TIMEOUT)
     page.locator("#p-picker-back").click()
     expect(page.locator("#p-title")).to_have_text(f"Passes of {name}")
+    page.evaluate("async () => { await window.sattrackPasses.look; }")   # Look now has been set up: its model has been asked for
+    asked = {u for _, u, _ in v.requests}
+    missing = {f"{v.base}/data/zones.json", f"{v.base}/data/places.json", f"{v.base}/data/wmm.json"} - asked
+    assert not missing, f"reference datasets never asked of the app's own routes: {missing}"
     assert v.errors == []
 
 
@@ -739,6 +723,17 @@ def test_the_phones_back_button_closes_a_screen_on_the_page(visit):
     page = v.page
     page.goto(f"{v.base}/faq", wait_until="domcontentloaded")
     expect(page.locator(".x-thead").first).to_be_visible(timeout=TIMEOUT)
+    # while here: the FAQ's pass topic opens by touch, with its nine questions, and still fits the phone
+    head = page.locator(".x-thead", has_text="Seeing satellites pass")
+    expect(head).to_be_visible(timeout=TIMEOUT)
+    head.tap()
+    topic = page.locator(".x-topic", has=page.locator(".x-thead", has_text="Seeing satellites pass"))
+    expect(topic.locator("summary")).to_have_count(9)   # 7, then 9 with Worth looking up and All satellites (D-084)
+    topic.locator("summary", has_text="Does SatTrack know where I am?").tap()
+    expect(topic.locator("details[open] .x-ans")).to_contain_text("never sent to SatTrack's server")
+    # with a FAQ answer open, a state the site sweep's plain load does not reach
+    wider = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert wider <= 1, f"the FAQ with the pass topic open is {wider} px wider than a 390 px phone"
     page.goto(f"{v.base}/passes?sat={star()}", wait_until="domcontentloaded")
     v.use_time_zone()
     start = page.url
@@ -807,17 +802,3 @@ def test_the_trackers_own_search_still_selects_on_the_globe(visit):
     page.locator(".st-search-row").first.click()
     v.wait("window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id")
     assert "/sat_visualisation" in page.url
-
-
-def test_the_faq_page_opens_the_pass_questions(visit):
-    v = visit(width=390, height=844)
-    page = v.page
-    page.goto(f"{v.base}/faq", wait_until="domcontentloaded")
-    head = page.locator(".x-thead", has_text="Seeing satellites pass")
-    expect(head).to_be_visible(timeout=TIMEOUT)
-    head.tap()
-    topic = page.locator(".x-topic", has=page.locator(".x-thead", has_text="Seeing satellites pass"))
-    expect(topic.locator("summary")).to_have_count(9)   # 7, then 9 with Worth looking up and All satellites (D-084)
-    topic.locator("summary", has_text="Does SatTrack know where I am?").tap()
-    expect(topic.locator("details[open] .x-ans")).to_contain_text("never sent to SatTrack's server")
-    assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1

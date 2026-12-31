@@ -67,6 +67,16 @@ def test_the_reference_datasets_are_served_like_the_other_app_data(client, confi
     assert again.status_code == 304
 
 
+def test_the_wmm_dataset_is_noaas_file_with_its_90_coefficients(client, config):
+    """/data/wmm.json, the address the page is given, is the pipeline's dataset (D-082, amended): NOAA's file, its
+    publisher and address named, one record per coefficient to degree 12. (Was a browser test, fetching the same
+    address from the page: tests/e2e/test_look_now.py, 31 Dec 2026.)"""
+    assert config["wmm"] == "/data/wmm.json"
+    doc = json.loads(brotli.decompress(client.get(config["wmm"], headers={"Accept-Encoding": "br, gzip"}).data))
+    assert doc["dataset"] == "wmm" and doc["source"]["publisher"] == "NOAA NCEI"
+    assert doc["source"]["url"].startswith("https://www.ncei.noaa.gov/") and len(doc["records"]) == 90
+
+
 def test_the_sample_reference_datasets_meet_their_contracts():
     """tests/app_data's three files against app/contracts/<name>.schema.json (the pipeline checks the same)."""
     from jsonschema import Draft202012Validator

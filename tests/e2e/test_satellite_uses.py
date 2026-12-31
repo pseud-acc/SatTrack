@@ -197,6 +197,7 @@ def test_the_front_page_offers_the_uses_once_at_each_size(browser, base_url, wid
         pg.goto(base_url + "/", wait_until="load")
         expect(pg.locator("#home-uses-row" if phone else "#home-uses")).to_be_visible(timeout=TIMEOUT)
         expect(pg.locator("#home-uses" if phone else "#home-uses-row")).to_be_hidden()
+        # kept with the which-form-shows checks above, at this test's own widths (the site sweep has its own)
         assert pg.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
         if height == 560:   # a very low window: one link for them all
             expect(pg.locator("#home-uses a:visible")).to_have_count(1)

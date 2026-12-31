@@ -42,6 +42,8 @@ def pct(part, whole):
 
 @pytest.fixture(params=[1280, 390], ids=["desktop", "phone"])
 def pg(request, browser):
+    """A page at 1280 px and at a 390 px phone. A test whose answer cannot differ between the two asks for one of
+    them (parametrize "pg", indirect)."""
     width = request.param
     context = browser.new_context(viewport={"width": width, "height": 900 if width > 500 else 844},
                                   has_touch=width < 500, is_mobile=width < 500)
@@ -65,9 +67,12 @@ def open_over_time(page, base_url, by_address=True):
 
 
 def no_sideways_scroll(page):
+    """After a press or with a tab open by its address: states the site sweep's plain load does not reach
+    (tests/e2e/test_site_sweep.py checks each page as it first opens)."""
     assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
 
 
+@pytest.mark.parametrize("pg", [1280], indirect=True, ids=["desktop"])   # the same at both widths: once (D-145)
 def test_tabs_switch_and_follow_the_address(pg, base_url):
     pg.goto(base_url + PATH, wait_until="domcontentloaded")
     now, over = pg.locator("#tab-countries-now"), pg.locator("#tab-countries-over")
@@ -86,28 +91,6 @@ def test_tabs_switch_and_follow_the_address(pg, base_url):
     assert "view=" not in pg.url
     open_over_time(pg, base_url)   # straight to the tab by address
     expect(over).to_have_attribute("aria-selected", "true")
-    no_sideways_scroll(pg)
-    assert pg.errors == []
-
-
-def test_chips_switch_the_measure(pg, base_url):
-    open_over_time(pg, base_url)
-    up, launched = pg.locator("#ot-countries-up"), pg.locator("#ot-countries-launched")
-    expect(up).to_have_attribute("aria-pressed", "true")
-    title = pg.locator(".x-ot-title span:visible")
-    before_title, before_svg = title.inner_text(), pg.locator("svg.x-ot-svg").inner_html()
-    assert "satellites in orbit since" in before_title
-    launched.click()
-    expect(launched).to_have_attribute("aria-pressed", "true")
-    expect(up).to_have_attribute("aria-pressed", "false")
-    expect(title).to_contain_text("launched the most satellites every year since")
-    assert pg.locator("svg.x-ot-svg").inner_html() != before_svg
-    expect(pg.locator("svg.x-ot-svg")).to_contain_text("Total launched, each year")
-    expect(pg.locator('.x-ot-key[data-m="launched"]')).to_be_visible()
-    expect(pg.locator('.x-ot-key[data-m="up"]')).to_be_hidden()
-    expect(pg.locator('.x-ot-sm[data-m="launched"] svg.x-ot-spark path').first).to_be_attached()
-    up.click()
-    expect(title).to_have_text(before_title)
     no_sideways_scroll(pg)
     assert pg.errors == []
 
@@ -158,10 +141,25 @@ def point_at_year(page, year):
         svg.hover(position={"x": x, "y": 60})
 
 
-@pytest.mark.parametrize("key", ["up", "launched"])
+@pytest.mark.parametrize("key", ["launched"])   # the "up" card: test_arrow_keys_step_through_the_years (D-145)
 def test_hover_card_matches_the_data(pg, base_url, key):
+    """The chip switches the measure (title, drawing, key and small charts; its own test until 31 Dec 2026, D-145), then
+    the card for a year matches the data, and the first chip brings the first title back."""
     open_over_time(pg, base_url)
+    up, launched = pg.locator("#ot-countries-up"), pg.locator("#ot-countries-launched")
+    expect(up).to_have_attribute("aria-pressed", "true")
+    title = pg.locator(".x-ot-title span:visible")
+    before_title, before_svg = title.inner_text(), pg.locator("svg.x-ot-svg").inner_html()
+    assert "satellites in orbit since" in before_title
     pg.locator(f"#ot-countries-{key}").click()
+    expect(launched).to_have_attribute("aria-pressed", "true")
+    expect(up).to_have_attribute("aria-pressed", "false")
+    expect(title).to_contain_text("launched the most satellites every year since")
+    assert pg.locator("svg.x-ot-svg").inner_html() != before_svg, "the chip did not redraw the chart"
+    expect(pg.locator("svg.x-ot-svg")).to_contain_text("Total launched, each year")
+    expect(pg.locator('.x-ot-key[data-m="launched"]')).to_be_visible()
+    expect(pg.locator('.x-ot-key[data-m="up"]')).to_be_hidden()
+    expect(pg.locator('.x-ot-sm[data-m="launched"] svg.x-ot-spark path').first).to_be_attached()
     point_at_year(pg, 1991)
     check_card(pg, key, 1991)
     tip, wrap = pg.locator(".x-ot-tip").bounding_box(), pg.locator(".x-ot-wrap").bounding_box()
@@ -172,10 +170,13 @@ def test_hover_card_matches_the_data(pg, base_url, key):
     else:
         pg.mouse.move(0, 0)
         expect(pg.locator(".x-ot-tip")).to_be_hidden()
+    up.click()
+    expect(title).to_have_text(before_title)   # the first chip brings the first title back
     no_sideways_scroll(pg)
     assert pg.errors == []
 
 
+@pytest.mark.parametrize("pg", [1280], indirect=True, ids=["desktop"])   # the same at both widths: once (D-145)
 def test_arrow_keys_step_through_the_years(pg, base_url):
     open_over_time(pg, base_url)
     svg = pg.locator("svg.x-ot-svg")
@@ -298,6 +299,7 @@ def open_missions_over_time(page, base_url):
     expect(page.locator("#ot-missions svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
 
 
+@pytest.mark.parametrize("pg", [1280], indirect=True, ids=["desktop"])   # a press and an address, the same at both widths; the phone's width with this pane open is the layout test's below (D-145)
 def test_missions_tab_is_present_and_switches(pg, base_url):
     pg.goto(base_url + MISSIONS, wait_until="domcontentloaded")
     now, over = pg.locator("#tab-missions-now"), pg.locator("#tab-missions-over")
@@ -468,6 +470,7 @@ def open_launches(page, base_url):
     expect(page.locator("#pane-launches-over svg.x-ot-svg path.x-ot-band").first).to_be_attached(timeout=TIMEOUT)
 
 
+@pytest.mark.parametrize("pg", [1280], indirect=True, ids=["desktop"])   # a press and an address, the same at both widths; the phone's width with this pane open is the layout test's below (D-145)
 def test_who_launched_the_most_is_a_view_of_every_launch(pg, base_url):
     """Launches' old Over time tab, now Every launch's second view (D-143): the old address leads to it, and each view to the other."""
     pg.goto(base_url + "/explore/launches?view=over-time", wait_until="domcontentloaded")
@@ -485,6 +488,7 @@ def test_who_launched_the_most_is_a_view_of_every_launch(pg, base_url):
     assert pg.errors == []
 
 
+@pytest.mark.parametrize("pg", [1280], indirect=True, ids=["desktop"])   # the same at both widths: once (D-145)
 def test_launches_chips_switch_between_country_and_rocket(pg, base_url):
     """Two chips: By country launched from (the stacked chart, its key and six small charts) and By rocket (the rows;
     the stacked chart, key and small charts hidden). Each shows its own title and caption."""
@@ -516,7 +520,8 @@ def test_launches_chips_switch_between_country_and_rocket(pg, base_url):
     assert pg.errors == []
 
 
-@pytest.mark.parametrize("year", [1975, 2020])
+@pytest.mark.parametrize("year", [1975])   # the third use of one card; its figures year by year are tests/app's (D-145)
+@pytest.mark.parametrize("pg", [1280], indirect=True, ids=["desktop"])   # the same at both widths: once (D-145)
 def test_launches_hover_card_matches_the_data(pg, base_url, year):
     """The card names the page's countries with the sample's counts; only those with launches that year."""
     open_launches(pg, base_url)
@@ -547,6 +552,7 @@ def test_launches_nothing_overlaps_and_text_stays_readable(pg, base_url):
     assert pg.errors == []
 
 
+@pytest.mark.parametrize("pg", [1280], indirect=True, ids=["desktop"])   # the same at both widths: once (D-145)
 def test_launches_every_control_in_the_pane_does_something(pg, base_url):
     open_launches(pg, base_url)
     controls = pg.evaluate("""() => [...document.querySelectorAll('#pane-launches-over button, #pane-launches-over a, '
@@ -586,25 +592,10 @@ def open_by_rocket(page, base_url):
     expect(page.locator("#pane-launches-over .x-ot-rk")).to_be_visible()
 
 
-def test_by_rocket_rows_render_in_the_order_they_first_led(pg, base_url):
-    open_by_rocket(pg, base_url)
-    by, tot, lead = brand_counts()
-    first = {}
-    for y in sorted(lead):
-        first.setdefault(lead[y], y)
-    expected = sorted(first, key=lambda g: -first[g]) + ["Other rockets"]
-    rows = pg.locator("#pane-launches-over .x-ot-rr[data-r]")
-    assert [r.get_attribute("data-r") for r in rows.all()] == expected
-    names = [b.inner_text() for b in pg.locator("#pane-launches-over .x-ot-rl b").all()]
-    assert names == expected
-    soyuz = pg.locator('.x-ot-rr[data-r="Soyuz"] .x-ot-rl span').inner_text()
-    assert soyuz == f"{sum(row.get('Soyuz', 0) for row in by.values()):,} launches, led {sum(1 for g in lead.values() if g == 'Soyuz')} yr"
-    # every row is drawn: a faint shape, and a full-colour block for each year it led
-    for r in expected[:-1]:
-        assert pg.locator(f'.x-ot-rr[data-r="{r}"] path.x-ot-rf').count() == 1
-    assert pg.locator('.x-ot-rr[data-r="Other rockets"] path.x-ot-rled').count() == 0
-    no_sideways_scroll(pg)
-    assert pg.errors == []
+# The By rocket rows, their order (the order they first led), their labels and that each is drawn are written by the
+# server: tests/app/test_explore_over_time.py test_by_rocket_rows_html_labels_tooltips_and_order and
+# test_by_rocket_rows_are_the_years_leaders_in_the_order_they_first_led check them in full (their browser test went on
+# 31 Dec 2026, D-145). The pane's width with the rows shown: test_by_rocket_never_overflows_at_eight_widths_with_a_long_name.
 
 
 def tip_text(page):
@@ -613,6 +604,7 @@ def tip_text(page):
     return [n.inner_text() for n in tip.locator("b, span").all()]
 
 
+@pytest.mark.parametrize("pg", [1280], indirect=True, ids=["desktop"])   # the same at both widths: once (D-145)
 def test_by_rocket_tooltip_on_keyboard_focus_and_arrow_keys(pg, base_url):
     """Tab reaches one cell per row (its latest year); the shared Explore tooltip shows by the focused cell with the
     sample's figures; left and right step through the years, up and down move between rows."""
@@ -644,6 +636,7 @@ def test_by_rocket_tooltip_on_keyboard_focus_and_arrow_keys(pg, base_url):
     assert pg.errors == []
 
 
+@pytest.mark.parametrize("pg", [390], indirect=True, ids=["phone"])   # the tap after a scroll; hover is the Missions dot's (D-145)
 def test_by_rocket_other_rockets_tooltip_on_pointer(pg, base_url):
     """Other rockets reads "N launches by K other rockets", the sample's figures (pointer or tap)."""
     open_by_rocket(pg, base_url)
@@ -675,7 +668,10 @@ def test_by_rocket_other_rockets_tooltip_on_pointer(pg, base_url):
 
 # The worst case (text never overflows, owner 22 Dec 2026): a copy of the sample with Soyuz's records renamed to the
 # longest name the layout must hold, 24 characters with no space to break on, at eight widths.
-WIDTHS = [1440, 1280, 1024, 768, 412, 390, 360, 320]
+# One width in each layout of the pane (its container rules are at 560 and 700 px, the shell's at 768): 320 and 390 below
+# 560 (the narrowest, and the phone the fixture above uses), 600 between the two rules (never checked before 31 Dec
+# 2026), 768 and 1280 above. 1440, 1024, 412 and 360 sat beside one of these in the same layout (D-145).
+WIDTHS = [1280, 768, 600, 390, 320]
 LONG = "DB-PRECISIONFLIGHTWORKSP"
 
 

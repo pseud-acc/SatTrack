@@ -115,6 +115,22 @@ def test_search_column_filters_chips_and_clear_all(page, base_url):
     expect(page.locator("#list-search-clear")).to_be_visible()
     page.locator("#list-search-clear").click()
     expect(page.locator(COUNT)).to_have_text(f"{total:,} of {total:,} objects")
+    # Owner, 18 Dec 2026: the operator is searched too. A word found only in some object's operator (not in its name,
+    # NORAD id, owner or constellation) brings that object up. (31 Dec 2026; was a test, and a list, of its own.)
+    word = None
+    for r in rows:
+        for w in low(r["op"]).replace("/", " ").split():
+            if len(w) >= 4 and not (w in low(r["name"]) or w in low(r["owner"]) or w in low(r["cons"])):
+                word = w
+                break
+        if word:
+            break
+    assert word, "the sample has an operator word found nowhere else in its row"
+    page.locator("#list-search").fill(word.upper())
+    want = [r["id"] for r in rows if search_pass(r, word)]
+    assert any(word in low(r["op"]) and word not in low(r["name"]) for r in rows if r["id"] in want), \
+        f"no object is found by its operator alone for “{word}”"
+    expect_shown(page, want)
     assert page.errors == []
 
 
@@ -159,6 +175,28 @@ def test_as_filtered_download_holds_the_rows_shown_with_the_shown_columns(page, 
     page.locator("#list-export-open").click()
     expect(page.locator("#list-sheet")).to_be_visible()
     expect(page.locator("#list-sheet-title")).to_be_focused()
+    # Owner, 18 Dec 2026: "Whole list" keeps the objects SGP4 can't place now, and the sheet says how many: the
+    # panel's count less the grid's rows (all of them, whatever the list's own filters), from the data. (31 Dec 2026;
+    # was a test, and a list, of its own.)
+    whole = int(page.locator("#list-whole").input_value())
+    unplaced = int(page.locator("#list-unplaced").input_value())
+    assert unplaced == whole - len(rows), f"objects without a position: {unplaced}, but {whole} asked for less {len(rows)} listed"
+    note = page.locator("#list-unplaced-note")
+    if unplaced:
+        expect(note).to_be_visible()
+        word = "object" if unplaced == 1 else "objects"
+        expect(note).to_have_text(re.compile(rf"^Whole list includes {unplaced:,} {word} without a current position"))
+    else:
+        expect(note).to_be_hidden()
+    page.evaluate("v => { document.getElementById('list-unplaced').value = v; }", "32")   # the wording for many
+    page.locator('#list-sheet [data-seg="rows"][data-v="all"]').click()
+    expect(note).to_have_text("Whole list includes 32 objects without a current position (not in the list; their "
+                              "position columns are empty).")
+    page.evaluate("v => { document.getElementById('list-unplaced').value = v; }", "1")
+    page.locator('#list-sheet [data-seg="rows"][data-v="filtered"]').click()
+    expect(note).to_have_text("Whole list includes 1 object without a current position (not in the list; its "
+                              "position columns are empty).")
+    page.evaluate("v => { document.getElementById('list-unplaced').value = v; }", str(unplaced))   # as it was
     expect(page.locator("#list-rows-filtered-n")).to_have_text(f"{len(shown):,} rows")
     preview = page.locator("#list-preview")
     expect(preview).to_contain_text("USSPACECOM via Space-Track.org", timeout=TIMEOUT)
@@ -285,7 +323,42 @@ def test_a_row_opens_the_object_on_the_globe(page, base_url):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("width", [390, 360])
+def cards_fit(page, width):
+    """A phone's list: a card per object, no header row, no sideways scroll, the list's card inside the screen."""
+    assert page.evaluate("window.sattrackList.phone") is True, f"{width} px is not laid out as a phone"
+    card = page.locator("#satellite-list .ag-center-cols-container .ag-row[row-index='0'] .st-lg-crd")
+    expect(card).to_be_visible()
+    assert page.locator("#satellite-list .ag-header").bounding_box()["height"] <= 1, f"{width} px: a header row over the cards"
+    sideways = page.evaluate("(() => { const v = document.querySelector('#satellite-list .ag-center-cols-viewport');"
+                             " return v.scrollWidth - v.clientWidth; })()")
+    assert sideways <= 1, f"{width} px: the cards scroll {sideways} px sideways"
+    box = page.locator("#list-card").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= width + 0.5, f"{width} px: the list is off the screen: {box}"
+    expect(card.locator(".m1")).to_contain_text("NORAD")
+
+
+def sheet_fits(page, width):
+    """The export as a bottom sheet: open it by touch, it sits on the list's bottom edge, as wide as the list, with
+    Download inside it; then close it."""
+    page.locator("#list-export-open").tap()
+    sheet = page.locator("#list-sheet")
+    expect(sheet).to_be_visible()
+    expect(page.locator("#list-preview")).to_contain_text("USSPACECOM", timeout=TIMEOUT)
+    sb, cb = sheet.bounding_box(), page.locator("#list-card").bounding_box()
+    assert abs((sb["y"] + sb["height"]) - (cb["y"] + cb["height"])) <= 2 and sb["width"] >= cb["width"] - 3, \
+        f"{width} px: the sheet is not on the list's bottom edge at its width: {sb} in {cb}"
+    btn = page.locator("#list-download").bounding_box()
+    assert btn["x"] >= sb["x"] - 0.5 and btn["x"] + btn["width"] <= sb["x"] + sb["width"] + 0.5, \
+        f"{width} px: Download is outside the sheet: {btn} in {sb}"
+    page.locator("#list-sheet-close").tap()
+    expect(sheet).to_be_hidden()
+
+
+# The journey once, at 360 px (31 Dec 2026; was at 390 px too). 14_list.css changes at 640 and 360 px, so 360 and 390 px
+# are different layouts: 390 px keeps every layout check of this test (cards_fit, sheet_fits, no script error) in
+# test_the_search_box_shows_its_words_whole, which already opens the list there. Sorting and the tap that opens an
+# object are the same script at both.
+@pytest.mark.parametrize("width", [360])
 def test_phone_cards_sort_and_bottom_sheet(browser, base_url, width):
     """Phones (owner, 13 Dec 2026): a card per object, read top to bottom with no sideways scroll; Sort… in the ⋯
     menu; the export as a bottom sheet; a tap opens the object on the globe."""
@@ -296,15 +369,7 @@ def test_phone_cards_sort_and_bottom_sheet(browser, base_url, width):
     try:
         open_tracker(page, base_url)
         open_list(page)
-        assert page.evaluate("window.sattrackList.phone") is True
-        card = page.locator("#satellite-list .ag-center-cols-container .ag-row[row-index='0'] .st-lg-crd")
-        expect(card).to_be_visible()
-        assert page.locator("#satellite-list .ag-header").bounding_box()["height"] <= 1   # no header row: cards
-        assert page.evaluate("(() => { const v = document.querySelector('#satellite-list .ag-center-cols-viewport');"
-                             " return v.scrollWidth - v.clientWidth; })()") <= 1
-        box = page.locator("#list-card").bounding_box()
-        assert box["x"] >= 0 and box["x"] + box["width"] <= width + 0.5
-        expect(card.locator(".m1")).to_contain_text("NORAD")
+        cards_fit(page, width)
         # Sort…: height, highest first
         page.locator("#list-more").tap()
         expect(page.locator("#list-pop")).to_contain_text("Sort…")
@@ -314,16 +379,7 @@ def test_phone_cards_sort_and_bottom_sheet(browser, base_url, width):
         top = page.evaluate("() => { const o = []; window.sattrackList.api.forEachNodeAfterFilterAndSort(n => o.push(n.data.alt)); return o; }")
         assert top[0] == max(a for a in top if a is not None)
         # the bottom sheet
-        page.locator("#list-export-open").tap()
-        sheet = page.locator("#list-sheet")
-        expect(sheet).to_be_visible()
-        expect(page.locator("#list-preview")).to_contain_text("USSPACECOM", timeout=TIMEOUT)
-        sb, cb = sheet.bounding_box(), page.locator("#list-card").bounding_box()
-        assert abs((sb["y"] + sb["height"]) - (cb["y"] + cb["height"])) <= 2 and sb["width"] >= cb["width"] - 3
-        btn = page.locator("#list-download").bounding_box()
-        assert btn["x"] >= sb["x"] - 0.5 and btn["x"] + btn["width"] <= sb["x"] + sb["width"] + 0.5
-        page.locator("#list-sheet-close").tap()
-        expect(sheet).to_be_hidden()
+        sheet_fits(page, width)
         # a tap opens it on the globe
         want = page.evaluate("() => window.sattrackList.api.getDisplayedRowAtIndex(0).data.id")
         page.locator("#satellite-list .ag-center-cols-container .ag-row[row-index='0']").tap()
@@ -332,27 +388,6 @@ def test_phone_cards_sort_and_bottom_sheet(browser, base_url, width):
         assert errors == []
     finally:
         context.close()
-
-
-def test_the_search_finds_an_operator(page, base_url):
-    """Owner, 18 Dec 2026: the operator is searched too. A word found only in some object's operator (not in its name,
-    NORAD id, owner or constellation) brings that object up."""
-    tracker_list(page, base_url)
-    rows = page.evaluate(ALL_ROWS)
-    word = None
-    for r in rows:
-        for w in low(r["op"]).replace("/", " ").split():
-            if len(w) >= 4 and not (w in low(r["name"]) or w in low(r["owner"]) or w in low(r["cons"])):
-                word = w
-                break
-        if word:
-            break
-    assert word, "the sample has an operator word found nowhere else in its row"
-    page.locator("#list-search").fill(word.upper())
-    want = [r["id"] for r in rows if search_pass(r, word)]
-    assert any(word in low(r["op"]) and word not in low(r["name"]) for r in rows if r["id"] in want)
-    expect_shown(page, want)
-    assert page.errors == []
 
 
 HINTS = ["Name, NORAD id, owner, operator", "Name, ID, owner, operator", "Search the list"]
@@ -373,9 +408,14 @@ def test_the_search_box_shows_its_words_whole(browser, base_url, width):
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=width < 700,
                                   is_mobile=width < 700)
     page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
     try:
         open_tracker(page, base_url)
         open_list(page)
+        if width == 390:   # the phone layout above 360 px (was a second run of test_phone_cards_sort_and_bottom_sheet)
+            cards_fit(page, width)
+            sheet_fits(page, width)
         page.evaluate("document.fonts.ready")
         got = page.evaluate(FITS)
         # the longest hint that fits whole: every field on a laptop, a shorter one where the box is narrower
@@ -392,35 +432,10 @@ def test_the_search_box_shows_its_words_whole(browser, base_url, width):
         assert got["typed"] <= got["room"], got
         assert page.locator(".st-lg-search").get_attribute("title") == \
             "Searches the name, NORAD id, owner, operator and constellation"
+        if width == 390:
+            assert errors == [], f"script errors on the 390 px list: {errors}"
     finally:
         context.close()
-
-
-def test_whole_list_says_how_many_objects_have_no_position(page, base_url):
-    """Owner, 18 Dec 2026: "Whole list" keeps the objects SGP4 can't place now, and the sheet says how many: the
-    panel's count less the grid's rows, from the data."""
-    tracker_list(page, base_url)
-    total = len(page.evaluate(ALL_ROWS))
-    page.locator("#list-export-open").click()
-    whole = int(page.locator("#list-whole").input_value())
-    unplaced = int(page.locator("#list-unplaced").input_value())
-    assert unplaced == whole - total
-    note = page.locator("#list-unplaced-note")
-    if unplaced:
-        expect(note).to_be_visible()
-        word = "object" if unplaced == 1 else "objects"
-        expect(note).to_have_text(re.compile(rf"^Whole list includes {unplaced:,} {word} without a current position"))
-    else:
-        expect(note).to_be_hidden()
-    page.evaluate("v => { document.getElementById('list-unplaced').value = v; }", "32")   # the wording for many
-    page.locator('#list-sheet [data-seg="rows"][data-v="all"]').click()
-    expect(note).to_have_text("Whole list includes 32 objects without a current position (not in the list; their "
-                              "position columns are empty).")
-    page.evaluate("v => { document.getElementById('list-unplaced').value = v; }", "1")
-    page.locator('#list-sheet [data-seg="rows"][data-v="filtered"]').click()
-    expect(note).to_have_text("Whole list includes 1 object without a current position (not in the list; its "
-                              "position columns are empty).")
-    assert page.errors == []
 
 
 GRID_REQUESTS = "() => performance.getEntriesByType('resource').filter(e => e.name.includes('dash_ag_grid')).length"

@@ -162,38 +162,23 @@ def test_fleets_and_events_lead_where_the_old_menus_did(page, base_url):
     assert page.errors == []
 
 
-def test_a_summary_link_opens_the_tracker_filtered(page, base_url):
-    """A constellation card opens the tracker with that constellation set: its chip shows and the count is the
-    constellation's, not the catalogue's."""
-    page.goto(base_url + "/explore/constellations", wait_until="domcontentloaded")
-    card = page.locator(".x-ccard").first
-    expect(card).to_be_visible(timeout=TIMEOUT)
-    name = card.locator(".x-cc-name").inner_text()
-    card.click()
-    expect(page).to_have_url(re.compile(r"/sat_visualisation\?constellation="))
-    wait_for_globe(page)
-    open_panel_tab(page, "filter")   # the chips are in the filter drawer (look refresh)
-    expect(page.locator("#chip-constellation")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#chip-constellation-text")).to_contain_text(name)
-    assert page.errors == []
+# A constellation card opening the tracker filtered to it (31 Dec 2026, D-145): each card's link is checked in the served
+# page (tests/app/test_explore.py test_each_constellation_card_links_to_the_tracker_filtered_to_it), and the tracker
+# opening on "?constellation=" with its chip in tests/e2e/test_fleet_pages.py
+# test_see_these_on_the_globe_opens_the_tracker_with_the_fleet_set.
 
 
 def test_home_and_explore_fit_a_phone(browser, base_url):
-    """No sideways scrolling at phone width; the menu button opens the bar and the Explore menu works in it; the FAQ
-    has no 'Open all' on a phone."""
+    """On a phone the FAQ has no 'Open all' and a tap on a topic opens it; the History tab along the bottom, then the
+    Missions row, opens Missions and operators. (No sideways scrolling at phone width: the site sweep.)"""
     context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     try:
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path, ready in (("/", "#home-story-now"), ("/explore", "#explore-lifecycle"), ("/explore/missions", ".x-mgrid"),
-                            ("/explore/systems", ".x-scard"), ("/explore/junk", ".x-sqrow"),
-                            ("/explore/countries", ".x-ptitle"), ("/explore/launches", ".x-ptitle"),
-                            ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
-            pg.goto(base_url + path, wait_until="domcontentloaded")
-            expect(pg.locator(ready).first).to_be_visible(timeout=TIMEOUT)
-            assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1, path
+        # That these pages are no wider than a phone, with no script error, is the site sweep's since 31 Dec 2026
+        # (tests/e2e/test_site_sweep.py: every page from 320 px; ten were opened here at 390 px). What a tap does stays.
         pg.goto(base_url + "/faq", wait_until="domcontentloaded")
         expect(pg.locator(".x-thead").first).to_be_visible(timeout=TIMEOUT)
         expect(pg.locator(".x-openall")).to_be_hidden()
@@ -257,16 +242,6 @@ def pick_satellite(page, satcat_id):
 def start_selection(sample_df, t_ref):
     year = [int(sample_df.LaunchYear.min()), int(sample_df.LaunchYear.max())]
     return expected_ids(sample_df, t_ref, status=START_STATUS, orbit=START_ORBITS, year=year)
-
-
-def test_home_leads_to_the_tracker(page, base_url):
-    page.goto(base_url + "/", wait_until="domcontentloaded")
-    expect(page.locator("#home-title")).to_contain_text("See what’s up there", timeout=TIMEOUT)
-    page.locator("#home-story-now-go").click()
-    expect(page).to_have_url(re.compile(r"/sat_visualisation$"))
-    wait_for_globe(page)
-    expect(page.locator("#nav-viz")).to_have_class(re.compile(r"\bactive\b"))
-    assert page.errors == []
 
 
 # The tracker opening on the globe with as many objects as the panel counts (D-052) is checked in
@@ -335,24 +310,34 @@ STYLE_PROBE = """() => ({
 })"""
 
 
-@pytest.mark.parametrize("path, ready", [("/", "See what’s up there, and what it’s doing."), ("/sat_visualisation", None)])
-def test_pages_use_only_the_self_hosted_design(page, base_url, path, ready):
-    """3.12 (D-044): every stylesheet comes from the app itself (no CDN, no Google Fonts, no Font Awesome), Bootstrap 4
-    and the Cyborg theme are gone (Bootstrap 5 defines --bs-breakpoint-xxl; 4 doesn't), and the page body uses the
-    tokens: IBM Plex Sans on the page colour (--st-bg #05070c; look refresh, D-090)."""
-    page.goto(base_url + path, wait_until="domcontentloaded")
-    if ready:
-        expect(page.get_by_text(ready)).to_be_visible(timeout=TIMEOUT)
-    else:
-        wait_for_globe(page)
+def _self_hosted(page, base_url, where):
     page.evaluate("document.fonts.ready")
     probe = page.evaluate(STYLE_PROBE)
-    assert probe["sheets"] and all(h.startswith(base_url) for h in probe["sheets"]), probe["sheets"]
-    assert not [h for h in probe["sheets"] if "cyborg" in h.lower() or "font-awesome" in h.lower()]
-    assert probe["bsVersion"] == "1400px"
-    assert probe["font"].startswith('"IBM Plex Sans"') and probe["fontLoaded"]
-    assert probe["bg"] == "rgb(5, 7, 12)"
-    assert not [u for u in page.offsite if "fonts.g" in u or "cdnjs" in u or "jsdelivr" in u or "bootstrapcdn" in u]
+    assert probe["sheets"] and all(h.startswith(base_url) for h in probe["sheets"]), (where, probe["sheets"])
+    assert not [h for h in probe["sheets"] if "cyborg" in h.lower() or "font-awesome" in h.lower()], (where, probe["sheets"])
+    assert probe["bsVersion"] == "1400px", (where, probe["bsVersion"])
+    assert probe["font"].startswith('"IBM Plex Sans"') and probe["fontLoaded"], (where, probe["font"], probe["fontLoaded"])
+    assert probe["bg"] == "rgb(5, 7, 12)", (where, probe["bg"])
+    assert not [u for u in page.offsite if "fonts.g" in u or "cdnjs" in u or "jsdelivr" in u or "bootstrapcdn" in u], (where, page.offsite)
+
+
+def test_pages_use_only_the_self_hosted_design(page, base_url):
+    """3.12 (D-044): every stylesheet comes from the app itself (no CDN, no Google Fonts, no Font Awesome), Bootstrap 4
+    and the Cyborg theme are gone (Bootstrap 5 defines --bs-breakpoint-xxl; 4 doesn't), and the page body uses the
+    tokens: IBM Plex Sans on the page colour (--st-bg #05070c; look refresh, D-090). On the front page and on the tracker.
+
+    One journey for both pages (31 Dec 2026; was a load of each, and test_home_leads_to_the_tracker a third): the front
+    page's main button leads to the tracker, with its label lit."""
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    expect(page.get_by_text("See what’s up there, and what it’s doing.")).to_be_visible(timeout=TIMEOUT)
+    expect(page.locator("#home-title")).to_contain_text("See what’s up there", timeout=TIMEOUT)
+    _self_hosted(page, base_url, "/")
+    assert page.errors == []
+    page.locator("#home-story-now-go").click()
+    expect(page).to_have_url(re.compile(r"/sat_visualisation$"))
+    wait_for_globe(page)
+    expect(page.locator("#nav-viz")).to_have_class(re.compile(r"\bactive\b"))
+    _self_hosted(page, base_url, "/sat_visualisation")
     assert page.errors == []
 
 
@@ -371,6 +356,15 @@ def test_each_orbit_button_has_an_info_card_on_hover(page, base_url, subtests):
             expect(card).to_be_visible(timeout=TIMEOUT)
             expect(card).to_contain_text(f"{name} ({orbit})")
             expect(card).to_contain_text("Height: ")                    # indicative height (owner, 26 Nov 2026)
+    # Owner, 27 Nov 2026: the (i) card repeated the buttons' definitions. It explains orbit types in a line and points
+    # to the buttons' own cards (folded in 31 Dec 2026 from test_orbit_info_icon_is_a_short_explainer: the same panel).
+    with subtests.test(msg="the (i) icon is a short explainer"):
+        page.mouse.move(0, 0)
+        expect(card).to_have_count(0, timeout=TIMEOUT)
+        page.locator("#orbit-info-icon").hover()
+        expect(card).to_be_visible(timeout=TIMEOUT)
+        expect(card).to_contain_text("Hover over an orbit for its definition")
+        expect(card).not_to_contain_text("Low Earth orbit")
     assert page.errors == []
 
 
@@ -408,6 +402,7 @@ def test_orbit_control_is_one_row_as_tall_as_status_with_no_label_cut(browser, b
         assert orbit["clipped"] == [] and status["clipped"] == [], (status, orbit)
         assert max(status["widths"]) - min(status["widths"]) <= 1, status   # Status: three equal buttons
         assert [t.strip() for t in pg.locator("#orbit-filter-checkbox .dash-options-list-option").all_inner_texts()]             == ORBIT_BUTTONS
+        # with the Filter sheet open, a state the site sweep's plain load does not reach
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
     finally:
         context.close()
@@ -480,24 +475,9 @@ def test_search_list_browses_narrows_and_picks(page, base_url):
     assert page.errors == []
 
 
-def test_only_the_open_tab_holds_a_view(page, base_url):
-    """D-052 (owner, 27 Nov 2026: every tab was rendered at once), D-079 (owner, 6 Dec 2026), D-080 (roadmap 3.6):
-    there is no Plotly graph in the page at all and Plotly's script never loads. The tabs are Globe | Flat map | List;
-    the Flat map tab is the same Cesium viewer laid flat (no second map, no second WebGL context)."""
-    open_tracker(page, base_url)
-    assert page.locator(".js-plotly-plot").count() == 0
-    assert page.evaluate("() => !window.Plotly")
-    assert page.locator("#sat-viz-tabs [role=tab]").all_inner_texts() == ["Globe", "Flat map", "List"]
-    canvases = page.locator("canvas").count()
-    page.get_by_role("tab", name="Flat map").click()
-    page.wait_for_function("() => window.sattrackViewer.sceneMode === '2d' && window.sattrackViewer.morphing === false",
-                           timeout=TIMEOUT)
-    assert page.locator("canvas").count() == canvases
-    page.get_by_role("tab", name="Globe").click()
-    page.wait_for_function("() => window.sattrackViewer.sceneMode === '3d' && window.sattrackViewer.morphing === false",
-                           timeout=TIMEOUT)
-    assert page.locator(".js-plotly-plot").count() == 0 and page.evaluate("() => !window.Plotly")
-    assert page.errors == []
+# No Plotly graph or script in the page, and the Flat map adding no second canvas (D-052, D-079, D-080): checked in the
+# load that already walks Globe, Flat map and back, tests/e2e/test_selection.py
+# test_the_switch_lays_the_same_objects_on_a_flat_map_and_back (31 Dec 2026, D-145).
 
 
 # Makes the page's canvases refuse WebGL, as a device without it (or with it switched off) does
@@ -537,36 +517,8 @@ def test_without_webgl_the_viewer_area_says_so_and_the_list_works(browser, base_
         context.close()
 
 
-def test_filters_open_on_a_phone_without_a_server_request(browser, base_url):
-    """D-052 (owner, 27 Nov 2026: opening Filters on a phone waited for the server): the toggle runs in the browser."""
-    context = browser.new_context(viewport={"width": 390, "height": 760}, is_mobile=True, has_touch=True)
-    context.route(re.compile(r"^(?!http://127\.0\.0\.1[:/]).*"), lambda route: route.abort())   # offline, as `page`
-    page = context.new_page()
-    try:
-        open_tracker(page, base_url)
-        sent = []
-        page.on("request", lambda r: sent.append(r.url) if "_dash-update-component" in r.url else None)
-        # since the look refresh the tool rail's Filter button opens the drawer (assets/11_rail.js, in the browser)
-        expect(page.locator("#panel-pane-filter")).to_be_hidden()
-        open_pane(page, "filter")
-        expect(page.locator("#panel-pane-filter")).to_be_visible(timeout=TIMEOUT)
-        page.wait_for_timeout(500)
-        assert sent == [], f"opening Filters called the server: {sent}"
-    finally:
-        context.close()
-
-
-def test_orbit_info_icon_is_a_short_explainer(page, base_url):
-    """Owner, 27 Nov 2026: the (i) card repeated the buttons' definitions. It explains orbit types in a line and
-    points to the buttons' own cards."""
-    open_tracker(page, base_url)
-    open_panel_tab(page, "filter")
-    page.locator("#orbit-info-icon").hover()
-    card = page.get_by_role("tooltip")
-    expect(card).to_be_visible(timeout=TIMEOUT)
-    expect(card).to_contain_text("Hover over an orbit for its definition")
-    expect(card).not_to_contain_text("Low Earth orbit")
-    assert page.errors == []
+# Opening Filters on a phone asks nothing of the server (D-052): checked where the phone's Filter is already tapped,
+# tests/e2e/test_panel_tabs.py test_phone_rail_and_sheet (31 Dec 2026, D-145).
 
 
 # The Explore view pages (D-109)
@@ -586,28 +538,8 @@ PANEL_PAGES = {"/explore/orbits", "/explore/junk", "/explore/reentries", "/explo
 # test_every_view_page_has_the_head_and_tab_row (23 Dec 2026: this file's copy folded in there).
 
 
-def hover_tip(page, target):
-    target.scroll_into_view_if_needed()
-    target.hover()
-    tip = page.locator("#st-x-tip")
-    expect(tip).to_be_visible()
-    return tip.inner_text()
-
-
-def test_space_junk_rows_show_their_figures_on_hover(page, base_url):
-    """(The Operators page's blocks moved into Missions and operators, D-114: tests/e2e/test_explore_missions_operators.py)"""
-    page.goto(base_url + "/explore/junk", wait_until="domcontentloaded")
-    expect(page.locator(".x-figs")).to_have_count(1, timeout=TIMEOUT)
-    for pid in ("junk-bands", "junk-sources", "junk-owners"):
-        rows = page.locator(f"#{pid} .x-sqrow")
-        assert rows.count() > 0, pid
-        for i in range(rows.count()):
-            row = rows.nth(i)
-            name = row.locator(".x-sq-name").inner_text().strip()
-            total = row.locator(".x-sq-num").inner_text().strip()
-            if total != "0":   # a row with objects shows at least one square
-                assert row.locator(".x-sq").count() >= 1, (pid, name)
-            if i < 2:
-                text = hover_tip(page, row)
-                assert text.splitlines()[0] == name and any(total in line for line in text.splitlines()[1:]), (pid, text)
-    assert page.errors == []
+# The Space junk page's rows and what each shows on hover (31 Dec 2026, D-145): every row's hover text, squares and number
+# are checked in the served page (tests/app/test_explore.py test_junk_by_orbit_band, test_debris_sources_in_normal_case,
+# test_junk_by_owner_top_eight_and_the_rest), and the shared hover bubble over a counted-squares row in
+# tests/e2e/test_explore_countries_orbits.py test_countries_four_maps_hover_and_show_all (one script, 09_explore.js,
+# shows every [data-tip] on every Explore page).

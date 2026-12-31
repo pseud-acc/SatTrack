@@ -21,6 +21,25 @@ def test_the_sample_dataset_meets_its_contract():
     jsonschema.validate(doc(), SCHEMA)
 
 
+def test_the_sample_has_every_pair_group():
+    """The page's three sections (satellite x satellite, satellite x debris, debris x debris) all have rows to show, so
+    the browser tests of each section never pass on an empty one (moved from tests/e2e/test_close_passes.py, 31 Dec 2026)."""
+    groups = set()
+    for r in doc()["records"]:
+        kinds = ["sat" if (o["object_type"] or "").upper() == "PAYLOAD" else "deb" for o in (r["a"], r["b"])]
+        groups.add("-".join(sorted(kinds, key=lambda k: k != "sat")))
+    assert groups == {"sat-sat", "sat-deb", "deb-deb"}
+
+
+def test_every_stored_relative_speed_agrees_with_the_state_vectors():
+    """relative_speed_km_s is |v_a - v_b| at the closest moment, worked out here with numpy from each record's own
+    velocity vectors, for every record (the browser test checks the six rows it opens, and what the card shows)."""
+    import numpy as np
+    for r in doc()["records"]:
+        want = float(np.linalg.norm(np.array(r["a"]["velocity_ecef_km_s"]) - np.array(r["b"]["velocity_ecef_km_s"])))
+        assert abs(r["relative_speed_km_s"] - want) <= 0.002, (r["closest_utc"], r["relative_speed_km_s"], want)
+
+
 def test_the_page_is_served_with_the_cesium_address_and_the_land(client):
     r = client.get("/explore/fragment/close-passes")
     assert r.status_code == 200

@@ -12,14 +12,13 @@
 - Layout: the player row is one line on phones at 360-412 px, at normal and 115% text, live and not live; no
   sideways scroll; the bar keeps clear of the details card, the zoom buttons, the status box, the page
   footer and the full-screen drawer, on a laptop and a phone; satellite hover never reaches the bar.
-- Measurements for the decision record (speeds on the full-size catalogue; screenshots when SATTRACK_SHOT_DIR is set).
+- The measurements for the decision record (speeds on the full-size catalogue; screenshots) are
+  tests/e2e/tools/timebar_measurements.py: they check nothing and are not collected.
 """
 import calendar
 import math
-import os
 import re
 import time
-from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
@@ -283,45 +282,31 @@ def test_the_tape_moves_the_time_by_drag_and_by_keyboard_and_the_dots_match_pyth
     assert page.errors == []
 
 
-def test_the_tapes_marks_are_clock_times_in_the_zone_shown(browser, viewer_url):
+# The tape's marks and where each sits against the pointer (px; 2 px a minute)
+TAPE_MARKS = """() => { const n = document.querySelector('.sattrack-timebar-needle').getBoundingClientRect();
+    const x = n.left + n.width / 2;
+    return [...document.querySelectorAll('.sattrack-timebar-strip b')].map(b => {
+        const r = b.getBoundingClientRect(); return [b.textContent, r.left + r.width / 2 - x]; }); }"""
+
+
+def check_tape_marks(page, zone_shift_h):
     """Owner, 1 Dec 2026: the tape is marked in clock times ("22:00", the date at midnight), in UTC or local time. In
     India (UTC+5:30) the local whole hours sit half an hour off the UTC ones. Each label sits at its time's distance
-    from the pointer (2 px a minute); expected times are worked out here with Python's own clock."""
-    context = browser.new_context(viewport={"width": 1366, "height": 900}, timezone_id="Asia/Kolkata")
-    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
-    page = context.new_page()
-    page.errors = []
-    page.on("pageerror", lambda e: page.errors.append(str(e)))
-    try:
-        open_viewer(page, viewer_url)
-        page.locator("#sattrack-time-play").click()
-        open_row(page, "tape")
-        page.wait_for_timeout(300)
-        labels = """() => { const n = document.querySelector('.sattrack-timebar-needle').getBoundingClientRect();
-            const x = n.left + n.width / 2;
-            return [...document.querySelectorAll('.sattrack-timebar-strip b')].map(b => {
-                const r = b.getBoundingClientRect(); return [b.textContent, r.left + r.width / 2 - x]; }); }"""
-        for zone_shift_h, btn in ((0.0, None), (5.5, "#sattrack-time-zone-local")):
-            if btn:
-                page.locator(btn).click()
-                expect(page.locator(btn)).to_have_attribute("aria-pressed", "true")
-                page.wait_for_timeout(200)
-            ms = page.evaluate(STATE)["ms"]
-            shown = (ms / 1000) + zone_shift_h * 3600                           # seconds, in the zone shown
-            got = {}
-            for text, px in page.evaluate(labels):          # each hour appears once a day: keep every place
-                got.setdefault(text, []).append(px)
-            for k in (1, 2, -1):                                                # the whole hours around the time shown
-                hour_s = (shown // 3600 + (k if k > 0 else k + 1)) * 3600
-                when = time.gmtime(hour_s)
-                text = f"{when.tm_mday} {time.strftime('%b', when)}" if when.tm_hour == 0 else f"{when.tm_hour:02d}:00"
-                assert text in got, (text, sorted(got)[:5])
-                want_px = (hour_s - shown) / 60 * 2
-                assert min(abs(px - want_px) for px in got[text]) <= 3, (text, got[text], want_px)
-        expect(page.locator("#sattrack-time-clock")).to_contain_text("UTC+5:30")
-        assert page.errors == []
-    finally:
-        context.close()
+    from the pointer (2 px a minute); expected times are worked out here with Python's own clock. The time is paused
+    (the caller's), so the marks and the time read are of the same moment."""
+    marks = settle(page, TAPE_MARKS, timeout_ms=2000)   # the tape has stopped moving (was a fixed 300 and 200 ms)
+    ms = page.evaluate(STATE)["ms"]
+    shown = (ms / 1000) + zone_shift_h * 3600                           # seconds, in the zone shown
+    got = {}
+    for text, px in marks:                          # each hour appears once a day: keep every place
+        got.setdefault(text, []).append(px)
+    for k in (1, 2, -1):                                                # the whole hours around the time shown
+        hour_s = (shown // 3600 + (k if k > 0 else k + 1)) * 3600
+        when = time.gmtime(hour_s)
+        text = f"{when.tm_mday} {time.strftime('%b', when)}" if when.tm_hour == 0 else f"{when.tm_hour:02d}:00"
+        assert text in got, (zone_shift_h, text, sorted(got)[:5])
+        want_px = (hour_s - shown) / 60 * 2
+        assert min(abs(px - want_px) for px in got[text]) <= 3, (zone_shift_h, text, got[text], want_px)
 
 
 def test_playing_stops_at_the_end_of_the_range(page, viewer_url):
@@ -345,10 +330,17 @@ def test_playing_stops_at_the_end_of_the_range(page, viewer_url):
     assert page.errors == []
 
 
-def test_utc_and_local_time(browser, viewer_url):
+def test_utc_and_local_time(browser, viewer_url, subtests):
+    """UTC unless the visitor asks for local time; the choice is remembered across a reload. On the same load, in the
+    same time zone and through the same press of Local (31 Dec 2026; it was
+    test_the_tapes_marks_are_clock_times_in_the_zone_shown, a load of its own): the tape's marks are clock times in
+    the zone shown, read in UTC before that press and in local time after it, each reported on its own. For the marks
+    the time is paused first, as it was there."""
     context = browser.new_context(viewport={"width": 1366, "height": 900}, timezone_id="Asia/Kolkata")
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     page = context.new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
     try:
         open_viewer(page, viewer_url)
         zone = page.locator("#sattrack-timebar .sattrack-timebar-zone")
@@ -357,11 +349,19 @@ def test_utc_and_local_time(browser, viewer_url):
         expect(page.locator("#sattrack-time-zone-utc")).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#sattrack-time-zone-local")).to_contain_text("Local UTC+5:30")
         utc = page.evaluate("Date.parse(document.querySelector('.sattrack-timebar-clock').dateTime)")
+        page.locator("#sattrack-time-play").click()   # paused: the tape's marks and the time read are of one moment
+        wait_until(page, f"() => !{STATE}.playing")
+        with subtests.test(tape_marks="UTC"):
+            check_tape_marks(page, 0.0)
         page.locator("#sattrack-time-zone-local").click()
         expect(zone).to_have_text("UTC+5:30")
         expect(page.locator("#sattrack-time-zone-local")).to_have_attribute("aria-pressed", "true")
         text = page.locator(".sattrack-timebar-clock").inner_text()
         assert text[:5] in {time.strftime("%H:%M", time.gmtime(utc / 1000 + 5.5 * 3600 + extra)) for extra in (0, 60)}
+        with subtests.test(tape_marks="local time, UTC+5:30"):
+            check_tape_marks(page, 5.5)
+            expect(page.locator("#sattrack-time-clock")).to_contain_text("UTC+5:30")
+        assert page.errors == [], page.errors
         page.reload(wait_until="domcontentloaded")    # the browser remembers the choice
         wait_until(page, "() => !!(window.sattrackViewer && window.sattrackViewer.ready)")
         expect(page.locator("#sattrack-timebar .sattrack-timebar-zone")).to_have_text("UTC+5:30")
@@ -704,6 +704,11 @@ def check_player_row(pg, text_scale):
 PHONE_ROW_KNOWN_LIMIT = (360, 1.15, "not live")
 
 
+# Sizes: 360, 390 and 412 px all stay (reviewed 31 Dec 2026, D-145). They are one class by the bar's change points
+# (its container's widths: 400, 560, 720 and 790 px; on a phone the bar is the screen less 12 px), but not by what
+# fits: NOT LIVE with 115% text does not fit at 360 px (the strict xfail below) and only just fits at 390 px ("every
+# pixel counts", static/viewer/viewer.css), so 390 is the narrowest size where the row must hold, and 412 is the
+# owner's phone.
 @pytest.mark.parametrize("width", [360, 390, 412])
 def test_on_a_phone_the_player_row_is_one_line(browser, viewer_url, width, subtests):
     """The player row (skip back, play, skip forward, the badge, the clock, Speed) sits on one line at the touch size,
@@ -748,13 +753,21 @@ def test_on_a_phone_the_player_row_is_one_line_not_live_at_360_with_115_text(bro
 
 
 
-@pytest.mark.parametrize("width", [1440, 1366, 1280, 1024, 768])
-def test_playing_fast_away_from_live_keeps_speed_in_the_bar_row(browser, viewer_url, width):
+# Sizes (31 Dec 2026, D-145): 1440, 1366 and 1280 were one class (over 1100 px, and over the 1270 px where the drawer
+# and the card show together; the bar at its 800 px cap): 1366 stays. 1024 and 768 give the narrower bars.
+@pytest.mark.parametrize("width", [1366, 1024, 768])
+def test_playing_fast_away_from_live_keeps_speed_in_the_bar_row(browser, viewer_url, width, subtests):
     """Owner, 25 Dec 2026: playing at 100× ahead of now, the Speed button had dropped to a line of its own under the
     player row ("12 min ahead of now · estimated · 100×" and Back to live took its room). The speed is now on its button
     only, the row never wraps on bars wider than 720 px (the "x ahead" text takes a second line inside its own space
     when room is short, never cut), and Speed stays on the player row at every laptop and tablet width, the speeds row
-    open or folded; checked with a long offset too (23 h ahead)."""
+    open or folded; checked with a long offset too (23 h ahead).
+
+    Owner, 13 Dec 2026, on the same load at the same widths (31 Dec 2026; it was
+    test_on_a_laptop_the_player_row_is_one_line_live_and_not, a load of its own for each width): keep the bar as it
+    is, one line, at most 620 px wide while live and widening to at most 800 px away from live (phones: the tests
+    above). Read first, live and then a day back, each reported on its own; Back to live then puts the page back as
+    it opened for the rest."""
     context = browser.new_context(viewport={"width": width, "height": 900})
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     pg = context.new_page()
@@ -762,6 +775,20 @@ def test_playing_fast_away_from_live_keeps_speed_in_the_bar_row(browser, viewer_
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
     try:
         open_viewer(pg, viewer_url)
+        for state, widest in (("live", 620.5), ("not live", 800.5)):
+            with subtests.test(row="one line, the bar no wider than its cap", state=state):
+                if state == "not live":
+                    chip_open(pg)
+                    pg.locator("#sattrack-time-back").click()
+                    expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
+                row = settle(pg, PLAYER_ROW, timeout_ms=2000)   # the row has stopped moving (was a fixed 300 ms after the tap)
+                assert row["bottom"] - row["top"] <= row["tallest"] + 1, (width, state, row)   # one line, not two
+                assert row["right"] <= row["barRight"] + 0.5, (width, state, row)              # nothing cut off at the edge
+                bar_width = pg.locator("#sattrack-timebar").bounding_box()["width"]
+                assert bar_width <= widest, f"{width} px, {state}: the bar is {bar_width} px wide, over {widest}"
+        assert no_sideways_scroll(pg), f"{width} px: the page scrolls sideways with the bar a day back"
+        pg.locator("#sattrack-time-now").click()        # back to live, as the page opened
+        wait_until(pg, f"() => {STATE}.live")
         chip_open(pg)
         rate(pg, 100)
         wait_until(pg, f"() => {STATE}.offsetMs > 60000", timeout_s=20)   # a minute and more ahead of now, playing
@@ -804,31 +831,6 @@ def test_playing_fast_away_from_live_keeps_speed_in_the_bar_row(browser, viewer_
     finally:
         context.close()
 
-
-@pytest.mark.parametrize("width", [1366, 1280, 1024, 768])
-def test_on_a_laptop_the_player_row_is_one_line_live_and_not(browser, viewer_url, width):
-    """Owner, 13 Dec 2026: keep the bar as it is, one line, at most 620 px wide while live and widening to at most
-    800 px away from live; checked at every laptop and tablet width (phones: the test above)."""
-    context = browser.new_context(viewport={"width": width, "height": 900})
-    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
-    pg = context.new_page()
-    pg.errors = []
-    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
-    try:
-        open_viewer(pg, viewer_url)
-        for state, widest in (("live", 620.5), ("not live", 800.5)):
-            if state == "not live":
-                chip_open(pg)
-                pg.locator("#sattrack-time-back").click()
-                expect(pg.locator(".sattrack-timebar-state")).to_have_text("NOT LIVE")
-            row = settle(pg, PLAYER_ROW, timeout_ms=2000)   # the row has stopped moving (was a fixed 300 ms after the tap)
-            assert row["bottom"] - row["top"] <= row["tallest"] + 1, (state, row)   # one line, not two
-            assert row["right"] <= row["barRight"] + 0.5, (state, row)              # nothing cut off at the edge
-            assert pg.locator("#sattrack-timebar").bounding_box()["width"] <= widest, state
-        assert no_sideways_scroll(pg)
-        assert pg.errors == []
-    finally:
-        context.close()
 
 def test_on_a_phone_the_bar_keeps_clear_of_everything_else(browser, viewer_url):
     context, pg = phone(browser)
@@ -994,102 +996,6 @@ def test_the_bar_has_its_own_strip_and_ends_any_satellite_hover(page, viewer_url
     assert page.errors == []
 
 
-# ---- measurements for the decision record --------------------------------------------------------------------------
-
-@pytest.mark.skipif(not os.environ.get("SATTRACK_MEASURE"), reason="a measurement, not a check: only when SATTRACK_MEASURE is set")
-def test_speeds_on_the_full_size_catalogue(page, budget_url):
-    measure_speeds(page, budget_url, "software WebGL (as CI)")
-
-
-@pytest.mark.skipif(not os.environ.get("SATTRACK_GPU"), reason="the laptop's own GPU: only when SATTRACK_GPU is set")
-def test_speeds_on_the_full_size_catalogue_with_the_gpu(browser, budget_url):
-    """The same measurement drawn by the machine's GPU (ANGLE on D3D11), as the Cesium spike's frame rates were:
-    software WebGL draws on the CPU and, drawing every frame at the faster speeds, slows everything else down."""
-    from conftest import launch_offline   # offline like the session browser: nothing leaves 127.0.0.1
-    b = launch_offline(browser.browser_type, ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"])
-    try:
-        context = b.new_context(viewport={"width": 1366, "height": 900})
-        pg = context.new_page()
-        pg.errors = []
-        measure_speeds(pg, budget_url, "GPU")
-    finally:
-        b.close()
-
-
-pick_rate = rate
-
-
-def measure_speeds(page, budget_url, drawn_by):
-    """What each play speed costs with the full-size catalogue: the default view, then space junk mode. Per speed
-    asked for: the speed the keep-up guard plays, the sample spacing, the worker's time per pass, the main thread's
-    time per drawn frame (D-027: 5 ms), draws per second, and the share of frames drawn past the newest sample (the
-    dots held still until the worker catches up)."""
-    open_viewer(page, budget_url)
-    rows = []
-    for label, shown in (("default view", None), ("space junk mode", 30000)):
-        if shown:
-            if page.locator("#sattrack-time-now").is_visible():
-                page.locator("#sattrack-time-now").click()
-            page.get_by_label("Space junk mode").check()
-            wait_until(page, f"() => window.sattrackViewer.shownCount > {shown}")
-            page.wait_for_timeout(6000)   # the pass time the guard knows is this view's
-        for rate in (1, 10, 100, 1000):   # noqa: F402 - the speed asked for, not the helper below
-            if page.locator("#sattrack-time-now").is_visible():
-                page.locator("#sattrack-time-now").click()
-            pick_rate(page, rate)
-            page.wait_for_timeout(4500)   # the controller and the guard settle
-            page.evaluate("""() => { const S = window.sattrackViewer;
-                for (const k of ['frameMs', 'applyMs', 'workerMs']) S[k].length = 0; S.starvedFrames = 0; S.resyncs = 0; }""")
-            page.wait_for_timeout(8000)
-            m = page.evaluate("window.sattrackViewer.metrics()")
-            st = page.evaluate(STATE)
-            starved = m["starvedFrames"] / max(1, m["frames"])
-            rows.append(f"| {label} | {rate}× | {st['rate']}× | {m['shown']:,} | {m['step']} s | {m['workerMsPerPass']:.1f} | "
-                        f"{m['mainMsPerFrame']:.2f} | {m['frames'] / 8:.1f} | {starved:.0%} | {m['resyncs']} |")
-    report(f"\n### Time bar: play speeds on the full-size catalogue, {drawn_by}: "
-           f"{page.evaluate('window.sattrackViewer.webgl')}\n\n"
-           "| Shown | Asked | Played | Objects | Sample spacing | Worker ms/pass | Main ms/frame | Draws/s | Frames past newest sample | Resyncs in 8 s |\n"
-           "|---|---|---|---|---|---|---|---|---|---|\n" + "\n".join(rows))
-    assert page.errors == []
-
-
-@pytest.mark.skipif(not os.environ.get("SATTRACK_SHOT_DIR"), reason="screenshots only when SATTRACK_SHOT_DIR is set")
-def test_screenshots(browser, viewer_url):
-    out = Path(os.environ["SATTRACK_SHOT_DIR"])
-    out.mkdir(parents=True, exist_ok=True)
-
-    def shots(pg, size, tap):
-        press = (lambda sel: pg.locator(sel).tap()) if tap else (lambda sel: pg.locator(sel).click())
-        open_viewer(pg, viewer_url)
-        pg.wait_for_timeout(2500)
-        pg.screenshot(path=str(out / f"{size}-live.png"), full_page=True)
-        press("#sattrack-time-clock")
-        press("#sattrack-time-speed")
-        pg.wait_for_timeout(600)
-        pg.screenshot(path=str(out / f"{size}-rows-open.png"))
-        press("#sattrack-time-back")
-        press("#sattrack-time-rate-100")
-        pg.wait_for_timeout(1500)
-        pg.screenshot(path=str(out / f"{size}-not-live-100x.png"))
-        press("#sattrack-time-play")
-        select_one(pg, fly=True, leo=True)
-        pg.wait_for_timeout(3500)
-        pg.locator("#sattrack-select-orbit").dispatch_event("click")
-        pg.wait_for_timeout(1500)
-        pg.screenshot(path=str(out / f"{size}-paused-with-selection-and-orbit.png"))
-        press("#sattrack-fullscreen")
-        pg.wait_for_timeout(1000)
-        pg.screenshot(path=str(out / f"{size}-fullscreen.png"))
-        pg.locator("#sattrack-timebar").screenshot(path=str(out / f"{size}-bar-only.png"))
-
-    context = browser.new_context(viewport={"width": 1366, "height": 900})
-    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
-    try:
-        shots(context.new_page(), "laptop-1366x900", False)
-    finally:
-        context.close()
-    context, pg = phone(browser)
-    try:
-        shots(pg, "phone-390x844", True)
-    finally:
-        context.close()
+# The measurements for the decision record (play speeds on the full-size catalogue, with software WebGL and with the
+# GPU; the screenshots) are tests/e2e/tools/timebar_measurements.py since 31 Dec 2026 (D-145): they check nothing, so
+# they are no longer collected with the tests. That file says how to run them.

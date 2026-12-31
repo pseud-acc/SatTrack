@@ -8,10 +8,15 @@ from conftest import LOCAL, _free_port, _record
 HANGING = []   # routes left unanswered, so their requests are still loading when the page moves on
 
 
-@pytest.fixture(params=["page fixture", "warm page (_record)"])
+BOTH = ["page fixture", "warm page (_record)"]
+
+
+@pytest.fixture
 def rec(request, browser):
-    """Both ways a test page gets its recorders: the page fixture's and _record's (warm_page)."""
-    if request.param == "page fixture":
+    """A page with its recorders. Both ways attach the one watch_requests (conftest): the page fixture's own lines and
+    _record (warm_page, the site sweep). Each rule is checked once, on the page fixture; test_a_missing_file_is_caught
+    runs on both, which shows each way has the recorder attached (31 Dec 2026, D-145: 18 runs to 10)."""
+    if getattr(request, "param", BOTH[0]) == BOTH[0]:
         yield request.getfixturevalue("page")
         return
     context = browser.new_context()
@@ -82,6 +87,7 @@ def test_a_data_request_cancelled_while_the_page_stays_is_caught(rec, site):
     assert rec.errors == [f"request failed: {site}/api/slow (net::ERR_ABORTED)"]
 
 
+@pytest.mark.parametrize("rec", BOTH, indirect=True)
 def test_a_missing_file_is_caught(rec, site):
     with rec.expect_response(site + "/static/missing.png"):
         rec.evaluate("(u) => { const i = new Image(); i.src = u; document.body.append(i); }", site + "/static/missing.png")

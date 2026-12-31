@@ -278,6 +278,33 @@ def test_chips_show_what_narrows_and_rows_show_their_values(callbacks):
     assert [out[f"more-{r}-summary.children"] for r in ("constellation", "system")] == ["Any", "Any"]
 
 
+def test_more_filters_rows_start_closed_saying_any(callbacks):
+    """Each "More filters" row is in the page as it opens (no callback at load): a native <details>, closed, so its
+    control is hidden until the row is opened, with a <summary> first, which is what a click and the keyboard (Enter)
+    open and close in any browser, and its value beside the name: "Any" for the lists while nothing is picked.
+    From tests/e2e/test_viewer.py's test_more_filters_rows_show_their_values (31 Dec 2026, D-145: text and markup the
+    server renders are checked here); a real click opening the Owner row and its list is
+    tests/e2e/test_journeys.py's test_open_owner_list_stays_inside_the_panel."""
+    from dash import html
+    from app.helper.helper__filter_display import ROWS
+    controls = {"owner": "owner-filter-multi-dropdown", "launchvehicle": "launchvehicle-filter-multi-dropdown",
+                "purpose": "purpose-filter-multi-dropdown", "constellation": "constellation-filter-multi-dropdown",
+                "system": "system-filter-multi-dropdown", "operator": "operator-filter-multi-dropdown",
+                "year": "launchyear-filter-slider"}
+    assert set(controls) == set(ROWS), "a new More filters row: name its control here"
+    from _support import walk_components
+    for name, control in controls.items():
+        row = callbacks.components[f"more-{name}"]
+        assert isinstance(row, html.Details) and not getattr(row, "open", None), name        # closed until opened
+        head, body = row.children
+        assert isinstance(head, html.Summary), name                                          # the browser's own toggle
+        assert callbacks.components[f"more-{name}-summary"] in list(walk_components(head)), name
+        assert control in {getattr(c, "id", None) for c in walk_components(body)}, name      # its control is inside it
+        if name != "year":
+            assert callbacks.initial(f"more-{name}-summary", "children") == "Any", name
+    assert callbacks.initial("more-owner-summary", "children") == "Any"
+
+
 @pytest.mark.parametrize("chip, control, widened", [
     ("status", STATUS, "All"),
     ("orbit", "orbit-filter-checkbox.value", ALL_ORBITS),

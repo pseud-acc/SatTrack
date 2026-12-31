@@ -2,7 +2,8 @@
 
 Re-entries in numbers (/events/reentries): every switch changes what the page shows (no dead controls), the median is
 labelled "median: ..." with a hover card, the land or sea switch shows the other set of figures, hovering the glow
-names the places within 500 km, and the page fits a phone.
+names the places within 500 km. That the page fits a phone, with the narrow charts showing: tests/e2e/test_explore_forecasts.py
+(test_every_part_fits, which opens it at 390 and 320 px).
 
 Re-entered objects (/events/reentries/history; D-138): the globe starts; the filters drive the globe, the list and the count; a mark
 or a row puts its object on the globe and in the card straight under it, in sight; the card's tabs, "To the list" and "Open its
@@ -51,15 +52,12 @@ def test_how_they_came_down_switches_period(page, base_url):
     assert page.errors == []
 
 
-def test_the_median_has_a_label_and_a_hover_card(page, base_url):
+def test_land_or_sea_switches_its_figures_and_the_glow_names_nearby_places(page, base_url):
     open_numbers(page, base_url)
+    # the median is labelled and has a hover card (31 Dec 2026: folded in from a test that opened this page for it alone)
     expect(page.locator(".x-chart.x-wide .x-rx-mlabel").first).to_contain_text("median: ")
     page.locator('.x-chart.x-wide rect.x-hit[data-tip*="median: "]').first.hover()
     expect(page.locator("#st-x-tip")).to_contain_text("Half came down sooner, half later")
-
-
-def test_land_or_sea_switches_its_figures_and_the_glow_names_nearby_places(page, base_url):
-    open_numbers(page, base_url)
     where = page.locator("#rx-where")
     with_all, without = where.locator(".x-rx-lsv-all"), where.locator(".x-rx-lsv-without")
     expect(with_all).to_be_visible()
@@ -79,15 +77,6 @@ def test_land_or_sea_switches_its_figures_and_the_glow_names_nearby_places(page,
     page.mouse.move(box["x"] + box["width"] * 0.52, box["y"] + box["height"] * 0.5)
     expect(page.locator("#st-x-tip")).to_contain_text("500 km")
     assert page.errors == []
-
-
-def test_the_numbers_page_fits_a_phone(browser, base_url):
-    pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    pg.goto(base_url + "/explore/reentries", wait_until="domcontentloaded")
-    expect(pg.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
-    assert pg.evaluate("document.documentElement.scrollWidth") <= 390
-    expect(pg.locator(".x-chart.x-narrow").first).to_be_visible()
-    pg.close()
 
 
 # ---- Re-entered objects --------------------------------------------------------------------------------------------

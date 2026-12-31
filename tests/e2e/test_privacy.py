@@ -1,7 +1,8 @@
 """What the privacy page says, measured in a browser (D-137, D-139): Google Analytics loads only after a yes, a no is kept and
-its cookies go; without a yes no cookie is set, no other site is contacted and nothing is kept beyond the page's own list; the
-page's text fits every width. That a place is kept only while "Remember on this device" is ticked: test_passes.py's
-test_remember_keeps_the_place_on_this_device_only_while_ticked."""
+its cookies go. That without a yes no cookie is set, no other site is contacted and nothing is kept beyond the page's own
+list, on every page, and that the privacy page fits, are the site sweep's (tests/e2e/test_site_sweep.py, since 31 Dec
+2026, D-145: 20 pages here until then). That a place is kept only while "Remember on this device" is ticked:
+test_passes.py's test_remember_keeps_the_place_on_this_device_only_while_ticked."""
 import re
 import urllib.error
 import urllib.request
@@ -9,31 +10,7 @@ import urllib.request
 import pytest
 from playwright.sync_api import expect
 
-from app.layouts.layout_pages import KEPT_IN_BROWSER
-
 TIMEOUT = 60_000
-KEYS = tuple(k for keys, _, _ in KEPT_IN_BROWSER for k in keys)
-PATHS = ["/", "/sat_visualisation", "/passes", "/events", "/events/launches", "/events/close-passes", "/events/reentries/soon",
-         "/events/orbit-changes", "/explore", "/explore/orbits", "/fleets", "/fleets/gps", "/radio", "/data", "/data/objects",
-         "/satellite/25544", "/sources", "/faq", "/about", "/privacy"]
-
-
-def kept(page):
-    return page.evaluate("[Object.keys(localStorage), Object.keys(sessionStorage), document.cookie]")
-
-
-def test_a_visit_sets_no_cookie_contacts_no_other_site_and_keeps_only_what_the_page_lists(page, base_url):
-    set_by_server = []
-    page.context.on("response", lambda r: set_by_server.append(r.url) if "set-cookie" in r.headers else None)
-    for path in PATHS:
-        page.goto(base_url + path, wait_until="load")
-        page.wait_for_timeout(1200)   # anything a page adds once it is idle
-        local, session, cookie = kept(page)
-        assert [k for k in local if not k.startswith(KEYS)] == [] and session == [] and cookie == "", path
-    assert page.context.cookies() == [] and set_by_server == []
-    assert page.offsite == []
-
-
 LIVE, TAG = "https://www.sattrackapp.com", "https://www.googletagmanager.com/gtag/js?id=G-LF4EP2J2F8"
 
 
@@ -119,7 +96,10 @@ def test_global_privacy_control_is_a_no_without_asking(live):
     assert live.google == [] and page.locator("#analytics-ask").count() == 0
 
 
-@pytest.mark.parametrize("width", [1440, 1280, 1024, 901, 768, 390, 360, 320])
+# The strip's one rule is at 768 px (assets/12_analytics_choice.css): the narrowest phone, the first width of the wide
+# layout, and a laptop (D-145; 1440, 1024, 901, 390 and 360 sat with one of these). The question shown is a state the
+# site sweep does not reach (its visitor has answered), so the page's width with it shown stays here.
+@pytest.mark.parametrize("width", [1280, 768, 320])
 def test_the_question_covers_nothing_and_gives_its_space_back(browser, base_url, width):
     pg = browser.new_page(ask_analytics=True, viewport={"width": width, "height": 740})
     for path, content in (("/fleets", "main, .x-frame"), ("/sat_visualisation", ".st-tracker-row")):
@@ -131,6 +111,7 @@ def test_the_question_covers_nothing_and_gives_its_space_back(browser, base_url,
         assert abs(strip["y"] - (bar["y"] + bar["height"])) <= 1 and strip["x"] == 0 and strip["width"] <= width, path
         below = first.bounding_box()["y"]
         assert below >= strip["y"] + strip["height"] - 1, path
+        # with the analytics question showing: the site sweep's visitor has already answered it
         assert pg.evaluate("document.documentElement.scrollWidth") <= width, path
         sizes = pg.eval_on_selector_all("#analytics-ask button", "(b) => b.map((x) => x.offsetWidth)")
         assert max(sizes) - min(sizes) <= 1   # neither answer is made bigger than the other
@@ -145,16 +126,4 @@ def test_the_privacy_page_asks_in_its_own_place_and_leaves_no_gap(browser, base_
     expect(pg.locator("#privacy-choice")).to_have_text("You haven't chosen, so it is off.", use_inner_text=True, timeout=TIMEOUT)
     expect(pg.locator("#analytics-ask")).to_be_hidden()
     expect(pg.locator(".st-topbar")).to_have_css("margin-bottom", "0px")
-    pg.close()
-
-
-@pytest.mark.parametrize("width", [1440, 1280, 1024, 901, 768, 390, 360, 320])
-def test_the_page_fits(browser, base_url, width):
-    pg = browser.new_page(viewport={"width": width, "height": 844})
-    pg.goto(base_url + "/privacy")
-    expect(pg.locator("#privacy-date")).to_be_visible(timeout=TIMEOUT)
-    assert pg.evaluate("document.documentElement.scrollWidth") <= width
-    out = pg.evaluate("""() => [...document.querySelectorAll('#page-privacy *, #app-footer *')].filter((e) => {
-        const r = e.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth); }).map((e) => e.outerHTML.slice(0, 80))""")
-    assert out == []
     pg.close()

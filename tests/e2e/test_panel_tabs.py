@@ -6,18 +6,25 @@ D-072, in headless Chromium on the sample.
 - Each "Colour by" choice recolours the dots: every shown object's colour and the key's counts are checked against
   the sample's records with plain pandas (independent of the viewer's code). Owner and constellation colour the six
   largest among the shown objects and grey the rest.
-- A tracker link with ?colour=orbit opens coloured by orbit.
+- A tracker link with ?colour=orbit opens coloured by orbit, its choice ticked in the Colour pane.
 - Phones: the rail stays at the left edge; the drawer opens as a small sheet over the bottom of the screen, leaving the
   top of the globe in view; More makes it taller; Close closes it; no sideways scroll.
+
+Loads (31 Dec 2026, D-145: one load, several checks; nothing a test asserted was dropped). The default colouring's key
+and dot colours are checked on the cold-open load of test_viewer.py
+(test_globe_opens_with_active_payloads_coloured_by_status, with status_colouring_matches_the_sample below). Type and
+orbit share one load, opened from a ?colour=orbit link (the link test's load). The four "six largest" colourings share
+one load, each chosen in the page as a visitor does and each recounted after a filter change. The phone's full-screen
+drawer checks of test_selection.py (filters showing, one box, the head kept at the top) ride the touch-scroll test's
+full-screen drawer.
 """
 import re
 from pathlib import Path
 
 import pandas as pd
-import pytest
 from playwright.sync_api import expect
 
-from tests.e2e.test_viewer import open_viewer, sample_records, wait_until
+from tests.e2e.test_viewer import open_viewer, sample_records, settle, wait_until
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT = 20_000
@@ -28,6 +35,7 @@ TOKEN = {k: v.lower() for k, v in TOKENS.items()}
 ORBIT_COLOUR = {"LEO": "--st-cat-1", "MEO": "--st-cat-2", "GSO": "--st-cat-6", "GEO": "--st-cat-3",
                 "VHEO": "--st-cat-5"}
 TYPE_COLOUR = {"PAYLOAD": "--st-payload", "ROCKET BODY": "--st-rocket", "DEBRIS": "--st-debris"}
+SHEET_HEIGHT = "document.querySelector('.st-panel-col').getBoundingClientRect().height"
 RANKED = ["--st-cat-1", "--st-cat-2", "--st-cat-3", "--st-cat-4", "--st-cat-5", "--st-cat-6"]
 
 
@@ -93,82 +101,130 @@ def test_tabs_switch_in_the_browser_and_keep_the_count_and_chips(page, viewer_ur
     assert page.errors == []
 
 
-def test_status_is_the_default_colouring_with_its_key(page, viewer_url):
-    """D-050 stays the default: Active red, Inactive grey; the key on the globe and in the Colour tab agree."""
-    open_viewer(page, viewer_url)
+def status_colouring_matches_the_sample(page):
+    """D-050 stays the default: Active red, Inactive grey; the key on the globe and in the Colour tab agree. Run on the
+    cold-open load of test_viewer.py (test_globe_opens_with_active_payloads_coloured_by_status): the same fresh page in
+    its starting state (it was a load of its own here until 31 Dec 2026)."""
     wait_until(page, "() => window.sattrackViewer.legend && window.sattrackViewer.legend.mode === 'status'")
     df = shown_records(page)
-    assert legend(page)["Active"] == int((df.operational_status == "Active").sum())
+    active = int((df.operational_status == "Active").sum())
+    assert legend(page)["Active"] == active, ("the status key's Active count", legend(page), active)
     sample = df.head(40)
     want = [TOKEN["--st-active"] if s == "Active" else TOKEN["--st-inactive"] for s in sample.operational_status]
-    assert colours_of(page, sample.satcat_id) == want
+    assert colours_of(page, sample.satcat_id) == want, "the first 40 dots take the status colours"
     expect(page.locator("#sattrack-key")).to_contain_text("Coloured by status")
     open_tab(page, "colour")
     expect(page.locator("#colour-key")).to_contain_text("Active")
 
 
-@pytest.mark.parametrize("mode", ["type", "orbit"])
-def test_type_and_orbit_colour_every_dot_by_its_value(page, viewer_url, mode):
-    open_viewer(page, viewer_url)
-    open_tab(page, "filter")
-    page.get_by_label("Space junk mode").check()   # every type and status, so type has three colours
-    wait_until(page, "() => window.sattrackViewer.filterChanges > 0")
-    choose_colour(page, mode)
+def legend_counts_the_shown(page):
+    """Wait until the key has been recounted for the filters now applied: its counts add up to the objects matched."""
+    wait_until(page, """() => { const v = window.sattrackViewer; return v.legend &&
+        v.legend.entries.reduce((n, e) => n + e.count, 0) === [...v.matchedIds()].length; }""", 20)
+
+
+def check_valued(page, mode):
+    """Every shown dot takes its value's colour and the key counts each value (type or orbit)."""
     df = shown_records(page)
     field, palette = ("object_type", TYPE_COLOUR) if mode == "type" else ("orbit_class", ORBIT_COLOUR)
     want = [TOKEN[palette[v]] if v in palette else TOKEN["--st-cat-other"] for v in df[field]]
-    assert colours_of(page, df.satcat_id) == want
+    assert colours_of(page, df.satcat_id) == want, f"coloured by {mode}: every dot by its value"
     counts = df[field].value_counts()
     names = {"PAYLOAD": "Payloads", "ROCKET BODY": "Rocket bodies", "DEBRIS": "Debris"} if mode == "type" else {}
     key = legend(page)
     for value, n in counts.items():
-        assert key[names.get(value, value)] == n
+        assert key[names.get(value, value)] == n, (mode, value, key)
     expect(page.locator("#sattrack-key")).to_contain_text(f"Coloured by {mode}")
+
+
+def test_type_and_orbit_colour_every_dot_by_its_value(page, viewer_url, subtests):
+    """One load for both (31 Dec 2026; it was a load each, and a third for the link). The page is opened from a
+    ?colour=orbit link, which must open coloured by orbit with that choice ticked in the Colour pane (the former
+    test_a_tracker_link_opens_with_its_colour; the server's side is tests/app/test_callback_viewer.py). Space junk mode
+    then shows every type and status, so type has three colours; orbit is checked as the link left it, then type is
+    chosen in the page as a visitor does."""
+    page.goto(viewer_url + "/sat_visualisation?colour=orbit", wait_until="domcontentloaded")
+    wait_until(page, "() => !!(window.sattrackViewer && (window.sattrackViewer.ready || window.sattrackViewer.error))")
+    assert page.evaluate("window.sattrackViewer.error") is None
+    with subtests.test(check="a ?colour=orbit link opens coloured by orbit, its choice ticked"):
+        wait_until(page, "() => window.sattrackViewer.legend && window.sattrackViewer.legend.mode === 'orbit'", 20)
+        open_tab(page, "colour")
+        expect(page.locator("#colour-by-orbit")).to_have_attribute("aria-checked", "true")
+    open_tab(page, "filter")
+    page.get_by_label("Space junk mode").check()   # every type and status, so type has three colours
+    wait_until(page, "() => window.sattrackViewer.filterChanges > 0")
+    with subtests.test(mode="orbit", chosen="by the link"):
+        legend_counts_the_shown(page)
+        check_valued(page, "orbit")
+    with subtests.test(mode="type", chosen="in the page"):
+        choose_colour(page, "type")
+        check_valued(page, "type")
     assert page.errors == []
 
 
-@pytest.mark.parametrize("mode,field,other", [("owner", "owner_country", "Other owners"),
-                                              ("operator", "current_operator_group_name", "Other operators"),   # today's (D-120)
-                                              ("constellation", "satellite_constellation_name", "Other or none"),
-                                              ("system", "primary_satellite_system_name", "Other or none")])
-def test_owner_and_constellation_colour_the_six_largest_shown(page, viewer_url, mode, field, other):
-    open_viewer(page, viewer_url)
-    choose_colour(page, mode)
+RANKED_MODES = [("owner", "owner_country", "Other owners"),
+                ("operator", "current_operator_group_name", "Other operators"),   # today's (D-120)
+                ("constellation", "satellite_constellation_name", "Other or none"),
+                ("system", "primary_satellite_system_name", "Other or none")]
+
+
+def check_ranked(page, mode, field, other, where):
+    """The key names the six largest among the shown objects, largest first, with their counts and the rest under
+    `other`; every shown dot takes its group's colour; the key names its source."""
     df = shown_records(page)
     counts = df[field].dropna().value_counts()
     key = legend(page)
     named = [k for k in key if k != other]
-    assert len(named) == min(6, len(counts))
-    assert [key[k] for k in named] == sorted(counts.values, reverse=True)[:len(named)]   # largest first
+    assert len(named) == min(6, len(counts)), (mode, where, key)
+    assert [key[k] for k in named] == sorted(counts.values, reverse=True)[:len(named)], (mode, where, key)   # largest first
     for k in named:
-        assert key[k] == counts[k]
-    assert key.get(other, 0) == len(df) - sum(key[k] for k in named)
+        assert key[k] == counts[k], (mode, where, k, key)
+    assert key.get(other, 0) == len(df) - sum(key[k] for k in named), (mode, where, key)
     colour_of = {k: TOKEN[RANKED[i]] for i, k in enumerate(named)}
     want = [colour_of.get(v, TOKEN["--st-cat-other"]) for v in df[field]]
-    assert colours_of(page, df.satcat_id) == want
+    assert colours_of(page, df.satcat_id) == want, f"coloured by {mode}, {where}: every dot by its group"
     # the key names its source; CelesTrak's groups are credited wherever shown (D-047)
     expect(page.locator("#sattrack-key")).to_contain_text("CelesTrak" if mode in ("constellation", "system") else "GCAT")
-    # The six are recounted when the filters change: with LEO only, the key's counts are LEO's
-    changes = page.evaluate("window.sattrackViewer.filterChanges")
-    for orbit in ("MEO", "GSO", "GEO", "VHEO"):
-        open_tab(page, "filter")
-        page.locator("#orbit-filter-checkbox").get_by_text(orbit, exact=True).click()
-    # quick clicks can be applied as fewer changes (a newer spec replaces one on its way): wait for LEO only
-    wait_until(page, f"""() => window.sattrackViewer.filterChanges > {changes} &&
-        JSON.stringify(window.sattrackViewer.filters).includes('"value":["LEO"]')""")
-    page.wait_for_timeout(1500)
-    leo = shown_records(page)
-    assert (leo.orbit_class == "LEO").all()
-    assert sum(legend(page).values()) == len(leo)
+    return df
+
+
+def test_owner_and_constellation_colour_the_six_largest_shown(page, viewer_url, subtests):
+    """One load for the four colourings that rank (31 Dec 2026; it was a load each): each is chosen in the page, checked
+    against the sample, and then recounted after a filter change, as before for every one of them. The filter change
+    alternates so that no colouring needs a reload: LEO only for the first, back to the opening filters (Clear all) for
+    the next, and so on. After each change the whole key and every dot are checked again (it was the key's total
+    only), once the key's counts add up to the objects matched (was a fixed 1.5 s)."""
+    open_viewer(page, viewer_url)
+    leo_only = False
+    for mode, field, other in RANKED_MODES:
+        with subtests.test(mode=mode, filters="LEO only" if leo_only else "as opened"):
+            choose_colour(page, mode)
+            legend_counts_the_shown(page)
+            check_ranked(page, mode, field, other, "as chosen")
+        # The six are recounted when the filters change: with LEO only, the key's counts are LEO's
+        with subtests.test(mode=mode, recounted="back to the opening filters" if leo_only else "LEO only"):
+            changes = page.evaluate("window.sattrackViewer.filterChanges")
+            # the pointer still rests where the last press was: a definition bubble it opened must close when the pointer
+            # leaves, or it would cover the rail's button (seen in the PR checks, 31 Dec 2026)
+            page.mouse.move(2, 2)
+            expect(page.locator(".tooltip.show")).to_have_count(0, timeout=TIMEOUT)
+            open_tab(page, "filter")
+            if leo_only:
+                page.locator("#filter-clear-all").click()
+                wait_until(page, f"""() => window.sattrackViewer.filterChanges > {changes} &&
+                    !JSON.stringify(window.sattrackViewer.filters).includes('"value":["LEO"]')""")
+            else:
+                for orbit in ("MEO", "GSO", "GEO", "VHEO"):
+                    page.locator("#orbit-filter-checkbox").get_by_text(orbit, exact=True).click()
+                # quick clicks can be applied as fewer changes (a newer spec replaces one on its way): wait for LEO only
+                wait_until(page, f"""() => window.sattrackViewer.filterChanges > {changes} &&
+                    JSON.stringify(window.sattrackViewer.filters).includes('"value":["LEO"]')""")
+            leo_only = not leo_only
+            legend_counts_the_shown(page)
+            shown = check_ranked(page, mode, field, other, "after the filter change")
+            assert (shown.orbit_class == "LEO").all() == leo_only, (mode, leo_only)
+            assert sum(legend(page).values()) == len(shown)
     assert page.errors == []
-
-
-def test_a_tracker_link_opens_with_its_colour(page, viewer_url):
-    page.goto(viewer_url + "/sat_visualisation?colour=orbit", wait_until="domcontentloaded")
-    wait_until(page, "() => window.sattrackViewer && window.sattrackViewer.ready")
-    wait_until(page, "() => window.sattrackViewer.legend && window.sattrackViewer.legend.mode === 'orbit'")
-    open_tab(page, "colour")
-    expect(page.locator("#colour-by-orbit")).to_have_attribute("aria-checked", "true")
 
 
 def phone(browser):
@@ -194,6 +250,11 @@ def test_phone_rail_and_sheet(browser, viewer_url):
             b = tab.bounding_box()
             assert b["width"] >= 40 and b["height"] >= 40, (key, b)   # finger-sized, as elsewhere in these tests
         expect(pg.locator(".st-panel-col")).to_be_hidden()
+        # D-052 (owner, 27 Nov 2026: opening Filters on a phone waited for the server): the button works in the browser,
+        # so nothing is asked of the server from the tap until the sheet has opened and grown (from test_journeys.py, D-145)
+        sent = []
+        listen = lambda r: sent.append(r.url) if "_dash-update-component" in r.url else None
+        pg.on("request", listen)
         pg.locator("#panel-tab-filter").tap()
         sheet = pg.locator(".st-panel-col")
         expect(sheet).to_be_visible(timeout=TIMEOUT)
@@ -204,9 +265,11 @@ def test_phone_rail_and_sheet(browser, viewer_url):
         assert abs(small["y"] + small["height"] - 844) <= 1 and small["height"] >= min(0.55 * 844, 844 - 9) - 1, small
         pg.locator("#drawer-size").tap()
         expect(pg.locator("#drawer-size")).to_be_visible()
-        pg.wait_for_timeout(300)
+        settle(pg, SHEET_HEIGHT, timeout_ms=1000)   # the sheet has stopped growing (was a fixed 300 ms)
         tall = sheet.bounding_box()
         assert tall["height"] > small["height"] and tall["height"] >= min(0.85 * 844, 844 - 9) - 1, tall
+        assert sent == [], f"opening Filters called the server: {sent}"
+        pg.remove_listener("request", listen)
         # Close closes it; Colour opens it on the Colour pane
         pg.locator("#sheet-done").tap()
         expect(sheet).to_be_hidden(timeout=TIMEOUT)
@@ -218,6 +281,7 @@ def test_phone_rail_and_sheet(browser, viewer_url):
         # pressing the open pane's button again closes the drawer
         pg.locator("#panel-tab-colour").tap()
         expect(sheet).to_be_hidden(timeout=TIMEOUT)
+        # after the sheet has been opened, grown and closed; the site sweep sees the page only as it opens
         assert pg.evaluate("document.documentElement.scrollWidth") <= 390
         assert pg.errors == []
     finally:
@@ -251,7 +315,9 @@ def settle_scroll(pg, selector):
 
 
 def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url):
-    """Owner, 5 Dec 2026: the full-screen drawer didn't scroll on a phone (the sheet inside it held the swipe)."""
+    """Owner, 5 Dec 2026: the full-screen drawer didn't scroll on a phone (the sheet inside it held the swipe). In full
+    screen the rail's Filter opens the bottom sheet with the filters showing (no fold to open); one box only, and the
+    sheet's head stays at the top while the sheet scrolls."""
     context, pg = phone(browser)
     try:
         open_viewer(pg, viewer_url)
@@ -260,7 +326,7 @@ def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url)
         sheet = pg.locator(".st-panel-col")
         expect(sheet).to_be_visible(timeout=TIMEOUT)
         pg.locator("#drawer-size").tap()
-        pg.wait_for_timeout(300)
+        settle(pg, SHEET_HEIGHT, timeout_ms=1000)   # the sheet has stopped growing (was a fixed 300 ms)
         box = sheet.bounding_box()
         drag(pg, 200, box["y"] + box["height"] * 0.8, -250)
         assert pg.evaluate("document.querySelector('.st-panel-col').scrollTop") > 0
@@ -273,8 +339,13 @@ def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url)
         drawer = pg.locator(".st-panel-col")
         expect(drawer).to_be_visible(timeout=TIMEOUT)
         expect(pg.locator("#panel-pane-filter")).to_be_visible()
+        # it opens with the filters showing (no fold to open) and as one box only (from test_selection.py's
+        # test_full_screen_on_a_phone_opens_the_drawer_unfolded, which opened this same drawer on a load of its own)
+        expect(pg.locator("#type-filter-checkbox")).to_be_visible()
+        margin = pg.evaluate("getComputedStyle(document.querySelector('.st-panel')).marginBottom")
+        assert margin == "0px", f"the full-screen drawer is one box: the panel's bottom margin is {margin}"
         pg.locator("#drawer-size").tap()
-        pg.wait_for_timeout(300)
+        settle(pg, SHEET_HEIGHT, timeout_ms=1000)   # the sheet has stopped growing (was a fixed 300 ms)
         r = drawer.bounding_box()
         # In real full screen headless Chromium takes touch scrolling only in the top 600 px of the window (its default
         # 800 x 600 screen; measured 13 Dec 2026: a drag from y 595 scrolls the sheet, from y 605 nothing does), so the
@@ -282,6 +353,10 @@ def test_phone_sheet_and_full_screen_drawer_scroll_by_touch(browser, viewer_url)
         assert r["y"] + 60 < 590, r
         drag(pg, r["x"] + 100, 590, -150)
         assert pg.evaluate("document.querySelector('.st-panel-col').scrollTop") > 0
+        # the sheet's head (its name, More and Close) stays at the top while the sheet is scrolled (same source)
+        head, col = pg.locator("#drawer-head").bounding_box(), pg.locator(".st-panel-col").bounding_box()
+        assert abs(head["y"] - col["y"]) < 3, ("the sheet's head scrolled away in full screen", head, col)
+        expect(pg.locator("#sheet-done")).to_be_visible()
         assert pg.errors == []
     finally:
         context.close()
