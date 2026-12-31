@@ -1,7 +1,7 @@
-"""tests/e2e/split_groups.py: the durations file for pytest-split and the check that each browser test ran once."""
+"""tests/e2e/split_groups.py: the groups the browser tests run in, and the check that each test ran once."""
 
 import importlib.util
-import json
+import re
 from pathlib import Path
 
 import pytest
@@ -36,10 +36,10 @@ def test_node_ids_survive_the_round_trip_through_junit(nodeid):
     assert split_groups.nodeid(*split_groups.junit_key(nodeid)) == nodeid
 
 
-def test_durations_file_maps_each_test_to_its_junit_seconds(tmp_path):
-    out = tmp_path / "durations.json"
-    split_groups.durations([junit(tmp_path / "a.xml", IDS[:2]), junit(tmp_path / "b.xml", IDS[2:])], out)
-    assert json.loads(out.read_text(encoding="utf-8")) == {i: 1.5 for i in IDS}
+def test_times_add_up_each_files_seconds_in_its_group(tmp_path):
+    found = split_groups.times([junit(tmp_path / "a.xml", IDS[:2]), junit(tmp_path / "b.xml", IDS[1:2])])
+    assert set(found) == set(split_groups.GROUPS)
+    assert found["tracker-globe"]["tests/e2e/test_timebar.py"] == 3.0 and found["whole-site"]["tests/e2e/test_csp_enforced.py"] == 1.5
 
 
 def test_check_passes_when_the_groups_cover_the_suite_once(tmp_path):
@@ -61,9 +61,13 @@ def test_check_fails_when_the_groups_collected_different_suites(tmp_path):
     assert split_groups.check(files, [junit(tmp_path / "1.xml", IDS)]) == 1
 
 
-def test_the_committed_durations_name_only_tests_that_exist():
-    """A durations file pointing at deleted files would misbalance the groups; refresh it (split_groups.py)."""
-    durations = json.loads((ROOT / "tests/e2e/.test_durations").read_text(encoding="utf-8"))
-    assert durations and all(seconds >= 0 for seconds in durations.values())
-    assert {i.split("::")[0] for i in durations} <= {
-        p.relative_to(ROOT).as_posix() for p in (ROOT / "tests/e2e").glob("test_*.py")}
+def test_every_browser_test_file_is_in_exactly_one_group():
+    """A new test file in no group would never run in the pull request's checks: add it to GROUPS (split_groups.py)."""
+    grouped = [f for key in split_groups.GROUPS for f in split_groups.group_files(key)]
+    assert sorted(grouped) == sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tests/e2e").glob("test_*.py"))
+
+
+def test_the_workflow_runs_every_group_under_its_name():
+    text = (ROOT / ".github/workflows/app-e2e.yml").read_text(encoding="utf-8")
+    jobs = re.findall(r'^ +- \{key: ([\w-]+), name: "([^"]+)"\}$', text, re.M)
+    assert jobs == [(key, name) for key, (name, _) in split_groups.GROUPS.items()]
