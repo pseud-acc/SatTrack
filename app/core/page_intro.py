@@ -48,10 +48,10 @@ def _groups(d, key):
 def menu():
     """[(label, address or None, [(label, address)])]: the bar's labels in order, each with the pages its menu lists,
     then the footer's links under "This site". A page is listed once, where it comes first; the "All ..." entries are
-    the label's own page. Tools has no page of its own."""
+    the label's own page. Tools has no page of its own. The phone's More tab is left out: it repeats other labels' pages."""
     from app.layouts.layout_navbar import FOOTER_LINKS, bar_model
     out, seen = [], set()
-    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", [])]) for s in bar_model()] + [
+    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", [])]) for s in bar_model() if not s.get("phone")] + [
             ("This site", None, [(label, href) for _, label, href, _ in FOOTER_LINKS])]:
         seen.add(href)
         under = []
@@ -483,10 +483,15 @@ def llms_txt(d):
     """The menu again as a list, each page with its own description, then the pages the menus leave out, under the label
     they belong to."""
     from app.callbacks.callback_navbar import section_for
+    from app.core import satellite_uses, who_its_for
     from app.core.satellite_page import site_paths
     from app.layouts.layout_navbar import SECTIONS
     say = {path: page(d) for path, page in PAGES.items()}
     say = {path: (heading.rstrip("."), description) for path, (_, description, heading, _) in say.items()}
+    say.update({satellite_uses.ROUTE: (satellite_uses.NAME, satellite_uses.ENTRY_DESCRIPTION),
+                who_its_for.ROUTE: ("Who it’s for", who_its_for.ENTRY["description"]),
+                who_its_for.FULL: (who_its_for.JOURNALISTS["title"], who_its_for.JOURNALISTS["description"])})
+    say.update({to: (satellite_uses.PAGES[key][3], satellite_uses.PAGES[key][4]) for key, _, to in satellite_uses.items(d.get("uses") or {})})
     groups = [(label, ([(label, href)] if href else []) + under) for label, href, under in menu()]
     listed = {to for _, links in groups for _, to in links}
     label_of = {section: label for _, label, _, section in SECTIONS}

@@ -330,6 +330,42 @@ export class StoryGlobe {
         x.globalAlpha = 1;
       },
       ring(i, options) { this.line(Array.from({ length: 121 }, (_, n) => g.at(i, n / 60 * Math.PI)), options); },
+      // what a satellite at P can see: the part of the Earth above whose horizon it stands (acos(1/r) round the point under
+      // it) lightly shaded, and a fainter cone from the satellite to that part's edge. No outline, which would read as an
+      // orbit; the shading's edge fades over its last few degrees. The Earth hides what is behind it.
+      cover(P, { colour = hot, shade = 0.17, cone = 0.2 } = {}) {
+        const far = Math.hypot(...P), n = P.map((v) => v / far), k = Math.hypot(n[0], n[1]) || 1e-9, E = [-n[1] / k, n[0] / k, 0], { r, u, c } = g.ax;
+        const N = [n[1] * E[2] - n[2] * E[1], n[2] * E[0] - n[0] * E[2], n[0] * E[1] - n[1] * E[0]], A = Math.acos(1 / far), lim = 1 / EYE, wide = Math.sqrt(1 - lim * lim);
+        const to = (v) => { const f = g.R * K / (EYE - v[2]); return [g.ctr[0] + f * v[0], g.ctr[1] - f * v[1]]; }, seen = [n, E, N].map((v) => [dot(v, r), dot(v, u), dot(v, c)]);
+        const rim = (a) => Array.from({ length: 72 }, (_, q) => { const t = q * Math.PI / 36, s = Math.sin(a); return [0, 1, 2].map((d) => Math.cos(a) * seen[0][d] + s * (Math.cos(t) * seen[1][d] + Math.sin(t) * seen[2][d])); });
+        const trace = (q) => { x.beginPath(); q.forEach((p, i) => x[i ? "lineTo" : "moveTo"](p[0], p[1])); x.closePath(); };
+        x.save(); x.fillStyle = colour;
+        for (const a of [1, 0.98, 0.96, 0.94, 0.92].map((s) => s * A)) {   // laid over each other: a soft edge
+          const edge = rim(a), up = edge.map((v) => v[2] > lim), off = up.findIndex((v, i) => v && !up[(i + 71) % 72]);
+          let shape = edge;
+          if (off < 0 && !up[0]) { if (seen[0][2] < 0) continue; shape = Array.from({ length: 72 }, (_, q) => [wide * Math.cos(q * Math.PI / 36), wide * Math.sin(q * Math.PI / 36), lim]); }
+          else if (off >= 0) {   // the edge this side of the Earth, then along the Earth's own outline back to its start
+            shape = []; for (let i = off; up[i % 72] && shape.length < 72; i++) shape.push(edge[i % 72]);
+            const turn = (v) => Math.atan2(v[1], v[0]), from = turn(shape[shape.length - 1]), L = (t) => [wide * Math.cos(t), wide * Math.sin(t), lim];
+            let gap = (turn(shape[0]) - from + 4 * Math.PI) % (2 * Math.PI);
+            if (dot(L(from + gap / 2), seen[0]) < Math.cos(a)) gap -= 2 * Math.PI;
+            for (let i = 0; i <= 40; i++) shape.push(L(from + gap * i / 40));
+          }
+          x.globalAlpha = fade * shade / 5; trace(shape.map(to)); x.fill();
+        }
+        const s = seen[0].map((v) => v * far), clear = s[2] < EYE - 0.2;
+        if (clear) {
+          const S = to(s), pts = [S, ...rim(A).map(to)].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list) => list.reduce((h, p) => {
+            while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop();
+            h.push(p); return h; }, []);
+          if (s[2] < 0) { x.beginPath(); x.rect(0, 0, W, H); x.arc(...g.ctr, g.R, 0, 7); x.clip("evenodd"); }   // behind the Earth
+          const fill = x.createRadialGradient(...S, 0, ...S, Math.max(...pts.map((p) => Math.hypot(p[0] - S[0], p[1] - S[1]))) || 1), tone = (v) => colour + Math.round(255 * v).toString(16).padStart(2, "0");
+          fill.addColorStop(0, tone(cone)); fill.addColorStop(1, tone(cone * 0.4));
+          for (let q = 0; q < 40; q++) drawn.push([S[0] + (g.ctr[0] - S[0]) * q / 40, S[1] + (g.ctr[1] - S[1]) * q / 40]);   // labels keep clear of it
+          x.globalAlpha = fade; x.fillStyle = fill; trace([...half(pts).slice(0, -1), ...half(pts.reverse()).slice(0, -1)]); x.fill();
+        }
+        x.restore(); g.covered = { arc: A / RAD, cone: clear };   // read by the checks
+      },
       mark(P, label, note, { colour = hot, side = 1 } = {}) {
         const q = g.project(P);
         if (q[2]) marks.push({ x: q[0], y: q[1], label, note, colour, side });

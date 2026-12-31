@@ -139,6 +139,8 @@ def fleet_story(data, at):
 
 
 def launch_story(data, at):
+    """The next launch. With a time, its heading and its line in the list count down (static/viewer/home_stories.js keeps
+    them going); once the time has passed they say so, until the next launch takes over an hour later (launches.period_end)."""
     from app.core import launches as L
     launches = L.shown(data.get("launches"), at)
     if launches is None:
@@ -149,20 +151,30 @@ def launch_story(data, at):
     r = soon[0]
     timed = r["precision"] in L.TIMED
     today = r["net"].date() == at.date()
-    when = L.time_words(r) + (" today" if today else f" on {r['net'].day} {r['net']:%B}") if timed else \
-        ("today, time not set" if today else f"on {r['net'].day} {r['net']:%B}, time not set")
-    fact = L.time_words(r).removeprefix("about ") + (" today" if today else f", {r['net'].day} {r['net']:%b}") if timed else \
-        ("Today" if today else f"{r['net'].day} {r['net']:%b}")
-    carrying = f" carrying {r['mission']}" if r["mission"] else ""
+    day = "today" if today else f"on {r['net'].day} {r['net']:%B}"
     sure = r["confirmed"] or r["status"] == "Go"
-    status = (" Launches often slip, so check back." if sure else " The date isn’t confirmed yet, so check back.")
+    place = (r["site"] or "").split(",")[0]
+    country = the(r["country"]) if r["country"] else ""
+    leaves = " in ".join(x for x in (place, country if country and r["country"] not in place else "") if x)
+    leaves = f" from {leaves}" if leaves else ""
+    carrying = f", carrying {r['mission']}" if r["mission"] else ""
+    check = " Launches often slip, so check back." if sure else " The date isn’t confirmed yet, so check back."
+    story = {"key": "launch", "section": "next", "title": "Next launch"}
+    if timed:
+        about = "about " if L.time_words(r).startswith("about ") else ""
+        left, when = L.left_words(r["net"] - at, seconds=not about), f"**{L.time_words(r)} {day}**"
+        lead = "The next rocket leaves in " if sure else "The next rocket is due in "
+        story |= {"fact": f"In {left}" if left else L.PASSED_SHORT, "heading": f"{lead}{about}{left}" if left else L.PASSED,
+                  "text": f"{r['rocket']} is due to lift off{leaves} at {when}{carrying}.{check}",
+                  "after": f"{r['rocket']} was due to lift off{leaves} at {when}{carrying}. We don’t yet know if it left.",
+                  "count": {"net": f"{r['net']:%Y-%m-%dT%H:%M:%S}Z", "lead": lead + about, "about": bool(about), "passed": not left}}
+    else:
+        story |= {"fact": "Today" if today else f"{r['net'].day} {r['net']:%b}", "heading": f"The next rocket is due {day}",
+                  "text": f"{r['rocket']} leaves{leaves}, **time not set**{carrying}.{check}"}
     globe = {"site": {"lat": r["lat"], "lon": r["lon"]}} if r.get("lat") is not None and r.get("lon") is not None else {}
-    place = (r["site"] or r["country"] or "").split(",")[0]
-    return {"key": "launch", "section": "next", "title": "Next launch", "fact": fact,
-            "heading": f"The next rocket leaves from {the(r['country'])}" if r["country"] else "The next rocket to launch",
-            "text": f"{r['rocket']} is due to lift off {'at ' if timed else ''}**{when}**{carrying}.{status}",
+    return {**story,
             "go": f"See all {_many(len(soon), 'launch', 'launches')} in the next {L.AHEAD_DAYS} days" if len(soon) > 1 else "See upcoming launches",
-            "href": "/events/launches", "globe": {**globe, "label": place, "note": f"{r['rocket']}, {L.time_words(r)}"}}
+            "href": "/events/launches", "globe": {**globe, "label": place or (r["country"] or ""), "note": f"{r['rocket']}, {L.time_words(r)}"}}
 
 
 def the(country):

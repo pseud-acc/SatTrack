@@ -106,13 +106,14 @@ def test_on_a_phone_the_tabs_open_the_pages(browser, base_url):
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(f"{base_url}/satellite/{rec['satcat_id']}", wait_until="load")
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")   # nothing runs off the side
-        data = pg.locator("#nav-data")
-        expect(data).to_be_in_viewport()
+        more, data = pg.locator("#nav-etc"), pg.locator("#nav-etc-data")   # on a phone Data is in More (D-144)
+        expect(more).to_be_in_viewport()
         assert pg.locator("#navbar-toggler").count() == 0
+        more.tap()
         data.tap()
         pg.wait_for_url("**/data")
         expect(pg.locator("#page-data")).to_be_visible(timeout=20_000)
-        expect(pg.locator("#nav-data")).to_have_class(re.compile(r"\bactive\b"))
+        expect(more).to_have_class(re.compile(r"\bactive\b"))
         assert errors == []
     finally:
         context.close()

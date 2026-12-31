@@ -38,7 +38,7 @@
 
 /* ---- Top bar (app/layouts/layout_navbar.py; minimalist redesign, D-121) ------------------------------------------ */
 /* Brand, the search box, five labels (each a page, no menus) and the data's update time, on one line at every width
-   from 768 px: the search shrinks to an icon below 900 px and the time to its short form below 1100 px. On phones the
+   from 768 px: the search shrinks to an icon below 1024 px (seven labels since D-144) and the time to its short form below 1100 px. On phones the
    labels are five tabs along the bottom of the screen (--st-tabs-h), and the bar keeps the brand, the short time and
    the search icon. A phone on its side (under 500 px tall) keeps the labels in the bar as from 768 px, so the tabs
    don't take a sixth of a short screen. The tracker's full screen covers the bar (and its time) and the tabs. */
@@ -107,8 +107,9 @@ main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole p
   white-space: nowrap; }
 .st-fresh-short { display: none; }
 @media (max-width: 1099.98px) { .st-fresh-full { display: none; } .st-fresh-short { display: inline; } }
+@media (min-width: 1024px) and (max-width: 1099.98px) { .st-topbar-inner { gap: var(--st-3); } .st-nav { gap: 16px; } }
 .st-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st-ok); flex: none; }
-@media (min-width: 768px) and (max-width: 899.98px), (max-width: 767.98px) and (max-height: 499.98px) {   /* five labels and the icon: the search box waits behind it */
+@media (min-width: 768px) and (max-width: 1023.98px), (max-width: 767.98px) and (max-height: 499.98px) {   /* the labels and the icon: the search box waits behind it */
   .st-topbar-inner { gap: var(--st-4); }
   .st-nav { gap: var(--st-4); }
   .st-topbar-inner > .st-topsearch { order: 3; margin-left: 0; }
@@ -138,6 +139,27 @@ main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole p
     -webkit-mask: var(--st-nav-icon) center / contain no-repeat; mask: var(--st-nav-icon) center / contain no-repeat; }
 }
 @media (max-width: 339.98px), (max-width: 767.98px) and (max-height: 499.98px) { .st-fresh-word { display: none; } }
+/* On a phone Tools and Data give their tabs to What satellites do and More, which holds them both (D-144) */
+.st-nav > .st-nav-narrow { display: none; }
+@media (max-width: 767.98px) {
+  .st-nav > .st-nav-wide { display: none; }
+  .st-nav > .st-nav-narrow { display: flex; }
+}
+@media (max-width: 767.98px) and (min-height: 500px) {   /* the longest name on two lines, in the widest tab */
+  .st-nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); }
+  .st-nav .nav-link { min-width: 0; padding-inline: 0; text-align: center; }
+  .st-nav .nav-link.st-nav-why { gap: 1px; padding-block: 2px; }
+  .st-nav-why .st-nav-label { width: 100%; white-space: normal; text-wrap: balance; line-height: 1.08; }
+  .st-nav button.nav-link { gap: 2px; margin: 0; }
+}
+@media (max-width: 359.98px) and (min-height: 500px) { .st-nav .nav-link, .st-nav button.nav-link { font-size: 11px; } }
+@media (min-width: 768px) and (max-width: 899.98px) {   /* seven labels and the icon: closer, and the update's day alone */
+  .st-nav { gap: 12px; }   /* no less: the arrows reach 12 px into it */
+  .st-nav .nav-link, .st-nav button.nav-link { font-size: 13.5px; }
+  .st-fresh-word, .st-fresh-clock { display: none; }
+}
+.st-nav-why { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 9l6 6M4 9l3-3 4 4-3 3zM13 14l3-3 4 4-3 3zM5 15a5 5 0 004 4'/%3E%3C/svg%3E"); }
+.st-nav-etc { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='5' cy='12' r='1.9'/%3E%3Ccircle cx='12' cy='12' r='1.9'/%3E%3Ccircle cx='19' cy='12' r='1.9'/%3E%3C/svg%3E"); }
 .st-nav-tracker { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3C/svg%3E"); }
 .st-nav-tools { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 7h10M18 7h2M4 17h4M12 17h8'/%3E%3Ccircle cx='16' cy='7' r='2'/%3E%3Ccircle cx='10' cy='17' r='2'/%3E%3C/svg%3E"); }
 .st-nav-fleets { --st-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='6' cy='8' r='2'/%3E%3Ccircle cx='12' cy='6' r='2'/%3E%3Ccircle cx='18' cy='8' r='2'/%3E%3Cpath d='M3 16c3-3 15-3 18 0'/%3E%3C/svg%3E"); }
@@ -308,7 +330,7 @@ main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole p
 .st-topsearch-head { padding: 8px 10px 2px; color: var(--st-muted); font-size: var(--st-fs-xs); font-weight: 600; }
 .st-topsearch-list .st-search-name { overflow-wrap: anywhere; }
 /* the icon that opens the box under the bar: phones, and tablets where the menus leave no room for the box */
-@media (max-width: 899.98px) {
+@media (max-width: 1023.98px) {
   .st-topsearch { position: static; flex: none; min-width: 0; max-width: none; margin-right: 0; }
   .st-topsearch .st-topsearch-open { display: inline-flex; }
   .st-topsearch-field { display: none; position: absolute; z-index: 1100; left: 0; right: 0; top: 100%; padding: var(--st-2);

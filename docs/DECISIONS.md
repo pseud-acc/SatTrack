@@ -3202,8 +3202,14 @@ growth by page, sources, clicks and devices. `python infra/state/visits_page.py`
 Pages tell the server when one of a closed list of actions is done; it adds one to the day's total. Only the action's name is sent.
 
 ## D-143 Launches: one subject with four tabs, every launch since 1957, and a page for each
-**Status:** Accepted, 2026-12-30 (the owner chose the design; and approved the build from a local preview). Replaces the single page of D-135 and Launches' Over time tab (D-109).
+**Status:** Accepted, 2026-12-30 (the owner chose the design and approved the build from a local preview). Replaces the single page of D-135 and Launches' Over time tab (D-109).
 **Component:** `/events/launches/*`, `/explore/launches`, datasets `launches_past`, `history_yearly`. Record: [D-143](decisions/D-143-launches-one-subject.md).
 
 **Decision.** Coming up, Every launch, Rockets and failures, and Left in orbit share one set of tabs. On Every launch one search and one set of filters drive the globe and
 the list together. Each launch has a page under its number. The globe is one size everywhere, still or playing. The app holds the records compressed and reads one block for a page.
+
+## D-144 What satellites do, the front page's six uses, and Who it's for
+**Date:** 2026-12-30 · **Status:** Accepted (owner, on the mock-ups)
+**Component:** `app/core/satellite_uses.py`, `app/core/who_its_for.py`. Record: [D-144](decisions/D-144-what-satellites-do-and-who-its-for.md).
+A menu entry and front-page links for six everyday uses, each with a live page, and a guide for each kind of visitor from the foot of every page. Every
+figure and named satellite is counted or chosen by rule from the current data. On a phone, Tools and Data share a More tab.

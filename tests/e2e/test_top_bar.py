@@ -1,8 +1,8 @@
 """E2E: the minimalist top bar (D-121), on a Dash page and a server-written page, at the owner's widths.
 
-- Fits at every width (1440, 1366, 1280, 1024, 900, 768, 390, 360): nothing runs off the side, the five labels are on
+- Fits at every width (1440, 1366, 1280, 1024, 900, 768, 390, 360): nothing runs off the side, the labels are on
   screen, none covers another or the brand, the search or the update time, and a tap or click at a label's middle lands
-  on it; the search is a box from 900 px and an icon below; on phones the labels are tabs along the bottom.
+  on it; the search is a box from 1024 px and an icon below; on phones the labels are tabs along the bottom.
 - Each label opens its page and is lit there, with aria-current for screen readers.
 - Tools, the bar's one menu (owner, 24 Dec 2026: "It should go back to tools > passes"), opens by mouse, touch and
   keyboard, and its Passes over me opens /passes with Tools lit.
@@ -21,9 +21,10 @@ from test_journeys import wait_for_globe
 TIMEOUT = 20_000
 WIDTHS = [1440, 1366, 1280, 1024, 900, 768, 390, 360]
 LANDSCAPE = (740, 360)   # a phone on its side: the labels stay in the bar, no tabs (too short a screen for them)
-LABELS = [("nav-viz", "Tracker", "/sat_visualisation"), ("nav-fleets", "Fleets", "/fleets"),
+LABELS = [("nav-viz", "Tracker", "/sat_visualisation"), ("nav-why", "What satellites do", "/what-satellites-do"), ("nav-fleets", "Fleets", "/fleets"),
           ("nav-events", "Events", "/events"), ("nav-history", "History", "/explore"), ("nav-data", "Data", "/data")]
-BAR = ["Tracker", "Fleets", "Events", "History", "Tools", "Data"]   # the labels in the bar, Tools (a menu) before Data
+BAR = ["Tracker", "What satellites do", "Fleets", "Events", "History", "Tools", "Data"]   # the labels in the bar, Tools (a menu) before Data
+PHONE_BAR = BAR[:5] + ["More"]   # below 768 px More holds Tools and Data (D-144)
 
 # Boxes of the bar's parts, and whether a point in each label's middle lands on that label
 LAYOUT_JS = """() => {
@@ -31,7 +32,7 @@ LAYOUT_JS = """() => {
     return {l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height,
             shown: r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'}; };
   const q = s => document.querySelector(s);
-  const labels = [...document.querySelectorAll('.st-topbar .st-nav .nav-link')].map(e => {
+  const labels = [...document.querySelectorAll('.st-topbar .st-nav .nav-link')].filter(e => e.getBoundingClientRect().width > 0).map(e => {
     const b = box(e), x = (b.l + b.r) / 2, y = (b.t + b.b) / 2, hit = document.elementFromPoint(x, y);
     const name = e.querySelector('.st-nav-label');
     return {id: e.id, text: e.textContent.trim(), box: b, hits: !!hit && e.contains(hit),
@@ -70,7 +71,7 @@ def test_the_bar_fits_at_every_width(browser, base_url, width, height):
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the search script has run
             m = pg.evaluate(LAYOUT_JS)
             assert m["sw"] <= m["vw"], (path, width, "runs off the side")
-            assert [x["text"] for x in m["labels"]] == BAR, (path, width)
+            assert [x["text"] for x in m["labels"]] == (BAR if width >= 768 else PHONE_BAR), (path, width)
             parts = [m["brand"], m["fresh"], m["input"] if m["input"]["shown"] else m["opener"]]
             for i, x in enumerate(m["labels"]):
                 b = x["box"]
@@ -84,8 +85,8 @@ def test_the_bar_fits_at_every_width(browser, base_url, width, height):
                 for p in parts:
                     assert not overlaps(b, p), (path, width, x["id"], p)
             assert not overlaps(m["brand"], m["fresh"]) and not overlaps(m["fresh"], parts[2]), (path, width)
-            # the search: a box from 900 px, an icon below (round 2: five labels fit down to 768)
-            assert m["input"]["shown"] == (width >= 900) and m["opener"]["shown"] == (width < 900), (path, width)
+            # the search: a box from 1024 px, an icon below (seven labels since D-144)
+            assert m["input"]["shown"] == (width >= 1024) and m["opener"]["shown"] == (width < 1024), (path, width)
             # the update time, on screen: full from 1100 px, short below
             f = m["fresh"]
             assert f["shown"] and f["l"] >= 0 and f["r"] <= m["vw"] + 0.5, (path, width, f)
@@ -122,8 +123,8 @@ def test_each_label_opens_its_page_lit_with_aria_current(page, base_url):
 @pytest.mark.parametrize("width", [1366, 390])
 def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(browser, base_url, width):
     """Laptop: Tools opens its list by click and keyboard (Enter on its first entry, Escape back on the button, a click
-    elsewhere closes it), and Passes over me opens /passes with Tools lit. Phone: the Tools tab opens the same list by
-    tap, whole on the screen, since Radio satellites joined it (D-128); it went straight to Passes while that was the
+    elsewhere closes it), and Passes over me opens /passes with Tools lit. Phone: the Tools tab opens the same list from
+    More, which stands in for Tools and Data (D-144), whole on the screen, since Radio satellites joined it (D-128); it went straight to Passes while that was the
     only tool (owner, 24 Dec 2026: "go straight to Passes for now")."""
     context = context_for(browser, width)
     phone = width < 768
@@ -133,12 +134,13 @@ def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(brow
         pg.on("pageerror", lambda e: errors.append(str(e)))
         for path in ("/events", "/fleets"):   # a Dash page and a server-written one
             pg.goto(base_url + path, wait_until="load")
-            button, menu, item = pg.locator("#nav-tools"), pg.locator("#nav-tools-menu"), pg.locator("#nav-tools-passes")
+            name = "nav-etc" if phone else "nav-tools"   # on a phone the tools are in More, with Data (D-144)
+            button, menu, item = pg.locator(f"#{name}"), pg.locator(f"#{name}-menu"), pg.locator(f"#{name}-passes")
             expect(button).to_be_visible(timeout=TIMEOUT)
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
             expect(menu).to_be_hidden()
             if phone:
-                for ident, address in (("nav-tools-radio", "/radio"), ("nav-tools-passes", "/passes")):
+                for ident, address in (("nav-etc-data", "/data"), ("nav-etc-radio", "/radio"), ("nav-etc-passes", "/passes")):
                     pg.goto(base_url + path, wait_until="load")
                     expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
                     button.tap()
@@ -148,8 +150,9 @@ def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(brow
                     assert box["y"] >= 0 and box["y"] + box["height"] <= button.bounding_box()["y"]   # above the tabs
                     pg.locator(f"#{ident}").tap()
                     expect(pg).to_have_url(re.compile(address + "$"), timeout=TIMEOUT)
-                    expect(pg.locator("#nav-tools-menu")).to_be_hidden(timeout=TIMEOUT)
-                expect(pg.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
+                    expect(pg.locator("#nav-etc-menu")).to_be_hidden(timeout=TIMEOUT)
+                    expect(button).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
+                expect(button).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
                 continue
             button.click()
             expect(menu).to_be_visible(timeout=TIMEOUT)
@@ -176,7 +179,7 @@ def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(brow
         context.close()
 
 
-PREVIEWS = ("nav-fleets", "nav-events", "nav-history", "nav-data")
+PREVIEWS = ("nav-why", "nav-fleets", "nav-events", "nav-history", "nav-data")
 
 
 def on_screen(pg, loc):
@@ -209,6 +212,8 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
                 assert 2 <= items.count() <= 6, i
                 if i == "nav-data":   # Datasets (the label's page) first, then Data dictionary and Sources (owner, 24 Dec)
                     expect(items.first).to_have_attribute("href", label.get_attribute("href"))
+                elif i == "nav-why":   # its uses, each a page of its own; the label is the page of them all (D-144)
+                    assert all("/what-satellites-do/" in a.get_attribute("href") for a in items.all())
                 else:
                     expect(items.last).to_have_attribute("href", label.get_attribute("href"))
                 for k in range(items.count()):
@@ -379,7 +384,7 @@ def test_the_footers_links_lead_somewhere(page, base_url):
     """Site info moved to the footer (D-121): each internal link opens its page, each outside one a new tab."""
     page.goto(base_url + "/events", wait_until="domcontentloaded")
     links = page.locator("#app-footer .st-footer-links a")
-    expect(links).to_have_count(7, timeout=TIMEOUT)
+    expect(links).to_have_count(8, timeout=TIMEOUT)
     for a in links.all():
         href = a.get_attribute("href")
         if href.startswith("/"):

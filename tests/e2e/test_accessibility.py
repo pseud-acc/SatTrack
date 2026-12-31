@@ -102,8 +102,8 @@ def test_the_bars_arrows_and_name_are_24_px_or_more_and_cover_nothing(browser, b
         expect(pg.locator("#nav-data-more")).to_be_visible(timeout=TIMEOUT)
         found = pg.evaluate("""() => [...document.querySelectorAll('.st-nav-more, #nav-home')].map(e => { const r = e.getBoundingClientRect();
             const next = e.closest('.nav-item') && e.closest('.nav-item').nextElementSibling;
-            return {id: e.id, w: r.width, h: r.height, gap: next ? next.getBoundingClientRect().left - r.right : 99}; })""")
-        assert len(found) == 5
+            return {id: e.id, w: r.width, h: r.height, gap: next && next.getClientRects().length ? next.getBoundingClientRect().left - r.right : 99}; })""")
+        assert len(found) == 6
         for b in found:
             assert b["w"] >= 24 and b["h"] >= 24 and b["gap"] >= 0, b
     finally:

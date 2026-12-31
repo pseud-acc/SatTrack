@@ -9,12 +9,14 @@
 //        bytes in a "body" message; meanwhile the worker loads satellite.js. Without it the worker fetches `data`.
 //      {type: "body", body: ArrayBuffer}   (transferred)
 //      {type: "compute", when}
+//      {type: "track", id, key, from, to, steps, turning}           one satellite's way from one moment to another
 // out: {type: "up"}                                                 the worker has started
 //      {type: "ready", count, ids, failed, flags, years, when, states, gmst}
 //      {type: "states", when, states: Float32Array, gmst}           eight numbers a satellite (states() below)
+//      {type: "track", id, key, points: Float32Array}               three numbers a step, Earth-fixed (track() below)
 //      {type: "error", error}
 
-let sat = null, satrecs = null, gotBody = null;
+let sat = null, satrecs = null, rows = null, gotBody = null;
 const bodyArrives = new Promise((resolve) => { gotBody = resolve; });
 
 // The dataset's field names are the warehouse's (D-009, D-010); satellite.js takes the CCSDS OMM keywords, the same
@@ -50,6 +52,19 @@ function states(ms) {
   return out;
 }
 
+// One satellite's places from `from` to `to`, Earth-fixed, in Earth radii: over the ground as the Earth turns under it
+// (turning), or its path in space as it lies round the Earth at `from`. For orbits too stretched for the page's own two vectors.
+function track({ id, key, from, to, steps, turning }) {
+  const rec = satrecs[rows.indexOf(id)], out = new Float32Array(3 * (steps + 1)).fill(NaN), g0 = sat.gstime(new Date(from));
+  for (let i = 0; rec && i <= steps; i++) {
+    const at = new Date(from + (to - from) * i / steps), pv = sat.propagate(rec, at), p = pv && pv.position;
+    if (!p) continue;
+    const g = turning ? sat.gstime(at) : g0, c = Math.cos(g), s = Math.sin(g);
+    out.set([(p.x * c + p.y * s) / RE, (p.y * c - p.x * s) / RE, p.z / RE], 3 * i);
+  }
+  self.postMessage({ type: "track", id, key, points: out }, [out.buffer]);
+}
+
 async function init({ satellite, data, later, when }) {
   // Only the modules SGP4 needs (no WebAssembly, so no 'wasm-unsafe-eval' in the CSP)
   const fetchIt = () => fetch(data).then((r) => {
@@ -72,6 +87,7 @@ async function init({ satellite, data, later, when }) {
     satrecs[i] = satrecFor(c, i);
     if (!satrecs[i]) failed++;
   }
+  rows = Array.from(ids);   // ids itself goes to the page
   const at = states(when), pick = (name) => Uint8Array.from(c[name] || new Array(n).fill(0));
   const flags = Object.fromEntries(Object.keys(c).filter((k) => k.startsWith("flag_")).map((k) => [k.slice(5), pick(k)]));
   const years = Uint16Array.from(c.launch_year, (y) => y || 0);
@@ -85,6 +101,7 @@ self.onmessage = async ({ data: msg }) => {
   try {
     if (msg.type === "body") { gotBody(msg.body); return; }
     if (msg.type === "init") { await init(msg); return; }
+    if (msg.type === "track") { if (satrecs) track(msg); return; }
     if (msg.type === "compute") {
       if (!satrecs) throw new Error("compute before init");
       const at = states(msg.when);

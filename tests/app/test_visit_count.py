@@ -106,7 +106,8 @@ def test_redirects_and_missing_pages_are_answers_not_visitors():
 
 @pytest.mark.parametrize("path, group", [
     ("/", "/"), ("/sat_visualisation", "/sat_visualisation"), ("/satellite/25544", "/satellite/*"), ("/fleets", "/fleets"),
-    ("/fleets/starlink", "/fleets/*"), ("/data/objects", "/data/*"), ("/events/orbit-history/25544", "/events/orbit-history"),
+    ("/fleets/starlink", "/fleets/*"), ("/data/objects", "/data/*"), ("/what-satellites-do", "/what-satellites-do"), ("/what-satellites-do/weather", "/what-satellites-do/*"), ("/for/journalists", "/for/*"),
+    ("/forum", "other"), ("/events/orbit-history/25544", "/events/orbit-history"),
     ("/explore/orbits/", "/explore/orbits"), ("/privacy", "/privacy"), ("/a/made-up/address", "other"), ("/satellite", "other")])
 def test_page_groups_are_a_closed_list(path, group):
     assert V.page_group(path) == group
