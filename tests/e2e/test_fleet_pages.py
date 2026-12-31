@@ -26,7 +26,7 @@ from tests.e2e.test_viewer import check_security, wait_until
 
 SITE = "https://www.sattrackapp.com"
 TIMEOUT = 20_000
-WIDTHS = (1440, 1366, 1280, 1024, 768, 390, 360)
+WIDTHS = (1440, 1366, 1280, 1024, 768, 390, 360, 320)   # 320: the narrowest supported width (31 Dec 2026)
 LONGEST = "tracking-and-data-relay-satellite-system-tdrss"
 LONGEST_OPERATOR = "operator/eutelsat-americas"   # the longest operator name fleet_yearly's sample has (17 characters)
 LONGEST_NAMES = "operator/telesat-skynet"           # the longest satellite name in the sample, "TELSTAR 4 (TELSTAR 402R)"

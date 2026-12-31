@@ -63,8 +63,8 @@ REGISTER = [
     # D-140, and the fleets' decisions in the fleet_facts dataset (D-134, D-136), each read from the FCC's own document
     _source("sources-fcc", "data", "US licences and filings", "US Federal Communications Commission (FCC)", "https://www.fcc.gov",
             "The US regulator’s decisions on a fleet’s licences, on that fleet’s page, each linked to the FCC’s own document. The "
-            "satellite requests and decisions in its notices since January 2026 are a dataset in the open API. " + FCC_CREDIT
-            + ". US government works carry no copyright.", ("docs.fcc.gov",)),
+            "satellite filings in its filing system since 1960 (FCC, International Communications Filing System (ICFS)), with the requests and decisions in its notices since January 2026, are a "
+            "dataset in the open API. " + FCC_CREDIT + ". US government works carry no copyright.", ("docs.fcc.gov", "api.fcc.gov")),
     # D-126, D-128: a recorded exception, kept by volunteers
     _source("sources-radio", "data", "Radio frequencies", "SatNOGS DB", "https://db.satnogs.org", "A catalogue kept by volunteers. ",
             ("db.satnogs.org",), licence=("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")),

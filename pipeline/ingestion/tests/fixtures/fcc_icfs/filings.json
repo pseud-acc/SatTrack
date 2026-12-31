@@ -1,0 +1,1109 @@
+{
+ "result": {
+  "metadata": {
+   "current_page": 1.0,
+   "total_pages": 1.0,
+   "total_records": 10,
+   "comments": []
+  },
+  "records": [
+   {
+    "subsystem": "SAT",
+    "filing_type": "Launch and Operating Authority",
+    "file_number": "SAT-LOA-20261228-00510",
+    "applicant_name": "Space Exploration Holdings, LLC",
+    "application_description": "Lunar and cislunar communications constellation",
+    "applicant_frn": "0025985060",
+    "call_sign": "S03253",
+    "state": "Pending Review",
+    "last_action": null,
+    "312_other_desc": null,
+    "312_class_of_station": "Non-Geostationary Space Station",
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "Lunarlink",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": true,
+    "312_c_band": false,
+    "312_x_band": false,
+    "312_ku_band": true,
+    "312_ka_band": true,
+    "312_v_band": false,
+    "312_other": false,
+    "date_filed": "2026-12-29 03:35:21",
+    "last_action_date": null,
+    "grant_date": null,
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": null,
+    "action_pn_date": null,
+    "312_nature_of_service_list": [
+     "Mobile-Satellite Service",
+     "Space Operation Service",
+     "Space Research Service",
+     "Other Satellite Service (please specify)",
+     "Inter-Satellite Service",
+     "Radiodetermination-Satellite Service",
+     "Radionavigation-Satellite Service",
+     "Fixed-Satellite Service"
+    ],
+    "s1": [
+     {
+      "s1_satellite_network_name": "Lunarlink",
+      "s1_estimated_lifetime_of_satellite": 5.0,
+      "s1_description": "Lunar and cislunar communications constellation",
+      "s1_orbit_type": "Non-Geostationary (NGSO)",
+      "s1_common_carrier_basis": "No",
+      "s2": [
+       {
+        "s2_type_of_service": "SRS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "25500 - 27000",
+        "s2_lower_frequency_limit": 25500.0,
+        "s2_upper_frequency_limit": 27000.0,
+        "s2_non_conforming_indicator": false,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       },
+       {
+        "s2_type_of_service": "OTHER: Other Satellite Service",
+        "s2_other_type_of_service": "FSS/SOS/MSS/RDSS/RNSS/RLSS/SRS/ISS/Time",
+        "s2_frequency_band_mhz": "Other",
+        "s2_lower_frequency_limit": 10700.0,
+        "s2_upper_frequency_limit": 13400.0,
+        "s2_non_conforming_indicator": true,
+        "s2_direction_of_transmission": "Space-to-Space (Transmit)"
+       }
+      ],
+      "s3": [],
+      "s4": [],
+      "s5": [],
+      "s6": [],
+      "s7": [],
+      "s8": [
+       {
+        "s8_beam": null,
+        "s8_description": "complete beam data",
+        "s8_file": null,
+        "s8_direction_of_transmission": null,
+        "s8_type": "Other"
+       }
+      ]
+     }
+    ],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "Lunarlink Narrative.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/3866ecc03ba957507491fcc964e45a2c"
+      },
+      "description": "Legal Narrative"
+     },
+     {
+      "file_name": {
+       "fileName": "Lunarlink Tech Attachment B_ODMP.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/a97620043ba957507491fcc964e45af0"
+      },
+      "description": "Orbital Debris Mitigation Plan"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Special Temporary Authority",
+    "file_number": "SAT-STA-20261218-00503",
+    "applicant_name": "DISH Operating L.L.C.",
+    "application_description": null,
+    "applicant_frn": "0010500338",
+    "call_sign": "S2790",
+    "state": "Closed",
+    "last_action": "GRA",
+    "312_other_desc": null,
+    "312_class_of_station": null,
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": null,
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": false,
+    "312_c_band": false,
+    "312_x_band": false,
+    "312_ku_band": false,
+    "312_ka_band": false,
+    "312_v_band": false,
+    "312_other": false,
+    "date_filed": "2026-12-29 03:23:26",
+    "last_action_date": "2026-12-30",
+    "grant_date": "2026-12-30",
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": null,
+    "action_pn_date": null,
+    "312_nature_of_service_list": null,
+    "s1": [],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "2026.12.22 Tracking and Command STA.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/1bacb0083ba157501c9b37ac24e45a60"
+      },
+      "description": "Narrative"
+     },
+     {
+      "file_name": {
+       "fileName": "Dish Operating LLC -GRANT- 12.30.2026 SAT-STA-20261218-00503.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/01107d68cf2553103bc3f2961f851c94"
+      },
+      "description": "Decision: Grant December 29, 2026"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Assignment",
+    "file_number": "SAT-ASG-20261116-00449",
+    "applicant_name": "Theia Holdings A, Inc.",
+    "application_description": "Michael Fuqua, Receiver to Theia Holdings A, Inc., seeks to assign Theia license to LTS Systems II, LLC.",
+    "applicant_frn": "0026039008",
+    "call_sign": null,
+    "state": "Pending Review",
+    "last_action": null,
+    "312_other_desc": "1215 MHz-1300 MHz R",
+    "312_class_of_station": "Non-Geostationary Space Station",
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "Theia Satellite System",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": true,
+    "312_s_band": false,
+    "312_c_band": false,
+    "312_x_band": false,
+    "312_ku_band": true,
+    "312_ka_band": true,
+    "312_v_band": true,
+    "312_other": false,
+    "date_filed": "2026-12-16 15:27:31",
+    "last_action_date": null,
+    "grant_date": null,
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": null,
+    "action_pn_date": null,
+    "312_nature_of_service_list": [
+     "Earth Exploration-Satellite Service",
+     "Fixed-Satellite Service"
+    ],
+    "s1": [],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "Theia Q35.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/67898d0bcf20971058a3fe052f851c0a"
+      },
+      "description": "If Yes, attach as an exhibit, an explanation of circumstance"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Modification",
+    "file_number": "SAT-MOD-20261215-00495",
+    "applicant_name": "ES 172 LLC",
+    "application_description": "Modification request to extend the license term for EUTELSAT 174A to February 15, 2026.",
+    "applicant_frn": "0022241426",
+    "call_sign": "S2610",
+    "state": "Pending Review",
+    "last_action": null,
+    "312_other_desc": null,
+    "312_class_of_station": "Geostationary Space Station",
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "EUTELSAT 174 B",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": false,
+    "312_c_band": true,
+    "312_x_band": false,
+    "312_ku_band": true,
+    "312_ka_band": false,
+    "312_v_band": false,
+    "312_other": false,
+    "date_filed": "2026-12-15 22:34:29",
+    "last_action_date": null,
+    "grant_date": null,
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": null,
+    "action_pn_date": null,
+    "312_nature_of_service_list": [
+     "Fixed-Satellite Service",
+     "Mobile-Satellite Service"
+    ],
+    "s1": [
+     {
+      "s1_satellite_network_name": "EUTELSAT 174 B",
+      "s1_estimated_lifetime_of_satellite": 22.0,
+      "s1_description": "Modification request to extend the license term for EUTELSAT 174A to February 15, 2026.",
+      "s1_orbit_type": "Geostationary (GSO)",
+      "s1_common_carrier_basis": "No",
+      "s2": [
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "Other",
+        "s2_lower_frequency_limit": 12200.0,
+        "s2_upper_frequency_limit": 12750.0,
+        "s2_non_conforming_indicator": true,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       },
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "10950 - 11200",
+        "s2_lower_frequency_limit": 10950.0,
+        "s2_upper_frequency_limit": 11200.0,
+        "s2_non_conforming_indicator": false,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       }
+      ],
+      "s3": [
+       {
+        "s3_orbital_longitude": 174.0,
+        "s3_east_tolerance": 0.1,
+        "s3_west_tolerance": 0.1,
+        "s3_station_keeping_north": 0.1,
+        "s3_station_keeping_south": 0.1,
+        "s3_orbital_eccentricity": null,
+        "s3_roll": 0.1,
+        "s3_pitch": 0.1,
+        "s3_yaw": 0.1,
+        "s3_hemisphere": "East"
+       }
+      ],
+      "s4": [
+       {
+        "s4_beam_name": "TUHO",
+        "s4_lower_frequency": 5926.0,
+        "s4_upper_frequency": 5927.0,
+        "s4_polarization_code": "H",
+        "s4_command_beam": false,
+        "s4_shapeable_beam": false,
+        "s4_steerable_beam": false,
+        "s4_beam_feeds_into_transponders": false,
+        "s4_max_gt": -21.5,
+        "s4_min_gt": null,
+        "s4_max_sat_flux": -67.0,
+        "s4_min_sat_flux": -90.0,
+        "s4_beam_peak_flux": null,
+        "s4_peak_gain": 5.0,
+        "s4_isotropic_antenna_gain": null,
+        "s4_antenna_pointing_error": 0.16,
+        "s4_antenna_rotational_error": 0.4,
+        "s4_vary_channel_bandwidth": null,
+        "s4_providing_gims": null,
+        "s4_identical_stations": null,
+        "s4_additional_information": null,
+        "s4_antenna_gain_contours": null,
+        "s4_associated_planes": null
+       }
+      ],
+      "s5": [
+       {
+        "s5_beam_name": "WDH3",
+        "s5_lower_frequency": 11450.0,
+        "s5_upper_frequency": 11700.0,
+        "s5_polarization_code": "H",
+        "s5_command_beam": false,
+        "s5_shapeable_beam": false,
+        "s5_steerable_beam": false,
+        "s5_beam_feeds_into_transponders": false,
+        "s5_max_transmit_eirp_density": -27.8,
+        "s5_max_transmit_eirp": 46.5,
+        "s5_min_cross_polar_isolation": null,
+        "s5_min_sat_flux": null,
+        "s5_beam_peak_flux": null,
+        "s5_peak_gain": 26.6,
+        "s5_isotropic_antenna_gain": null,
+        "s5_antenna_pointing_error": 0.09,
+        "s5_antenna_rotational_error": 0.4,
+        "s5_vary_channel_bandwidth": null,
+        "s5_providing_gims": null,
+        "s5_identical_stations": null,
+        "s5_additional_information": null,
+        "s5_antenna_gain_contours": null,
+        "s5_associated_planes": null
+       }
+      ],
+      "s6": [],
+      "s7": [],
+      "s8": [
+       {
+        "s8_beam": "SUV2",
+        "s8_description": "GSO Antenna Gain Contour Data",
+        "s8_file": {
+         "fileName": "SUV2.gxt",
+         "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/8b139c85475ae610418b674c926d431b"
+        },
+        "s8_direction_of_transmission": "Earth-to-Space (Receive)",
+        "s8_type": "Other"
+       }
+      ]
+     }
+    ],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "Application.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/e3c07ba7cfcd1310cd52f1642f851c19"
+      },
+      "description": "2021 Application"
+     },
+     {
+      "file_name": {
+       "fileName": "Attachment A Ownership Exhibit_.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/0571803f3b8d13107491fcc964e45ac5"
+      },
+      "description": "2026 34. If any answer to questions 29, 30, 31, 32 and/or 33 is Yes, attach as an exhibit an identification of the aliens or foreign entities, their nationality, their relationship to the Applicant, and the percentage of stock they own or vote. (Also Q. 3"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Amendment",
+    "file_number": "SAT-AMD-20261202-00473",
+    "applicant_name": "Astranis Projects USA LLC",
+    "application_description": "Amendment to the Modification of the ASTRANIS 131W GSO System to reduce frequencies",
+    "applicant_frn": "0032990756",
+    "call_sign": "S00784",
+    "state": "Closed",
+    "last_action": "GRA",
+    "312_other_desc": null,
+    "312_class_of_station": "Geostationary Space Station",
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "ASTRANIS 131W GSO System",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": false,
+    "312_c_band": false,
+    "312_x_band": false,
+    "312_ku_band": true,
+    "312_ka_band": true,
+    "312_v_band": false,
+    "312_other": false,
+    "date_filed": "2026-12-15 14:52:18",
+    "last_action_date": "2026-12-16",
+    "grant_date": "2026-12-16",
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": null,
+    "action_pn_date": "2026-12-18",
+    "312_nature_of_service_list": [
+     "Fixed-Satellite Service"
+    ],
+    "s1": [
+     {
+      "s1_satellite_network_name": "ASTRANIS 131W GSO System",
+      "s1_estimated_lifetime_of_satellite": 10.0,
+      "s1_description": "Amendment to the Modification of the ASTRANIS 131W GSO System to reduce frequencies",
+      "s1_orbit_type": "Geostationary (GSO)",
+      "s1_common_carrier_basis": "No",
+      "s2": [
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "17700 - 20200",
+        "s2_lower_frequency_limit": 17300.0,
+        "s2_upper_frequency_limit": 20200.0,
+        "s2_non_conforming_indicator": true,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       },
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "11700 - 12200",
+        "s2_lower_frequency_limit": 10700.0,
+        "s2_upper_frequency_limit": 12200.0,
+        "s2_non_conforming_indicator": false,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       }
+      ],
+      "s3": [
+       {
+        "s3_orbital_longitude": 131.1,
+        "s3_east_tolerance": 0.05,
+        "s3_west_tolerance": 0.05,
+        "s3_station_keeping_north": 0.1,
+        "s3_station_keeping_south": 0.1,
+        "s3_orbital_eccentricity": 0.0003,
+        "s3_roll": 0.1,
+        "s3_pitch": 0.1,
+        "s3_yaw": 0.1,
+        "s3_hemisphere": "West"
+       }
+      ],
+      "s4": [
+       {
+        "s4_beam_name": "CLRR",
+        "s4_lower_frequency": 28350.0,
+        "s4_upper_frequency": 28550.0,
+        "s4_polarization_code": "RHCP",
+        "s4_command_beam": true,
+        "s4_shapeable_beam": false,
+        "s4_steerable_beam": false,
+        "s4_beam_feeds_into_transponders": false,
+        "s4_max_gt": -25.4,
+        "s4_min_gt": null,
+        "s4_max_sat_flux": null,
+        "s4_min_sat_flux": null,
+        "s4_beam_peak_flux": -80.0,
+        "s4_peak_gain": 5.0,
+        "s4_isotropic_antenna_gain": null,
+        "s4_antenna_pointing_error": 0.1,
+        "s4_antenna_rotational_error": 0.09,
+        "s4_vary_channel_bandwidth": "Yes",
+        "s4_providing_gims": "No",
+        "s4_identical_stations": null,
+        "s4_additional_information": null,
+        "s4_antenna_gain_contours": null,
+        "s4_associated_planes": null
+       }
+      ],
+      "s5": [
+       {
+        "s5_beam_name": "KUDH",
+        "s5_lower_frequency": 11700.0,
+        "s5_upper_frequency": 12200.0,
+        "s5_polarization_code": "H",
+        "s5_command_beam": false,
+        "s5_shapeable_beam": false,
+        "s5_steerable_beam": false,
+        "s5_beam_feeds_into_transponders": true,
+        "s5_max_transmit_eirp_density": -22.0,
+        "s5_max_transmit_eirp": 63.7,
+        "s5_min_cross_polar_isolation": null,
+        "s5_min_sat_flux": null,
+        "s5_beam_peak_flux": null,
+        "s5_peak_gain": null,
+        "s5_isotropic_antenna_gain": null,
+        "s5_antenna_pointing_error": null,
+        "s5_antenna_rotational_error": null,
+        "s5_vary_channel_bandwidth": "Yes",
+        "s5_providing_gims": "Yes",
+        "s5_identical_stations": null,
+        "s5_additional_information": "Isoline Map (25.114(c)(4)(vii)(C))",
+        "s5_antenna_gain_contours": "25.114_vii_gso",
+        "s5_associated_planes": null
+       }
+      ],
+      "s6": [],
+      "s7": [],
+      "s8": [
+       {
+        "s8_beam": "CLRR",
+        "s8_description": null,
+        "s8_file": null,
+        "s8_direction_of_transmission": "Earth-to-Space (Receive)",
+        "s8_type": "GIMS Container File"
+       }
+      ]
+     }
+    ],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "Astranis Projects USA LLC -GRANT- 12.16.2026 SAT-MOD-20260814-00339.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/4d5fb000331d971009ad38a9ed5c7b72"
+      },
+      "description": "Decision: Granted December 16, 2026"
+     },
+     {
+      "file_name": {
+       "fileName": "Schedule S - DRAFT-SAT-AMD-20261202-00473.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/c40d9f573b0d93101c9b37ac24e45a30"
+      },
+      "description": "Schedule S"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Amendment to PDR/PPL",
+    "file_number": "SAT-APL-20261208-00486",
+    "applicant_name": "Telesat LEO U.S. Inc.",
+    "application_description": "Applicant amends its request for US market access for its NGSO low earth orbit constellation.",
+    "applicant_frn": "0037756822",
+    "call_sign": "S2976",
+    "state": "Pending Review",
+    "last_action": null,
+    "312_other_desc": "29500 MHz 30000 MHz R",
+    "312_class_of_station": "Non-Geostationary Space Station",
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "Lightspeed",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": false,
+    "312_c_band": false,
+    "312_x_band": false,
+    "312_ku_band": false,
+    "312_ka_band": true,
+    "312_v_band": false,
+    "312_other": false,
+    "date_filed": "2026-12-14 21:20:00",
+    "last_action_date": null,
+    "grant_date": null,
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": null,
+    "action_pn_date": null,
+    "312_nature_of_service_list": [
+     "Fixed-Satellite Service"
+    ],
+    "s1": [
+     {
+      "s1_satellite_network_name": "Lightspeed",
+      "s1_estimated_lifetime_of_satellite": 10.0,
+      "s1_description": "Applicant amends its request for US market access for its NGSO low earth orbit constellation.",
+      "s1_orbit_type": "Non-Geostationary (NGSO)",
+      "s1_common_carrier_basis": "No",
+      "s2": [
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "19700 - 20200",
+        "s2_lower_frequency_limit": 19700.0,
+        "s2_upper_frequency_limit": 20200.0,
+        "s2_non_conforming_indicator": false,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       },
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "Other",
+        "s2_lower_frequency_limit": 29500.0,
+        "s2_upper_frequency_limit": 30000.0,
+        "s2_non_conforming_indicator": true,
+        "s2_direction_of_transmission": "Earth-to-Space (Receive)"
+       }
+      ],
+      "s3": [],
+      "s4": [
+       {
+        "s4_beam_name": "F2P2",
+        "s4_lower_frequency": 29500.0,
+        "s4_upper_frequency": 30000.0,
+        "s4_polarization_code": "LHCP",
+        "s4_command_beam": false,
+        "s4_shapeable_beam": true,
+        "s4_steerable_beam": true,
+        "s4_beam_feeds_into_transponders": false,
+        "s4_max_gt": 6.4,
+        "s4_min_gt": 1.5,
+        "s4_max_sat_flux": -87.8,
+        "s4_min_sat_flux": -108.0,
+        "s4_beam_peak_flux": null,
+        "s4_peak_gain": 32.7,
+        "s4_isotropic_antenna_gain": null,
+        "s4_antenna_pointing_error": 0.1,
+        "s4_antenna_rotational_error": 0.0,
+        "s4_vary_channel_bandwidth": "Yes",
+        "s4_providing_gims": null,
+        "s4_identical_stations": "Yes",
+        "s4_additional_information": null,
+        "s4_antenna_gain_contours": null,
+        "s4_associated_planes": null
+       }
+      ],
+      "s5": [
+       {
+        "s5_beam_name": "N2P1",
+        "s5_lower_frequency": 18800.0,
+        "s5_upper_frequency": 19700.0,
+        "s5_polarization_code": "RHCP",
+        "s5_command_beam": false,
+        "s5_shapeable_beam": false,
+        "s5_steerable_beam": true,
+        "s5_beam_feeds_into_transponders": false,
+        "s5_max_transmit_eirp_density": -50.0,
+        "s5_max_transmit_eirp": 39.5,
+        "s5_min_cross_polar_isolation": null,
+        "s5_min_sat_flux": null,
+        "s5_beam_peak_flux": null,
+        "s5_peak_gain": 34.4,
+        "s5_isotropic_antenna_gain": null,
+        "s5_antenna_pointing_error": 0.1,
+        "s5_antenna_rotational_error": 0.0,
+        "s5_vary_channel_bandwidth": "Yes",
+        "s5_providing_gims": null,
+        "s5_identical_stations": "Yes",
+        "s5_additional_information": null,
+        "s5_antenna_gain_contours": null,
+        "s5_associated_planes": null
+       }
+      ],
+      "s6": [],
+      "s7": [],
+      "s8": [
+       {
+        "s8_beam": null,
+        "s8_description": "NGSO Antenna Gain Data",
+        "s8_file": {
+         "fileName": "GIMSLEO.mdb",
+         "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/de11bc0d475ee610418b674c926d4393"
+        },
+        "s8_direction_of_transmission": null,
+        "s8_type": "Other"
+       }
+      ]
+     }
+    ],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "Schedule S - DRAFT-SAT-AMD-20261208-00486.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/f7c267db93c5d3104176171d48373c0a"
+      },
+      "description": null
+     },
+     {
+      "file_name": {
+       "fileName": "Exhibit 1 Ownership.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/c4f0f65bcfcd93107cd9f9c41f851cb3"
+      },
+      "description": "Ownership"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Modification",
+    "file_number": "SAT-MOD-20260227-00101",
+    "applicant_name": "Intelsat License LLC",
+    "application_description": "Intelsat herein requests an extension of the license term for Intelsat 902 through July 31, 2027, and waiver of 47 C.F.R. § 25.114(d)(14)(ii). Please see narrative.",
+    "applicant_frn": "0020538120",
+    "call_sign": "S2406",
+    "state": "Closed",
+    "last_action": "GRA",
+    "312_other_desc": "11450 MHz 11700 MHz T",
+    "312_class_of_station": "Geostationary Space Station",
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "Intelsat 902",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": false,
+    "312_c_band": true,
+    "312_x_band": false,
+    "312_ku_band": true,
+    "312_ka_band": false,
+    "312_v_band": false,
+    "312_other": false,
+    "date_filed": "2026-02-28 03:50:53",
+    "last_action_date": "2026-04-29",
+    "grant_date": "2024-06-26",
+    "term_begin": "2024-04-30",
+    "term_end": "2026-02-28",
+    "accepted_pn_date": "2026-03-27",
+    "action_pn_date": "2026-05-01",
+    "312_nature_of_service_list": [
+     "Fixed-Satellite Service"
+    ],
+    "s1": [
+     {
+      "s1_satellite_network_name": "Intelsat 902",
+      "s1_estimated_lifetime_of_satellite": null,
+      "s1_description": "Intelsat herein requests an extension of the license term for Intelsat 902 through July 31, 2027, and waiver of 47 C.F.R. § 25.114(d)(14)(ii). Please see narrative.",
+      "s1_orbit_type": "Geostationary (GSO)",
+      "s1_common_carrier_basis": "No",
+      "s2": [
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "11450 - 11700",
+        "s2_lower_frequency_limit": 11450.0,
+        "s2_upper_frequency_limit": 11700.0,
+        "s2_non_conforming_indicator": false,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       },
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "Other",
+        "s2_lower_frequency_limit": 3625.0,
+        "s2_upper_frequency_limit": 4200.0,
+        "s2_non_conforming_indicator": true,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       }
+      ],
+      "s3": [
+       {
+        "s3_orbital_longitude": 50.0,
+        "s3_east_tolerance": 0.1,
+        "s3_west_tolerance": 0.1,
+        "s3_station_keeping_north": 4.3,
+        "s3_station_keeping_south": 4.3,
+        "s3_orbital_eccentricity": null,
+        "s3_roll": 0.1,
+        "s3_pitch": 0.1,
+        "s3_yaw": 0.1,
+        "s3_hemisphere": "West"
+       }
+      ],
+      "s4": [
+       {
+        "s4_beam_name": "CGRU",
+        "s4_lower_frequency": 6300.0,
+        "s4_upper_frequency": 6425.0,
+        "s4_polarization_code": "RHCP",
+        "s4_command_beam": false,
+        "s4_shapeable_beam": false,
+        "s4_steerable_beam": false,
+        "s4_beam_feeds_into_transponders": false,
+        "s4_max_gt": -6.2,
+        "s4_min_gt": null,
+        "s4_max_sat_flux": -68.5,
+        "s4_min_sat_flux": -90.5,
+        "s4_beam_peak_flux": null,
+        "s4_peak_gain": 20.9,
+        "s4_isotropic_antenna_gain": null,
+        "s4_antenna_pointing_error": 0.19,
+        "s4_antenna_rotational_error": 0.3,
+        "s4_vary_channel_bandwidth": null,
+        "s4_providing_gims": null,
+        "s4_identical_stations": null,
+        "s4_additional_information": null,
+        "s4_antenna_gain_contours": null,
+        "s4_associated_planes": null
+       }
+      ],
+      "s5": [
+       {
+        "s5_beam_name": "NELD",
+        "s5_lower_frequency": 3625.0,
+        "s5_upper_frequency": 4075.0,
+        "s5_polarization_code": "LHCP",
+        "s5_command_beam": false,
+        "s5_shapeable_beam": false,
+        "s5_steerable_beam": false,
+        "s5_beam_feeds_into_transponders": false,
+        "s5_max_transmit_eirp_density": -31.1,
+        "s5_max_transmit_eirp": 44.5,
+        "s5_min_cross_polar_isolation": null,
+        "s5_min_sat_flux": null,
+        "s5_beam_peak_flux": null,
+        "s5_peak_gain": 33.2,
+        "s5_isotropic_antenna_gain": null,
+        "s5_antenna_pointing_error": 0.19,
+        "s5_antenna_rotational_error": 0.3,
+        "s5_vary_channel_bandwidth": null,
+        "s5_providing_gims": null,
+        "s5_identical_stations": null,
+        "s5_additional_information": null,
+        "s5_antenna_gain_contours": null,
+        "s5_associated_planes": null
+       }
+      ],
+      "s6": [],
+      "s7": [],
+      "s8": [
+       {
+        "s8_beam": null,
+        "s8_description": "GSO Antenna Gain Contour Data",
+        "s8_file": {
+         "fileName": "IS-902 LR.mdb",
+         "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/83ef84c1475ae610418b674c926d4300"
+        },
+        "s8_direction_of_transmission": null,
+        "s8_type": "Other"
+       }
+      ]
+     }
+    ],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "Legal Narrative.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/91ae13061b533a1090724000f54bcb5e"
+      },
+      "description": "Legal Narrative"
+     },
+     {
+      "file_name": {
+       "fileName": "Intelsat License LLC - GRANT - April 29 2026 SAT-MOD-20260227-00101.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/01672be5cfe80b1051f1b5642f851cc5"
+      },
+      "description": "Decision Granted 04/29/2026"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Launch and Operating Authority",
+    "file_number": "SAT-LOA-20200526-00055",
+    "applicant_name": "Space Exploration Holdings, LLC",
+    "application_description": "Space Exploration Holdings, LLC seeks operating authority (i.e., approval for orbital deployment and a station license) for a second-generation non-geostationary orbit satellite system in the Fixed-Satellite Service.",
+    "applicant_frn": "0025985060",
+    "call_sign": "S3069/2992",
+    "state": "Closed",
+    "last_action": "DIP",
+    "312_other_desc": "10700 MHz 12750 MHz T",
+    "312_class_of_station": "Non-Geostationary Space Station",
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "SpaceX Gen2 System",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": false,
+    "312_c_band": false,
+    "312_x_band": false,
+    "312_ku_band": false,
+    "312_ka_band": false,
+    "312_v_band": false,
+    "312_other": true,
+    "date_filed": "2020-05-26 11:30:25",
+    "last_action_date": "2026-10-01",
+    "grant_date": "2026-01-09",
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": "2024-07-12",
+    "action_pn_date": "2022-01-14",
+    "312_nature_of_service_list": [
+     "Fixed-Satellite Service"
+    ],
+    "s1": [
+     {
+      "s1_satellite_network_name": "SpaceX Gen2 System",
+      "s1_estimated_lifetime_of_satellite": 5.0,
+      "s1_description": "Space Exploration Holdings, LLC seeks operating authority (i.e., approval for orbital deployment and a station license) for a second-generation non-geostationary orbit satellite system in the Fixed-Satellite Service.",
+      "s1_orbit_type": "Non-Geostationary (NGSO)",
+      "s1_common_carrier_basis": "No",
+      "s2": [
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "Other",
+        "s2_lower_frequency_limit": 81000.0,
+        "s2_upper_frequency_limit": 86000.0,
+        "s2_non_conforming_indicator": true,
+        "s2_direction_of_transmission": "Earth-to-Space (Receive)"
+       },
+       {
+        "s2_type_of_service": "FSS",
+        "s2_other_type_of_service": null,
+        "s2_frequency_band_mhz": "Other",
+        "s2_lower_frequency_limit": 17800.0,
+        "s2_upper_frequency_limit": 18600.0,
+        "s2_non_conforming_indicator": true,
+        "s2_direction_of_transmission": "Space-to-Earth (Transmit)"
+       }
+      ],
+      "s3": [],
+      "s4": [
+       {
+        "s4_beam_name": "Rx08",
+        "s4_lower_frequency": 14000.0,
+        "s4_upper_frequency": 14500.0,
+        "s4_polarization_code": "LHCP",
+        "s4_command_beam": false,
+        "s4_shapeable_beam": true,
+        "s4_steerable_beam": true,
+        "s4_beam_feeds_into_transponders": false,
+        "s4_max_gt": 10.3,
+        "s4_min_gt": null,
+        "s4_max_sat_flux": 0.0,
+        "s4_min_sat_flux": -0.1,
+        "s4_beam_peak_flux": null,
+        "s4_peak_gain": 35.7,
+        "s4_isotropic_antenna_gain": null,
+        "s4_antenna_pointing_error": 0.1,
+        "s4_antenna_rotational_error": 0.1,
+        "s4_vary_channel_bandwidth": null,
+        "s4_providing_gims": null,
+        "s4_identical_stations": null,
+        "s4_additional_information": null,
+        "s4_antenna_gain_contours": null,
+        "s4_associated_planes": null
+       }
+      ],
+      "s5": [
+       {
+        "s5_beam_name": "Tx24",
+        "s5_lower_frequency": 18800.0,
+        "s5_upper_frequency": 19300.0,
+        "s5_polarization_code": "LHCP",
+        "s5_command_beam": false,
+        "s5_shapeable_beam": true,
+        "s5_steerable_beam": true,
+        "s5_beam_feeds_into_transponders": false,
+        "s5_max_transmit_eirp_density": -42.4,
+        "s5_max_transmit_eirp": 44.6,
+        "s5_min_cross_polar_isolation": null,
+        "s5_min_sat_flux": null,
+        "s5_beam_peak_flux": null,
+        "s5_peak_gain": 44.5,
+        "s5_isotropic_antenna_gain": null,
+        "s5_antenna_pointing_error": 0.1,
+        "s5_antenna_rotational_error": 0.1,
+        "s5_vary_channel_bandwidth": null,
+        "s5_providing_gims": null,
+        "s5_identical_stations": null,
+        "s5_additional_information": null,
+        "s5_antenna_gain_contours": null,
+        "s5_associated_planes": null
+       }
+      ],
+      "s6": [],
+      "s7": [],
+      "s8": [
+       {
+        "s8_beam": null,
+        "s8_description": "GSO Antenna Gain Contour Data",
+        "s8_file": {
+         "fileName": "Gen2_Technical_Parameters (5 26 2020).mdb",
+         "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/84f19845475ae610418b674c926d43c9"
+        },
+        "s8_direction_of_transmission": null,
+        "s8_type": "Other"
+       }
+      ]
+     }
+    ],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "Application.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/1c28c15287daa610b986a7570cbb35cb"
+      },
+      "description": "Form Attachment"
+     },
+     {
+      "file_name": {
+       "fileName": "SpaceX Gen2 Bond Sub.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/0d3dd6128752e610b986a7570cbb35c4"
+      },
+      "description": "Form Attachment"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Letter of Intent",
+    "file_number": "SAT-LOI-20080618-00130",
+    "applicant_name": "Hughes Network Systems, LLC",
+    "application_description": "Letter of Intent seeking to use a satellite authorized by the United Kingdom to access the United States market using the Ka-band at the 90.9 degrees W.L. orbital location.  See Attachment",
+    "applicant_frn": "0017434911",
+    "call_sign": "S2755",
+    "state": "Closed",
+    "last_action": "ADM",
+    "312_other_desc": "19700 MHz 20200 MHz T",
+    "312_class_of_station": "Geostationary Space Station",
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "SPACEWAY 6",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": false,
+    "312_c_band": false,
+    "312_x_band": false,
+    "312_ku_band": false,
+    "312_ka_band": false,
+    "312_v_band": false,
+    "312_other": true,
+    "date_filed": "2008-06-18 18:16:34",
+    "last_action_date": "2010-01-15",
+    "grant_date": null,
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": "2009-07-10",
+    "action_pn_date": null,
+    "312_nature_of_service_list": [
+     "Fixed-Satellite Service"
+    ],
+    "s1": [],
+    "attachments": [
+     {
+      "file_name": {
+       "fileName": "Attachment -- Q40.pdf",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/483d8d298712a210b986a7570cbb355a"
+      },
+      "description": "Form Attachment"
+     },
+     {
+      "file_name": {
+       "fileName": "Schedule S GXT.txt",
+       "attachmentLink": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/c502827587562610b986a7570cbb3556"
+      },
+      "description": "Form Attachment"
+     }
+    ],
+    "public_notices": []
+   },
+   {
+    "subsystem": "SAT",
+    "filing_type": "Authorization to Operate",
+    "file_number": "SAT-A/O-19700730-00003",
+    "applicant_name": "WESTERN UNION TELEGRAPH COMPANY",
+    "application_description": "Migration Note:  Previous App Type 'P(C/P)'",
+    "applicant_frn": null,
+    "call_sign": "KS22",
+    "state": "Closed",
+    "last_action": "GRA",
+    "312_other_desc": null,
+    "312_class_of_station": null,
+    "sat_carrier_status": "Non-Common Carrier",
+    "sat_satellite_name": "KS22",
+    "312_vhf_band": false,
+    "312_uhf_band": false,
+    "312_l_band": false,
+    "312_s_band": false,
+    "312_c_band": false,
+    "312_x_band": false,
+    "312_ku_band": false,
+    "312_ka_band": false,
+    "312_v_band": false,
+    "312_other": false,
+    "date_filed": "1970-07-30 19:00:00",
+    "last_action_date": "1973-01-04",
+    "grant_date": "1973-01-04",
+    "term_begin": null,
+    "term_end": null,
+    "accepted_pn_date": "1970-09-03",
+    "action_pn_date": "1973-01-18",
+    "312_nature_of_service_list": null,
+    "s1": [],
+    "attachments": [],
+    "public_notices": [
+     {
+      "pn_report_number": null,
+      "pn_subsystem": null,
+      "pn_type": null,
+      "pn_release_date": null,
+      "pn_file_number": [
+       "SAT-A/O-19700730-00003"
+      ],
+      "pn_link": "https://www.fcc.gov/edocs/search-results?t=advanced&reportNumber="
+     },
+     {
+      "pn_report_number": null,
+      "pn_subsystem": null,
+      "pn_type": null,
+      "pn_release_date": null,
+      "pn_file_number": [
+       "SAT-A/O-19700730-00003"
+      ],
+      "pn_link": "https://www.fcc.gov/edocs/search-results?t=advanced&reportNumber="
+     }
+    ]
+   }
+  ]
+ }
+}

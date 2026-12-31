@@ -45,3 +45,8 @@ exception needs the owner's yes first. The fleets' facts were once kept in the r
   goes to the GitHub issue labelled `fleet-sources`.
 - `pipeline/ingestion/sattrack_ingest/fcc_notices.py`, inside the pipeline: US regulator (FCC) satellite requests, decisions and rulings, read by
   document number (D-140). Once it has caught up on 2026 it can take over the watcher's ruling check.
+- `pipeline/ingestion/sattrack_ingest/fcc_icfs.py`, inside the pipeline: every US satellite filing with its status and dates, from the FCC's own
+  filing system (D-146). How it gets here: the newest page every run, the older pages a few at a time (at most 6 requests a run). Kept fresh by:
+  the newest three and a half months every run, the rest about every 15 days; a warning after 72 hours without an answer. If it stops: the last
+  good copy stays and each filing shows when it was last read. Credit: "Source: FCC, International Communications Filing System (ICFS)". The
+  FCC publishes no terms for this address, so a refusal is never worked around.

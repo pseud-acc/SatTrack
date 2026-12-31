@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.55.1] - 2026-12-31
+## [2.56.1] - 2026-12-31
 
 ### Changed
 - **A re-entry's page** now always says how big the object was. Its size is listed under "What it was", and "Not recorded" shows where the catalogue gives
@@ -65,7 +65,22 @@ version is deployed.
 - **Sources** now lists the FCC, for US licence decisions and satellite filings, and NASA, for the photographs.
 
 ### Fixed
+- **On the narrowest phones (320 px wide)** the tracker's Filter sheet now opens tall enough to show Object type whole, and the tables on fleet
+  pages fit the screen instead of scrolling sideways.
 - The Data page's title and description now say what you can download: every object, re-entries and close passes, free.
+
+## [2.56.0] - 2026-12-31
+
+### Added
+- The download of US satellite filings (`/data/fcc_filings.json`) now covers every satellite filing in the US regulator's own filing system
+  since 1960, not only those in its 2026 notices: who filed, what they asked for in their own words, the kind of request, whether it is for
+  a geostationary orbit, the radio bands and services, where the filing stands and its dates. Each record says when it was last read. The
+  history arrives over about four days. Source: FCC, International Communications Filing System (ICFS).
+
+### Changed
+- In that download, a filing that no 2026 notice names has an empty list of notices and no satellite count: the regulator's filing system
+  holds no count, and none is guessed.
+
 ## [2.55.0] - 2026-12-31
 
 ### Added
