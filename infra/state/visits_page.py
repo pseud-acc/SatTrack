@@ -37,13 +37,14 @@ NAME = re.compile(re.escape(PREFIX) + r"(\d{4}-\d{2}-\d{2})/[0-9a-f]+\.json")
 
 # The page groups of visit_count.page_group(), in the words of the site's menus. One that isn't here shows its address.
 PAGES = {
-    "/": "Front page", "/sat_visualisation": "Live tracker", "/passes": "Passes over me", "/events": "Events",
+    "/": "Front page", "/sat_visualisation": "Live tracker", "/passes": "Passes over me", "/events": "Events (retired)",
+    "/launches": "Launches: the entry page",
     "/events/launches": "Launches: coming up, and single launches",
     "/events/launches/every": "Launches: every launch", "/events/launches/rockets": "Launches: rockets and failures",
     "/events/reentries/soon": "Re-entries: coming down soon",
     "/events/reentries/history": "Re-entries: re-entered objects", "/events/reentries": "Re-entries: one object",
     "/explore/reentries": "Re-entries: in numbers", "/events/close-passes": "Close passes",
-    "/events/orbit-changes": "Orbit changes", "/events/orbit-history": "Orbit history", "/explore": "History",
+    "/events/orbit-changes": "Orbit changes", "/events/orbit-history": "Orbit history", "/explore": "In orbit",
     "/satellite/*": "Satellite pages", "/fleets": "Fleets", "/fleets/*": "Fleet pages", "/data": "Data and API",
     "/data/*": "Data pages", "/radio": "Satellite radio", "/radio/*": "Satellite radio pages", "/sources": "Sources",
     "/what-satellites-do": "What satellites do", "/what-satellites-do/*": "What satellites do: one use",
@@ -55,7 +56,7 @@ def page_name(group):
     if group in PAGES:
         return PAGES[group]
     if group.startswith("/explore/"):
-        return "History: " + group.removeprefix("/explore/").replace("-", " ")
+        return "In orbit: " + group.removeprefix("/explore/").replace("-", " ")
     return group
 
 

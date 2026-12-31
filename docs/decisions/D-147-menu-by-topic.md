@@ -150,9 +150,9 @@ Not moved: `/sat_visualisation`, `/passes`, `/radio`, `/satellite/<id>`, `/fleet
   A test fails if a shipped file names an old one.
 - Breadcrumbs read "Launches / Coming up" (and so on for Launches' pages), "SatTrack / Re-entries" and "In orbit / ...".
 - Radio satellites is one of Passes' pages (Passes is lit there) and is also in More.
-- `infra/state/visits_page.py` is untouched. It would only need new names if the saved groups were ever renamed to the new addresses.
-  Coming up and single launches are still counted as `/events/launches`. Launches' own page is a new group, `/launches`, which the
-  dashboard shows by its address until a name is added there (one line, the owner's to make).
+- The visit count's saved groups keep the old addresses (one series per page). The private dashboard's names follow the new menu
+  (`infra/state/visits_page.py`; the owner said "Yes add it" on 31 Dec 2026): `/explore` reads "In orbit", its pages "In orbit: ...",
+  `/events` "Events (retired)", and Launches' own page, a new group `/launches`, "Launches: the entry page".
 
 ## Revisit when
 - The visit count shows What satellites do losing visits on tablets after the change: give it the bar and fold Data.

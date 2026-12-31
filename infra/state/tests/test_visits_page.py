@@ -137,3 +137,14 @@ def test_a_failed_read_keeps_the_last_page_and_never_raises():
     s3.get_object = refuse
     visits.publish(s3, "b", said.append, NOW)
     assert s3.put == {} and "PermissionError" in said[0] and "secret" not in said[0]
+
+
+@pytest.mark.parametrize("group, name", [
+    ("/explore", "In orbit"), ("/explore/junk", "In orbit: junk"), ("/explore/orbit-changes", "In orbit: orbit changes"),
+    ("/events", "Events (retired)"), ("/launches", "Launches: the entry page"),
+    ("/events/launches", "Launches: coming up, and single launches"), ("/explore/reentries", "Re-entries: in numbers"),
+    ("/a/new/group", "/a/new/group")])
+def test_page_groups_are_named_as_the_menu_names_them(group, name):
+    """The saved groups keep the addresses the pages had before the menu by topic, so each series carries on; the names
+    follow the menu of today. A group with no name shows its address."""
+    assert visits.page_name(group) == name
