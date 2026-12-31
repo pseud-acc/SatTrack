@@ -257,6 +257,13 @@ OWN_CHECKS = {"sat-search-input", "sat-search-toggle", "sat-search-list", "sat-s
               *VIEWER_CHECKED}
 # The controls checked by test_each_visible_control_changes_the_view_as_asked below: every effect but VIEWER_CHECKED's.
 EFFECT_CHECKED = [c for c in all_effects() if c not in VIEWER_CHECKED]
+# A chip's remove button is checked in its control's own run (31 Dec 2026: it had a run of its own, which first used the
+# control again on a fresh page): use the control, check the globe, remove the chip, check the globe is back. The status
+# chip shows from the start, so it keeps its own run.
+CHIP_OF = {control: chip for chip, control in CHIP_CONTROLS.items() if f"chip-x-{chip}" in EFFECT_CHECKED and chip != "status"}
+EFFECT_RUNS = [c for c in EFFECT_CHECKED if not (c.startswith("chip-x-") and c != "chip-x-status")]
+assert {f"chip-x-{chip}" for chip in CHIP_OF.values()} | set(EFFECT_RUNS) == set(EFFECT_CHECKED)   # no check left without a run
+assert set(CHIP_OF) <= set(EFFECT_RUNS)
 
 
 def test_every_visible_control_has_an_effect_check(page, base_url):
@@ -285,10 +292,11 @@ def wait_for_redraw(page, changes):
     return shown(page)
 
 
-@pytest.mark.parametrize("control", EFFECT_CHECKED)
+@pytest.mark.parametrize("control", EFFECT_RUNS)
 def test_each_visible_control_changes_the_view_as_asked(page, base_url, t_ref, control):
     """The globe's change must match the request's exactly: shown objects plus those in the filter it can't place,
-    so a control whose request the globe can only partly draw fails too."""
+    so a control whose request the globe can only partly draw fails too. A control with a chip then has its chip's
+    remove button pressed: the globe must go back to exactly what it showed before the control was used."""
     open_tracker(page, base_url)
     open_sections(page)
     act, change, *prep = all_effects()[control]
@@ -311,6 +319,23 @@ def test_each_visible_control_changes_the_view_as_asked(page, base_url, t_ref, c
     assert now - drawn == wanted, (
         f"{control} doesn't do what it offers in production: it asks for {wanted:+d} objects, the globe showed "
         f"{drawn} before and {now} after")
+    if control in CHIP_OF:
+        chip = f"chip-x-{CHIP_OF[control]}"
+        # the chip comes from the server a moment after the globe redraws: wait for it (until 31 Dec 2026 the chip's own
+        # run looked once, at once, and passed without checking anything when the chip was not there yet)
+        try:
+            expect(page.locator(f"#{chip}")).to_be_visible(timeout=CHANGE_TIMEOUT)
+        except AssertionError:
+            raise AssertionError(f"{chip}: using {control} shows no chip to remove") from None
+        assert now == asked_for(df, after_state), f"{chip}: the globe shows {now} before, expected {asked_for(df, after_state)}"
+        back = asked_for(df, start_state()) - asked_for(df, after_state)
+        assert back != 0, f"{chip}: removing the chip asks for no change; pick another"
+        changes = page.evaluate("window.sattrackViewer.filterChanges")
+        page.locator(f"#{chip}").click()
+        undone = wait_for_redraw(page, changes)
+        assert undone - now == back, (
+            f"{chip} doesn't undo {control} in production: it asks for {back:+d} objects, the globe showed "
+            f"{now} before and {undone} after")
     assert page.errors == []
 
 
@@ -337,7 +362,11 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     """The download works in production: with Space junk mode on and LEO switched off, the export sheet's "Whole list"
     and "Every field" save a dated CSV whose rows are exactly the objects those filters ask for (the number the sheet
     itself announces), with the data contract's field names, readable by pandas with comment="#", and with the
-    citation and the conjunction caution in it. The page stays where it was, with no errors."""
+    citation and the conjunction caution in it. The page stays where it was, with no errors.
+
+    On the same load (folded in 31 Dec 2026 from test_the_lists_controls_are_all_checked_and_there_is_no_other_export):
+    the DataTable's own "Export" button is gone, so the list has one way to download; every control the List tab shows
+    (its header, and the export sheet once open) is one tests/e2e/test_list_grid.py checks."""
     df = objects()
     open_tracker(page, base_url)
     open_sections(page)
@@ -349,7 +378,15 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     assert 0 < len(wanted) < len(df) and len(wanted) == asked_for(df, state)
     page.get_by_role("tab", name="List", exact=True).click()
     expect(page.locator("#satellite-list .ag-center-cols-container .ag-row").first).to_be_visible(timeout=CHANGE_TIMEOUT)
+    expect(page.locator("#list-export-open")).to_be_visible(timeout=CHANGE_TIMEOUT)
+    assert page.locator("#tab-list-body button.export").count() == 0, "the list has a second Export button"
+    assert page.locator("#tab-list-body form").count() == 1, "the List tab has more than its one download form"
+    found = page.evaluate(LIST_CONTROLS)
+    assert found == TOOLBAR, f"the List tab's header shows a control with no check in test_list_grid.py: {found}"
     page.locator("#list-export-open").click()
+    expect(page.locator("#list-sheet")).to_be_visible()
+    found = page.evaluate(LIST_CONTROLS)
+    assert found == TOOLBAR + SHEET, f"the export sheet shows a control with no check in test_list_grid.py: {found}"
     page.locator('#list-sheet [data-seg="rows"][data-v="all"]').click()
     page.locator('#list-sheet [data-seg="cols"][data-v="all"]').click()
     expect(page.locator("#list-rows-all-n")).to_have_text(f"{len(wanted):,} rows", timeout=CHANGE_TIMEOUT)
@@ -379,20 +416,6 @@ def test_list_download_saves_the_objects_the_filters_ask_for(page, base_url):
     # Chromium reports a form post that turns into a download as an aborted navigation: that one entry is the
     # download itself, which arrived whole (checked above). Nothing else may fail.
     assert [e for e in page.errors if e != f"request failed: {base_url}/download/objects.csv (net::ERR_ABORTED)"] == []
-
-
-def test_the_lists_controls_are_all_checked_and_there_is_no_other_export(page, base_url):
-    """The DataTable's own "Export" button is gone, so the list has one way to download; every control the List tab
-    shows (its header, and the export sheet once open) is one tests/e2e/test_list_grid.py checks."""
-    open_tracker(page, base_url)
-    page.get_by_role("tab", name="List", exact=True).click()
-    expect(page.locator("#list-export-open")).to_be_visible(timeout=CHANGE_TIMEOUT)
-    assert page.locator("#tab-list-body button.export").count() == 0
-    assert page.locator("#tab-list-body form").count() == 1
-    assert page.evaluate(LIST_CONTROLS) == TOOLBAR
-    page.locator("#list-export-open").click()
-    expect(page.locator("#list-sheet")).to_be_visible()
-    assert page.evaluate(LIST_CONTROLS) == TOOLBAR + SHEET
 
 
 def test_the_orbit_changes_key_button_folds_the_key_on_phones(browser, orbit_url):

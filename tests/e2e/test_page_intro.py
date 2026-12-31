@@ -27,12 +27,14 @@ def test_with_scripts_off_every_page_says_what_it_is_and_leads_on(browser, base_
 
 
 def test_the_words_go_when_the_page_is_drawn_and_the_tab_follows_the_page(page, base_url):
-    for path in PATHS:
-        page.goto(base_url + path)
-        expect(page.locator("#st-intro")).to_have_count(0, timeout=TIMEOUT_S * 1000)
-        expect(page.locator("#page-content > *").first).to_be_attached()
-        expect(page.locator("#app-footer")).not_to_have_css("visibility", "hidden", timeout=TIMEOUT_S * 1000)
-        check_security(page)   # the front page's data block included
+    """On every page the first words go, the page is drawn, the footer shows and nothing is refused by the policy: the
+    site sweep waits for and checks exactly that on each page it opens (tests/e2e/test_site_sweep.py; ten pages were
+    opened here for it until 31 Dec 2026, D-145). Here, About, and what only a move inside the app shows."""
+    page.goto(base_url + "/about")
+    expect(page.locator("#st-intro")).to_have_count(0, timeout=TIMEOUT_S * 1000)
+    expect(page.locator("#page-content > *").first).to_be_attached()
+    expect(page.locator("#app-footer")).not_to_have_css("visibility", "hidden", timeout=TIMEOUT_S * 1000)
+    check_security(page)
     # on from About to Questions inside the app: the tab's title changes with no reload
     page.evaluate("window.__sameDocument = true")
     page.locator("#app-footer a[href='/faq']").click()

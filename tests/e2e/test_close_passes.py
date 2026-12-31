@@ -12,6 +12,7 @@ import gzip
 import json
 import math
 import re
+import warnings
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -54,20 +55,10 @@ def drawer_box(page, group, key):
     return page.locator(f'#cp-drawer fieldset[data-g="{group}"] input[data-k="{key}"]')
 
 
-def test_the_sample_has_every_pair_group(passes):
-    df, _, _ = passes
-    assert set(df.g) == {"sat-sat", "sat-deb", "deb-deb"}   # the table's three sections all have rows to show
-
-
-def test_the_old_address_lands_on_the_new_one_with_its_query_and_hash(page, base_url):
-    """D-108: Close passes moved from /explore/close-passes to /events/close-passes. A shared old link answers with a
-    permanent redirect (the query string kept by the server, the #hash by the browser) and the page works."""
-    response = page.goto(base_url + "/explore/close-passes?from=share#cp", wait_until="domcontentloaded")
-    assert response.request.redirected_from.response().status == 301
-    assert page.url == base_url + "/events/close-passes?from=share#cp"
-    expect(page.locator(".x-ptitle")).to_have_text(re.compile(r"^[\d,]+ close passes in one hour$"), timeout=TIMEOUT)
-    page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
-    assert page.errors == []
+# Moved out of the browser, 31 Dec 2026 (D-145): that the sample has all three pair groups is a check of the file
+# (tests/app/test_close_passes.py test_the_sample_has_every_pair_group), and the old address's permanent redirect with
+# its query string kept is checked over HTTP (tests/app/test_events_urls.py test_old_address_redirects_permanently:
+# "/explore/close-passes?pair=25544-48274&km=5"); the #hash is kept by the browser, and the page working is every test here.
 
 
 def test_more_filters_drive_the_count_the_pairs_and_the_list(page, base_url, passes):
@@ -165,7 +156,10 @@ def test_a_pass_in_the_height_picture_opens_its_card_beside_it(page, base_url):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("size", [(1366, 768), (1024, 768), (768, 1024), (390, 844), (360, 640), (844, 390)])
+# Sizes (D-145, 31 Dec 2026): the page's container is the window less 64 px, and its layout changes at 520, 600, 700,
+# 860, 900, 980 and 1160 px of container: 1366 (1302), 1024 (960), 844 (780) and 768 (704) each sit in a class of their
+# own; 390 (358) and 360 (328) are laid out alike, so the shorter and narrower 360 x 640 stands for both (390 x 844 dropped).
+@pytest.mark.parametrize("size", [(1366, 768), (1024, 768), (768, 1024), (360, 640), (844, 390)])
 def test_a_pass_pressed_in_the_picture_shows_its_card_without_scrolling(browser, base_url, size):
     ctx = browser.new_context(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce")
     pg = ctx.new_page()
@@ -179,6 +173,7 @@ def test_a_pass_pressed_in_the_picture_shows_its_card_without_scrolling(browser,
         pg.mouse.click(xy["x"], xy["y"])
         expect(pg.locator(".x-cp-picslot .x-cp-big")).to_be_in_viewport()      # how close they came
         expect(pg.locator(".x-cp-picslot .x-cp-oname").first).to_be_in_viewport()     # and who they are
+        # after a pair is picked, a state the site sweep's plain load does not reach
         assert pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1
         pg.locator(".x-cp-row").nth(5).click()                                        # and from the list, back up at the picture
         expect(pg.locator(".x-cp-picslot .x-cp-big")).to_be_in_viewport()
@@ -249,28 +244,6 @@ def test_the_globe_loads_only_when_asked_for_and_is_the_larger_picture(page, bas
     assert "view=" not in page.url and page.errors == []
 
 
-def test_the_table_has_three_sections_with_full_date_times_and_uncertainty(page, base_url, passes):
-    """Owner, 17 Dec 2026: Closest distance and a separate ± Uncertainty column (no "between" wording anywhere), and
-    "Time of closest approach (UTC)", in the re-entries table's header style."""
-    df, _, _ = passes
-    open_page(page, base_url)
-    base = df
-    for g in ("sat-sat", "sat-deb", "deb-deb"):
-        expect(page.locator(f'.x-cp-tsec[data-g="{g}"] .x-cp-tct')).to_have_text(str(int((base.g == g).sum())))
-    first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row').first   # closest even with its ± first
-    best = base[base.g == "sat-sat"].assign(sure=lambda d: d.miss + d.E).sort_values("sure").iloc[0]
-    assert re.fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}:\d{2} UTC(past)?", first.locator(".x-cp-c-when").inner_text().replace("\n", ""))
-    unc = first.locator(".x-cp-c-unc").inner_text()
-    km = lambda t: float(re.sub(r"[^\d.]", "", t)) / (1000 if t.strip().endswith(" m") else 1)
-    assert unc.startswith("±") and abs(km(unc) - best.E) <= max(0.006, 0.06 * best.E)
-    heads = page.locator('.x-cp-tsec[data-g="sat-sat"] thead th').all_inner_texts()
-    assert [re.sub(r"[\u2191\u2193\u2195]", "", t).strip() for t in heads] == ["Objects", "Closest distance", "Uncertainty", "Time of closest approach (UTC)", "Status", "Replay"]   # Status: every forward pass is Predicted
-    assert page.locator(".x-cp-table table.x-rx-table").count() == 3          # the re-entries table's classes
-    assert "between" not in page.locator(".x-cp-table").inner_text().lower()
-    assert "between" not in page.locator(".x-cp-about").text_content().lower()
-    assert page.errors == []
-
-
 def test_a_row_opens_the_card_and_its_controls_work(page, base_url):
     open_page(page, base_url)
     card = page.locator(".x-cp-card")
@@ -323,7 +296,10 @@ def test_the_globe_draws_and_a_crossing_opens_its_card(page, base_url):
           if (S.scene.drillPick({ x: p.x - c.left, y: p.y - c.top }, 4, 10, 10).some((o) => o.id === i)) return { i, ...p }; }   // drawn there, not behind the Earth
         return null; }""")
     if xy is None:
-        pytest.skip("no crossing on the near side of the globe in its opening view")
+        # not a silent pass: the click-a-crossing check did not run, so say so in the run's warnings as well as its skips
+        why = "no crossing on the near side of the globe in its opening view: the globe's click-a-crossing check did NOT run"
+        warnings.warn(why)
+        pytest.skip(why)
     page.mouse.click(xy["x"], xy["y"])
     page.wait_for_function("() => window.sattrackClosePasses.selected !== null", timeout=TIMEOUT)
     assert page.evaluate("window.sattrackClosePasses.selected") == xy["i"]
@@ -337,7 +313,8 @@ def test_the_page_fits_a_phone(browser, base_url):
     try:
         pg.goto(base_url + "/events/close-passes", wait_until="domcontentloaded")
         pg.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
-        assert pg.evaluate("document.documentElement.scrollWidth") <= 361
+        # that the page as it opens is no wider than the phone is the site sweep's (test_site_sweep.py); with the
+        # filters open, below, is this test's
         box = lambda s: pg.locator(s).bounding_box()
         for b in pg.locator(".x-cp-view button, .x-cp-range .x-cp-pre").all():
             bb = b.bounding_box()
@@ -448,6 +425,11 @@ def test_every_object_is_drawn_in_its_types_colour(page, base_url):
     assert page.errors == []
 
 
+ORBIT_NAME = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
+              "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
+EARTH_TURN = 7.292115e-5          # rad/s
+
+
 def _seg_hits_box(x1, y1, x2, y2, b):
     """Whether a segment crosses a box, by sampling it every 0.25 px (independent of the page's clipping test)."""
     n = max(2, int(math.hypot(x2 - x1, y2 - y1) * 4))
@@ -469,13 +451,55 @@ def _check_label(st):
         assert b["y"] + b["h"] <= min(ys) + 0.5
 
 
+def _speeds():
+    """Orbital speed |v + omega x r| of each object and the relative speed |v_a - v_b| of each pair at the closest moment,
+    worked out here with numpy from the dataset's state vectors, with each object's orbit class."""
+    import numpy as np
+    d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
+    objs = {}
+    for r in d["records"]:
+        for o in (r["a"], r["b"]):
+            rr, vv = np.array(o["position_ecef_km"]), np.array(o["velocity_ecef_km_s"])
+            objs[(r["closest_utc"], o["satcat_id"])] = (o["orbit_class"], float(np.linalg.norm(vv + np.cross([0, 0, EARTH_TURN], rr))))
+    rel = {(r["closest_utc"], frozenset((r["a"]["satcat_id"], r["b"]["satcat_id"]))):
+           float(np.linalg.norm(np.array(r["a"]["velocity_ecef_km_s"]) - np.array(r["b"]["velocity_ecef_km_s"]))) for r in d["records"]}
+    return objs, rel
+
+
+def _check_card_speeds(page, objs, rel):
+    """The open card gives each object's orbit and speed, and the replay how fast they meet; the orbit class's name is
+    written out here as the tracker shows it."""
+    sel = page.evaluate("() => { const S = window.sattrackClosePasses, i = S.selected; return S.passInfo ? S.passInfo(i) : null; }")
+    tca, ids = sel["tca"], []
+    for o in page.locator(".x-cp-card .x-cp-obj").all():
+        sid = int(o.locator(".x-cp-oname a").get_attribute("href").rsplit("/", 1)[1]); ids.append(sid)
+        cls, speed = objs[(tca, sid)]
+        line = o.locator(".x-cp-oorbit").inner_text()
+        name, shown = line.split(" · ")
+        assert name == f"{ORBIT_NAME[cls]} ({cls})", f"the card's orbit name for {sid}: {line!r}"
+        assert abs(float(shown.replace(" km/s", "")) - speed) <= 0.006, f"the card's speed for {sid}: {line!r}, expected {speed:.3f} km/s"
+        assert 6.5 < speed < 8.2, speed                # low Earth orbit speeds, as a sanity check of the frame
+    want = rel[(tca, frozenset(ids))]
+    vrel = page.evaluate("window.sattrackClosePasses.replay.state().vrel")
+    assert abs(vrel - want) <= 0.002, f"the stored relative speed {vrel} disagrees with the state vectors' {want}"
+    said = page.locator(".x-cp-replay canvas").get_attribute("aria-label")
+    assert f"passing each other at {vrel:.2f} km/s" in said, said
+    passing = page.evaluate("window.sattrackClosePasses.replay.state().passing")
+    assert passing == f"Passing at {vrel:.2f} km/s", passing   # plain words, no abbreviation
+
+
 def test_the_distance_label_sits_above_the_upper_path_clear_of_the_lines(page, base_url):
+    """The replay's distance label, on the first six rows and from other views. On the same six rows (folded in
+    31 Dec 2026 from test_the_card_gives_each_objects_orbit_and_speed_and_the_replay_how_fast_they_meet, which opened
+    them again on a second load): the card gives each object's orbit and speed and the replay how fast they meet."""
+    objs, rel = _speeds()
     open_page(page, base_url)
     rows = page.locator(".x-cp-row")
     for i in range(min(rows.count(), 6)):
         rows.nth(i).click()
-        page.wait_for_function("() => { const s = window.sattrackClosePasses.replay.state(); return s.d0 !== null && s.label && s.label.segs.gap.length; }", timeout=TIMEOUT)
+        page.wait_for_function("() => { const S = window.sattrackClosePasses, s = S.replay.state(); return s.d0 !== null && s.shown === S.selected && s.label && s.label.segs.gap.length; }", timeout=TIMEOUT)
         _check_label(page.evaluate("window.sattrackClosePasses.replay.state()"))
+        _check_card_speeds(page, objs, rel)
     canvas = page.locator(".x-cp-replay canvas")
     canvas.focus()
     for key in ["ArrowLeft"] * 6 + ["ArrowUp"] * 3 + ["ArrowRight"] * 9:   # other views: placed afresh, still clear
@@ -623,51 +647,30 @@ def test_the_globe_and_the_replay_have_the_trackers_sky_sun_moon_rim_and_city_li
     assert page.errors == []
 
 
-ORBIT_NAME = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
-              "GEO": "Geostationary orbit", "VHEO": "Very high Earth orbit"}
-EARTH_TURN = 7.292115e-5          # rad/s
-
-
-def test_the_card_gives_each_objects_orbit_and_speed_and_the_replay_how_fast_they_meet(page, base_url):
-    """Orbital speed |v + omega x r| and the relative speed |v_a - v_b| at the closest moment, worked out here with numpy
-    from the dataset's state vectors; the orbit class's name written out here as the tracker shows it."""
-    import numpy as np
-    d = json.loads(gzip.decompress((APP_DATA_DIR / "close_passes.json.gz").read_bytes()))
-    objs = {}
-    for r in d["records"]:
-        for o in (r["a"], r["b"]):
-            rr, vv = np.array(o["position_ecef_km"]), np.array(o["velocity_ecef_km_s"])
-            objs[(r["closest_utc"], o["satcat_id"])] = (o["orbit_class"], float(np.linalg.norm(vv + np.cross([0, 0, EARTH_TURN], rr))))
-    rel = {(r["closest_utc"], frozenset((r["a"]["satcat_id"], r["b"]["satcat_id"]))):
-           float(np.linalg.norm(np.array(r["a"]["velocity_ecef_km_s"]) - np.array(r["b"]["velocity_ecef_km_s"]))) for r in d["records"]}
-    open_page(page, base_url)
-    rows = page.locator(".x-cp-row")
-    for i in range(min(rows.count(), 6)):
-        rows.nth(i).click()
-        page.wait_for_function("() => { const S = window.sattrackClosePasses, s = S.replay.state(); return s.d0 !== null && s.shown === S.selected; }", timeout=TIMEOUT)
-        sel = page.evaluate("() => { const S = window.sattrackClosePasses, i = S.selected; return S.passInfo ? S.passInfo(i) : null; }")
-        tca, ids = sel["tca"], []
-        for o in page.locator(".x-cp-card .x-cp-obj").all():
-            sid = int(o.locator(".x-cp-oname a").get_attribute("href").rsplit("/", 1)[1]); ids.append(sid)
-            cls, speed = objs[(tca, sid)]
-            line = o.locator(".x-cp-oorbit").inner_text()
-            name, shown = line.split(" · ")
-            assert name == f"{ORBIT_NAME[cls]} ({cls})"
-            assert abs(float(shown.replace(" km/s", "")) - speed) <= 0.006
-            assert 6.5 < speed < 8.2                      # low Earth orbit speeds, as a sanity check of the frame
-        want = rel[(tca, frozenset(ids))]
-        vrel = page.evaluate("window.sattrackClosePasses.replay.state().vrel")
-        assert abs(vrel - want) <= 0.002                  # the stored figure agrees with the state vectors
-        assert f"passing each other at {vrel:.2f} km/s" in page.locator(".x-cp-replay canvas").get_attribute("aria-label")
-        assert page.evaluate("window.sattrackClosePasses.replay.state().passing") == f"Passing at {vrel:.2f} km/s"   # plain words, no abbreviation
-    assert page.errors == []
-
-
 def test_the_table_sorts_by_distance_uncertainty_and_time_within_each_section(page, base_url, passes):
-    """Each sortable header orders every section by number or time (not text); pressing again reverses it."""
+    """Each sortable header orders every section by number or time (not text); pressing again reverses it.
+
+    Before the first sort, the table as it opens (folded in 31 Dec 2026 from
+    test_the_table_has_three_sections_with_full_date_times_and_uncertainty). Owner, 17 Dec 2026: Closest distance and a
+    separate ± Uncertainty column (no "between" wording anywhere), and "Time of closest approach (UTC)", in the
+    re-entries table's header style."""
     df, _, _ = passes
     open_page(page, base_url)
     base = df
+    for grp in ("sat-sat", "sat-deb", "deb-deb"):
+        expect(page.locator(f'.x-cp-tsec[data-g="{grp}"] .x-cp-tct')).to_have_text(str(int((base.g == grp).sum())))
+    first = page.locator('.x-cp-tsec[data-g="sat-sat"] .x-cp-row').first   # closest even with its ± first
+    best = base[base.g == "sat-sat"].assign(sure=lambda d: d.miss + d.E).sort_values("sure").iloc[0]
+    shown_when = first.locator(".x-cp-c-when").inner_text().replace("\n", "")
+    assert re.fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}:\d{2} UTC(past)?", shown_when), f"not a full date and time: {shown_when!r}"
+    unc = first.locator(".x-cp-c-unc").inner_text()
+    km0 = lambda t: float(re.sub(r"[^\d.]", "", t)) / (1000 if t.strip().endswith(" m") else 1)
+    assert unc.startswith("±") and abs(km0(unc) - best.E) <= max(0.006, 0.06 * best.E), f"the first row's uncertainty: {unc!r}, expected ±{best.E}"
+    heads = page.locator('.x-cp-tsec[data-g="sat-sat"] thead th').all_inner_texts()
+    assert [re.sub(r"[\u2191\u2193\u2195]", "", t).strip() for t in heads] == ["Objects", "Closest distance", "Uncertainty", "Time of closest approach (UTC)", "Status", "Replay"], heads   # Status: every forward pass is Predicted
+    assert page.locator(".x-cp-table table.x-rx-table").count() == 3, "the three sections are not the re-entries table's"
+    assert "between" not in page.locator(".x-cp-table").inner_text().lower(), '"between" wording in the table'
+    assert "between" not in page.locator(".x-cp-about").text_content().lower(), '"between" wording in the notes'
     g = base.g.value_counts().idxmax()                       # the section with the most rows
     sec = base[base.g == g]
     n = min(len(sec), 8)

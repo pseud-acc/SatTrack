@@ -2,9 +2,9 @@
 (/events/launches, D-135) and Rockets and failures (/events/launches/rockets), on the sample (Launch Library 2's list of 23 Dec 2026, the launches' clock frozen 20 minutes after it:
 tests/e2e/serve.py; past launches: every failure since 1957 and every launch from 2022).
 
-- At 1380 to 360 px: the launches row lines up with the other Events rows, and every text in it stays
-  inside its box (no word runs past a border; LL2's names can be long), with no sideways scrolling or page errors.
-- Both pages, at eight sizes: every filter, launch, rocket and failure shown in turn, nothing cut off or off the page, and what a
+- The launches row on /events (it lines up with the other rows, no word of it runs past a border, it opens this list
+  and the list's crumb leads back) is checked with the other Events rows: tests/e2e/test_events_entry.py.
+- Both pages, at seven sizes: every filter, launch, rocket and failure shown in turn, nothing cut off or off the page, and what a
   press opens in view; the globe turns on a press and never from scrolling; paths leave from the pad; the calendar file; no WebGL.
 - Every control works (CONTROLS names the test for each; test_production_controls.py checks none is missing).
 Runs headless (conftest), offline.
@@ -16,25 +16,12 @@ import pytest
 from playwright.sync_api import expect
 
 TIMEOUT = 60_000
-WIDTHS = [(1380, 860), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
-
-# every text box inside a container against the container's own box: a Range over each text node, so a word that
-# runs past its box is caught even when the box itself doesn't grow
-INSIDE = """(sel) => [...document.querySelectorAll(sel)].flatMap(box => {
-    const o = box.getBoundingClientRect();
-    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-    const out = [];
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        if (!n.textContent.trim()) continue;
-        const r = document.createRange(); r.selectNodeContents(n);
-        for (const x of r.getClientRects()) {
-            if (!x.width) continue;
-            if (x.left < o.left - 0.5 || x.right > o.right + 0.5)
-                out.push({box: box.id || box.className, text: n.textContent.slice(0, 40), left: x.left - o.left,
-                          right: o.right - x.right});
-        }
-    }
-    return out; })"""
+# One size for each layout the two pages have. Their rules go by the page's own width (the window less its padding):
+# 1050, 900, 700, 420 and 350 px, and by the window at 359 px; the globe's height follows the window's height, held at
+# 720 px on a tall wide screen (1920 x 1000) and at 330 px on a tall narrow one (768 x 1024), and 1280 x 620 is the
+# short laptop on which what a press opens is hardest to keep in view. 31 Dec 2026: 320 x 700 added (never tested
+# here before); 1380 x 860 and 1280 x 800 dropped (as 1280 x 620 and 1920 x 1000: the same rules, a height between theirs).
+SIZES = [(1920, 1000), (1280, 620), (1024, 768), (768, 1024), (390, 844), (360, 780), (320, 700)]
 
 
 def open_page(browser, url, path, width, height, title):
@@ -47,22 +34,6 @@ def open_page(browser, url, path, width, height, title):
     expect(pg.locator(".x-ptitle").first).to_have_text(title, timeout=TIMEOUT)
     pg.evaluate("document.fonts.ready")
     return context, pg
-
-
-@pytest.mark.parametrize("width,height", WIDTHS)
-def test_the_launches_row_is_a_row_like_the_others_and_its_text_stays_inside(browser, base_url, width, height):
-    """D-121: Upcoming launches is the first of the Events rows, the same size and structure as the rest."""
-    context, pg = open_page(browser, base_url, "/events", width, height, "Events")
-    try:
-        geo = pg.evaluate("""() => [...document.querySelectorAll('#events-cards .st-ev-row')].map(a => {
-            const r = a.getBoundingClientRect(); return {id: a.id, l: r.left, w: r.width}; })""")
-        assert geo[0]["id"] == "events-card-launch-go"
-        assert all(abs(g["l"] - geo[0]["l"]) <= 1 and abs(g["w"] - geo[0]["w"]) <= 1 for g in geo), geo
-        assert pg.evaluate(INSIDE, "#events-card-launch-go") == [], width
-        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
-        assert pg.errors == []
-    finally:
-        context.close()
 
 
 TITLE = re.compile(r"^A rocket sets off for orbit about every \d+ hours$")
@@ -157,7 +128,7 @@ PRESS = """async () => {
   return { c, bad: bad.slice(0, 12) }; }"""
 
 
-@pytest.mark.parametrize("width,height", WIDTHS + [(1280, 620), (1920, 1000)])
+@pytest.mark.parametrize("width,height", SIZES)
 def test_everything_fits_and_what_a_press_opens_is_in_view(browser, base_url, width, height):
     context, pg = launches_page(browser, base_url, width, height)
     try:
@@ -172,7 +143,7 @@ def test_everything_fits_and_what_a_press_opens_is_in_view(browser, base_url, wi
         context.close()
 
 
-@pytest.mark.parametrize("width,height", WIDTHS + [(1280, 620), (1920, 1000)])
+@pytest.mark.parametrize("width,height", SIZES)
 def test_every_rocket_and_failure_fits_and_is_in_view_when_pressed(browser, base_url, width, height):
     context, pg = rockets_page(browser, base_url, width, height)
     try:
@@ -344,6 +315,7 @@ def test_pressing_a_launch_site_opens_its_launches_in_turn(browser, base_url, wi
         pg.wait_for_timeout(300)
         assert pg.evaluate("document.querySelectorAll('.st-ln-mk[aria-pressed=true]:not([hidden])').length") == 1
         assert pg.evaluate("[...document.querySelectorAll('.st-ln-mk')].every(b => b.hidden || (b.offsetWidth >= 44 && b.offsetHeight >= 44))")
+        # after a marker is pressed, a state the site sweep's plain load does not reach
         assert pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1") and pg.errors == []
     finally:
         context.close()
@@ -671,32 +643,20 @@ def test_without_webgl_the_words_still_work(browser, base_url):
         context.close()
 
 
-def test_the_launches_row_opens_the_list(page, base_url):
-    page.goto(base_url + "/events", wait_until="domcontentloaded")
-    row = page.locator("#events-card-launch-go")
-    expect(row).to_be_visible(timeout=TIMEOUT)
-    expect(row).to_contain_text("See launches")
-    row.click()
-    expect(page).to_have_url(re.compile(r"/events/launches$"), timeout=TIMEOUT)
-    expect(page.locator("#launches-title")).to_have_text(TITLE, timeout=TIMEOUT)
-    expect(page.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"))
-    page.locator("#launches-crumbs a").click()
-    expect(page.locator("#events-title")).to_have_text("Events", timeout=TIMEOUT)
-    assert page.errors == []
-
-
 def test_the_four_tabs_lead_to_the_four_pages(page, base_url):
-    """One subject with four tabs, in the same order on each page (owner, 30 Dec 2026)."""
+    """One subject with four tabs, in the same order on each page (owner, 30 Dec 2026). One load, then each tab pressed
+    from the page before it (31 Dec 2026; each tab had a load of its own)."""
     seen = None
+    page.goto(base_url + "/explore/launches", wait_until="domcontentloaded")
     for key, path, title in (("up", "/events/launches", TITLE), ("every", "/events/launches/every", "Every launch since 1957"),
                              ("rockets", "/events/launches/rockets", "Rockets and failures"), ("left", "/explore/launches", re.compile("."))):
-        page.goto(base_url + ("/events/launches" if key != "up" else "/explore/launches"), wait_until="domcontentloaded")
         page.locator(f"#st-topic-launches-{key}").click(timeout=TIMEOUT)
         expect(page).to_have_url(base_url + path, timeout=TIMEOUT)
         expect(page.locator("#page-content h1").first).to_have_text(title, timeout=TIMEOUT)
         expect(page.locator(f"#st-topic-launches-{key}")).to_have_attribute("aria-current", "page")
+        expect(page.locator('.st-topics a[aria-current="page"]')).to_have_count(1)
         tabs = page.locator(".st-topics a").all_inner_texts()
-        assert seen in (None, tabs)
+        assert seen in (None, tabs), (key, tabs)
         seen = tabs
     assert seen == ["Coming up", "Every launch", "Rockets and failures", "Left in orbit"] and page.errors == []
 

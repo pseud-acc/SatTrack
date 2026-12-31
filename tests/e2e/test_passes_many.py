@@ -370,6 +370,15 @@ def test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracke
     v = visit(width=1366, height=900, flag=stations())
     page = v.open()
     v.use_time_zone()
+    # On the way, on "Worth looking up" (this visit has the sample as the pipeline publishes it since D-084: schema 5,
+    # real estimates from GCAT's sizes): the page finds brightness in it, and every pass listed is a station's or
+    # peaks at magnitude 4.0 or brighter. (31 Dec 2026; was a visit of its own.)
+    expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
+    finished(v)
+    assert v.state("S.meta.magnitudes") is True, "the page found no brightness estimates in the published sample"
+    got = v.state("S.tonight.raw.filter((p) => p.visible).map((p) => [p.satcat_id, p.mag, p.station])")
+    assert got and all(station or (mag is not None and mag <= 4.0) for _, mag, station in got), f"Worth looking up: {got}"
+    assert {g[0] for g in got} & set(stations()), "Worth looking up lists no station"
     count = lambda c: sum(1 for r in records().values() if tracker_keeps(r, c))
     expect_count = lambda c: expect(page.locator("#p-filter-count")).to_have_text(re.compile(rf"^{count(c):,} satellites? match"))
     which(page, "filter")
@@ -448,21 +457,6 @@ def test_filter_starts_from_the_space_stations_with_quick_picks_and_every_tracke
     expect(page.locator("#p-f-quick-stations")).to_have_attribute("aria-pressed", "true")
     page.locator("#p-filter-back").click()
     expect(page.locator("#p-title")).to_have_text("Filtered satellites tonight")
-    assert v.errors == []
-
-
-def test_the_published_sample_has_brightness_and_worth_looking_up_uses_it(visit):
-    """The sample as the pipeline publishes it since D-084 (schema 5, real estimates from GCAT's size): the page
-    finds brightness, and every Worth looking up pass is a station's or peaks at magnitude 4.0 or brighter."""
-    v = visit(width=1366, height=900, flag=stations())
-    page = v.open()
-    v.use_time_zone()
-    expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")
-    finished(v)
-    assert v.state("S.meta.magnitudes") is True
-    got = v.state("S.tonight.raw.filter((p) => p.visible).map((p) => [p.satcat_id, p.mag, p.station])")
-    assert got and all(station or (mag is not None and mag <= 4.0) for _, mag, station in got), got
-    assert {g[0] for g in got} & set(stations())
     assert v.errors == []
 
 

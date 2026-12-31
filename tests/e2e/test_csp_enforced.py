@@ -2,10 +2,9 @@
 violation and no console error. Under an enforced policy a violation is a blocked script, worker, image or request,
 so anything listed here would be broken for visitors, not only reported.
 
-The plain pages (OTHER, EXPLORE, REENTRIES) are opened one after another in one browser context (the `page` fixture:
-offline, CSP violations recorded from the first script of each document, so the record starts empty on every page),
-each as its own subtest: the record, the console and the failed requests are checked after each page has settled and
-before the next navigation, so every page is still checked on its own (23 Dec 2026: one context instead of 16).
+Every page as it first opens is the site sweep's (tests/e2e/test_site_sweep.py, since 31 Dec 2026, D-145: every page
+of the menus and the sitemap at each of its sizes, where this file's walk had 15 pages and missed /events, /fleets,
+/data, /radio and /privacy). Here: the pages after something is pressed, which one plain load does not show.
 """
 from playwright.sync_api import expect
 
@@ -13,11 +12,6 @@ from test_satellite_page import with_details
 from test_viewer import TIMEOUT_S, check_security, wait_until
 
 SETTLE_MS = 1500   # after the page is ready: late fetches (fragments, workers, images) have time to be blocked
-
-EXPLORE = ["/explore", "/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
-           "/explore/systems", "/explore/missions", "/explore/junk"]
-REENTRIES = ["/explore/reentries", "/events/reentries/soon", "/events/reentries/history"]
-OTHER = ["/", "/faq", "/about", "/sources"]
 
 
 def settle(page):
@@ -39,16 +33,6 @@ def open_page(page, base_url, path):
     response = page.goto(base_url + path, wait_until="load")
     assert response.status == 200, path
     return response
-
-
-def test_every_page_loads_with_no_csp_violation(page, base_url, subtests):
-    for path in OTHER + EXPLORE + REENTRIES:
-        page.errors.clear()      # each page's own console errors, failed requests and off-site requests
-        page.offsite.clear()
-        with subtests.test(path=path):
-            response = open_page(page, base_url, path)
-            settle(page)
-            assert_clean(page, response)   # before the next navigation: window.__cspViolations is per document
 
 
 def test_tracker_globe_flat_map_and_list_with_no_csp_violation(page, base_url):

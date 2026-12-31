@@ -6,9 +6,9 @@ sit at the end of the view tabs' row; on touch screens + and - are left out, as 
 (D-090) that row is one small panel floating in the globe's top right corner, so the tools are on the map, in that
 corner, kept clear of everything else drawn there.
 
-- For every colouring (?colour=<v> links), on a laptop (1366 x 900 and x 768), on 390 and 360 px phones and in full
-  screen, the tools are in the tabs' row, in the globe's top right corner, clear of the key, the tool rail and the time
-  bar, and nothing is drawn over them.
+- For every colouring (?colour=<v> links), on a laptop (1366 x 768), on a 360 px phone and in full screen, the tools
+  are in the tabs' row, in the globe's top right corner, clear of the key, the tool rail and the time bar, and nothing
+  is drawn over them.
 - On a laptop + zooms where it now sits; on a phone there is no + or -, and Reset view and Full screen are
   finger-sized (40 x 40 px, owner 13 Dec 2026).
 - On a phone the folded selection pill sits beside the key, not over it (owner, 6 Dec 2026, coloured by operator).
@@ -16,8 +16,12 @@ corner, kept clear of everything else drawn there.
 
 Speed (14 Dec 2026, owner: cheaper, never by losing coverage): one fresh ?colour= load per size, each size starting
 from a different colouring, then the other six chosen in the page's Colour pane as a visitor does (that switch was not
-checked before); each colouring is reported on its own (pytest subtests). The 390 px phone's checks run on
-test_floating_no_overlap.py's colour-key load at 390 x 844, which already walks every colouring there. On a laptop +
+checked before); each colouring is reported on its own (pytest subtests). The phone's checks run on
+test_floating_no_overlap.py's colour-key load at 360 x 800 (TOOLS_SIZE there), which already walks every colouring:
+assert_tools_clear(touch=True) in the page and in full screen for each (31 Dec 2026, D-145; until then this file
+loaded a 360 px phone again for the same walk, and that load checked 390 px). On a laptop only 768 px high is left:
+no tracker style changes between 768 and 900 px high (the height rules are at 420 and 500 px), and 768 is the owner's
+report and the tighter case. On a laptop +
 is clicked once in the page and once in full screen per height (23 Dec 2026; it was clicked for every colouring, each
 followed by a Reset view flight): what the colouring changes is the key, and that nothing covers + is checked for every
 colouring by assert_tools_clear (the topmost element at its centre is the button).
@@ -91,8 +95,8 @@ def zoom_in_works(pg):
     wait_until(pg, f"() => window.sattrackViewer.cameraHeight() < {before} * 0.9")
 
 
-LAPTOP_HEIGHTS = [900, 768]     # 768: the owner's report, the key reached the middle of the globe
-PHONE_WIDTHS = [360]            # 390: on test_floating_no_overlap.py's colour-key load (14 Dec 2026)
+LAPTOP_HEIGHTS = [768]          # the owner's report: the key reached the middle of the globe
+LAPTOP_FIRST = "type"           # loaded fresh here; the other colourings' fresh loads: test_floating_no_overlap.py's KEY_FIRST
 
 
 def show_colouring(pg, url, i, colour):
@@ -108,8 +112,8 @@ def show_colouring(pg, url, i, colour):
 def test_on_a_laptop_the_map_tools_sit_in_the_corner_clear_of_the_key(page, viewer_url, height, subtests):
     page.set_viewport_size({"width": 1366, "height": height})
     home = None
-    # each size starts from a different colouring, after those test_floating_no_overlap.py loads fresh
-    for i, colour in enumerate(rotated(5 + LAPTOP_HEIGHTS.index(height))):
+    # starts from a colouring that test_floating_no_overlap.py does not load fresh
+    for i, colour in enumerate(rotated(COLOURS.index(LAPTOP_FIRST))):
         with subtests.test(colour=colour, loaded="fresh" if i == 0 else "switched in the page"):
             show_colouring(page, viewer_url, i, colour)
             if home is None:
@@ -135,26 +139,6 @@ def test_on_a_laptop_the_map_tools_sit_in_the_corner_clear_of_the_key(page, view
                 page.locator("#sattrack-reset-view").click()
                 wait_until(page, f"() => window.sattrackViewer.cameraHeight() >= {home} * 0.98")
     assert page.errors == []
-
-
-@pytest.mark.parametrize("width", PHONE_WIDTHS)
-def test_on_a_phone_the_map_tools_sit_in_the_corner_clear_of_the_key(browser, viewer_url, width, subtests):
-    context, pg = phone(browser)
-    try:
-        pg.set_viewport_size({"width": width, "height": 844})
-        for i, colour in enumerate(rotated(PHONE_WIDTHS.index(width))):
-            with subtests.test(colour=colour, loaded="fresh" if i == 0 else "switched in the page"):
-                show_colouring(pg, viewer_url, i, colour)
-                assert_tools_clear(pg, touch=True)
-                pg.locator("#sattrack-fullscreen").tap()
-                wait_until(pg, "() => window.sattrackViewer.fullWindow === true")
-                settle(pg, TOOLS_BOX, timeout_ms=1000)   # was a fixed 500 ms
-                assert_tools_clear(pg, touch=True)
-                pg.locator("#sattrack-fullscreen").tap()
-                wait_until(pg, "() => window.sattrackViewer.fullWindow === false")
-        assert pg.errors == []
-    finally:
-        context.close()
 
 
 def test_on_a_phone_the_folded_pill_sits_beside_the_key(browser, viewer_url):

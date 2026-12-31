@@ -30,7 +30,8 @@ def open_page(page, base_url, key):
     expect(page.locator(".x-tabrow")).to_be_visible(timeout=TIMEOUT)
 
 
-def test_a_launch_site_shows_its_figures_on_hover(page, base_url, objects):
+def test_a_launch_site_and_a_launch_year_show_their_figures_on_hover(page, base_url, objects):
+    """One load of Launches, two hovers (one test since 31 Dec 2026, D-145): the largest site's circle, then the busiest year's bar."""
     details = pd.DataFrame(json.loads(gzip.decompress((APP_DATA_DIR / "object_detail.json.gz").read_bytes()))["records"])
     per_site = (objects.merge(details[["satcat_id", "site_name", "site_latitude", "site_longitude"]].dropna(), on="satcat_id")
                 .groupby("site_name").size().sort_values(ascending=False))
@@ -43,13 +44,10 @@ def test_a_launch_site_shows_its_figures_on_hover(page, base_url, objects):
     circle.hover(position={"x": box["width"] / 2, "y": 3})
     expect(page.locator("#st-x-tip")).to_contain_text(f"{int(per_site.iloc[0]):,} objects still in orbit")
     expect(page.locator("#launch-sites .x-sitemap.x-wide text.x-sitelabel").first).to_be_visible()
-    assert page.errors == []
-
-
-def test_a_launch_year_shows_each_kind_and_the_total_on_hover(page, base_url, objects):
+    assert page.errors == [], "after the launch site's hover"
+    # a launch year shows each kind and the total
     year = int(objects["launch_year"].dropna().mode().iloc[0])
     count = int((objects["launch_year"] == year).sum())
-    open_page(page, base_url, "launches")
     page.locator(f'#launch-years .x-chart.x-wide rect.x-hit[data-tip^="Launched in {year}|"]').hover()
     tip = page.locator("#st-x-tip")
     expect(tip).to_contain_text(f"Launched in {year}")
@@ -76,12 +74,13 @@ def test_every_fold_opens_and_no_removed_control_remains(page, base_url, key):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("key", list(PAGES))
+# That these pages are no wider than a phone is the site sweep's (tests/e2e/test_site_sweep.py, every /explore page from
+# 320 px; 31 Dec 2026, D-145). What is left is Launches' own phone drawing: the narrow site map and the rocket line-up.
+@pytest.mark.parametrize("key", ["launches"])
 def test_the_cleaned_pages_fit_a_phone(browser, base_url, key):
     pg = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     pg.goto(base_url + PAGES[key], wait_until="domcontentloaded")
     expect(pg.locator(".x-tabrow")).to_be_visible(timeout=TIMEOUT)
-    assert pg.evaluate("document.documentElement.scrollWidth") <= 390
     if key == "launches":
         expect(pg.locator("#launch-sites .x-sitemap.x-narrow")).to_be_visible()
         expect(pg.locator("#launch-sites .x-sitemap.x-wide")).to_be_hidden()

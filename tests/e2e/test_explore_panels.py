@@ -12,7 +12,12 @@ from playwright.sync_api import expect
 
 TIMEOUT = 60_000
 PAGES = ["orbits", "junk", "reentries", "constellations", "systems"]
-WIDTHS = [320, 360, 390, 768, 1024, 1280, 1366, 1440]
+# One width in each layout of the Over time panes (D-145): their own rule is at 559 px (assets/08_explore_panels.css), the
+# frame's at 700 px and the shell's at 768 and 1200 px. 560 and 701 were never checked before 31 Dec 2026; 360 and 390
+# sat with 320, and 1024, 1366 and 1440 with 768 or 1280. The tab open is a state the site sweep's plain load doesn't reach.
+WIDTHS = [320, 560, 701, 768, 1280]
+# The break-up bubbles' place follows the chart's width: the narrowest by tap, the narrowest by hover, a tablet, the widest
+MARK_WIDTHS = [320, 560, 768, 1440]
 
 
 def open_page(browser, base_url, view, width, tab="over-time"):
@@ -109,7 +114,9 @@ def test_orbits_chips_switch_every_text_to_the_chips_set_without_moving_anything
         context.close()
 
 
-@pytest.mark.parametrize("view,tab", [("junk", "over-time"), ("junk", None), ("orbits", None), ("orbits", "over-time")])
+# one bubble in two places, the finding's head and a panel; its words are tests/app's
+# (test_now_and_over_time_caveats_quote_the_two_tabs_figures). One run of each place (D-145).
+@pytest.mark.parametrize("view,tab", [("junk", None), ("orbits", "over-time")])
 def test_the_count_caveats_open_and_close(browser, base_url, view, tab):
     context, page = open_page(browser, base_url, view, 1280, tab=tab)
     try:
@@ -137,7 +144,7 @@ def test_the_count_caveats_open_and_close(browser, base_url, view, tab):
         context.close()
 
 
-@pytest.mark.parametrize("width", WIDTHS)
+@pytest.mark.parametrize("width", MARK_WIDTHS)
 def test_every_breakup_mark_opens_its_bubble_inside_the_chart(browser, base_url, width):
     context, page = open_page(browser, base_url, "junk", width)
     try:

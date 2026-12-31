@@ -1,7 +1,8 @@
 """E2E: the Passes page on phones and laptops, and its controls (roadmap 7.1, D-081).
 
-- The device checklist (D-079's design loop): 360, 390 and 430 px with real touch events sent through the browser's
+- The device checklist (D-079's design loop): 360 and 320 px with real touch events sent through the browser's
   input pipeline; every screen and state; no sideways scrolling, 40 px touch targets, nothing overlapping or cut off.
+  390 px gets the same layout check on every screen of the controls' tour (below), which is on a 390 px phone.
 - A laptop: three panes side by side; nothing sits on top of the sky chart or the map.
 - No dead controls (owner, 26 Nov 2026): every control the page can show is listed in CONTROLS with the test that
   checks its effect; a tour of the page fails if it meets one that isn't listed, or never meets one that is.
@@ -55,7 +56,11 @@ def swipe(page, x, y0, y1, steps=6):
     page.wait_for_timeout(300)
 
 
-@pytest.mark.parametrize("width, height", [(360, 740), (390, 844), (430, 932)])
+# Widths by the CSS that can change this page on a phone (31 Dec 2026): passes.css changes only at 768 and 1100 px and
+# the script's phone layout is below 600 px, so 361 to 599 px is one class; the shell (assets/04_shell.css) changes at
+# 360 px (the tabs' type) and at 340 px (the data-age word). 360 px is the owner's checklist width and 320 px the
+# narrowest supported; 390 px is checked on the controls' tour below; 430 px was the same class as 390.
+@pytest.mark.parametrize("width, height", [(360, 740), (320, 568)])
 def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     v = visit(width=width, height=height, flag=stations())
     page = v.open()
@@ -116,8 +121,11 @@ def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     # a swipe inside the list scrolls the list
     lst = page.locator(".st-search-list").bounding_box()
     shown_to = page.locator(".st-topbar .st-nav").bounding_box()["y"]   # the screen above the phone's tabs (D-121)
-    swipe(page, lst["x"] + lst["width"] / 2, min(lst["y"] + lst["height"], height, shown_to) - 40, lst["y"] + 30)
-    assert page.locator(".st-search-list").evaluate("e => e.scrollTop") > 100
+    swipe_from, swipe_to = min(lst["y"] + lst["height"], height, shown_to) - 40, lst["y"] + 30
+    swipe(page, lst["x"] + lst["width"] / 2, swipe_from, swipe_to)
+    # more than 100 px, or on a short screen (320 x 568) most of the way the finger went
+    scrolled = page.locator(".st-search-list").evaluate("e => e.scrollTop")
+    assert scrolled > min(100, 0.6 * (swipe_from - swipe_to)), (scrolled, swipe_from - swipe_to)
     page.locator("#sat-search-input").fill(records()[star()]["object_name"].lower())
     expect(page.locator(".st-search-row").first.locator(".st-search-name")).to_have_text(records()[star()]["object_name"], timeout=TIMEOUT)
     page.locator(".st-search-row").first.tap()
@@ -281,10 +289,15 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
         v = Visit(browser, base_url, width=width, height=height, flag=stations(), edit=mags if width > 600 else None)
         try:
             page = v.open()
+            tour = []
 
             def collect():
                 page.wait_for_timeout(150)
                 seen.update(STEM.sub(r"\1", c) for c in page.evaluate(VISIBLE))
+                if v.phone:   # the 390 px phone's layout, on every screen of the tour (was a second touch journey)
+                    found = page.evaluate(LAYOUT)
+                    assert found == [], f"{width} px, the controls' tour, screen {len(tour) + 1}: {found}"
+                tour.append(None)
             expect(page.locator("#p-cities")).to_be_visible(timeout=TIMEOUT)
             collect()
             page.locator("#p-tile-map").click(); collect()
@@ -381,11 +394,12 @@ def test_a_laptops_location_screen_has_two_columns_and_a_big_map(visit, width):
     assert v.errors == []
 
 
-@pytest.mark.parametrize("width", [1366, 1440])
-def test_the_laptops_left_panel_wraps_no_line(visit, width):
+def test_the_laptops_left_panel_wraps_no_line(visit):
     """Owner, 8 Dec 2026: the left column is 340 px so "★ Worth looking up" and "London · 51.51° N, 0.13° W" each stay
-    on one line. Counted as the lines the browser lays the text out on, once the page has settled (88dffde)."""
-    v = visit(width=width, height=900)
+    on one line. Counted as the lines the browser lays the text out on, once the page has settled (88dffde).
+    At 1366 px only (31 Dec 2026; was 1440 px too): the column is a fixed 340 px from 1100 px up and no rule of the
+    page or the shell changes between the two widths; 1440 px keeps its layout check on the location screen above."""
+    v = visit(width=1366, height=900)
     page = v.open()
     v.use_time_zone()
     v.wait("window.sattrackPasses.ready && !window.sattrackPasses.busy")

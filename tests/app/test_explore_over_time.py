@@ -663,6 +663,7 @@ def test_by_rocket_rows_html_labels_tooltips_and_order(doc, frame, launches):
     pct = lambda a, b: "<1%" if 0 < a / b < 0.005 else f"{round(100 * a / b)}%"
     year_label = lambda y: f"{y} (to 21 Dec)" if y == years_of(frame)[-1] else str(y)
     rows = re.split(r'<div class="ot-rr', rk)[1:-1]   # the last is the decade axis
+    assert len(rows) == len(names) and all(r.count('<path class="ot-rf"') == 1 for r in rows)   # every row is drawn: one faint shape each
     soyuz = next(r for r in rows if 'data-r="Soyuz"' in r)
     cells = re.findall(r'data-y="(\d+)" tabindex="(-?\d)" role="img" aria-label="([^"]+)" data-tip="([^"]+)"', soyuz)
     assert [int(c[0]) for c in cells] == [int(y) for y in table.columns if table.loc["Soyuz", y] > 0]

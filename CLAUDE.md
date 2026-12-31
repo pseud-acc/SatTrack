@@ -168,3 +168,14 @@ SATTRACK_DATA_DIR=/path/outside/repo uv run python run_pipeline.py   # a real ru
   (`tests/e2e`: browser journeys). Every callback needs a test (`test_every_callback_has_a_test` enforces it).
 - Expected results come from independent code (plain pandas, the sgp4 library), never from the app's helpers.
 - Known bugs are strict `xfail`s naming the fix; remove the mark in the PR that fixes it.
+- Browser tests (`tests/e2e`) are the last check before a deploy, and they are kept from growing back by the rules of
+  [D-145](docs/decisions/D-145-browser-test-rules.md). In short:
+  - A browser test needs a reason: an interaction, a drawing, a layout, or a problem the owner reported. Words, links,
+    redirects, numbers and file contents are checked in `tests/app`.
+  - Sizes: one each side of every point where that page's layout changes, plus 320 px, plus any size a reported
+    problem showed at. Never a habitual list, and never several sizes the page lays out alike.
+  - Layout (nothing wider than the window, cut or overlapping) is checked in one shared check: add a new page to its
+    list. Checks on the same page in the same state share one load. No fixed waits.
+  - Cheaper, never weaker: to remove or narrow a test, record what checked it before and what checks it now, and show
+    a planted fault caught before and after. Read the test first; never judge by its name.
+  - The browser tests have a time budget (warn at 40 minutes in total, fail at 45). Don't raise a limit to pass it.

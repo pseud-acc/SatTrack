@@ -1,0 +1,239 @@
+{
+  "totals": {
+    "tests": 506,
+    "fixed_waits": 181,
+    "page_width_checks": 40
+  },
+  "files": {
+    "test_accessibility.py": {
+      "tests": 7,
+      "fixed_waits": 1,
+      "page_width_checks": 0
+    },
+    "test_bottom_controls_on_screen.py": {
+      "tests": 1,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_click_count.py": {
+      "tests": 5,
+      "fixed_waits": 8,
+      "page_width_checks": 0
+    },
+    "test_close_pass_history.py": {
+      "tests": 9,
+      "fixed_waits": 0,
+      "page_width_checks": 3
+    },
+    "test_close_passes.py": {
+      "tests": 23,
+      "fixed_waits": 4,
+      "page_width_checks": 3
+    },
+    "test_csp_enforced.py": {
+      "tests": 4,
+      "fixed_waits": 2,
+      "page_width_checks": 0
+    },
+    "test_events_entry.py": {
+      "tests": 5,
+      "fixed_waits": 0,
+      "page_width_checks": 1
+    },
+    "test_explore_cards_fit.py": {
+      "tests": 2,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_explore_countries_orbits.py": {
+      "tests": 3,
+      "fixed_waits": 0,
+      "page_width_checks": 2
+    },
+    "test_explore_forecasts.py": {
+      "tests": 11,
+      "fixed_waits": 6,
+      "page_width_checks": 2
+    },
+    "test_explore_landing.py": {
+      "tests": 5,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_explore_missions_operators.py": {
+      "tests": 8,
+      "fixed_waits": 1,
+      "page_width_checks": 2
+    },
+    "test_explore_now.py": {
+      "tests": 4,
+      "fixed_waits": 0,
+      "page_width_checks": 1
+    },
+    "test_explore_over_time.py": {
+      "tests": 21,
+      "fixed_waits": 0,
+      "page_width_checks": 1
+    },
+    "test_explore_panels.py": {
+      "tests": 5,
+      "fixed_waits": 0,
+      "page_width_checks": 1
+    },
+    "test_explore_reentries.py": {
+      "tests": 13,
+      "fixed_waits": 11,
+      "page_width_checks": 1
+    },
+    "test_filter_spec_browser.py": {
+      "tests": 2,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_fleet_pages.py": {
+      "tests": 25,
+      "fixed_waits": 2,
+      "page_width_checks": 3
+    },
+    "test_fleet_profiles.py": {
+      "tests": 15,
+      "fixed_waits": 3,
+      "page_width_checks": 1
+    },
+    "test_floating_no_overlap.py": {
+      "tests": 2,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_home.py": {
+      "tests": 12,
+      "fixed_waits": 16,
+      "page_width_checks": 1
+    },
+    "test_journeys.py": {
+      "tests": 17,
+      "fixed_waits": 1,
+      "page_width_checks": 2
+    },
+    "test_launch_history.py": {
+      "tests": 17,
+      "fixed_waits": 12,
+      "page_width_checks": 1
+    },
+    "test_launches.py": {
+      "tests": 24,
+      "fixed_waits": 9,
+      "page_width_checks": 3
+    },
+    "test_list_grid.py": {
+      "tests": 14,
+      "fixed_waits": 1,
+      "page_width_checks": 0
+    },
+    "test_look_now.py": {
+      "tests": 23,
+      "fixed_waits": 8,
+      "page_width_checks": 1
+    },
+    "test_offline.py": {
+      "tests": 3,
+      "fixed_waits": 1,
+      "page_width_checks": 0
+    },
+    "test_orbit_changes.py": {
+      "tests": 23,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_page_intro.py": {
+      "tests": 2,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_panel_tabs.py": {
+      "tests": 8,
+      "fixed_waits": 10,
+      "page_width_checks": 1
+    },
+    "test_passes.py": {
+      "tests": 23,
+      "fixed_waits": 1,
+      "page_width_checks": 1
+    },
+    "test_passes_layout.py": {
+      "tests": 6,
+      "fixed_waits": 7,
+      "page_width_checks": 0
+    },
+    "test_passes_many.py": {
+      "tests": 12,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_phone_sheet_fits.py": {
+      "tests": 1,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    },
+    "test_privacy.py": {
+      "tests": 7,
+      "fixed_waits": 5,
+      "page_width_checks": 2
+    },
+    "test_production_controls.py": {
+      "tests": 12,
+      "fixed_waits": 2,
+      "page_width_checks": 0
+    },
+    "test_radio.py": {
+      "tests": 14,
+      "fixed_waits": 0,
+      "page_width_checks": 1
+    },
+    "test_request_recorder.py": {
+      "tests": 9,
+      "fixed_waits": 1,
+      "page_width_checks": 0
+    },
+    "test_satellite_page.py": {
+      "tests": 5,
+      "fixed_waits": 1,
+      "page_width_checks": 2
+    },
+    "test_satellite_uses.py": {
+      "tests": 10,
+      "fixed_waits": 2,
+      "page_width_checks": 2
+    },
+    "test_selection.py": {
+      "tests": 37,
+      "fixed_waits": 22,
+      "page_width_checks": 0
+    },
+    "test_timebar.py": {
+      "tests": 24,
+      "fixed_waits": 34,
+      "page_width_checks": 0
+    },
+    "test_top_bar.py": {
+      "tests": 8,
+      "fixed_waits": 0,
+      "page_width_checks": 1
+    },
+    "test_viewer.py": {
+      "tests": 18,
+      "fixed_waits": 10,
+      "page_width_checks": 0
+    },
+    "test_who_its_for.py": {
+      "tests": 4,
+      "fixed_waits": 0,
+      "page_width_checks": 1
+    },
+    "test_zoom_clear_of_key.py": {
+      "tests": 3,
+      "fixed_waits": 0,
+      "page_width_checks": 0
+    }
+  }
+}

@@ -12,10 +12,10 @@ key, the time bar) must lie inside the visible viewport less its safe areas, and
 key. Safe areas are emulated (DevTools' Emulation.setSafeAreaInsetsOverride): none, an Android cut-out and gesture
 bar (top 34, bottom 24) on portrait phones, and a side cut-out on a landscape phone. A browser toolbar is emulated by
 a shorter viewport: that is what the page sees while the toolbar shows (headless Chromium has no toolbar of its own).
-Each size is one load that walks the Globe and the Flat map, in the page and in full screen (pytest subtests). The two
-cases with no safe area whose page options match test_floating_no_overlap.py's (1366x768; 390x844 differs: this file
-opens phones at device scale 3, that one at 1) run on that test's load at the same size since 23 Dec 2026
-(ON_FLOATING_LOAD, on_screen_in_page_and_full_screen).
+Each size is one load that walks the Globe and the Flat map, in the page and in full screen (pytest subtests). The
+case with no safe area whose page options match test_floating_no_overlap.py's (1366x768; this file opens phones at
+device scale 3, that one at 1) runs on that test's load at the same size since 23 Dec 2026 (ON_FLOATING_LOAD,
+on_screen_in_page_and_full_screen).
 """
 import pytest
 
@@ -24,10 +24,11 @@ from tests.e2e.test_viewer import settle, wait_until
 
 CUTOUT = {"top": 34, "bottom": 24}           # an Android phone in full screen: camera cut-out and gesture bar
 SIDE_CUTOUT = {"left": 34, "bottom": 21}     # the same phone turned landscape
+# Sizes (31 Dec 2026, D-145): one case for each class. The three portrait phones with a cut-out (360x800, 390x844,
+# 412x915) laid out alike (no tracker style changes between 361 and 576 px wide, or above 500 px high): 412x915, the
+# owner's phone and the size the fault was reported at, stands for them. 390x844 with no safe area went too: 390x700
+# is the same phone with less height, the harder case.
 CASES = [
-    ((360, 800), CUTOUT),
-    ((390, 844), {}),
-    ((390, 844), CUTOUT),
     ((412, 915), CUTOUT),
     ((390, 700), {}),          # the browser's toolbar showing (844 px screen, about 144 px of bars)
     ((360, 640), CUTOUT),      # a short phone with its toolbar showing

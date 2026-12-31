@@ -104,8 +104,7 @@ def test_on_a_phone_the_tabs_open_the_pages(browser, base_url):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        pg.goto(f"{base_url}/satellite/{rec['satcat_id']}", wait_until="load")
-        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")   # nothing runs off the side
+        pg.goto(f"{base_url}/satellite/{rec['satcat_id']}", wait_until="load")   # that nothing runs off the side: the site sweep
         more, data = pg.locator("#nav-etc"), pg.locator("#nav-etc-data")   # on a phone Data is in More (D-144)
         expect(more).to_be_in_viewport()
         assert pg.locator("#navbar-toggler").count() == 0
@@ -142,6 +141,7 @@ def test_a_satellite_that_changed_hands_shows_todays_operator_then_who_launched_
             for box in boxes:
                 assert box["text"].startswith(today) and box["below"] == f"Launched by {launch}", (width, box)
                 assert box["under"] and box["inside"] and box["fits"], (width, box)
+            # with each tab's page open at this test's widths; the site sweep loads only the first
             assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), width
     finally:
         pg.close()

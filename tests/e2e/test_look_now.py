@@ -141,14 +141,21 @@ def opened(browser, base_url):
 # ---- the model and the sensor arithmetic -----------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
-def module_page(browser, base_url):
-    """One Passes page for the tests that only import a module and evaluate it (the declination, the dataset and the
-    device angles): nothing they do changes the page, so they share it (14 Dec 2026; was a fresh visit each)."""
+def module_visit(browser, base_url):
+    """One Passes page for the tests that only import a module and evaluate it (the declination, the device angles
+    and the window's projection): nothing they do changes the page, so they share it (14 Dec 2026; was a fresh visit
+    each). The visit itself, for the tests that also check it logged no error."""
     v = Visit(browser, base_url)
     try:
-        yield v.open()
+        v.open()
+        yield v
     finally:
         v.close()
+
+
+@pytest.fixture
+def module_page(module_visit):
+    return module_visit.page
 
 
 def test_declination_matches_noaas_published_test_values(module_page):
@@ -166,15 +173,8 @@ def test_declination_matches_noaas_published_test_values(module_page):
     assert abs(got["year"] - 2026.5) < 0.001
 
 
-def test_the_model_comes_from_the_pipelines_wmm_dataset(module_page):
-    """/data/wmm.json is the pipeline's dataset (D-082, amended): NOAA's file, its version and SHA-256 named."""
-    page = module_page
-    doc = page.evaluate("""async () => { const cfg = JSON.parse(document.getElementById("page-passes").dataset.config);
-      return [cfg.wmm, await (await fetch(cfg.wmm)).json()]; }""")
-    assert doc[0] == "/data/wmm.json"
-    assert doc[1]["dataset"] == "wmm" and doc[1]["source"]["publisher"] == "NOAA NCEI"
-    assert doc[1]["source"]["url"].startswith("https://www.ncei.noaa.gov/") and len(doc[1]["records"]) == 90
-
+# (That /data/wmm.json is the pipeline's dataset, NOAA's file with its publisher and address named and 90 records, is
+# checked over HTTP: tests/app/test_passes.py::test_the_wmm_dataset_is_noaas_file_with_its_90_coefficients.)
 
 def test_without_the_model_look_now_uses_magnetic_north_and_says_so(browser, base_url):
     v = look(browser, base_url, the_pass()["start"] - 60000, missing=("/data/wmm.json",))
@@ -185,11 +185,6 @@ def test_without_the_model_look_now_uses_magnetic_north_and_says_so(browser, bas
         assert v.page.evaluate("async () => (await import(JSON.parse(document.getElementById('page-passes').dataset.config).look)).internals.L.declination") == 0
     finally:
         v.close()
-
-
-def test_with_the_model_there_is_no_magnetic_north_note(opened):
-    v = opened(the_pass()["start"] - 60000)
-    assert v.page.locator("#p-look-nomodel").count() == 0
 
 
 @pytest.mark.parametrize("alpha, beta, gamma, heading, pitch", [
@@ -216,6 +211,8 @@ def test_before_the_pass_it_counts_down_and_says_where_to_face(opened):
     p = the_pass()
     v = opened(p["start"] - 95000)
     page = v.page
+    # with the model (the usual case) nothing is said about magnetic north; without it, the test above
+    assert page.locator("#p-look-nomodel").count() == 0, "the magnetic-north note is shown although the model loaded"
     cue = page.locator("#p-look-cue").inner_text()
     assert re.fullmatch(r"(Rises|Appears) in 1:[0-3]\d", cue), cue
     first = reference.at(records()[sat_id()], *LONDON, p["start"])
@@ -241,6 +238,7 @@ def test_during_the_pass_it_says_turn_then_look_up(opened):
     mid = p["start"] + (p["end"] - p["start"]) * 0.4
     v = opened(mid)
     page = v.page
+    fits(page, 390, 844, "Look now")   # the view as it opens, before the phone turns: 390 px's place in the fit test
     now = v.page.evaluate("Date.now()")
     sat = reference.at(records()[sat_id()], *LONDON, now)
     declination = v.page.evaluate("window.sattrackLook.declination")
@@ -428,9 +426,14 @@ def test_the_phone_buzzes_once_when_the_pass_starts(opened):
     page = v.page
     assert page.evaluate("window.__look.buzz") == []
     assert re.fullmatch(r"(Rises|Appears) in 0:[01]\d", page.locator("#p-look-cue").inner_text())
+    expect(page.locator("#p-look")).to_have_attribute("data-phase", "before")
+    assert page.evaluate("window.__look.buzz") == []   # drawn as "before", and still no buzz
+    # the clock moves on 15 s, past the start of the pass (31 Dec 2026; was 15 real seconds of waiting): the view's
+    # own timer finds the pass begun on its next tick, as it would have
+    page.evaluate("window.__advance(15000)")
     expect(page.locator("#p-look")).to_have_attribute("data-phase", "during", timeout=30_000)
     assert page.evaluate("window.__look.buzz") == [[200, 100, 200]]
-    page.wait_for_timeout(1200)
+    page.wait_for_timeout(1200)   # on purpose: a dozen more ticks of the timer, and still one buzz
     assert page.evaluate("window.__look.buzz.length") == 1
 
 
@@ -499,32 +502,42 @@ def test_replay_plays_the_pass_on_its_own_clock(opened):
     assert v.errors == []
 
 
-@pytest.mark.parametrize("width, height, label", [(360, 740, "Look now"), (390, 844, "Look now"), (1366, 820, "Look now"),
-                                                  (360, 740, "▶ Replay"), (1366, 820, "▶ Replay")])
-def test_look_now_fits_the_screen_and_keeps_controls_off_the_drawing(opened, width, height, label):
-    p = the_pass()
-    v = opened(p["start"] + (p["end"] - p["start"]) * 0.4, width=width, height=height, label=label)
-    page = v.page
-    assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 1
+def fits(page, width, height, label):
+    """The view fits the screen and no control sits on the drawing: the checks of
+    test_look_now_fits_the_screen_and_keeps_controls_off_the_drawing, for a view already open."""
+    wider = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    assert wider <= 1, f"{label} at {width} px is {wider} px wider than the screen"
     # the drawing and the controls read in one go, once the page has stopped scrolling (read apart, a scroll between
     # the two readings moved one and not the other: seen on CI only, 24 Dec 2026)
     page.wait_for_function("""() => new Promise((ok) => { const y = scrollY; requestAnimationFrame(() => requestAnimationFrame(() => ok(scrollY === y))); })""")
     d, boxes = page.evaluate("""() => { const c = document.getElementById('p-look-compass').getBoundingClientRect();
       return [{ x: c.left, y: c.top, width: c.width, height: c.height },
               [...document.querySelectorAll('#p-look button, #p-look input')].map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.left, r.top, r.right, r.bottom]; })]; }""")
-    assert d["width"] <= width and abs(d["width"] / d["height"] - 300 / 312) < 0.02
+    assert d["width"] <= width and abs(d["width"] / d["height"] - 300 / 312) < 0.02, (width, label, d)
     if label == "Look now":
         assert {b[0] for b in boxes} >= {"p-look-back", "p-look-night", "p-look-face-N", "p-look-face-E", "p-look-face-S", "p-look-face-W"}
     else:
         assert {b[0] for b in boxes} == {"p-look-back", "p-look-night", "p-replay-play", "p-replay-slider",
                                          "p-replay-x1", "p-replay-x10", "p-replay-x60", "p-replay-compass"}
     for name, left, top, right, bottom in boxes:
-        assert right <= width + 1 and left >= -1, name
+        assert right <= width + 1 and left >= -1, f"{name} is off the {width} px screen ({label})"
         if width < 600:
-            assert bottom - top >= 39.5, (name, bottom - top)
-        assert bottom <= d["y"] + 1 or top >= d["y"] + d["height"] - 1, f"{name} sits on the drawing"
+            assert bottom - top >= 39.5, (name, bottom - top, width, label)
+        assert bottom <= d["y"] + 1 or top >= d["y"] + d["height"] - 1, f"{name} sits on the drawing ({width} px, {label})"
     if width < 600:   # the instruction and the drawing fit one screen without scrolling
-        assert d["y"] + d["height"] <= height
+        assert d["y"] + d["height"] <= height, f"the drawing ends below a {width} x {height} screen ({label})"
+
+
+# Widths by the CSS that can change this view (31 Dec 2026): passes.css changes at 768 and 1100 px, the script's phone
+# layout is below 600 px, and the shell changes at 360 and 340 px. So: 320 px (the narrowest supported, new), 360 px
+# and a laptop here; 390 px, the other side of the shell's 360 px rule, is checked by fits() in
+# test_during_the_pass_it_says_turn_then_look_up, which opens this same view at this same moment at 390 px.
+@pytest.mark.parametrize("width, height, label", [(320, 568, "Look now"), (360, 740, "Look now"), (1366, 820, "Look now"),
+                                                  (360, 740, "▶ Replay"), (1366, 820, "▶ Replay")])
+def test_look_now_fits_the_screen_and_keeps_controls_off_the_drawing(opened, width, height, label):
+    p = the_pass()
+    v = opened(p["start"] + (p["end"] - p["start"]) * 0.4, width=width, height=height, label=label)
+    fits(v.page, width, height, label)
     assert v.errors == []
 
 
@@ -577,30 +590,26 @@ PROJECT = """async (points) => { const cfg = JSON.parse(document.getElementById(
   return points.map(([az, el, h]) => look.fisheye(az, el, h)); }"""
 
 
-def test_the_window_puts_known_directions_where_the_projection_says(browser, base_url):
+def test_the_window_puts_known_directions_where_the_projection_says(module_visit):
     """Straight ahead on the horizon is the centre; straight up is 90/130 of the radius above it; the horizon is the
     line across the middle; 90 degrees to the side is 90/130 out; more than 130 degrees from ahead is off the window.
     The page's figures against the formula written out here, for a spread of directions and headings."""
     import itertools
-    v = Visit(browser, base_url)
-    try:
-        page = v.open()
-        pts = [[az, el, h] for h, az, el in itertools.product((0, 77, 200, 333), range(0, 360, 25), (0, 10, 35, 60, 89))]
-        got = page.evaluate(PROJECT, pts)
-        for (az, el, h), q in zip(pts, got):
-            want = fisheye(az, el, h)
-            if want is None:
-                assert q is None, (az, el, h, q)
-            else:
-                assert q is not None and abs(q[0] - want[0]) < 0.01 and abs(q[1] - want[1]) < 0.01, (az, el, h, q, want)
-        assert page.evaluate(PROJECT, [[90, 0, 90], [90, 90, 90], [180, 0, 90], [0, 0, 90]]) == [
-            [150, 150], pytest.approx([150, 150 - 90 / 130 * 112]), pytest.approx([150 + 90 / 130 * 112, 150]), pytest.approx([150 - 90 / 130 * 112, 150])]
-        assert v.errors == []
-    finally:
-        v.close()
+    v, page = module_visit, module_visit.page   # only evaluates a module: the shared page (31 Dec 2026; was its own visit)
+    pts = [[az, el, h] for h, az, el in itertools.product((0, 77, 200, 333), range(0, 360, 25), (0, 10, 35, 60, 89))]
+    got = page.evaluate(PROJECT, pts)
+    for (az, el, h), q in zip(pts, got):
+        want = fisheye(az, el, h)
+        if want is None:
+            assert q is None, (az, el, h, q)
+        else:
+            assert q is not None and abs(q[0] - want[0]) < 0.01 and abs(q[1] - want[1]) < 0.01, (az, el, h, q, want)
+    assert page.evaluate(PROJECT, [[90, 0, 90], [90, 90, 90], [180, 0, 90], [0, 0, 90]]) == [
+        [150, 150], pytest.approx([150, 150 - 90 / 130 * 112]), pytest.approx([150 + 90 / 130 * 112, 150]), pytest.approx([150 - 90 / 130 * 112, 150])]
+    assert v.errors == []
 
 
-def test_a_high_pass_faced_from_its_highest_point_fits_the_window_whole(browser, base_url):
+def test_a_high_pass_faced_from_its_highest_point_fits_the_window_whole(module_visit):
     """The highest sample pass from London in 5 days, faced the way Replay faces it (the bearing of its highest
     point): every point above the horizon, worked out with the independent predictor every 5 s, is inside the
     window, both by the formula here and by the page's own projection."""
@@ -612,14 +621,10 @@ def test_a_high_pass_faced_from_its_highest_point_fits_the_window_whole(browser,
     above = [[q["bearing"], q["angle"], facing] for q in path if q["angle"] >= 0]
     assert len(above) > 50
     assert all(fisheye(*q) is not None for q in above)   # 100% inside, by the formula
-    v = Visit(browser, base_url)
-    try:
-        page = v.open()
-        got = page.evaluate(PROJECT, above)
-        assert all(q is not None and (q[0] - 150) ** 2 + (q[1] - 150) ** 2 <= 112 ** 2 + 0.01 for q in got)
-        assert v.errors == []
-    finally:
-        v.close()
+    v, page = module_visit, module_visit.page   # only evaluates a module: the shared page (31 Dec 2026)
+    got = page.evaluate(PROJECT, above)
+    assert all(q is not None and (q[0] - 150) ** 2 + (q[1] - 150) ** 2 <= 112 ** 2 + 0.01 for q in got)
+    assert v.errors == []
 
 
 # ---- Replay follows the satellite (owner, 8 Dec 2026: "In the look now you centre with the compass - but in the

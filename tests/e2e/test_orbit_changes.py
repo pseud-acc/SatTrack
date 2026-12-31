@@ -254,7 +254,9 @@ def sample_ids():
     return sorted(int(p.name.split(".")[0]) for p in (APP_DATA_DIR / "history" / "frozen").iterdir() if p.name.split(".")[0].isdigit())
 
 
-@pytest.mark.parametrize("width", [390, 360])
+# Sizes (D-145): this page's layout changes at 420 px and 900 px only (08_explore_orbit_changes.css), and the bar's phone
+# rules start below 360 px, so 390 and 360 are laid out alike: the narrower one is kept (31 Dec 2026; was 390 and 360).
+@pytest.mark.parametrize("width", [360])
 def test_shells_labels_never_overlap(page, orbit_url, width, objs):
     """At Now, at the slider's start and at every stop, in every span: no label overlaps or is cut off, the scale is
     even and whole, the satellite's label sits by its dot, and the busy heights' names never move. On a phone the
@@ -427,7 +429,7 @@ def check_chart(facts):
             assert max(f["steps"], key=lambda s: s["km"])["big"], f["steps"]
 
 
-@pytest.mark.parametrize("width", [1366, 390, 360])
+@pytest.mark.parametrize("width", [1366, 360])   # one each side of 900 px; 390 is laid out as 360 (D-145, 31 Dec 2026)
 def test_height_charts_fit_their_data_and_label_the_biggest_change(page, orbit_url, recent, width):
     page.set_viewport_size({"width": width, "height": 900})
     open_recent(page, orbit_url)
@@ -572,16 +574,27 @@ BAND_FACTS = """(sel) => { const w = document.querySelector(sel), svg = w.queryS
            role: svg.getAttribute('role'), last: svg.lastElementChild.tagName }; }"""
 
 
-@pytest.mark.parametrize("width", [1366, 390, 360])
+@pytest.mark.parametrize("width", [1366, 360])   # one each side of 900 px; 390 is laid out as 360 (D-145, 31 Dec 2026)
 def test_gradual_bands_on_every_chart_and_span(page, orbit_url, recent, width):
     """Each chart shows one band per gradual stretch inside its span, the full plot height, focusable and named, under
-    the line and the steps; no text is added to the plot; the hint line shows only when there is a band."""
+    the line and the steps; no text is added to the plot; the hint line shows only when there is a band.
+
+    On the same loads (folded in 31 Dec 2026 from test_manoeuvres_show_their_size_and_height_after_only): until #202
+    makes before/after agree with the step size, a history's list shows the size and the height after, never a
+    'before → after' pair, and the shells view draws no 'before' line (owner, 19 Dec 2026)."""
     page.set_viewport_size({"width": width, "height": 900})
     now = datetime.fromisoformat(recent["generated_at"].replace("Z", "+00:00"))
     seen_bands = 0
+    seen_items = 0
     for sid in sample_ids():
         doc = sample_doc(sid)
         open_history(page, orbit_url, sid)
+        items = page.locator(".x-oc-evlist li")
+        for i in range(items.count()):
+            txt = items.nth(i).inner_text()
+            assert "→" not in txt and " · after: " in txt and txt.rstrip().endswith(" km"), f"the list shows a before/after pair or no height after: {txt!r} ({sid})"
+            seen_items += 1
+        assert page.locator(".x-oc-shells .x-oc-before").count() == 0, f"the shells view draws a 'before' line ({sid})"
         for s in ("life", "five", "year"):
             page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{s}"]').click()
             if not page.locator(".x-oc-hchart path.x-oc-line").count():
@@ -604,6 +617,7 @@ def test_gradual_bands_on_every_chart_and_span(page, orbit_url, recent, width):
                 expect(hint).to_be_hidden()
             seen_bands += len(want)
     assert seen_bands > 0                                                          # the sample has some to check
+    assert seen_items > 0, "the sample has no manoeuvre in any history's list"   # the sample has some to check
     assert not page.errors, page.errors
 
 
@@ -674,22 +688,6 @@ def test_gradual_band_tooltip_on_tap_in_the_card_and_the_card_keeps_its_height(b
         assert not pg.errors, pg.errors
     finally:
         context.close()
-
-
-def test_manoeuvres_show_their_size_and_height_after_only(page, orbit_url):
-    """Until #202 makes before/after agree with the step size, a history's list shows the size and the height after,
-    never a 'before → after' pair, and the shells view draws no 'before' line (owner, 19 Dec 2026)."""
-    seen = 0
-    for sid in sample_ids():
-        open_history(page, orbit_url, sid)
-        items = page.locator(".x-oc-evlist li")
-        for i in range(items.count()):
-            txt = items.nth(i).inner_text()
-            assert "→" not in txt and " · after: " in txt and txt.rstrip().endswith(" km"), txt
-            seen += 1
-        assert page.locator(".x-oc-shells .x-oc-before").count() == 0, sid
-    assert seen > 0                                                                # the sample has some to check
-    assert not page.errors, page.errors
 
 
 # "Where it flies" (owner, 19 Dec 2026): every line named, a tooltip on each, a date slider over the chart's span with
@@ -1016,35 +1014,6 @@ def test_the_slider_steps_by_keyboard_and_reads_out_the_day(page, orbit_url, rec
     assert not page.errors, page.errors
 
 
-def test_stops_cover_the_span(page, orbit_url, recent, objs):
-    """Owner, 19 Dec 2026: clicking through should not cover only a small part of the slider. For every sample satellite
-    and span, no two consecutive stops are more than 40% of the span apart, and a long steady spell is a stop: STARLINK-5820
-    (55781) held about 550 km for over two years. Figures from the sample, worked out here."""
-    now = history_now(recent)
-    worst = {}
-    for sid in sample_ids():
-        for span in ("life", "five", "year"):
-            m = slider_model(sample_doc(sid), span, now, None)
-            total = (m["end"] - m["start"]).days
-            ds = list(m["stops"])
-            gaps = [(b - a).days / total for a, b in zip(ds, ds[1:])]
-            worst[(sid, span)] = max(gaps, default=0)
-            assert worst[(sid, span)] <= 0.4, (sid, span, worst[(sid, span)])
-            assert ds == sorted(ds)
-    long = [s for s in stable_reference(sample_doc(55781)["days"]["day"], sample_doc(55781)["days"]["mean_height_km"]) if s[3] >= 730]
-    assert long, "no long steady spell for 55781"
-    open_history(page, orbit_url, 55781)
-    page.locator(".x-oc-hsec-shells .x-oc-slin").focus()
-    page.keyboard.press("Home")
-    words = []
-    nxt = page.locator('.x-oc-hsec-shells .x-oc-slbtn[aria-label="Next stop"]')
-    while nxt.is_enabled():
-        nxt.click()
-        words.append(page.evaluate(READ)[1])
-    assert any(w.startswith(f"Held {n0(long[0][2])} km for ") and "years" in w for w in words), words
-    assert not page.errors, page.errors
-
-
 SHELLS_SVG = ".x-oc-hsec-shells .x-oc-shells"
 
 
@@ -1065,6 +1034,12 @@ def test_where_it_flies_at_every_stop_on_a_laptop(page, orbit_url, recent, objs,
     - the ISS is drawn only when in range (now checked in the five-year span too), and the shipped rule draws it for a
       space station whatever its own heights.
 
+    - the stops cover the span (folded in 31 Dec 2026 from test_stops_cover_the_span; owner, 19 Dec 2026: "it'd odd that
+      clicking through the slider only takes you through 15% of it"): for every satellite and span no two consecutive
+      stops are more than 40% of the span apart, measured on the page's own slider (its value at each stop over its
+      maximum) and on the model worked out here; and a long steady spell is a stop: STARLINK-5820 (55781) held about
+      550 km for over two years, read from the page's words.
+
     The ISS is added to the catalogue (with_iss) for the whole walk, as the labels test always did; production's
     catalogue has it. The sample has no space station, so no satellite's drawing range depends on it."""
     page.set_viewport_size({"width": 1366, "height": 900})
@@ -1077,6 +1052,7 @@ def test_where_it_flies_at_every_stop_on_a_laptop(page, orbit_url, recent, objs,
     heights = {}            # owner, 19 Dec 2026: both panels keep one height, whatever the satellite, span or day
     iss_seen = {True: 0, False: 0}
     words_read = 0
+    held_words = {}         # the second line read at each stop, by (satellite, span)
     for sid in sample_ids():
         open_history(page, orbit_url, sid)
         expect(page.locator(".x-oc-flies")).to_contain_text("Flies at")
@@ -1084,6 +1060,15 @@ def test_where_it_flies_at_every_stop_on_a_laptop(page, orbit_url, recent, objs,
             page.locator(f'.x-oc-hsec .x-oc-seg button[data-s="{span}"]').click()
             m = slider_model(sample_doc(sid), span, now, height_of(objs.get(sid, {})))
             stops, n = list(m["stops"]), len(m["stops"])
+            at_stops = []   # the page's slider value (days from its start) at each stop it steps to
+            total = int(slider.get_attribute("max"))
+            with subtests.test(msg="the stops cover the span: the model's stops are in order, none over 40% apart", sat=sid, span=span):
+                gaps = [(b - a).days / (m["end"] - m["start"]).days for a, b in zip(stops, stops[1:])]
+                assert max(gaps, default=0) <= 0.4, (sid, span, max(gaps, default=0))
+                assert stops == sorted(stops)
+                assert total == (m["end"] - m["start"]).days, (sid, span, total)
+            if stops and stops[-1] == m["end"]:
+                at_stops.append(int(slider.input_value()))   # Now is itself a stop
             names = {}      # the busy heights' names as drawn at Now: they stay put (owner, 19 Dec 2026)
             s0 = page.evaluate(SVG_STATE)   # the drawn range at Now
 
@@ -1133,7 +1118,14 @@ def test_where_it_flies_at_every_stop_on_a_laptop(page, orbit_url, recent, objs,
                         assert r1.startswith(fday(d) + " · ") and r2 == stop_words(m["stops"][d]), (sid, span, d, r1, r2)
                         expect(counter).to_have_text(f"Stop {k + 1} of {n}")
                     words_read += 1
+                    at_stops.append(int(slider.input_value()))
+                    held_words.setdefault((sid, span), []).append(page.evaluate(READ)[1])
                     drawing(fday(d))
+                with subtests.test(msg="the stops cover the span: on the page's slider none is over 40% from the next", sat=sid, span=span):
+                    on_page = sorted(at_stops)
+                    assert len(on_page) == n and len(set(on_page)) == n, (sid, span, on_page, n)   # every stop was stepped to
+                    worst = max(((b - a) / total for a, b in zip(on_page, on_page[1:])), default=0)
+                    assert worst <= 0.4, f"clicking through leaves {worst:.0%} of the slider between two stops ({sid}, {span}): {on_page} of {total}"
                 with subtests.test(msg="stop buttons at the first stop", sat=sid, span=span):
                     expect(prev).to_be_disabled()                                    # the first stop: nothing before
                     expect(nxt).to_be_enabled()
@@ -1158,6 +1150,12 @@ def test_where_it_flies_at_every_stop_on_a_laptop(page, orbit_url, recent, objs,
     with subtests.test(msg="the walk saw stops, and the ISS both in and out of range"):
         assert words_read > 0                                                        # the sample has stops to check
         assert iss_seen[True] and iss_seen[False], iss_seen                          # the sample shows both cases
+    with subtests.test(msg="a long steady spell is a stop: STARLINK-5820 held about 550 km for over two years"):
+        doc = sample_doc(55781)
+        long = [s for s in stable_reference(doc["days"]["day"], doc["days"]["mean_height_km"]) if s[3] >= 730]
+        assert long, "no long steady spell for 55781"
+        words = held_words.get((55781, "life"), [])
+        assert any(w.startswith(f"Held {n0(long[0][2])} km for ") and "years" in w for w in words), words
     with subtests.test(msg="both panels keep one height, equal side by side"):
         assert len({v[0] for v in heights.values()}) == 1 and len({v[1] for v in heights.values()}) == 1, sorted(set(heights.values()))
         assert all(abs(a - b) < 1 for a, b in heights.values()), sorted(set(heights.values()))

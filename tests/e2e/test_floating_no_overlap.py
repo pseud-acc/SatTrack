@@ -9,8 +9,17 @@ from the strip's measured bottom edge (--st-strip-b, assets/11_rail.js), 12 px b
 This check covers every floating control at once, so the next overlap fails here and not on a phone: the view strip,
 the tool rail, each panel in the bottom-left corner (the colour key / Active chip, the folded selection pill), the
 time bar and the phone's peek card. Any two that are visible keep at least 4 px apart. It runs on the Globe and the
-Flat map, at phone widths (412, 390, 375, 360, and 360 with 115% text), a landscape phone, a tablet and laptops, and
-for every colouring with the key open and folded. The strip's own contents (tabs and tools) fit inside it.
+Flat map, at phone widths (412, 360, 360 with 115% text, and 320, the narrowest supported), a landscape phone, a
+tablet and laptops, and for every colouring with the key open and folded. The strip's own contents (tabs and tools)
+fit inside it.
+
+Sizes (31 Dec 2026, D-145: one size each side of every point where the tracker's layout changes, never two in one
+class). The tracker's styles change at 340, 360, 576, 600, 768, 900, 1024 and 1100 px wide (static/viewer/viewer.css,
+assets/04_shell.css, 05_panel.css), at 1270 px (assets/11_rail.js) and at 420 and 500 px high. 412, 390, 375 and 360
+are one class (361 to 576, with 360 on the edge of the next): its two ends stay, 412 (the owner's phone) and 360, and
+390 and 375 went. 320 x 568 is new: nothing checked the tracker's layout under 360 px before.
+(The phone sheet's walk does not ride the 320 load: at 320 x 568 the Filter sheet cuts its first group, a known limit
+kept as a strict xfail in test_phone_sheet_fits.py.)
 
 Speed (14 Dec 2026, owner: cheaper, never by losing coverage): each size is one load that walks through every state
 (Globe, its Filter drawer, the List, the List in full screen, the Flat map, a selection on each, the folded pill), each
@@ -25,12 +34,12 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.test_viewer import settle, wait_until
-from tests.e2e.test_zoom_clear_of_key import assert_tools_clear, rotated, switch_colour
+from tests.e2e.test_zoom_clear_of_key import COLOURS, assert_tools_clear, rotated, switch_colour
 from test_journeys import open_pane
 
 GAP = 4
 
-SIZES = [((412, 915), 1), ((390, 844), 1), ((375, 812), 1), ((360, 800), 1), ((360, 800), 1.15),
+SIZES = [((412, 915), 1), ((360, 800), 1), ((360, 800), 1.15), ((320, 568), 1),
          ((740, 360), 1), ((768, 1024), 1), ((1024, 768), 1), ((1366, 768), 1)]
 
 # Every floating control drawn over the viewer, by name; the corner's panels are found one by one, whatever they are
@@ -233,10 +242,17 @@ UNDER_FLOATERS = """() => { const bad = [], f = ['sat-viz-tabs', 'tool-rail'].ma
 # The colour key against the rail, the time bar and the rest, for every colouring, open and folded (owner, 13 Dec
 # 2026: the rail must never overlap the key, whatever it is coloured by). One fresh ?colour= load per size, each size
 # starting from a different colouring (so every colouring is loaded fresh at some size), then the other six chosen in
-# the page's Colour pane, as a visitor does (14 Dec 2026; the switch was not checked before). At 390 x 844 the same load
-# also checks the map tools against the key, in the page and in full screen (from test_zoom_clear_of_key.py).
-KEY_SIZES = [((412, 915), 1), ((390, 844), 1), ((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
-TOOLS_SIZE = ((390, 844), 1)
+# the page's Colour pane, as a visitor does (14 Dec 2026; the switch was not checked before). At 360 x 800 the same load
+# also checks the map tools against the key for every colouring, in the page and in full screen (the phone test of
+# test_zoom_clear_of_key.py, which loaded the tracker a second time for the same walk until 31 Dec 2026).
+# Sizes (31 Dec 2026, D-145): the key against the rail depends on the key's height, so the narrowest and shortest
+# portrait phone stands for its class (412, 390 and 360 lay out alike), with 115% text and the landscape phone.
+# Every colouring is still loaded fresh from a ?colour= link somewhere: owner, constellation and system here (KEY_FIRST),
+# type on the laptop (test_zoom_clear_of_key.py), status and operator on the phone tests there, orbit in
+# test_panel_tabs.py's type-and-orbit test.
+KEY_SIZES = [((360, 800), 1), ((360, 800), 1.15), ((740, 360), 1)]
+KEY_FIRST = ["owner", "constellation", "system"]     # the colouring each size loads fresh, in KEY_SIZES' order
+TOOLS_SIZE = ((360, 800), 1)
 
 
 @pytest.mark.parametrize("size,zoom", KEY_SIZES, ids=[f"{w}x{h}" + ("-text115" if z != 1 else "") for (w, h), z in KEY_SIZES])
@@ -248,7 +264,7 @@ def test_the_colour_key_never_meets_the_rail_open_or_folded(browser, viewer_url,
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
     if zoom != 1:
         pg.add_init_script(f"document.addEventListener('DOMContentLoaded', () => document.documentElement.style.zoom = '{zoom}')")
-    colours = rotated(KEY_SIZES.index((size, zoom)))
+    colours = rotated(COLOURS.index(KEY_FIRST[KEY_SIZES.index((size, zoom))]))
     for i, colour in enumerate(colours):
         with subtests.test(colour=colour, loaded="fresh" if i == 0 else "switched in the page"):
             if i == 0:

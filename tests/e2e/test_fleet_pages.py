@@ -7,7 +7,7 @@
   sort it (the order worked out here, from the rows' own figures); "See these on the globe" opens the tracker with
   the fleet set; "Download CSV" saves the yearly series; the copy buttons copy the figure, the citation and the link.
 - The Over time chart is drawn from the page's series, with every label inside the chart.
-- Text never overflows (owner, 22 Dec 2026), at 1440/1366/1280/1024/768/390/360, on the index and on the fleet with the
+- Text never overflows (owner, 22 Dec 2026), at 1440/1280/1024/768/650/560/360/320 (320: two pages; the rest are a known fault, a strict xfail), on the index and on the fleet with the
   longest name in the sample, "Tracking and Data Relay Satellite System (TDRSS)", on Starlink (the biggest figures), on
   the operator with the longest name, and on every operator's list (/fleets/operator, over a thousand rows).
 - Operators by today's operator (D-120 as built, current operator): the index's 50 largest lead to every operator's
@@ -26,7 +26,13 @@ from tests.e2e.test_viewer import check_security, wait_until
 
 SITE = "https://www.sattrackapp.com"
 TIMEOUT = 20_000
-WIDTHS = (1440, 1366, 1280, 1024, 768, 390, 360)
+# One width each side of every width a rule changes at on these pages: 08_fleets.css at 480, 600 and 700 px; 04_shell.css
+# at 340, 360, 768, 900, 1024 and 1100. 31 Dec 2026: 320, 560 and 650 added (never tested before); 1366 (with 1280
+# and 1440: no rule above 1100) and 390 (with 360: no rule from 360 to 480) dropped. 1280 stays with 1440 because the
+# /fleets index still grows with the window up to 1304 px. 320 px is the narrowest width the site supports: the pages
+# whose tables do not fit there yet are checked at 320 by test_at_320_px_the_tables_fit_their_boxes (a known fault).
+WIDTHS = (1440, 1280, 1024, 768, 650, 560, 360)
+NARROWEST = 320
 LONGEST = "tracking-and-data-relay-satellite-system-tdrss"
 LONGEST_OPERATOR = "operator/eutelsat-americas"   # the longest operator name fleet_yearly's sample has (17 characters)
 LONGEST_NAMES = "operator/telesat-skynet"           # the longest satellite name in the sample, "TELSTAR 4 (TELSTAR 402R)"
@@ -55,8 +61,8 @@ CONTROLS = {
     r"fleet-show-table": "test_show_as_table_opens_the_charts_figures",
     r"fleet-all-data": "test_show_as_table_opens_the_charts_figures",
     r"fleet-cite-info": "test_the_copy_buttons_copy_the_figure_citation_and_link",
-    r"fleet-daily-csv": "test_the_csvs_save_the_days_and_the_year_ends",
-    r"fleet-csv": "test_the_csvs_save_the_days_and_the_year_ends",
+    r"fleet-daily-csv": "test_show_as_table_opens_the_charts_figures",
+    r"fleet-csv": "test_show_as_table_opens_the_charts_figures",
     r"fleet-cite-working|fleet-copy-cite|fleet-copy-link": "test_the_copy_buttons_copy_the_figure_citation_and_link",
     r"fleet-crumb-.+": "test_the_tabs_show_one_pane_and_follow_the_address",
     r"fleet-src-all|fleet-src-info": "test_the_tabs_show_one_pane_and_follow_the_address",   # credits behind ⓘ (D1)
@@ -87,6 +93,13 @@ def test_the_pages_read_in_full_without_javascript(browser, base_url):
         expect(pg.locator("#fleet-yearly")).to_be_visible()
         pg.locator("#tab-fleet-over").click()
         assert pg.url.endswith("#pane-fleet-over")
+        # the Satellites tab without the script (folded in 31 Dec 2026 from test_the_satellites_tab_reads_without_javascript):
+        # the server's first rows show, the pager (which needs the script) does not, the CSV link does
+        expect(pg.locator("#fleet-sats")).to_be_visible()
+        written = min(100, int(pg.locator("#fleet-sats").get_attribute("data-count")))
+        assert pg.locator("#fleet-sats tbody tr").count() == written, "the Satellites table without scripts has not the server's rows"
+        expect(pg.locator("#fleet-sats-pager")).to_be_hidden()
+        expect(pg.locator("#fleet-sats-csv")).to_be_visible()
         assert pg.goto(f"{base_url}/fleets").status == 200
         for pane in ("#pane-fleet-constellations", "#pane-fleet-systems", "#pane-fleet-operators"):
             expect(pg.locator(pane)).to_be_visible()
@@ -199,30 +212,6 @@ def test_see_these_on_the_globe_opens_the_tracker_with_the_fleet_set(page, base_
     assert page.errors == []
 
 
-def test_the_csvs_save_the_days_and_the_year_ends(page, base_url):
-    page.goto(f"{base_url}/fleets/gps#pane-fleet-over", wait_until="load")
-    expect(page.locator("#fleet-daily-csv")).to_have_text("Download this chart's data (CSV)")
-    with page.expect_download() as info:
-        page.locator("#fleet-daily-csv").click()
-    assert info.value.suggested_filename == "sattrack-gps-daily.csv"
-    days = [ln for ln in open(info.value.path(), encoding="utf-8").read().splitlines() if not ln.startswith("#")]
-    assert len(days) - 1 == len(daily(page)["days"])
-    page.locator("#fleet-show-table").click()
-    expect(page.locator("#fleet-csv")).to_have_text("Download these yearly figures (CSV)")
-    with page.expect_download() as info:
-        page.locator("#fleet-csv").click()
-    download = info.value
-    assert download.suggested_filename == "sattrack-gps-yearly.csv"
-    text = open(download.path(), encoding="utf-8").read()
-    lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
-    assert lines[0] == "year,working_end_of_year,not_working_end_of_year,entered_orbit,came_down"
-    # the same figures as the page's table (newest first there; the year's "(to ...)" note is the page's only)
-    table = page.evaluate("() => [...document.querySelectorAll('#fleet-yearly tbody tr')].map(r => [...r.cells].map(c => c.firstChild.textContent.trim().replace(/,/g, '')))")
-    assert [ln.split(",") for ln in lines[1:]][::-1] == table
-    assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in text
-    assert page.errors == []
-
-
 def test_the_copy_buttons_copy_the_figure_citation_and_link(page, base_url):
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     page.goto(f"{base_url}/fleets/starlink", wait_until="load")
@@ -284,7 +273,7 @@ OVERFLOW_JS = """() => {
 }"""
 
 
-@pytest.mark.parametrize("path, panes", [
+OVERFLOW_PAGES = [
     ("/fleets", ("constellations", "systems", "operators")),
     (f"/fleets/{LONGEST}", ("now", "over", "sats")),
     ("/fleets/starlink", ("now", "over", "sats")),
@@ -296,9 +285,13 @@ OVERFLOW_JS = """() => {
     ("/fleets/operator", ()),
     ("/fleets/operator/contel", ("now", "over")),   # an operator found only at launch
     ("/fleets/operator/intelsat-sa-us", ("now", "over", "sats")),   # satellites launched by others: "launched by ..."
-])
-def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
-    context = browser.new_context(viewport={"width": WIDTHS[0], "height": 900})
+]
+# the pages that fit at 320 px today (31 Dec 2026): the two with no year-end table and no satellites table
+FITS_AT_320 = ("/fleets", "/fleets/operator")
+
+
+def check_no_overflow(browser, base_url, path, panes, widths):
+    context = browser.new_context(viewport={"width": widths[0], "height": 900})
     context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
     try:
         pg = context.new_page()
@@ -306,7 +299,7 @@ def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(base_url + path, wait_until="load")
         pg.evaluate("document.fonts.ready")
-        for width in WIDTHS:
+        for width in widths:
             pg.set_viewport_size({"width": width, "height": 900})
             pg.wait_for_function(f"() => document.documentElement.clientWidth <= {width}")
             if not panes:   # a page with no tabs (every operator's list)
@@ -326,6 +319,20 @@ def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
         assert errors == []
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("path, panes", OVERFLOW_PAGES)
+def test_text_never_overflows_at_any_width(browser, base_url, path, panes):
+    check_no_overflow(browser, base_url, path, panes, WIDTHS + ((NARROWEST,) if path in FITS_AT_320 else ()))
+
+
+@pytest.mark.parametrize("path, panes", [p for p in OVERFLOW_PAGES if p[0] not in FITS_AT_320])
+@pytest.mark.xfail(strict=True, reason="At 320 px, the narrowest width the site supports, the year-end table under the chart "
+                   "is 2 or 3 px wider than its box and the Satellites table up to 24 px wider, so each scrolls sideways "
+                   "(found 31 Dec 2026, when 320 px was first tested here). Fix: assets/08_fleets.css, the table rules "
+                   "under max-width 480px; then remove this mark and add the page to FITS_AT_320, or put 320 in WIDTHS.")
+def test_at_320_px_the_tables_fit_their_boxes(browser, base_url, path, panes):
+    check_no_overflow(browser, base_url, path, panes, (NARROWEST,))
 
 
 def test_the_chart_is_drawn_from_the_series(page, base_url):
@@ -356,13 +363,15 @@ def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url
     wait_until(page, "() => !!document.querySelector('#fleet-chart svg')")
     page.locator("#tab-fleet-now").click()
     fleets = page.locator("[id^=fleet-op-fleet-]")
-    if fleets.count():
-        target = fleets.first.get_attribute("href")
-        fleets.first.click()
-        page.wait_for_url(f"**{target}")
-        expect(page.locator("#fleet-open-globe")).to_be_visible()   # near the top, on the Now tab and every other
-        page.locator("#tab-fleet-sats").click()
-        expect(page.locator("#fleet-open-globe")).to_be_visible()
+    # the sample's first operator runs fleets: without one this check would pass having checked nothing (until 31 Dec
+    # 2026 it was skipped silently when there was none)
+    expect(fleets.first).to_be_visible()
+    target = fleets.first.get_attribute("href")
+    fleets.first.click()
+    page.wait_for_url(f"**{target}")
+    expect(page.locator("#fleet-open-globe")).to_be_visible()   # near the top, on the Now tab and every other
+    page.locator("#tab-fleet-sats").click()
+    expect(page.locator("#fleet-open-globe")).to_be_visible()
     for kind in ("constellation", "system"):
         page.goto(f"{base_url}/fleets#pane-fleet-{kind}s", wait_until="load")
         assert page.locator(f"#fleet-what-{kind}-src").get_attribute("href").startswith("https://")
@@ -443,9 +452,9 @@ def test_a_row_lights_its_fleet_and_opens_its_page(page, base_url):
     # one whose orbits nobody publishes says so
     open_index(page, base_url, "#pane-fleet-operators")
     dark = page.locator("#fleet-row-operator-nro")
-    if dark.count():
-        dark.hover()
-        assert "nobody publishes" in caption(page) and lit(page) == 0
+    expect(dark).to_have_count(1)   # the sample has it (until 31 Dec 2026 a missing row skipped this check silently)
+    dark.hover()
+    assert "nobody publishes" in caption(page) and lit(page) == 0
     assert page.errors == []
     check_security(page)
 
@@ -560,8 +569,9 @@ def check_tip(tip, series, day):
     assert 0 <= tip["left"] and tip["right"] <= tip["vw"] and 0 <= tip["top"] and tip["bottom"] <= tip["vh"], tip
 
 
-@pytest.mark.parametrize("width, path", [(1366, "starlink"), (390, "starlink"), (1366, LONGEST_OPERATOR),
-                                         (390, LONGEST_OPERATOR)])
+# One run per kind of pointer, each on a different page (31 Dec 2026; there were four: both pages with both pointers.
+# The chart and its card are one script for every page; the mouse and the touch screen are its two paths).
+@pytest.mark.parametrize("width, path", [(1366, "starlink"), (390, LONGEST_OPERATOR)])
 def test_the_chart_has_a_hover_card_for_every_day(browser, base_url, width, path):
     """Mouse at 1366, touch at 390: the card names the day, each running total, what happened that day and the
     total in orbit; it stays inside the window, flipping left near the right edge; a tap elsewhere hides it; the arrow
@@ -661,6 +671,7 @@ def test_the_source_bubbles_open_and_close(browser, base_url, width):
             assert link.get_attribute("href").startswith("https://") and "wikipedia" not in link.get_attribute("href")
             r, vw = pop.bounding_box(), pg.evaluate("document.documentElement.clientWidth")
             assert r["x"] >= 0 and r["x"] + r["width"] <= vw, (path, width, r)
+            # with a source bubble open, a state the site sweep's plain load does not reach
             assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             if phone:
                 words = pg.locator(f"#{ident.rsplit('-src', 1)[0]} b").bounding_box()   # the definition's own word
@@ -818,36 +829,6 @@ def test_the_satellites_tab_sorts_pages_and_opens_satellites(page, base_url):
     check_security(page)
 
 
-def test_the_satellites_tab_reads_without_javascript(browser, base_url):
-    context = browser.new_context(java_script_enabled=False)
-    context.route(lambda u: not u.startswith("http://127.0.0.1"), lambda route: route.abort())
-    try:
-        pg = context.new_page()
-        assert pg.goto(f"{base_url}/fleets/starlink").status == 200
-        expect(pg.locator("#fleet-sats")).to_be_visible()
-        assert pg.locator("#fleet-sats tbody tr").count() == min(100, int(pg.locator("#fleet-sats").get_attribute("data-count")))
-        expect(pg.locator("#fleet-sats-pager")).to_be_hidden()
-        expect(pg.locator("#fleet-sats-csv")).to_be_visible()
-    finally:
-        context.close()
-
-
-def test_an_operator_opens_the_tracker_with_its_operator(page, base_url):
-    """Owner, 24 Dec 2026: "no click through to tracker" on an operator page. "See these on the globe" sits above the
-    tabs and opens the tracker with the panel's Operator filter set to it."""
-    page.goto(f"{base_url}/fleets/operator/spacex", wait_until="load")
-    button = page.locator("#fleet-open-globe")
-    expect(button).to_be_visible()
-    page.locator("#tab-fleet-over").click()
-    expect(button).to_be_visible()   # on every tab
-    button.click()
-    expect(page).to_have_url(re.compile(r"/sat_visualisation\?operator=SpaceX$"))
-    wait_for_globe(page)
-    open_panel_tab(page, "filter")
-    expect(page.locator("#chip-operator-text")).to_have_text("Operator: SpaceX", timeout=TIMEOUT)
-    assert page.errors == []
-
-
 def test_show_as_table_opens_the_charts_figures(page, base_url):
     """Owner, 24 Dec 2026 ("Happy with recommendation A"): no Data tab. Under the chart, "Show as table" opens the yearly
     figures (by mouse and by keyboard), next to the chart's CSV and the citation; one quiet "All SatTrack data" link
@@ -859,6 +840,25 @@ def test_show_as_table_opens_the_charts_figures(page, base_url):
     expect(table).to_be_visible()
     first = page.locator("#fleet-yearly tbody tr").first.locator("td")
     assert first.nth(1).inner_text() == page.evaluate("document.getElementById('fleet-working').textContent")
+    # the two CSVs save (folded in 31 Dec 2026 from test_the_csvs_save_the_days_and_the_year_ends, which opened the
+    # same pane on GPS; every fleet's files are checked over HTTP in tests/app/test_fleet_pages.py)
+    expect(page.locator("#fleet-daily-csv")).to_have_text("Download this chart's data (CSV)")
+    with page.expect_download() as info:
+        page.locator("#fleet-daily-csv").click()
+    assert info.value.suggested_filename == "sattrack-starlink-daily.csv"
+    days = [ln for ln in open(info.value.path(), encoding="utf-8").read().splitlines() if not ln.startswith("#")]
+    assert len(days) - 1 == len(daily(page)["days"]), "the daily CSV has not a row for each day of the chart"
+    expect(page.locator("#fleet-csv")).to_have_text("Download these yearly figures (CSV)")
+    with page.expect_download() as info:
+        page.locator("#fleet-csv").click()
+    assert info.value.suggested_filename == "sattrack-starlink-yearly.csv"
+    text = open(info.value.path(), encoding="utf-8").read()
+    lines = [ln for ln in text.splitlines() if not ln.startswith("#")]
+    assert lines[0] == "year,working_end_of_year,not_working_end_of_year,entered_orbit,came_down"
+    # the same figures as the page's table (newest first there; the year's "(to ...)" note is the page's only)
+    shown = page.evaluate("() => [...document.querySelectorAll('#fleet-yearly tbody tr')].map(r => [...r.cells].map(c => c.firstChild.textContent.trim().replace(/,/g, '')))")
+    assert [ln.split(",") for ln in lines[1:]][::-1] == shown, "the yearly CSV is not the page's table"
+    assert "GCAT (J. McDowell, planet4589.org), CC BY 4.0" in text
     page.locator("#fleet-show-table").click()
     expect(table).to_be_hidden()
     page.locator("#fleet-show-table").focus()
@@ -873,9 +873,18 @@ def test_an_operator_lists_and_opens_what_it_runs_today(page, base_url):
     """Owner, 24 Dec 2026: "yes add today's operator". An operator's Satellites tab lists what it runs today, with the
     operator at launch under today's where they differ, in the server's rows and the script's (after a sort); "See
     these on the globe" opens the tracker's Operator filter on today's operator, with as many working satellites as
-    the page's tracker count."""
+    the page's tracker count.
+
+    Owner, 24 Dec 2026: "no click through to tracker" on an operator page. "See these on the globe" sits above the
+    tabs, so it shows on every tab (folded in 31 Dec 2026 from test_an_operator_opens_the_tracker_with_its_operator,
+    which pressed the same button on SpaceX's page; every operator's link is checked over HTTP in
+    tests/app/test_fleet_pages.py::test_every_operator_has_a_page_by_todays_operator)."""
     page.goto(f"{base_url}/fleets/operator/intelsat-sa-us#pane-fleet-sats", wait_until="load")
     wait_until(page, "() => !!window.sattrackPage.sats")
+    for tab in ("now", "over", "sats"):   # the globe button on every tab
+        page.locator(f"#tab-fleet-{tab}").click()
+        expect(page.locator(f"#pane-fleet-{tab}")).to_be_visible()
+        assert page.locator("#fleet-open-globe").is_visible(), f"no globe button on an operator's {tab} tab"
     expect(page.locator("#fleet-sats-count")).to_contain_text("Where another operator launched one")
     assert page.locator("#fleet-sats .fl-launchop").count() > 0
     expect(page.locator("#fleet-sats .fl-launchop").first).to_contain_text("launched by ")

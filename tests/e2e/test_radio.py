@@ -249,14 +249,15 @@ def test_every_control_changes_the_list_the_way_it_says(visit):
     assert set(listed(page)) == having(amateur)
 
 
-@pytest.mark.parametrize("typed, found", [("qo100", QO100), ("QO-100", QO100), ("hail", QO100), ("43700", QO100), ("tevel", TEVEL)])
-def test_search_finds_a_satellite_by_either_name_or_its_number(visit, typed, found):
+def test_search_finds_a_satellite_by_either_name_or_its_number(visit):
+    """Five searches on one page, the box emptied between them (31 Dec 2026; was a page load for each)."""
     page = visit().page
-    page.locator("#rd-find").fill(typed)
-    assert listed(page) == [found]
-    expect(page.locator("#rd-count")).to_contain_text(f"matching “{typed}”")
-    page.locator("#rd-find").fill("")
-    assert set(listed(page)) == having(amateur)
+    for typed, found in (("qo100", QO100), ("QO-100", QO100), ("hail", QO100), ("43700", QO100), ("tevel", TEVEL)):
+        page.locator("#rd-find").fill(typed)
+        assert listed(page) == [found], f"searching “{typed}”"
+        expect(page.locator("#rd-count")).to_contain_text(f"matching “{typed}”")
+        page.locator("#rd-find").fill("")
+        assert set(listed(page)) == having(amateur), f"after emptying the box of “{typed}”"
 
 
 def test_search_says_why_a_match_is_not_in_the_list(visit):

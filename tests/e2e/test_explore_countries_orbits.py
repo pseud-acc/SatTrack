@@ -98,12 +98,11 @@ def test_orbits_drawing_labels_clear_the_arc(browser, base_url, width):
         assert len(got["clear"]) == 4 and min(got["clear"]) >= 8, got
         assert got["touching"] == [], got
         assert got["smallest"] >= 12 - 0.5 or not phone, got   # the site's smallest text on a phone (D-109)
-        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+        # (neither page wider than the window as it opens: the site sweep, tests/e2e/test_site_sweep.py)
         pg.goto(base_url + "/explore/countries", wait_until="domcontentloaded")
         expect(pg.locator("svg.x-kmap")).to_have_count(4, timeout=TIMEOUT)
         columns = pg.locator(".x-mm4").evaluate("e => getComputedStyle(e).gridTemplateColumns.split(' ').length")
         assert columns == (1 if phone else 2)   # one map per row on a phone
-        assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
         assert errors == []
     finally:
         context.close()

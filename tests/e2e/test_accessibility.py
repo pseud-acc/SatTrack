@@ -1,6 +1,10 @@
-"""Keyboard and screen reader basics, as the browser draws them: on every page the menus lead to, one main part, one
-heading in it and "Skip to content" as Tab's first stop; the tracker's heading and what its picture is called; the bar's
-press areas; the Passes map's zoom button; and the search suggestions going when the focus moves on.
+"""Keyboard and screen reader basics, as the browser draws them: the tracker's heading and what its picture is called
+(and the bar's update time going in full screen and coming back); the Passes map's zoom button; and the search
+suggestions going when the focus moves on.
+
+On every page of the site: one main part (never two while it loads), one heading in it, "Skip to content" as Tab's first
+stop and the bar's press areas of 24 px or more are the site sweep's (tests/e2e/test_site_sweep.py, since 31 Dec 2026,
+D-145: three tests here until then, on the menus' pages only).
 
 These check the page's structure. They are no substitute for trying it with a screen reader."""
 import re
@@ -12,48 +16,6 @@ from test_journeys import wait_for_globe
 from test_viewer import check_security, open_viewer
 
 TIMEOUT = 30_000
-# one main part, in place and drawn, with its heading (the page's words while it loads have gone)
-READY = """() => { const m = document.querySelectorAll('main, [role=main]'), h = m.length === 1 && m[0].querySelector('h1');
-  return !document.getElementById('st-intro') && !!h && h.checkVisibility() && h.textContent.trim().length > 0; }"""
-
-
-def menu_pages(page):
-    """The addresses of this site the bar's menus and the footer link to, read from the page itself."""
-    return page.evaluate("""() => [...new Set([...document.querySelectorAll('.st-topbar a[href], #app-footer a[href]')]
-        .map(a => a.getAttribute('href')).filter(h => h.startsWith('/')))]""")
-
-
-def test_every_menu_page_has_one_main_part_a_heading_and_a_skip_link_first(page, base_url):
-    page.goto(base_url + "/")
-    expect(page.locator("#app-footer")).to_be_visible(timeout=TIMEOUT)
-    paths = menu_pages(page)
-    assert {"/", "/sat_visualisation", "/passes", "/events", "/events/launches", "/fleets", "/explore", "/data", "/about"} <= set(paths)
-    for path in paths:
-        page.goto(base_url + path)
-        page.wait_for_function(READY, timeout=TIMEOUT)
-        assert page.evaluate("document.querySelectorAll('h1').length") == 1, path
-        link = page.locator(".st-skip")
-        assert link.bounding_box()["y"] + link.bounding_box()["height"] <= 0, path   # off the screen until it has the focus
-        page.keyboard.press("Tab")
-        expect(link).to_be_focused()
-        box = link.bounding_box()
-        assert box["x"] >= 0 and box["y"] >= 0 and box["height"] >= 24, (path, box)
-        before = page.url
-        page.keyboard.press("Enter")
-        assert page.evaluate("document.activeElement.matches('main')"), path
-        assert page.url == before, path   # the address, and what it holds after the #, is left alone
-        page.keyboard.press("Tab")
-        assert page.evaluate("!document.activeElement.closest('.st-topbar') && document.activeElement !== document.body"), path
-    assert page.errors == []
-
-
-def test_there_are_never_two_main_parts_while_a_page_loads(page, base_url):
-    page.add_init_script("""window.__most = 0; (function look() { const n = [...document.querySelectorAll('main')]
-        .filter(m => m.getAttribute('role') !== 'none').length; window.__most = Math.max(window.__most, n); requestAnimationFrame(look); })();""")   # at every frame drawn
-    for path in ("/", "/passes", "/explore", "/events/close-passes"):
-        page.goto(base_url + path)
-        page.wait_for_function(READY, timeout=TIMEOUT)
-        assert page.evaluate("window.__most") == 1, path
 
 
 @pytest.mark.parametrize("width,height", [(1366, 768), (768, 1024), (390, 844), (320, 640), (740, 360)])
@@ -82,32 +44,24 @@ def test_the_globe_and_the_flat_map_say_what_they_are(page, viewer_url):
     expect(canvas).to_have_accessible_name(re.compile("^Globe of the Earth with a dot for each satellite"))
     page.locator(".st-viz-tabs .st-tab-flat").click()
     expect(canvas).to_have_accessible_name(re.compile("^Flat map of the world"), timeout=TIMEOUT)
-    # full screen: the line goes to the globe, the page keeps its name
+    # full screen: the line goes to the globe, the page keeps its name; the bar's update time is covered and comes
+    # back (min2-stamp=B, accepted by the owner; from test_top_bar.py, 31 Dec 2026)
+    fresh_on_top = """() => { const r = document.getElementById('nav-freshness').getBoundingClientRect();
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      return !!hit && document.getElementById('nav-freshness').contains(hit); }"""
+    expect(page.locator("#nav-freshness")).to_be_visible()
+    assert page.evaluate(fresh_on_top), "the update time is not on top of the bar"
     page.locator("#sattrack-fullscreen").click()
     expect(page.locator("body")).to_have_class(re.compile("st-fullwindow"))
+    page.wait_for_function(f"() => !({fresh_on_top})()")
     assert page.locator("#globe").bounding_box()["y"] == 0
     assert page.evaluate("document.getElementById('tracker-title').getBoundingClientRect().height") <= 1
     expect(page.get_by_role("heading", level=1)).to_have_text("Live satellite tracker")
+    page.locator("#sattrack-fullscreen").click()
+    expect(page.locator("body.st-fullwindow")).to_have_count(0)
+    page.wait_for_function(fresh_on_top)   # the update time is back
     check_security(page)
     assert page.errors == []
-
-
-@pytest.mark.parametrize("path", ["/", "/sat_visualisation", "/fleets"])
-@pytest.mark.parametrize("width", [1366, 768])
-def test_the_bars_arrows_and_name_are_24_px_or_more_and_cover_nothing(browser, base_url, path, width):
-    context = browser.new_context(viewport={"width": width, "height": 800})
-    pg = context.new_page()
-    try:
-        pg.goto(base_url + path)
-        expect(pg.locator("#nav-data-more")).to_be_visible(timeout=TIMEOUT)
-        found = pg.evaluate("""() => [...document.querySelectorAll('.st-nav-more, #nav-home')].map(e => { const r = e.getBoundingClientRect();
-            const next = e.closest('.nav-item') && e.closest('.nav-item').nextElementSibling;
-            return {id: e.id, w: r.width, h: r.height, gap: next && next.getClientRects().length ? next.getBoundingClientRect().left - r.right : 99}; })""")
-        assert len(found) == 6
-        for b in found:
-            assert b["w"] >= 24 and b["h"] >= 24 and b["gap"] >= 0, b
-    finally:
-        context.close()
 
 
 def test_the_passes_maps_resting_zoom_button_can_be_read(page, base_url):

@@ -197,8 +197,15 @@ def test_the_footer_has_the_site_links_on_every_kind_of_page(client):
     assert [label for _, label, _, _ in FOOTER_LINKS] == ["Sources", "FAQ", "Who it’s for", "About", "Privacy", "Data definitions", "Changelog",
                                                           "Report a problem"]
     layout = json.loads(client.get("/_dash-layout").data)
-    for i, _, href, _ in FOOTER_LINKS:
+    for i, _, href, new_tab in FOOTER_LINKS:
         assert f'"id": "{i}"' in json.dumps(layout) and href in hrefs_in(layout)
+        # each of the site's own answers; each outside one is https and opens a new tab (from the browser test, D-145)
+        if href.startswith("/"):
+            assert not new_tab and client.get(href, follow_redirects=True).status_code == 200, href
+        else:
+            assert new_tab and href.startswith("https://"), href
+            assert re.search(rf'\{{[^{{}}]*"id": "{i}"[^{{}}]*\}}', json.dumps(layout)) and '"target": "_blank"' in re.search(
+                rf'\{{[^{{}}]*"id": "{i}"[^{{}}]*\}}', json.dumps(layout)).group(0), i   # in the Dash pages' footer too
     for path in ("/fleets", "/satellite/25544" if client.get("/satellite/25544").status_code == 200 else "/fleets/gps"):
         text = client.get(path).get_data(as_text=True)
         for i, _, href, new_tab in FOOTER_LINKS:

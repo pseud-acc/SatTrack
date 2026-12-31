@@ -1,6 +1,6 @@
 """E2E: the minimalist top bar (D-121), on a Dash page and a server-written page, at the owner's widths.
 
-- Fits at every width (1440, 1366, 1280, 1024, 900, 768, 390, 360): nothing runs off the side, the labels are on
+- Fits in every layout the bar has (WIDTHS, and a phone on its side): nothing runs off the side, the labels are on
   screen, none covers another or the brand, the search or the update time, and a tap or click at a label's middle lands
   on it; the search is a box from 1024 px and an icon below; on phones the labels are tabs along the bottom.
 - Each label opens its page and is lit there, with aria-current for screen readers.
@@ -8,7 +8,9 @@
   keyboard, and its Passes over me opens /passes with Tools lit.
 - The search finds a fleet (and opens its page), a page, and a satellite, by mouse and by keyboard, on a laptop and a
   phone.
-- "Data updated" shows at every width and goes in the tracker's full screen (the owner accepted that, min2-stamp=B).
+- "Data updated" shows at every width. That it goes in the tracker's full screen and comes back (the owner accepted
+  that, min2-stamp=B) is checked where full screen is already entered: test_accessibility.py
+  test_the_globe_and_the_flat_map_say_what_they_are.
 - The footer's links lead somewhere.
 """
 import re
@@ -19,7 +21,10 @@ from playwright.sync_api import expect
 from test_journeys import wait_for_globe
 
 TIMEOUT = 20_000
-WIDTHS = [1440, 1366, 1280, 1024, 900, 768, 390, 360]
+# The first width of each layout the bar has (D-145): its rules in assets/04_shell.css are at 340, 360, 768, 900, 1024 and
+# 1100 px, so each of these is where one layout is tightest, and 320 is the narrowest phone supported. 1440, 1366 and 1280
+# sat with 1100, and 390 with 360. 320 and 340 were never checked before 31 Dec 2026.
+WIDTHS = [1100, 1024, 900, 768, 360, 340, 320]
 LANDSCAPE = (740, 360)   # a phone on its side: the labels stay in the bar, no tabs (too short a screen for them)
 LABELS = [("nav-viz", "Tracker", "/sat_visualisation"), ("nav-why", "What satellites do", "/what-satellites-do"), ("nav-fleets", "Fleets", "/fleets"),
           ("nav-events", "Events", "/events"), ("nav-history", "History", "/explore"), ("nav-data", "Data", "/data")]
@@ -231,6 +236,9 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
             pg.keyboard.press("Escape")
             expect(pg.locator("#nav-events-menu")).to_be_hidden(timeout=TIMEOUT)
             expect(more).to_be_focused()
+        if width != 1024:   # what follows opens pages, which no width changes: once (D-145)
+            assert errors == []
+            return
         # a click on the label opens its page (not the list); a choice in a list opens its page
         pg.locator("#nav-history").click()
         expect(pg).to_have_url(re.compile(r"/explore$"), timeout=TIMEOUT)
@@ -360,37 +368,13 @@ def test_search_finds_a_fleet_a_page_and_a_satellite(browser, base_url, width):
         context.close()
 
 
-def test_the_update_time_goes_in_full_screen_and_comes_back(page, base_url):
-    """min2-stamp=B: the time is in the top bar, which the tracker's full screen covers (accepted)."""
-    page.goto(base_url + "/sat_visualisation", wait_until="domcontentloaded")
-    fresh = page.locator("#nav-freshness")
-    expect(fresh).to_be_visible(timeout=TIMEOUT)
-    on_top = """() => { const r = document.getElementById('nav-freshness').getBoundingClientRect();
-      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-      return !!hit && document.getElementById('nav-freshness').contains(hit); }"""
-    assert page.evaluate(on_top)
-    button = page.locator("#sattrack-fullscreen")
-    expect(button).to_be_visible(timeout=TIMEOUT)
-    button.click()
-    expect(page.locator("body.st-fullwindow")).to_have_count(1)
-    page.wait_for_function(f"() => !({on_top})()")
-    page.locator("#sattrack-fullscreen").click()
-    expect(page.locator("body.st-fullwindow")).to_have_count(0)
-    page.wait_for_function(on_top)
-    assert page.errors == []
-
-
 def test_the_footers_links_lead_somewhere(page, base_url):
     """Site info moved to the footer (D-121): each internal link opens its page, each outside one a new tab."""
     page.goto(base_url + "/events", wait_until="domcontentloaded")
     links = page.locator("#app-footer .st-footer-links a")
     expect(links).to_have_count(8, timeout=TIMEOUT)
-    for a in links.all():
-        href = a.get_attribute("href")
-        if href.startswith("/"):
-            assert page.request.get(base_url + href).status == 200, href
-        else:
-            assert href.startswith("https://") and a.get_attribute("target") == "_blank", href
+    # that each address answers and each outside link opens a new tab: tests/app/test_top_bar.py
+    # test_the_footer_has_the_site_links_on_every_kind_of_page (31 Dec 2026, D-145); here, the presses
     page.locator("#foot-about").click()
     expect(page.locator("#about-creator")).to_be_visible(timeout=TIMEOUT)
     page.locator("#foot-privacy").click()
