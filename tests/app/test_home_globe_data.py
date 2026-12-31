@@ -25,7 +25,8 @@ from _support import APP_DATA_DIR, REPO_ROOT
 
 FIELDS = ["satcat_id", "epoch", "mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter",
           "mean_anomaly", "bstar"]
-STORY_FIELDS = ["flag_working", "flag_amateur_radio", "launch_year", "flag_oneweb", "flag_starlink", "flag_gps"]
+STORY_FIELDS = ["flag_working", "flag_amateur_radio", "launch_year", "flag_oneweb", "flag_starlink", "flag_gps",
+                "flag_navigation", "flag_weather", "flag_communications", "flag_earth_observation", "flag_science"]   # what each is for (D-144)
 
 
 @pytest.fixture(scope="module")

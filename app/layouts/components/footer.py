@@ -22,7 +22,9 @@ def _links():
 
 def create_footer():
     stamp = build()
+    from app.layouts.layout_navbar import SERVER_PAGES
     links = [html.A(label, href=href, id=ident, target="_blank", rel="noopener noreferrer") if new_tab
+             else html.A(label, href=href, id=ident) if href in SERVER_PAGES   # a full page load
              else dcc.Link(label, href=href, id=ident) for ident, label, href, new_tab in _links()]
     return html.Footer([
         html.Nav(links, className="st-footer-links", **{"aria-label": "Site"}),

@@ -39,3 +39,6 @@ def test_the_dashboard_reads_the_totals_the_app_saves():
 
 def test_every_page_of_the_site_has_a_name_people_read():
     assert [p for p in page_intro.PAGES if visits.page_name(p).startswith("/")] == []
+    from app.core.visit_count import page_group
+    others = ("/what-satellites-do", "/what-satellites-do/weather", "/for", "/for/journalists")   # drawn by their own modules
+    assert [p for p in others if visits.page_name(page_group(p)).startswith("/")] == []

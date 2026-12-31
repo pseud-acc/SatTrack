@@ -673,6 +673,12 @@ BAR_CONTROLS = {
     "nav-tools": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
     "nav-tools-passes": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
     "nav-tools-radio": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-why": "tests/e2e/test_top_bar.py::test_each_label_opens_its_page_lit_with_aria_current",
+    "nav-etc": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-etc-passes": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-etc-radio": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "nav-etc-data": "tests/e2e/test_top_bar.py::test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes",
+    "foot-for": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
     "top-search-input": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
     "top-search-open": "tests/e2e/test_top_bar.py::test_search_finds_a_fleet_a_page_and_a_satellite",
     "foot-sources": "tests/e2e/test_top_bar.py::test_the_footers_links_lead_somewhere",
@@ -688,7 +694,7 @@ BAR_CONTROLS = {
 # they are matched by their ids' pattern) open by mouse, keyboard and touch in these two tests
 PREVIEW_TESTS = ("tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_mouse_and_keyboard",
                  "tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone")
-PREVIEW_ID = re.compile(r"^nav-(fleets|events|history|data)-(more|pv-[a-z0-9-]+)$")
+PREVIEW_ID = re.compile(r"^nav-(why|fleets|events|history|data)-(more|pv-[a-z0-9-]+)$")
 
 
 def bar_check(ident):

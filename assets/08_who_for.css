@@ -1,0 +1,87 @@
+/* Who it's for (D-144): /for, its guides and the journalists' full guide (app/core/who_its_for.py), and the ⓘ bubbles these
+   pages and What satellites do share (static/pages/guides.js). */
+.gd-page { max-width: 1300px; margin: 0 auto; padding: 24px 30px 40px; color: var(--st-story-text); font-size: 16px; line-height: 1.5; }
+.gd-page h1 { margin: 0; font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -.01em; color: var(--st-fg); text-wrap: balance; }
+.gd-page h2 { margin: 0 0 14px; font-size: 25px; line-height: 1.2; font-weight: 600; color: var(--st-fg); text-wrap: balance; }
+.gd-page h3 { margin: 20px 0 4px; font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--st-fg); }
+.gd-page p { margin: 0 0 10px; text-wrap: pretty; }
+.gd-page ul, .gd-page ol { margin: 0; padding: 0; list-style: none; }
+.gd-page .gd-lead { margin: 6px 0 20px; font-size: 17px; }
+.gd-page a:focus-visible, .gd-page button:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 3px; }
+.gd-crumbs { margin-bottom: 4px; font-size: 14px; color: var(--st-muted); }
+.gd-crumbs a { color: var(--st-accent-hi); text-decoration: none; }
+.gd-crumbs a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gd-act { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; }
+.gd-go { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 18px; border: 0; border-radius: 5px; background: var(--st-accent); color: var(--st-on-accent); font: inherit; font-weight: 600; text-decoration: none; }
+.gd-go[hidden] { display: none; }
+.gd-go:hover { color: var(--st-on-accent); filter: brightness(1.12); }
+.gd-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--st-accent-hi); font-weight: 600; text-decoration: none; }
+.gd-link:hover, .gd-gets a:hover, .gd-start a:hover { color: var(--st-accent-hi); text-decoration: underline; text-underline-offset: 3px; }
+
+/* who you are, beside the guide; the journalists' questions use the same list */
+.gd-two { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 0 64px; border-top: 1px solid var(--st-line); }
+.gd-who a { display: block; min-height: 66px; padding: 10px 12px; border-bottom: 1px solid var(--st-line); color: var(--st-muted); font-size: 15px; line-height: 1.4; text-decoration: none; }
+.gd-who b { display: block; font-size: 17px; font-weight: 600; color: var(--st-fg); }
+.gd-who span { display: block; }
+.gd-who a:hover b { color: var(--st-accent-hi); }
+.gd-who a:is([aria-current], .is-on) { box-shadow: inset 2px 0 var(--st-story-next); }
+.gd-guide { padding: 24px 0; scroll-margin-top: 999px; }   /* on a wide screen both columns are in view already: stay at the top */
+.gd-guide > p { max-width: 68ch; }
+.gd-guide .gd-act { margin-top: 24px; }
+.gd-gets { border-top: 1px solid var(--st-line); }
+.gd-gets li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px); gap: 2px 24px; padding: 10px 0; border-bottom: 1px solid var(--st-line); }
+.gd-gets a, .gd-start a { font-size: 17px; font-weight: 600; color: var(--st-accent-hi); text-decoration: none; }
+.gd-gets a { display: inline-block; }
+.gd-gets span { display: block; font-size: 15px; line-height: 1.4; color: var(--st-muted); }
+.gd-gets small { padding-top: 3px; font-size: 14px; line-height: 1.4; color: var(--st-muted); }
+.gd-start a { display: flex; align-items: center; min-height: 50px; border-bottom: 1px solid var(--st-line); }
+
+/* the journalists' guide */
+.gd-ask { display: grid; grid-template-columns: minmax(0, 350px) minmax(0, 1fr); gap: 0 56px; border-block: 1px solid var(--st-line); }
+.gd-ask .gd-who a { display: flex; align-items: center; min-height: 58px; font-size: 17px; font-weight: 600; color: var(--st-fg); }
+.gd-ask .gd-who a:hover { color: var(--st-accent-hi); }
+.gd-ask .gd-who li:last-child a { border-bottom: 0; }
+.gd-answers { display: grid; min-width: 0; }
+.gd-quote { padding: 26px 0 16px; scroll-margin-top: calc(var(--st-bar-h) + 8px); }
+.is-picker .gd-quote { grid-area: 1 / 1; scroll-margin-top: 999px; }
+.is-picker .gd-quote[hidden] { display: block; visibility: hidden; }   /* the tallest answer sets the height, so nothing below moves */
+.is-picker .gd-quote > h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.gd-page .gd-says { margin: 0 0 16px; font-size: 30px; line-height: 1.28; font-weight: 500; letter-spacing: -.005em; color: var(--st-fg); }
+.gd-note { max-width: 68ch; }
+.gd-page .gd-cite { max-width: 90ch; margin-bottom: 14px; font-size: 14px; line-height: 1.45; color: var(--st-muted); overflow-wrap: anywhere; }
+.gd-page .gd-done { min-height: 21px; margin: 8px 0 0; font-size: 14px; color: var(--st-muted); }
+.gd-part { padding: 30px 0 4px; }
+.gd-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 44px; }
+.gd-checks h3 { margin-top: 0; }
+.gd-checks p { margin-bottom: 4px; }
+.gd-trust { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 56px; margin-top: 22px; border-top: 1px solid var(--st-line); }
+
+/* the ⓘ after a statement: its source */
+.gd-ib { position: relative; display: inline-block; }
+.gd-end { white-space: nowrap; }
+.gd-end .gd-pop { white-space: normal; }
+.gd-info { width: 24px; height: 24px; padding: 0; background: none; border: 0; border-radius: var(--st-r); color: var(--st-accent-hi); line-height: 24px; cursor: pointer; }
+.gd-info[hidden] { display: none; }
+.gd-pop { font-size: 14px; font-weight: 400; line-height: 1.45; color: var(--st-muted); }
+.gd-pop a { color: var(--st-accent-hi); }
+.gd-pop.is-pop { position: absolute; z-index: 20; top: 26px; left: 0; width: min(330px, calc(100vw - 24px)); padding: 12px 14px; background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 8px; box-shadow: 0 8px 24px var(--st-shadow); color: var(--st-fg); }
+.gd-pop.is-pop[hidden] { display: none; }
+
+@media (min-width: 768px) and (max-width: 1180px) {
+  .gd-page { padding: 22px 20px 36px; }
+  .gd-two, .gd-ask { grid-template-columns: minmax(0, 290px) minmax(0, 1fr); gap: 0 34px; }
+  .gd-page .gd-says { font-size: 25px; }
+  .gd-checks { gap: 20px 26px; }
+}
+@media (max-width: 767.98px) {
+  .gd-page { padding: 18px 16px 30px; }
+  .gd-page h1 { font-size: 27px; }
+  .gd-page h2 { font-size: 22px; }
+  .gd-two, .gd-ask, .gd-checks, .gd-trust { grid-template-columns: minmax(0, 1fr); }
+  .gd-guide { scroll-margin-top: calc(var(--st-bar-h) + 4px); }
+  .gd-ask .gd-who a { min-height: 48px; font-size: 16px; }
+  .gd-quote { padding-top: 20px; }
+  .gd-page .gd-says { font-size: 22px; }
+  .gd-gets li { grid-template-columns: minmax(0, 1fr); }
+  .gd-gets small { padding: 0; }
+}

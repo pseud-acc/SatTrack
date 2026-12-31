@@ -46,7 +46,8 @@ PAGES = {
     "/events/orbit-changes": "Orbit changes", "/events/orbit-history": "Orbit history", "/explore": "History",
     "/satellite/*": "Satellite pages", "/fleets": "Fleets", "/fleets/*": "Fleet pages", "/data": "Data and API",
     "/data/*": "Data pages", "/radio": "Satellite radio", "/radio/*": "Satellite radio pages", "/sources": "Sources",
-    "/faq": "Questions", "/about": "About", "/privacy": "Privacy", "other": "Any other address"}
+    "/what-satellites-do": "What satellites do", "/what-satellites-do/*": "What satellites do: one use",
+    "/for": "Who it's for", "/for/*": "Who it's for: one guide", "/faq": "Questions", "/about": "About", "/privacy": "Privacy", "other": "Any other address"}
 SOURCES = {"none": "No referring site", "this site": "SatTrack's own pages", "other": "Any other site"}
 
 

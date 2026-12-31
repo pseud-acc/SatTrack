@@ -55,6 +55,19 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.54.0] - 2026-12-31
+
+### Added
+- **What satellites do**: a new page in the menu. Choose finding your way, the weather, calls and internet, watching the land, looking into space or living up
+  there, and a live globe shows the satellites that do it. Each has its own page, with why they fly where they do and up to five satellites to find.
+- **How many navigation satellites are above you now**, how far away the highest four are, and how long their signals take to arrive.
+- **Who it's for**, at the foot of every page: a short guide for journalists, skywatchers, teachers, researchers, radio amateurs, developers and the curious. Each
+  says what you get, who it comes from and where to start.
+- **Figures journalists can quote**: a sentence, its date and its source, copied with one press.
+
+### Changed
+- The front page now offers the six uses: under the button on a computer, in a row to swipe under the globe on a phone.
+- On a phone, Tools and Data are now in **More**, the last tab.
 ## [2.53.1] - 2026-12-31
 
 ### Changed

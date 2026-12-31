@@ -81,7 +81,7 @@ def test_every_link_leads_somewhere(client, callbacks, path):
         if href.startswith("https://"):
             continue
         target = href.split("#")[0].split("?")[0]
-        if target in ("/fleets", "/radio", "/data/api"):   # server-written pages, not the router's
+        if target in ("/fleets", "/radio", "/data/api") or target.startswith("/what-satellites-do"):   # server-written pages, not the router's
             assert client.get(target).status_code == 200, href
             continue
         assert target == "/" or page_for(target) != "home", href

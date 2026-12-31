@@ -132,7 +132,8 @@ def test_the_first_words_link_what_the_menus_link(client):
 def test_the_first_words_group_the_links_under_the_bars_labels(client):
     from app.core.page_intro import menu
     from app.layouts.layout_navbar import bar_model
-    assert [label for label, _, _ in menu()][:-1] == [s["label"] for s in bar_model()] == ["Tracker", "Fleets", "Events", "History", "Tools", "Data"]
+    assert [label for label, _, _ in menu()][:-1] == [s["label"] for s in bar_model() if not s.get("phone")] == [
+        "Tracker", "What satellites do", "Fleets", "Events", "History", "Tools", "Data"]
     page = client.get("/passes").get_data(as_text=True)
     assert "<span>Tools</span>" in page and ("Passes over me", "/passes") not in first_links(client, "/passes")   # not to itself
 

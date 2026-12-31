@@ -30,11 +30,14 @@ SHOWN_TYPES = ("PAYLOAD", "ROCKET BODY", "DEBRIS")   # UNKNOWN is never drawn (D
 def story_columns(records, amateur):
     """What the front page's stories pick out (app/core/home_stories.py), one array per field: 1/0 flags and the year."""
     from app.core.home_stories import FLEETS, in_fleet
+    from app.core.satellite_uses import FLAGS, in_use
     out = {"flag_working": [int(r.get("operational_status") == "Active") for r in records],
            "flag_amateur_radio": [int(r.get("satcat_id") in amateur) for r in records],
            "launch_year": [r.get("launch_year") for r in records]}
     for name in FLEETS:
         out[f"flag_{name.lower()}"] = [int(in_fleet(r, name) and r.get("operational_status") == "Active") for r in records]
+    for key, name in FLAGS.items():   # what each working satellite is for: the What satellites do pages (D-144)
+        out[name] = [int(in_use(r, key)) for r in records]
     return out
 
 

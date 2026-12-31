@@ -98,7 +98,7 @@ def page_group(path):
     known, _ = parent(path)
     if known:
         return known
-    for section in ("/satellite", "/fleets", "/data", "/radio"):
+    for section in ("/satellite", "/fleets", "/data", "/radio", "/what-satellites-do", "/for"):
         if path == section and section != "/satellite":
             return section
         if path.startswith(section + "/"):
