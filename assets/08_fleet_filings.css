@@ -1,0 +1,176 @@
+/* US satellite filings on the Fleets pages (D-151): app/core/fleet_filings.py, static/pages/fleet_filings.js. One form for
+   each state, everywhere: solid blue is in orbit, a pale blue inside a blue edge is allowed and not flying yet, amber is
+   asked for. */
+.x-frame { --ff-pale: color-mix(in srgb, var(--st-fleet-near-working) 17%, transparent); --ff-edge: color-mix(in srgb, var(--st-fleet-near-working) 85%, transparent); }
+.x-frame .ff-k { display: inline-block; box-sizing: border-box; width: 11px; height: 11px; margin-right: 7px; border-radius: 2px; vertical-align: -1px; }
+.x-frame :is(.ff-now.ff-k, .ff-f.ff-now) { background: var(--st-fleet-near-working); }
+.x-frame :is(.ff-k, .ff-f, .ff-bar).ff-ok { background: var(--ff-pale); border: 1.5px solid var(--ff-edge); }
+.x-frame :is(.ff-k, .ff-f, .ff-bar).ff-ask { background: var(--st-fleet-near-rocket); }
+.x-frame .ff-key { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 16px 0 8px; color: var(--st-muted); font-size: var(--st-fs-sm); }
+.x-frame .ff-fine { margin: 0; color: var(--st-muted); font-size: var(--st-fs-sm); line-height: 1.5; }
+.x-frame .ff-btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
+.x-frame .ff a.ff-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 8px 16px; border: 1px solid var(--st-control); border-radius: 6px;
+  color: var(--st-fg); font-weight: 600; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.x-frame .ff a.ff-btn span { color: var(--st-accent-hi); }
+.x-frame .ff a.ff-btn:is(:hover, :focus-visible) { border-color: var(--st-accent-hi); }
+.x-frame .ff-lk { padding: 0; background: none; border: 0; color: var(--st-accent-hi); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* the switch, and what it hides */
+.x-frame .ff-sw { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; }
+.x-frame .ff-sw > span:first-child { color: var(--st-fg); font-weight: 600; }
+.x-frame .ff-sw:has([hidden]) { display: none; }
+.x-frame .ff-swb { position: relative; flex: none; width: 46px; height: 26px; padding: 0; border: 1px solid var(--st-control); border-radius: 13px; background: var(--st-raised); cursor: pointer; }
+.x-frame .ff-swb::before { content: ""; position: absolute; inset: -10px -4px; }     /* a finger's worth */
+.x-frame .ff-swb i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--st-muted); }
+.x-frame .ff-swb[aria-checked="true"] { background: var(--st-accent); border-color: var(--st-accent); }
+.x-frame .ff-swb[aria-checked="true"] i { left: 23px; background: var(--st-fg); }
+.x-frame .ff-swb:focus-visible { outline: 2px solid var(--st-fg); outline-offset: 2px; }
+.x-frame .ff-sws { min-width: 24px; color: var(--st-muted); }
+.x-frame .ff-hid { display: none; margin: 16px 0 0; color: var(--st-muted); line-height: 1.5; }
+html.ff-off .x-frame .ff-hid { display: block; }
+html.ff-off .x-frame :is(.ff-line, .ff-shown) { display: none; }
+
+/* /fleets: the way in, a row's line, and the companies with no fleet above */
+.x-frame .ff-way { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; margin: 16px 0 6px; padding: 16px 18px;
+  background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 8px; color: var(--st-story-text); line-height: 1.5; }
+.x-frame .ff-txt { display: flex; flex: 1 1 380px; gap: 14px; align-items: flex-start; min-width: 0; }
+.x-frame .ff-txt > div { min-width: 0; }
+.x-frame .ff-way h2 { margin: 0 0 2px; color: var(--st-fg); font-size: 20px; font-weight: 600; line-height: 1.3; }
+.x-frame .ff-way p:not(.ff-sw) { margin: 0; max-width: 62ch; }
+.x-frame .ff-way b { color: var(--st-fg); font-weight: 600; }
+.x-frame .ff-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--st-raised); }
+.x-frame .ff-ic svg { width: 26px; height: 26px; fill: none; stroke: var(--st-accent-hi); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.x-frame .ff-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-width: 0; }
+.x-frame .ff-act .ff-btns { margin: 0; }
+.x-frame .fe-list small.ff-line { color: var(--st-story-text); }
+.x-frame .fe-list small.ff-line b { color: var(--st-fg); font-size: inherit; }
+.x-frame .ff-sub { margin: 24px 0 2px; padding-top: 18px; border-top: 1px dashed var(--st-control); color: var(--st-fg); font-size: 17px; font-weight: 600; line-height: 1.35; }
+.x-frame .ff-new { list-style: none; margin: 6px 0 0; padding: 0; }
+.x-frame .ff-new li { border-bottom: 1px dashed var(--st-line); color: var(--st-story-text); line-height: 1.5; }
+.x-frame .ff-new summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 18px; padding: 13px 0; list-style: none; cursor: pointer; }
+.x-frame .ff-new summary::-webkit-details-marker, .x-frame .ff-row summary::-webkit-details-marker { display: none; }
+.x-frame .ff-new summary > * { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
+.x-frame .ff-new summary b { color: var(--st-fg); font-size: 18px; font-weight: 600; }
+.x-frame .ff-new summary small { color: var(--st-muted); font-size: 14px; }
+.x-frame .ff-new .ff-n { grid-column: 2; grid-row: 1 / span 2; color: var(--st-fleet-near-rocket); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.x-frame .ff-new em { display: block; color: var(--st-muted); font-size: 13px; font-style: normal; font-weight: 400; }
+.x-frame .ff-chev { color: var(--st-accent-hi); font-size: 16px; justify-self: end; }
+.x-frame .ff-new summary > .ff-chev { grid-column: 2; grid-row: 3; align-self: center; }
+.x-frame :is(.ff-new details, .ff-row)[open] .ff-chev { transform: rotate(180deg); }
+.x-frame .ff-new details > div { padding: 0 0 16px; }
+.x-frame .ff-new details p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.x-frame :is(.ff-new, .ff-row) summary:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
+
+/* /fleets/planned: one ruler */
+.x-frame .ff-page h1 { max-width: 28ch; }
+.x-frame .ff-page .fe-say { max-width: 82ch; }
+.x-frame .ff-why { margin: 14px 0 0; max-width: 96ch; color: var(--st-story-text); line-height: 1.55; }
+.x-frame .ff-why b { color: var(--st-fg); }
+.x-frame .ff-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 28px; margin-top: 22px; }
+.x-frame .ff-top .ff-key { margin: 0; }
+.x-frame .ff-scale { display: flex; flex-wrap: wrap; align-items: center; color: var(--st-muted); font-size: var(--st-fs-sm); }
+.x-frame .ff-scale[hidden] { display: none; }
+.x-frame .ff-scale > span { margin-right: 10px; }
+.x-frame .ff-scale button { min-height: 44px; padding: 4px 14px; background: none; border: 1px solid var(--st-control); color: var(--st-story-text); font: inherit; font-size: 15px; cursor: pointer; }
+.x-frame .ff-scale button:first-of-type { border-radius: 6px 0 0 6px; }
+.x-frame .ff-scale button:last-of-type { border-left: 0; border-radius: 0 6px 6px 0; }
+.x-frame .ff-scale button[aria-pressed="true"] { background: var(--st-raised); color: var(--st-fg); font-weight: 600; }
+.x-frame .ff-scale button:focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: -2px; }
+.x-frame .ff-plot { --lab: 280px; --go: 30px; position: relative; margin-top: 10px; }
+.x-frame .ff-head { margin: 0 var(--go) 0 var(--lab); container-type: inline-size; }
+.x-frame .ff-now > span { display: block; margin-left: var(--x); padding: 2px 0 8px 8px; border-left: 2px solid var(--st-fleet-near-working); color: var(--st-story-text); font-size: 14px; line-height: 1.4; }
+.x-frame .ff-now b { color: var(--st-fg); }
+.x-frame .ff-ax { position: relative; height: 24px; border-bottom: 1px solid var(--st-control); color: var(--st-muted); font-size: 13px; }
+.x-frame .ff-ax span { position: absolute; bottom: 3px; transform: translateX(-50%); white-space: nowrap; }
+.x-frame .ff-ax span:first-child { transform: none; }
+.x-frame .ff-ax span:last-child { transform: translateX(-100%); }
+@container (max-width: 560px) { .x-frame .ff-ax span:nth-child(even) { display: none; } }
+.x-frame .ff-rows { list-style: none; margin: 0; padding: 0; }
+.x-frame .ff-rows > li { border-bottom: 1px solid var(--st-line); }
+.x-frame .ff-row summary { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr) var(--go); grid-template-areas: "who track go" "num track go"; align-items: center;
+  min-height: 72px; padding: 8px 0; color: var(--st-story-text); list-style: none; cursor: pointer; }
+.x-frame .ff-who { grid-area: who; align-self: end; min-width: 0; padding-right: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.x-frame .ff-who b { display: block; color: var(--st-fg); font-size: 17px; font-weight: 600; }
+.x-frame .ff-who span { color: var(--st-muted); font-size: 14px; }
+.x-frame .ff-num { grid-area: num; align-self: start; padding-right: 16px; font-size: 14px; }
+.x-frame .ff-num b { color: var(--st-fg); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.x-frame .ff-track { grid-area: track; position: relative; align-self: stretch; min-height: 30px; }
+.x-frame .ff-bar { position: absolute; top: 50%; left: 0; box-sizing: border-box; min-width: 3px; height: 16px; margin-top: -8px; border-radius: 0 2px 2px 0; }
+.x-frame .ff-bar.ff-ok { border-left: 0; }
+.x-frame .ff-bar.is-over { border-radius: 0; border-right: 0; -webkit-mask: linear-gradient(90deg, black calc(100% - 30px), transparent); mask: linear-gradient(90deg, black calc(100% - 30px), transparent); }
+.x-frame .ff-track u { position: absolute; top: -9px; bottom: -9px; border-left: 2px solid var(--st-fleet-near-working); }
+.x-frame .ff-row .ff-chev { grid-area: go; font-size: 18px; }
+.x-frame .ff-row summary:hover .ff-who b { text-decoration: underline; text-underline-offset: 3px; }
+.x-frame .ff-det { padding: 2px 0 18px; color: var(--st-story-text); line-height: 1.55; overflow-wrap: anywhere; }
+.x-frame .ff-det p { margin: 0; }
+.x-frame .ff-det dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px 28px; margin: 14px 0; }
+.x-frame .ff-det dt { color: var(--st-muted); font-size: 13px; font-weight: 400; }
+.x-frame .ff-det dd { margin: 0; color: var(--st-fg); }
+.x-frame .ff-det .ff-btns { margin-top: 14px; }
+.x-frame .ff-main > .ff-fine { margin-top: 10px; }
+.x-frame .ff-h2 { margin: 40px 0 6px; color: var(--st-fg); font-size: 20px; font-weight: 600; }
+.x-frame .ff-log { list-style: none; margin: 8px 0 0; padding: 0; }
+.x-frame .ff-log li { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 2px 20px; padding: 14px 0; border-bottom: 1px solid var(--st-line); color: var(--st-story-text);
+  line-height: 1.5; overflow-wrap: anywhere; }
+.x-frame .ff-log b { color: var(--st-fg); font-weight: 600; }
+.x-frame .ff-log p { grid-column: 2; margin: 0; }
+.x-frame .ff-also { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 36px; margin-bottom: 20px; color: var(--st-story-text); line-height: 1.55; }
+.x-frame .ff-also > div { flex: 1 1 440px; min-width: 0; }
+.x-frame .ff-also p { margin: 0; max-width: 80ch; }
+.x-frame .ff-also .ff-btns { margin-top: 10px; }
+
+/* a fleet's page: the tower */
+.x-frame .ff-hline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; }
+.x-frame .ff-hline h3 { flex: 1 1 300px; margin: 0; color: var(--st-story-text); font-weight: 400; }
+.x-frame .ff-hline h3 b { color: var(--st-fg); font-weight: 600; }
+.x-frame .ff-tower { display: flex; flex-direction: column; gap: 3px; max-width: 940px; margin-top: 12px; }
+.x-frame .ff-floor { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; min-height: var(--h, 0); }
+.x-frame .ff-f { position: relative; box-sizing: border-box; height: var(--h, 100%); min-height: 3px; }
+.x-frame .ff-f i { position: absolute; right: -1.5px; bottom: -1.5px; left: -1.5px; background: var(--st-fleet-near-working); }
+.x-frame .ff-torn .ff-f { height: 100%; min-height: 84px; border-top: 0;
+  clip-path: polygon(0 18px, 12.5% 0, 25% 18px, 37.5% 0, 50% 18px, 62.5% 0, 75% 18px, 87.5% 0, 100% 18px, 100% 100%, 0 100%); }
+.x-frame .ff-lab { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 0 20px; align-content: start; min-width: 0; padding: 5px 0 6px 14px; border-top: 1.5px solid var(--st-fg);
+  color: var(--st-story-text); line-height: 1.5; }
+.x-frame .ff-torn .ff-lab { border-top-style: dashed; padding-bottom: 12px; }
+.x-frame .ff-lab p { margin: 0; }
+.x-frame .ff-lab > div:last-child { padding-top: 6px; }
+.x-frame .ff-lab h4 { margin: 0; color: var(--st-fg); font-size: 16px; font-weight: 600; line-height: 1.35; }
+.x-frame .ff-tn { font-size: 15px; }
+.x-frame .ff-tn > b { color: var(--st-fg); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.x-frame :is(.ff-s, .ff-due, .ff-part) { font-size: 14px; }
+.x-frame .ff-part b { color: var(--st-fg); }
+.x-frame .ff-due i { display: inline-block; width: 16px; margin-right: 7px; border-top: 2.5px dotted var(--st-fleet-bad); vertical-align: 3px; }
+
+@media (min-width: 1024px) {      /* the details beside the bars: the open fleet's, over a column kept free for them */
+  .x-frame .ff-plot { --lab: 240px; min-height: 560px; padding-right: 416px; }
+  .x-frame .ff-row .ff-det { position: absolute; top: 0; right: 0; width: 380px; max-height: 100%; overflow: auto; padding: 0 0 0 24px; border-left: 1px solid var(--st-line); }
+  .x-frame .ff-row .ff-det dl { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .ff-row[open] summary { box-shadow: inset 3px 0 0 var(--st-accent-hi); }
+  .x-frame .ff-row[open] :is(.ff-who, .ff-num) { padding-left: 12px; }
+  .x-frame .ff-row .ff-chev, .x-frame .ff-row[open] .ff-chev { transform: rotate(-90deg); }
+}
+@media (max-width: 1023.98px) {
+  .x-frame .ff-lab { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .ff-lab > div:last-child { padding-top: 0; }
+}
+@media (max-width: 767.98px) {
+  .x-frame main.fe:not(.ff-page) { display: flex; flex-direction: column; }      /* on a phone the way in is on the first screen */
+  .x-frame main.fe > * { min-width: 0; }
+  .x-frame main.fe > .fe-top { order: -2; }
+  .x-frame main.fe > .ff-way { order: -1; margin: 12px 0 16px; padding: 14px; }
+  .x-frame .ff-act, .x-frame .ff-act .ff-btns { width: 100%; }
+  .x-frame :is(.ff-act, .ff-also) .ff-btn { flex: 1 1 auto; justify-content: center; }
+  .x-frame .ff-floor { grid-template-columns: 44px minmax(0, 1fr); }
+  .x-frame .ff-lab { padding-left: 10px; }
+  .x-frame .ff-plot { --lab: 0px; --go: 26px; }
+  .x-frame .ff-top { display: block; }
+  .x-frame .ff-scale { margin-top: 10px; }
+  .x-frame .ff-scale > span { flex: 0 0 100%; margin: 0 0 4px; }
+  .x-frame .ff-scale button { flex: 1 1 0; padding: 4px 8px; line-height: 1.25; }
+  .x-frame .ff-row summary { grid-template-columns: minmax(0, 1fr) var(--go); grid-template-areas: "who go" "num go" "track go"; row-gap: 2px; padding: 12px 0; }
+  .x-frame :is(.ff-who, .ff-num) { padding-right: 8px; }
+  .x-frame .ff-track { height: 34px; }
+  .x-frame .ff-track u { top: 0; bottom: -13px; }
+  .x-frame .ff-log li { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .ff-log p { grid-column: 1; }
+}

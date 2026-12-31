@@ -19,6 +19,8 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
+from app.core import fcc_filings as fcc
+from app.core.fcc_filings import notice_name
 from app.core.fleet_profile_text import (OPERATOR_TITLES, OPERATORS, as_date, brightness, compass, day, esc, hours, link, lower_first, num,
                                          percent_of_day, period, pl, reach, reach_name, rocket, share, signed, site, trim,
                                          weight, years_between)
@@ -123,6 +125,7 @@ class Profiles:
         if doc.get("dataset") != "fleet_profiles" or doc.get("schema") != SCHEMA:
             raise ValueError("not a fleet_profiles dataset this app reads")
         self._records, self.peers, self._members = {}, {}, {}
+        self.as_of = max(r["as_of"] for r in doc["records"])
         self.as_of_text = day(max(r["as_of"] for r in doc["records"]))   # the day its counts are for
         self.operators = {o["operator_name"]: o for o in doc.get("operators", [])}   # the largest, and how each one's page is made
         for r in doc["records"]:
@@ -348,6 +351,7 @@ class Page:
                 + switch("fp-span", "How much time to show", (("all", "From the start"), ("near", "Past two years and next")), "all")
                 + f'<div class="fp-js" id="fp-growth"></div></figure>'
                 + (f'<ol class="fp-events" id="fp-events">{listed}</ol>' if events else "")
+                + self.store.tower(self.f)
                 + self.sizes() + self.years() + self.same_age() + self.decisions())
 
     def forecast(self):
@@ -442,6 +446,8 @@ class Page:
             due = [x for x in d["deadlines"] if x["date"] > self.today and len(x["text"]) < 30]
             limits = (" <small>Deadlines: " + ", ".join(f"{esc(x['text'].replace(', unchanged', ''))} by {day(x['date'])}" for x in due)
                       + ".</small>") if due else ""
+            new = fcc.in_force(d["url"])
+            limits += f" <small>Reissued {day(new[2])} as {link(new[1], notice_name(new[0]))}, in place of {esc(notice_name(new[3]))}.</small>" if new else ""
             return (f'<li{" class=fp-x" if i >= ROWS["decisions"] else ""}><span class="fp-fine">{day(d["date"])}</span>'
                     f'<b class="fp-{tone.get(d["outcome"], "quiet")}">{OUTCOMES.get(d["outcome"], esc(d["outcome"]))}</b>'
                     f'<p>{esc(d["text"])}{limits}</p><span class="fp-fine">{esc(d["regulator"])} {self.cite(d)}</span></li>')

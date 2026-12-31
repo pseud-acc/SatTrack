@@ -112,17 +112,32 @@ class Index:
     def __init__(self, sha, head, records):
         self.sha, self.head = sha, head
         rows, self.caught_up, self.icfs_read, self.notices_read, icfs = [], False, "", "", 0
+        self.by_notice, frns, self.fleets, self.papers, self.reissues = {}, {}, [], {}, {}      # what the Fleets pages match by (app/core/fleet_filings.py)
         for r in records:
-            rows.append(_filing(r))
+            f = _filing(r)
+            rows.append(f)
+            if f.kind == "new" and f.size == "fleet":       # a request for a new fleet, with its number or without
+                self.fleets.append(f)
+                self.papers[f.file] = {x["fcc_notice_id"] for x in r.get("notices") or []}
+            for x in r.get("notices") or []:                # the companies each order or notice of its own names
+                if not x["fcc_notice_id"].startswith("DOC-"):
+                    self.by_notice.setdefault(x["fcc_notice_id"], set()).add(f.company)
+            if r.get("icfs_applicant_frn") and f.company:
+                frns.setdefault(r["icfs_applicant_frn"], set()).add(f.company)
             icfs += r.get("flag_icfs_record") or 0
             self.caught_up = bool(r.get("flag_icfs_caught_up"))        # the same in every record
             self.icfs_read, self.notices_read = r.get("icfs_fetched_at") or "", r.get("fetched_at") or ""
+            if f.replaced and f.reissued:                   # by either document's name: the one in force, its address, the day, the old one
+                self.reissues[f.replaced] = self.reissues[f.decision] = (f.decision, f.decision_url, f.reissued, f.replaced)
+        self.one_registration = [names for names in frns.values() if len(names) > 1]     # one FCC registration number, several names
+        self.fleets.sort(key=lambda f: (f.last, f.file), reverse=True)
         rows.sort(key=lambda f: (f.last, f.file), reverse=True)
         self.count, self.from_system = len(rows), icfs
         self.sizes, self.kinds, self.outcomes = (Counter(getattr(f, a) for f in rows) for a in ("size", "kind", "outcome"))
         self.years = Counter(f.asked[:4] for f in rows if f.asked)
         companies = Counter(f.company for f in rows if f.company)
         self.companies, self.unnamed = len(companies), sum(1 for f in rows if not f.company)
+        self.names = companies
         self.top = sorted(companies.items(), key=lambda kv: (-kv[1], kv[0].lower()))[:40]
         self._packed = zlib.compress(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 6)
 
@@ -145,6 +160,25 @@ def index():
             _held.clear()
             _held[entry["sha256"]] = Index(entry["sha256"], data_api.heads(datasets).get(NAME) or {}, data_api.iter_records(entry["body"]))
         return _held[entry["sha256"]]
+
+
+def notice_name(ident):
+    """'DOC-425160' as it is, 'DA-26-1273' as the FCC prints it: DA 26-1273."""
+    head, _, rest = ident.partition("-")
+    return f"{head} {rest}" if head in ("DA", "FCC") else ident
+
+
+def document(url):
+    """The FCC's own name for a document, from its address: .../DA-26-1078A1.txt is DA-26-1078."""
+    m = re.search(r"/((?:DA|FCC|DOC)-\d[\d-]*?)A\d", url or "")
+    return m[1] if m else None
+
+
+def in_force(url):
+    """(document in force, its address, day reissued, document it replaced) when the FCC document at this address is either
+    of the two, else None."""
+    ix = index()
+    return ix.reissues.get(document(url)) if ix else None
 
 
 def filters_from(args):

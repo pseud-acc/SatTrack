@@ -3,7 +3,7 @@
 **Status:** Proposed: the owner chose the design from the mock-ups on 31 Dec 2026; awaiting their look at the preview and the PR
 **Date:** 2026-12-31 · **PRs:** part 1 the field and the Data page (`feature/fcc-filings-data`), part 2 the Fleets pages (`feature/fcc-filings-pages`)
 **Component:** pipeline (`int__fcc__fleet_or_single_satellite`, `fct__fcc_application`), dataset `fcc_filings` (five fields added, and two in each notice), `app/core/fcc_filings.py`,
-`app/core/fcc_filings_page.py`, `static/pages/fcc_filings.js` · **Tier:** light (contained; the fields are additive)
+`app/core/fcc_filings_page.py`, `static/pages/fcc_filings.js`, `app/core/fleet_filings.py`, `static/pages/fleet_filings.js` · **Tier:** light (contained; the fields are additive)
 
 Builds on D-140 (the FCC's notices) and D-146 (the FCC's filing system). It changes one line of D-146: "No fleet flag", because one can now be worked
 out by rule for some filings and left empty for the rest.
@@ -50,11 +50,31 @@ outcome given" for SpaceX's one million satellites while the Fleets pages said i
    the rows shown.
 8. **An outcome is shown only when the FCC's own list of decisions, or a ruling's grant stamp, gives one.** The filing system's codes have no published meaning (D-146), so such a filing
    says "No outcome given" with the system's own word for its state. "Pending" is shown as still with the FCC.
-9. The dyno holds the file once, compressed, plus a compressed index of what the list shows. With 7,300 made-up filings the index keeps 0.4 MB and
+9. The dyno holds the file once, compressed, plus a compressed index of what the list shows. With 7,300 made-up filings the index keeps under 1 MB and
    needs 16 MB for a quarter of a second while it is built; a search needs 11 MB for under 0.1 s.
 10. With no filings file the page says so and the rest of the site is as before.
 11. A description that is only a pointer ("See narrative.", "See Exhibit A.") is told by its words and reads "The description is in a document attached to the
     filing." The exact words stay in the row's bubble and in the downloads.
+
+### The Fleets pages (part 2)
+12. **A way in on `/fleets`**: a card with what the filings are, the two ways into them, and one switch. The switch is on to begin with, and one choice, kept in the
+    browser, applies to the main page and every fleet's page. Fleets with a request, or with new satellites allowed, say so on their row.
+13. **`/fleets/planned` holds fleets only**, one bar each on one ruler, with everything working today marked on it. Its buttons lead to the single-satellite
+    requests and to all filings. The numbers are never added up. From 1,024 px the pressed fleet's details are beside the bars, below that under its bar.
+14. **A fleet's page has a tower**: what flies, what it may fly, what it has asked for, each floor to one scale with its label level. A floor more than three
+    times all the others together is drawn torn and says it is not to scale.
+15. **A company is matched to a fleet by rule, never by a list**, by the first of: an FCC document that `fleet_facts` cites for one fleet and that names one company; the
+    company's exact name in the words `fleet_facts` quotes for one fleet; the same name as an operator in the operators' dataset; the same FCC registration
+    number as a company already matched. No match, no line on a row: the request is still on the planned page and in the list.
+16. **Allowed** comes from `fleet_facts`: the US licence steps count as one network, by the largest; another approval is added when it has a number of satellites and every
+    date to fly them by is ahead, or names a request for a new system. Sharing a date with a licence step means it is already inside it.
+17. **Asked for** is a request for a new fleet, with a number, that neither the FCC's lists, a ruling's grant stamp, the filing system nor `fleet_facts` says is decided.
+18. **An order the FCC replaced** is cited by the one in force: where `fleet_facts` cites a document the filings say was replaced, the page says "reissued" with the day and
+    links the new one, and the words quoted are given as the first version's. A test holds the list and the Fleets pages to the same answer on every decided filing.
+
+What the mock-ups showed that is left out, because it was typed in by hand and no source we read gives it as data: the 14,988 Starlink satellites whose decision was
+put off (it is only in the words of DA 26-36), project names, heights asked for, and the lines from the FCC's "approved space stations" list, which is a file someone has to
+download. Kuiper's tower is one allowed floor of 7,736, with both dates, in place of two floors.
 
 ## Options not taken
 | Option | Why not |
@@ -62,6 +82,7 @@ outcome given" for SpaceX's one million satellites while the Fleets pages said i
 | A list of fleets kept by hand | Against the rule on unattended, deterministic data; wrong the day after it is written |
 | Count a filing with no answer as a single satellite | A guess, and wrong for many: a change to a constellation's licence often says nothing |
 | Send all rows to the browser and filter there | About 12 MB at full size; a page of 30 rows is 29 KB compressed |
+| Match companies to fleets by a list | The same objection; the four rules match SpaceX, Amazon, OneWeb, Planet, HawkEye 360, BlackSky, Kineis and Eutelsat today |
 | Work the field out in the app | The downloads and the API would not have it |
 
 ## What is not known yet
@@ -70,6 +91,7 @@ unknown. **How it does on the full filing system is not known** until the catch-
 `select fcc_fleet_or_single_satellite, fcc_fleet_or_single_satellite_basis, count(*) from marts.fct__fcc_application group by all`, then read ten filings of each basis.
 
 ## Revisit when
+- A company with a request and a fleet stays unmatched for long: Globalstar's own filings are, until one of its file numbers or registration numbers is in the data.
 - The measurement above finds a basis that is wrong more than about one time in twenty, or leaves most filings unknown.
 - The FCC publishes the number of satellites, or what its codes mean.
 - An applicant turns out to be a private person: names of applicants are the public record, but the owner may prefer to leave those out.
