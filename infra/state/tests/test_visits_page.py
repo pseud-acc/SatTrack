@@ -141,7 +141,7 @@ def test_a_failed_read_keeps_the_last_page_and_never_raises():
 
 @pytest.mark.parametrize("group, name", [
     ("/explore", "In orbit"), ("/explore/junk", "In orbit: junk"), ("/explore/orbit-changes", "In orbit: orbit changes"),
-    ("/events", "Events (retired)"), ("/launches", "Launches: the entry page"),
+    ("/events", "Events (retired)"), ("/launches", "Launches: the entry page"), ("/re-entries", "Re-entries: the entry page"),
     ("/events/launches", "Launches: coming up, and single launches"), ("/explore/reentries", "Re-entries: in numbers"),
     ("/a/new/group", "/a/new/group")])
 def test_page_groups_are_named_as_the_menu_names_them(group, name):

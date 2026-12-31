@@ -1,6 +1,6 @@
 # D-148 Every area with several pages has a short page of its own; Re-entries gets one
 
-**Status:** Proposed: the owner asked for it on 31 Dec 2026; awaiting their look at the preview
+**Status:** Accepted (owner, 31 Dec 2026, on the preview: "reentries preview looks good")
 **Date:** 2026-12-31 · **PRs:** this branch (`feature/reentries-entry`, on top of `feature/menu-by-topic`)
 **Component:** `app/core/entry_page.py` (what every such page shares), `app/core/reentries_entry.py`, `app/core/launches_entry.py`,
 `app/core/addresses.py`, `docs/UX_RULES.md` (rule N8) · **Tier:** hard to reverse (a public address moves)
@@ -73,8 +73,7 @@ None of these is built here.
 
 ## Consequences
 - Every internal link to the forecasts uses `/re-entries/soon`; the sitemap, `llms.txt` and search list both addresses.
-- `infra/state/visits_page.py` is not changed here. The dashboard shows the new group by its address until a name is added there
-  (one line, `"/re-entries": "Re-entries: the entry page"`), which is the owner's to approve.
+- `infra/state/visits_page.py` names the new page "Re-entries: the entry page" on the visits dashboard.
 - D-147's table of addresses is updated on this branch for the two addresses that now lead to `/re-entries/soon`.
 
 ## Revisit when

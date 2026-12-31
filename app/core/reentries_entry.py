@@ -86,7 +86,7 @@ def render(data, at):
     return entry_page.page("page-reentries", HEADING, LEDE, next_html(data, at),
                            f"{entry_page.count_words(len(listed))} into re-entries" if listed else "",
                            entry_page.rows(listed, facts(data, at), ICON) if listed else "",
-                           f"{esc(credit)}. Past re-entries: GCAT, Jonathan McDowell’s catalogue.")
+                           f"{esc(credit.replace('TIP messages', 're-entry messages'))}. Past re-entries: GCAT, Jonathan McDowell’s catalogue.")
 
 
 def register_reentries_entry(app):

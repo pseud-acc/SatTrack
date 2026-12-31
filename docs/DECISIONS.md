@@ -3234,7 +3234,7 @@ More; no name is shrunk. Launches has a short page of its own at `/launches`, wr
 page); Coming up is at `/launches/upcoming`. Supersedes the menu parts of D-121 and D-144; fires D-143's "menu arranged by topic" trigger.
 
 ## D-148 Every area with several pages has a short page of its own; Re-entries gets one
-**Date:** 2026-12-31 · **Status:** Proposed (the owner asked for it; awaiting their look at the preview)
+**Date:** 2026-12-31 · **Status:** Accepted (owner, on the preview)
 **Component:** `app/core/entry_page.py`, `app/core/reentries_entry.py`. Record: [D-148](decisions/D-148-entry-page-for-every-tabbed-area.md).
 The rule (UX rule N8): an area with several pages has a short, server-written page that its label opens in one press, with one focal
 thing and a row per page with one figure. One builder writes them all. Re-entries' is `/re-entries`: the next object to fall with its
