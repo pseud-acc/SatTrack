@@ -55,6 +55,14 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.53.1] - 2026-12-31
+
+### Changed
+- Every launch opens on the current year, marked "so far", instead of the last whole year.
+
+### Fixed
+- Every launch leaves no gap beside the month when the data has no flight paths to play.
+
 ## [2.53.0] - 2026-12-30
 
 ### Added

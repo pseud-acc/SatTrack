@@ -198,7 +198,11 @@ def test_the_choices_drive_the_globe_and_the_list_together(launches):
 
 def test_a_search_looks_across_every_year_and_what_was_carried(launches):
     pg = launches(EVERY)
-    assert shown(pg)["years"]   # opens on the last whole year
+    last = pg.evaluate("""async () => { const c = JSON.parse(document.querySelector('.st-lv').dataset.config), l = await fetch(c.list).then((r) => r.json());
+        return Math.max(...l.records.map((r) => +r[l.fields.indexOf('date')].slice(0, 4))); }""")
+    assert shown(pg)["years"] == [last, last]   # opens on the current year (owner, 31 Dec 2026)
+    this_year = pg.evaluate("new Date().getUTCFullYear()") == last
+    assert ("so far" in pg.locator("#lv-panel h2").inner_text()) == this_year
     pg.locator("#lv-find").fill("vanguard")
     pg.wait_for_timeout(1500)
     got = shown(pg)
