@@ -272,7 +272,7 @@ PRIVACY_CHECKED = "30 December 2026"   # the day the page's statements were last
 KEPT_IN_BROWSER = (
     (("sattrack-analytics",), "Google Analytics", "whether you said yes or no."),
     (("sattrack.passes.v1",), "Your place", "the one you chose and up to five recent ones, rounded to about 1 km. Kept only if you tick \"Remember on this "
-     "device\". Untick it on the Passes page and they are removed."),
+     "device\". Untick it where you set your place and they are removed."),
     (("sattrack-time-zone",), "Clock", "whether the tracker shows your local time or UTC."),
     (("sattrack-open-sections",), "Satellite details", "which sections you left open in the tracker."),
     (("st-oc-groupby", "st-oc-open-"), "Orbit changes", "how you grouped the list and which panels you left open."),
@@ -331,6 +331,8 @@ def create_privacy_layout(counting=None):
         section("Your location",
                 html.P("Passes and radio times are worked out in your browser, so your place is never sent to SatTrack. \"My location\" "
                        "asks your browser for it, and your browser asks you first. How your browser finds it is up to its maker."),
+                html.P("The calendar of passes on the Alerts page is made in your browser too. It names your place, never its coordinates. The "
+                       "Alerts page's news addresses are the same for everyone: they name the alerts, not you, and nothing is stored about who uses them."),
                 id="privacy-location"),
         section("What the server handles",
                 html.P("To send you a page, SatTrack's server receives your IP address, your browser's details and the address of the "

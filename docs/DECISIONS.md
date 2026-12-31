@@ -3232,3 +3232,10 @@ Seven labels, each a subject: Tracker, Passes, Launches, In orbit, Re-entries, W
 page is retired and every page's address moves under its subject, each old address answering 301. Where the bar has no room the last labels fold into
 More; no name is shrunk. Launches has a short page of its own at `/launches`, written by the server (the next launch counting down, a row per
 page); Coming up is at `/launches/upcoming`. Supersedes the menu parts of D-121 and D-144; fires D-143's "menu arranged by topic" trigger.
+
+## D-149 Alerts: ticks for each kind of visitor, delivered by calendar and feed
+**Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
+**Component:** `app/core/alerts.py`, `static/pages/alerts.js`. Record: [D-149](decisions/D-149-alerts.md).
+One page, `/alerts`, where a kind of visitor ticks the likeliest alerts and hand-made ticks stay. Passes are worked out in the browser and go in a
+calendar file; news has an address (`/alerts/<names>.ics` and `.xml`) that names alerts, never a visitor. Nothing is stored. An alert is offered only
+while its data is there. Messages from the browser and email are not built: both would need places or addresses stored.

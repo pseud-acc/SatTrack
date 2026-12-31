@@ -33,7 +33,7 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "selection", "panel_tabs", "filter_spec_browser", "list_grid", "satellite_page", "satellite_uses")),
     "layout": ("Tracker layout and the menu bar", (
         "floating_no_overlap", "zoom_clear_of_key", "bottom_controls_on_screen", "phone_sheet_fits", "top_bar")),
-    "passes": ("Front page, passes and radio", ("home", "passes", "passes_layout", "passes_many", "look_now", "radio")),
+    "passes": ("Front page, passes and radio", ("home", "passes", "passes_layout", "passes_many", "look_now", "radio", "alerts")),
     "launches": ("Launches and re-entries", ("launches", "launches_entry", "launch_history", "explore_forecasts", "explore_reentries")),
     "orbits": ("Orbit changes and close passes", ("orbit_changes", "close_passes", "close_pass_history")),
     "fleets": ("Fleets and in orbit", (

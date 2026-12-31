@@ -151,6 +151,7 @@ function setPlace(lat, lon, name) {
   S.recent = [S.place, ...S.recent.filter((r) => r.lat !== c.lat || r.lon !== c.lon)].slice(0, 5);
   save();
   S.screen = "main"; S.mode = null; S.pending = null; S.geo = null; S.open = null;
+  if (S.embed) { S.embed.onDone(S.place); return; }
   compute();
   render();
 }
@@ -798,6 +799,7 @@ function mainScreen(now) {
            side(now),
            h("div", { class: "p-mid" },
              h("h1", { class: "p-title", id: "p-title" }, S.sat ? `Passes of ${satName()}` : `${GROUP_TITLE[S.which]} ${spanText()}`),
+             S.which === "best" || S.sat ? alertsHint() : null,
              h("div", { class: "p-tools" },
                h("span", { class: "p-summary", id: "p-summary", role: "status" }, current ? summaryLine(L, src) : ""),
                h("span", { class: "p-seg", role: "group", "aria-label": "Show as" },
@@ -815,6 +817,14 @@ function mainScreen(now) {
              !S.sat && S.which === "best" ? button("p-pick-link", "Or pick a specific satellite →", () => openPicker("replace"), { class: "p-linkbtn is-big" }) : null,
              credits()),
            picked && S.view === "cards" ? chosen(picked, now) : null);
+}
+
+// The way in to Alerts (D-149; owner, 31 Dec 2026: "Yes, as drawn")
+function alertsHint() {
+  return h("p", { class: "p-hint", id: "p-alerts" },
+           s("svg", { viewBox: "0 0 24 24", class: "p-hint-ico", "aria-hidden": "true" }, s("path", { d: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4" })),
+           h("span", null, "Be told 10 minutes before a good pass. ",
+             h("a", { href: "/alerts?for=skywatchers&from=passes", class: "p-link", id: "p-alerts-link" }, "Set up pass alerts", h("span", { "aria-hidden": "true" }, " →"))));
 }
 
 // The order of a list of many satellites' passes: the soonest first, or the best first (ordered())
@@ -921,7 +931,7 @@ function mapPanel() {
            h("div", { class: "p-row" },
              button("p-zoom-out", "− Zoom", () => zoomTo(S.zoom / 2), { class: "p-btn is-ghost", disabled: S.zoom <= 1, "aria-label": "Zoom out" }),
              button("p-zoom-in", "+ Zoom", () => zoomTo(S.zoom * 2), { class: "p-btn is-ghost", disabled: S.zoom >= 8, "aria-label": "Zoom in" }),
-             button("p-map-use", "Show passes", () => setPlace(S.pending.lat, S.pending.lon), { class: "p-btn is-primary is-wide" })));
+             button("p-map-use", useWords(), () => setPlace(S.pending.lat, S.pending.lon), { class: "p-btn is-primary is-wide" })));
 }
 
 // "Coordinates" (owner, 7 Dec 2026: was "Exactly"): two dials. Scroll, drag or tap the arrows; the step chips set how far each move goes
@@ -973,7 +983,7 @@ function dialsPanel() {
            h("div", { class: "p-small", id: "p-step-note" }, STEP_NOTES[S.step]),
            h("div", { class: "p-dials" }, wheel("lat", "Latitude", "North – south"), wheel("lon", "Longitude", "East – west")),
            readout,
-           button("p-dials-use", "Show passes", () => setPlace(S.pending.lat, S.pending.lon), { class: "p-btn is-primary is-wide" }),
+           button("p-dials-use", useWords(), () => setPlace(S.pending.lat, S.pending.lon), { class: "p-btn is-primary is-wide" }),
            h("div", { class: "p-small" }, "Scroll, drag or tap the arrows. Tap a value to type it; typing is never required."));
 }
 
@@ -991,6 +1001,7 @@ function teaserList() {
 // narrow" -> "A for location screen layout"): the guess, the three ways, Remember and the privacy line on the left;
 // the chosen way's panel (the map by default, about twice as big) and the faded preview on the right. Phones keep one
 // column.
+const useWords = () => (S.embed ? "Use this place" : "Show passes");
 const wideScreen = () => window.matchMedia("(min-width: 1024px)").matches;
 function placeScreen() {
   const cities = S.places && S.tz ? S.places.filter((c) => c.country === S.tz.country).sort((a, b) => b.population - a.population).slice(0, 6) : [];
@@ -1002,7 +1013,9 @@ function placeScreen() {
     h("p", { class: "p-small" }, "Your browser asks once before it shares your location. SatTrack rounds it to about 1 km and keeps it in this browser."),
     S.geo ? h("p", { class: "p-geo", id: "p-geo", role: "status" }, S.geo) : null);
   const panel = S.mode === "map" ? mapPanel() : S.mode === "dials" ? dialsPanel() : S.mode === "geo" && wide ? geoPanel() : null;
-  const head = [
+  const head = S.embed ? [
+           button("p-place-back", `← Back to ${S.embed.back}`, () => S.embed.onDone(null), { class: "p-linkbtn" }),
+           h("h1", { class: "p-title", id: "p-title", tabindex: "-1" }, "Where will you be watching from?")] : [
            S.place ? button("p-place-back", "← Back to the passes", () => { S.screen = "main"; S.mode = null; render(); }, { class: "p-linkbtn" }) : null,
            S.sat ? h("div", { class: "p-satpick" }, h("span", { class: "p-sat-dot", "aria-hidden": "true" }), h("b", null, satName()),
                      button("p-sat-change", "Change", () => { S.screen = "picker"; render(); }, { class: "p-chip" })) : null,
@@ -1026,8 +1039,8 @@ function placeScreen() {
                                 S.recent.map((r, i) => chip(`p-recent-${i}`, placeLabel(r), false, () => setPlace(r.lat, r.lon, r.name))))] : null,
            rememberBox(),
            h("p", { class: "p-small", id: "p-privacy" }, "Your place stays in this browser, rounded to about 1 km. It is never sent to SatTrack, and it is saved on this device only if you tick Remember.")];
-  const pick = !S.sat ? button("p-pick-link", "Or pick a specific satellite →", () => { S.screen = "picker"; render(); }, { class: "p-linkbtn is-big" }) : null;
-  const teaser = !S.sat && !S.place ? teaserList() : null;
+  const pick = !S.sat && !S.embed ? button("p-pick-link", "Or pick a specific satellite →", () => { S.screen = "picker"; render(); }, { class: "p-linkbtn is-big" }) : null;
+  const teaser = !S.sat && !S.place && !S.embed ? teaserList() : null;
   if (wide) {
     return h("div", { class: "p-place p-place-two", id: "p-place" }, head,
              h("div", { class: "p-place-cols" },
@@ -1256,10 +1269,11 @@ function filterScreen() {
 function render() {
   const el = S.el;
   if (!el || !el.isConnected || !core) return;
+  if (S.embed) S.screen = "place";
   const focus = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute("data-k") : null;
   const shown = S.screen === "picker" ? "picker" : (S.screen === "place" || !S.place) ? "place" : S.screen;   // "filter" too
   const scroll = shown === S.shown ? window.scrollY : 0;   // a new screen starts at its top
-  if (S.shown && shown !== S.shown) stepHistory(shown);
+  if (S.shown && shown !== S.shown && !S.embed) stepHistory(shown);
   S.shown = shown;
   const now = Date.now();
   let screen;
@@ -1322,8 +1336,23 @@ function stop() {
   S.pool = []; S.queue = [];
 }
 
+// The place screen alone, for the Alerts page (D-149): the same ways to set a place, the same rounding and the same Remember
+// box. onDone gets the place chosen, or null when the visitor goes back without one. No worker starts and no history moves
+export async function choosePlace(el, cfg, { back, onDone }) {
+  core = core || await import(cfg.core);
+  S.el = el; S.cfg = cfg; S.embed = { back, onDone }; S.shown = null; S.mode = null; S.pending = null; S.geo = null;
+  if (!S.place) loadSaved();
+  if (!S.wideListening) {
+    S.wideListening = true;
+    try { window.matchMedia("(min-width: 1024px)").addEventListener("change", () => { S.mode = null; render(); }); } catch (e) { /* old browsers */ }
+  }
+  loadReference();
+  render();
+}
+
 export async function mount(el, cfg) {
   stop();
+  S.embed = null;
   S.el = el; S.cfg = cfg; S.shown = null; S.pendingUrl = null;
   if (!S.popListening) {
     S.popListening = true; window.addEventListener("popstate", onPop);

@@ -20,7 +20,7 @@ DOCS = "https://pseud-acc.github.io/SatTrack/"
 CHANGELOG = "https://github.com/pseud-acc/SatTrack/blob/main/CHANGELOG.md"
 ISSUES = "https://github.com/pseud-acc/SatTrack/issues"
 MENU = ["/sat_visualisation", "/what-satellites-do", "/fleets", "/in-orbit/constellations", "/in-orbit/systems",
-        "/re-entries", "/re-entries/past", "/in-orbit/close-passes", "/launches", "/launches/upcoming", "/passes", "/radio",
+        "/re-entries", "/re-entries/past", "/in-orbit/close-passes", "/launches", "/launches/upcoming", "/passes", "/radio", "/alerts",
         "/in-orbit",
         "/in-orbit/countries", "/in-orbit/missions", "/in-orbit/orbits", "/launches/left-in-orbit", "/in-orbit/junk",
         "/re-entries/numbers", "/data", "/sources", "/about", "/faq", "/privacy", DOCS, CHANGELOG, ISSUES]
@@ -28,7 +28,7 @@ MENU = ["/sat_visualisation", "/what-satellites-do", "/fleets", "/in-orbit/const
 PAGE = {"/sat_visualisation": "tracker", "/passes": "passes", "/launches/upcoming": "events",
         "/sources": "sources",
         "/about": "about", "/faq": "faq", "/privacy": "privacy"}
-SERVER = ("/fleets", "/what-satellites-do", "/radio", "/data", "/launches")   # written by the server, not the router
+SERVER = ("/fleets", "/what-satellites-do", "/radio", "/alerts", "/data", "/launches")   # written by the server, not the router
 
 
 def hrefs_in(tree):
@@ -51,6 +51,7 @@ def test_more_is_a_button_and_a_list_on_both_kinds_of_page(client):
                      r'aria-controls="nav-etc-menu" data-st-menu="nav-etc-menu">', text)
     assert re.search(r'<div class="st-nav-pop" id="nav-etc-menu" hidden><a href="/what-satellites-do" class="st-nav-pop-item" '
                      r'id="nav-etc-why">What satellites do</a><a href="/radio" class="st-nav-pop-item" id="nav-etc-radio">Radio satellites</a>'
+                     r'<a href="/alerts" class="st-nav-pop-item" id="nav-etc-alerts">Alerts</a>'
                      r'<a href="/data" class="st-nav-pop-item st-nav-pop-phone" id="nav-etc-data">Data</a></div>', text)
     dash = json.dumps(create_navbar(), cls=PlotlyJSONEncoder)
     assert '"aria-controls": "nav-etc-menu"' in dash and '"id": "nav-etc-why"' in dash and '"id": "nav-etc-data"' in dash
@@ -126,7 +127,7 @@ def test_both_bars_show_the_update_time_with_one_reading_for_screen_readers(clie
 
 def test_the_footer_has_the_site_links_on_every_kind_of_page(client):
     from app.layouts.layout_navbar import FOOTER_LINKS
-    assert [label for _, label, _, _ in FOOTER_LINKS] == ["Sources", "FAQ", "Who it’s for", "About", "Privacy", "Data definitions", "Changelog",
+    assert [label for _, label, _, _ in FOOTER_LINKS] == ["Sources", "FAQ", "Who it’s for", "Alerts", "About", "Privacy", "Data definitions", "Changelog",
                                                           "Report a problem"]
     layout = json.loads(client.get("/_dash-layout").data)
     for i, _, href, _ in FOOTER_LINKS:

@@ -20,6 +20,9 @@
 .p-lbl { display: block; font-size: var(--st-fs-xs); color: var(--st-muted); margin: 0 0 var(--st-1); }
 .p-small { font-size: var(--st-fs-xs); color: var(--st-muted); margin: var(--st-2) 0 0; }
 .p-words { font-size: var(--st-fs-sm); margin: var(--st-2) 0 0; }
+.p-hint { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 var(--st-3); font-size: var(--st-fs-sm); color: var(--st-muted); }
+.p-hint-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: none; stroke: var(--st-accent-hi); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.p-hint .p-link { font-weight: 600; }
 .p-link, .p-linkbtn { color: var(--st-accent-hi); text-decoration: none; }
 .p-link:hover, .p-linkbtn:hover { text-decoration: underline; }
 .p-linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: var(--st-fs-sm); min-height: var(--p-touch); text-align: left; }

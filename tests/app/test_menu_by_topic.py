@@ -9,7 +9,7 @@ from plotly.utils import PlotlyJSONEncoder
 
 LABELS = [("Tracker", "/sat_visualisation"), ("Passes", "/passes"), ("Launches", "/launches"), ("In orbit", "/in-orbit"),
           ("Re-entries", "/re-entries"), ("What satellites do", "/what-satellites-do"), ("Data", "/data")]
-LISTS = {"Passes": ["Passes over me", "Radio satellites"],
+LISTS = {"Passes": ["Passes over me", "Radio satellites", "Alerts"],
          "Launches": ["Coming up", "Every launch", "Rockets and failures", "Left in orbit", "All launches"],
          "In orbit": ["Fleets", "Space stations", "Close passes", "Space junk", "All in orbit"],   # Orbit changes: behind its flag
          "Re-entries": ["Coming down soon", "Re-entered objects", "In numbers"],
@@ -64,11 +64,11 @@ def test_launches_and_re_entries_list_their_subjects_tabs():
 
 def test_more_lists_what_folds_into_it_and_radio(client):
     """Below 1024 px What satellites do gives way to More, and on a phone Data does too (assets/04_shell.css); a phone
-    has no lists, so Radio satellites is there as well. No tab of its own for What satellites do (owner, 31 Dec 2026)."""
+    has no lists, so Radio satellites and Alerts are there as well. No tab of its own for What satellites do (owner, 31 Dec 2026)."""
     from app.layouts.layout_navbar import bar_html, create_navbar
     more = model()[-1]
     assert [(i["label"], i["href"], i.get("phone", False)) for i in more["items"]] == [
-        ("What satellites do", "/what-satellites-do", False), ("Radio satellites", "/radio", False), ("Data", "/data", True)]
+        ("What satellites do", "/what-satellites-do", False), ("Radio satellites", "/radio", False), ("Alerts", "/alerts", False), ("Data", "/data", True)]
     server = client.get("/fleets").get_data(as_text=True)
     for text in (server, json.dumps(create_navbar(), cls=PlotlyJSONEncoder)):
         assert [text.count(c) for c in ("st-nav-narrow", "st-nav-wide", "st-nav-mid", "st-nav-pop-phone")] == [1, 1, 1, 1]
@@ -80,7 +80,7 @@ def test_more_lists_what_folds_into_it_and_radio(client):
 
 
 @pytest.mark.parametrize("path, label", [
-    ("/fleets", "nav-orbit"), ("/fleets/starlink", "nav-orbit"), ("/radio", "nav-passes"), ("/what-satellites-do", "nav-why"), ("/data", "nav-data")])
+    ("/fleets", "nav-orbit"), ("/fleets/starlink", "nav-orbit"), ("/radio", "nav-passes"), ("/alerts", "nav-passes"), ("/what-satellites-do", "nav-why"), ("/data", "nav-data")])
 def test_a_page_the_server_writes_marks_its_label_as_the_open_one(client, path, label):
     text = client.get(path).get_data(as_text=True)
     assert re.findall(r'id="(nav-[a-z]+)" aria-current=page', text) == [label]
@@ -135,7 +135,7 @@ def on_page(client, path):
         return hrefs_in(client.get("/explore/fragment/summary").get_data(as_text=True))
     if path == "/":
         return set(re.findall(r'"href": "([^"#]+)', json.dumps(client.get("/_dash-layout").get_json()) + json.dumps(__import__("run_app").display_page("/"), cls=PlotlyJSONEncoder)))
-    if path in ("/what-satellites-do", "/data", "/for", "/fleets", "/radio"):
+    if path in ("/what-satellites-do", "/data", "/for", "/fleets", "/radio", "/alerts"):
         return hrefs_in(client.get(path).get_data(as_text=True).split("</nav>", 1)[1])   # the page under its bar
     return set()
 

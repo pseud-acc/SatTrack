@@ -490,11 +490,9 @@ export function moments(p) {
   return { first: { ...p.rise, why: "rise" }, high: p.peak, last: { ...p.set, why: "set" } };
 }
 
-// One calendar event (RFC 5545) for a pass, with a reminder 10 minutes before. The text names the place only if the
-// visitor's place has a name; coordinates are never written.
-export function icsFor(pass, sat, placeName, nowMs) {
-  const m = moments(pass);
-  const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const esc = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+// An iCalendar file (RFC 5545) of the events given, each a list of lines
+function calendar(events) {
   const fold = (line) => {   // lines of at most 75 octets; continuation lines start with a space
     const out = []; let cur = "", bytes = 0;
     for (const ch of line) {
@@ -505,25 +503,64 @@ export function icsFor(pass, sat, placeName, nowMs) {
     out.push(cur);
     return out.join("\r\n ");
   };
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SatTrack//Pass predictor//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+          ...events.flat(), "END:VCALENDAR"].map(fold).join("\r\n") + "\r\n";
+}
+export const overWords = (placeName) => (!placeName ? "over" : placeName.startsWith("near ") ? placeName : `over ${placeName}`);
+
+// One event for a pass, with a reminder 10 minutes before. The text names the place only if the visitor's place has a
+// name; coordinates are never written. radio: {listen, credit}: a pass to listen to, visible or not
+function passEvent(pass, sat, placeName, nowMs, radio = null) {
+  const m = radio ? { first: pass.rise, high: pass.peak, last: pass.set } : moments(pass);
   const mins = Math.max(1, Math.round(pass.seconds / 60));
-  const what = pass.visible
+  const what = radio
+    ? `Listen on ${radio.listen}. Passes from ${word16(m.first.az)} to ${word16(m.last.az)}, highest ${Math.round(m.high.el)}° above the horizon.`
+    : pass.visible
     ? `Look ${word16(m.first.az)} to ${word16(m.last.az)}. Highest ${Math.round(m.high.el)}° above the horizon in the `
       + `${word16(m.high.az)}. Visible for about ${mins} min${m.last.why === "shadow" ? ", then it fades into Earth's shadow" : ""}.`
     : `Passes from ${word16(m.first.az)} to ${word16(m.last.az)}, highest ${Math.round(m.high.el)}° above the horizon. `
       + `Not visible to the eye (${{ daylight: "the sky is too bright", shadow: "the satellite is in Earth's shadow", brief: "in view for under half a minute" }[pass.reason]}).`;
-  const lines = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SatTrack//Pass predictor//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+  return [
     "BEGIN:VEVENT",
-    `UID:sattrack-pass-${sat.satcat_id}-${utcStamp(m.first.t)}@sattrackapp.com`,
+    `UID:sattrack-${radio ? "radio" : "pass"}-${sat.satcat_id}-${utcStamp(m.first.t)}@sattrackapp.com`,
     `DTSTAMP:${utcStamp(nowMs)}`, `DTSTART:${utcStamp(m.first.t)}`, `DTEND:${utcStamp(Math.max(m.last.t, m.first.t + 60000))}`,
     // "passes over Leeds" for a city's own place, "passes near Leeds" for a place named after the nearest town
-    `SUMMARY:${esc(`${sat.name} passes ${!placeName ? "over" : placeName.startsWith("near ") ? placeName : `over ${placeName}`}`)}`,
+    `SUMMARY:${esc(`${sat.name} passes ${overWords(placeName)}`)}`,
     `DESCRIPTION:${esc(`${what}\nTimes can shift by a few minutes as the orbit changes: check SatTrack on the day. `
-                       + `${SOURCE_LINE}`)}`,
+                       + `${SOURCE_LINE}${radio ? ` ${radio.credit}` : ""}`)}`,
     "URL:https://www.sattrackapp.com/passes?sat=" + sat.satcat_id,
     "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(`${sat.name} passes over in 10 minutes`)}`, "TRIGGER:-PT10M",
-    "END:VALARM", "END:VEVENT", "END:VCALENDAR"];
-  return lines.map(fold).join("\r\n") + "\r\n";
+    "END:VALARM", "END:VEVENT"];
+}
+export const icsFor = (pass, sat, placeName, nowMs) => calendar([passEvent(pass, sat, placeName, nowMs)]);
+
+// ---- the Alerts page's calendar of passes (D-149) -------------------------------------------------------------------
+
+// The night a moment belongs to, from noon to noon in the browser's own time zone: the date its evening falls on
+export function nightOf(ms) {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getHours() < 12 ? 1 : 0)).toDateString();
+}
+// One pass a night: the brightest that isn't a space station (its estimate is far too faint, D-084) and earns `least` stars
+export function brightestEachNight(passes, least = 4) {
+  const nights = new Map();
+  for (const p of passes) {
+    if (!p.visible || p.station || p.stars < least || p.mag === null || p.mag === undefined) continue;
+    const k = nightOf(p.vis.start.t), had = nights.get(k);
+    if (!had || p.mag < had.mag || (p.mag === had.mag && p.vis.start.t < had.vis.start.t)) nights.set(k, p);
+  }
+  return [...nights.values()].sort((a, b) => a.vis.start.t - b.vis.start.t);
+}
+// Every pass given, [{pass, radio}], soonest first, and on the day they run out a whole-day entry to come back for more
+export function passesCalendar(items, placeName, nowMs, endMs) {
+  const start = ({ pass, radio }) => (radio ? pass.rise.t : moments(pass).first.t);
+  const date = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`, end = new Date(endMs);
+  const events = items.slice().sort((a, b) => start(a) - start(b)).map(({ pass, radio }) => passEvent(pass, pass, placeName, nowMs, radio));
+  return calendar([...events, [
+    "BEGIN:VEVENT", `UID:sattrack-passes-end-${date(end)}@sattrackapp.com`, `DTSTAMP:${utcStamp(nowMs)}`, `DTSTART;VALUE=DATE:${date(end)}`,
+    `DTEND;VALUE=DATE:${date(new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1))}`, "TRANSP:TRANSPARENT",
+    "SUMMARY:Get your next satellite passes", `DESCRIPTION:${esc("The passes in your calendar end today. Add the next ones at https://www.sattrackapp.com/alerts")}`,
+    "URL:https://www.sattrackapp.com/alerts", "END:VEVENT"]]);
 }
 
 export const CSV_COLUMNS = ["norad_id", "name", "visible", "stars", "start_utc", "start_angle_deg", "start_bearing_deg",

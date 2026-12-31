@@ -364,6 +364,19 @@ def radio_config():
     return {**{k: full[k] for k in ("core", "satellite", "zones", "places")}, "signals": "/radio/signals.json"}
 
 
+def alerts_config():
+    """What the Alerts page's script needs to work out passes and to set a place with the Passes page's own screen
+    (D-149), same-origin only. {} when the vendor files don't verify: the page then offers its news alone."""
+    state = viewer_state()
+    if not state["available"]:
+        return {}
+    from app.layouts.layout_passes import loaded_datasets
+    full = passes_config(state["manifest"], None, loaded_datasets())
+    keys = ("module", "core", "worker", "css", "satellite", "data", "search", "earth", "zones", "places")
+    find = REPO_ROOT / "assets" / "07_search.js"
+    return {**{k: full[k] for k in keys}, "find": f"/assets/07_search.js?v={_sha256(find)[:12]}"}
+
+
 _STATE = {"checked": False, "manifest": None, "reason": None}
 
 
