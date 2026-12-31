@@ -2,9 +2,9 @@
 # sample with a frozen clock. Called by pr.yml (early signal, not a required check) and merge.yml (the deploy
 # waits for it). Third-party requests from the page (analytics, CDN stylesheets, map tiles) are blocked or
 # stubbed by the tests, so no hits leave the runner.
-# The tests run in 4 parallel jobs ("browser journeys (N/4)"), split by pytest-split from the per-test times in
-# tests/e2e/.test_durations (refresh steps in tests/e2e/split_groups.py). A last job, "browser journeys", checks
-# that every collected test ran exactly once across the groups and carries the overall result under the old name.
+# The tests run in parallel jobs, one per subject ("browser: Launches and re-entries"); tests/e2e/split_groups.py GROUPS says
+# which test files each holds. A last job, "browser journeys", checks that every collected test ran exactly once
+# across the groups and carries the overall result under the old name, which is the required check.
 # On pull requests the target branch is also checked out (baseline/) in the group that holds the viewer's start-up
 # check, so it can compare this branch with it on the same runner (D-042); the tests start it from there and write
 # the comparison to the job summary.
@@ -31,26 +31,28 @@ defaults:
 
 jobs:
   e2e:
-    name: browser journeys (${{ matrix.group }}/4)
+    name: "browser: ${{ matrix.name }}"
     if: inputs.run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false   # one group's failure should not hide the others' results
       matrix:
-        group: [1, 2, 3, 4]
+        # the groups in tests/e2e/split_groups.py (tests/app/test_e2e_split_groups.py fails when the two differ)
+        include:
+          - {key: tracker-globe, name: "Tracker: globe and time bar"}
+          - {key: tracker-finding, name: "Tracker: search, filters and satellite details"}
+          - {key: layout, name: "Tracker layout and the menu bar"}
+          - {key: passes, name: "Front page, passes and radio"}
+          - {key: launches, name: "Launches and re-entries"}
+          - {key: orbits, name: "Orbit changes and close passes"}
+          - {key: fleets, name: "Fleets and in orbit"}
+          - {key: whole-site, name: "Whole site: every control, journeys, privacy, accessibility"}
     env:
       DO_NOT_TRACK: "1"
       PYTHONUNBUFFERED: "1"
       PYTHONDONTWRITEBYTECODE: "1"
-      # pytest-split: duration_based_chunks cuts the suite, in collection order, into 4 runs of about equal recorded
-      # time, so each test file stays in one group or two neighbouring ones and its module fixtures and session
-      # servers are built in as few jobs as possible (least_duration balances as well but spreads every file over
-      # all 4 groups).
-      SPLIT_ARGS: >-
-        --splits 4 --group ${{ matrix.group }}
-        --splitting-algorithm duration_based_chunks
-        --durations-path tests/e2e/.test_durations
+      GROUP: ${{ matrix.key }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -94,8 +96,9 @@ jobs:
           py="$RUNNER_TEMP/venv-e2e/bin/python"
           # The whole suite, for the last job's check that every test ran exactly once.
           "$py" -m pytest tests/e2e --collect-only -q -p no:cacheprovider > "$RUNNER_TEMP/e2e/collected.txt"
-          # shellcheck disable=SC2086  # SPLIT_ARGS is a list of arguments
-          "$py" -m pytest tests/e2e --collect-only -q -p no:cacheprovider $SPLIT_ARGS > "$RUNNER_TEMP/e2e/group.txt"
+          "$py" tests/e2e/split_groups.py files "$GROUP" > "$RUNNER_TEMP/e2e/files.txt"
+          mapfile -t files < "$RUNNER_TEMP/e2e/files.txt"
+          "$py" -m pytest "${files[@]}" --collect-only -q -p no:cacheprovider > "$RUNNER_TEMP/e2e/group.txt"
           echo "This group runs $(grep -c '::' "$RUNNER_TEMP/e2e/group.txt") of $(grep -c '::' "$RUNNER_TEMP/e2e/collected.txt") tests."
           if grep -q '::test_startup_against_baseline' "$RUNNER_TEMP/e2e/group.txt"; then
             echo "baseline=true" >> "$GITHUB_OUTPUT"
@@ -119,9 +122,14 @@ jobs:
           # and leaves room for the first test's share of the session fixtures (vendor fetch, app start-up).
           # signal, not thread: thread ends the whole run on a timeout, with no summary.
           # --durations / --junitxml: per-test timings, in the log (tests of 1 s or more) and as an artifact.
-          # shellcheck disable=SC2086  # SPLIT_ARGS is a list of arguments
-          "$RUNNER_TEMP/venv-e2e/bin/python" -m pytest tests/e2e -q -ra -p no:cacheprovider -W ignore::DeprecationWarning \
-            $SPLIT_ARGS \
+          # -n 2 --dist worksteal (pytest-xdist): two tests at once on the runner's four cores; a worker that runs out
+          # takes tests from the other, so one long file can't leave a worker idle. Each worker starts its own servers on free
+          # ports and its own browser (tests/e2e/conftest.py), so the two share nothing but the files on disk.
+          # The vendor files are fetched once first: both workers then find them in place and download nothing.
+          "$RUNNER_TEMP/venv-e2e/bin/python" vendor/fetch.py --out "${SATTRACK_VENDOR_DIR:-static/vendor}" ${SATTRACK_VENDOR_CACHE:+--cache "$SATTRACK_VENDOR_CACHE"}
+          mapfile -t files < "$RUNNER_TEMP/e2e/files.txt"
+          "$RUNNER_TEMP/venv-e2e/bin/python" -m pytest "${files[@]}" -q -ra -p no:cacheprovider -W ignore::DeprecationWarning \
+            -n 2 --dist worksteal \
             --timeout=300 --timeout-method=signal \
             --durations=0 --durations-min=1 \
             --junitxml="$RUNNER_TEMP/e2e/junit.xml"
@@ -130,7 +138,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: e2e-junit-${{ matrix.group }}
+          name: e2e-junit-${{ matrix.key }}
           path: |
             ${{ runner.temp }}/e2e/junit.xml
             ${{ runner.temp }}/e2e/collected.txt
@@ -147,7 +155,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read   # download this run's e2e-junit-N artifacts; the callers' app-e2e job grants it
+      actions: read   # download this run's e2e-junit-<group> artifacts; the callers' app-e2e job grants it
     steps:
       - name: Check out the split check
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -166,7 +174,7 @@ jobs:
           mkdir -p "$dir"
           # This run's artifacts, through the API (the repo's allow-list has no download-artifact action).
           api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
-          for group in 1 2 3 4; do
+          for group in $(python3 tests/e2e/split_groups.py list); do
             # The newest of that name: a group run again after a failure uploads a second one, and the first may
             # hold no results (31 Dec 2026: a re-run passed, and this check still read the cut-off first try).
             id=$(gh api "$api" --jq "[.artifacts[] | select(.name == \"e2e-junit-$group\")] | sort_by(.created_at) | last | .id // empty")
@@ -181,6 +189,6 @@ jobs:
           python3 tests/e2e/split_groups.py check \
             --collected "$dir"/*/collected.txt --junit "$dir"/*/junit.xml
           if [ "$GROUPS_RESULT" != "success" ]; then
-            echo "::error::A browser test group did not pass ($GROUPS_RESULT); see the browser journeys (N/4) jobs."
+            echo "::error::A browser test group did not pass ($GROUPS_RESULT); see the jobs whose names start with browser:"
             exit 1
           fi
