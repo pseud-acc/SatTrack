@@ -61,6 +61,12 @@ version is deployed.
 - The front page counts down to the next launch: the time left is the story's heading and its line in the list, in seconds during the last hour. With only a day
   known nothing counts down, and once the time has passed the page says so.
 
+### Changed
+- Every launch opens on the current year, marked "so far", instead of the last whole year.
+
+### Fixed
+- Every launch leaves no gap beside the month when the data has no flight paths to play.
+
 ## [2.54.0] - 2026-12-30
 
 ### Added
