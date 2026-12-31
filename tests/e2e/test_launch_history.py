@@ -10,6 +10,7 @@ import re
 
 import pytest
 from playwright.sync_api import expect
+from alone import until
 
 TIMEOUT = 60_000
 WIDTHS = [(320, 700), (360, 780), (390, 844), (768, 1024), (1024, 768), (1366, 900), (1920, 1000)]
@@ -322,6 +323,7 @@ def test_a_launch_in_the_list_opens_its_page(launches):
     expect(pg.locator("#lv-find")).to_have_value("vanguard")
     pg.locator("#lv-find").fill("vanguard tv3bu")
     pg.wait_for_timeout(1500)
+    until(pg, lambda: 1 <= pg.locator(".st-lv-kc a").count() <= 4)
     key = pg.locator(".st-lv-kc a")   # few enough to name beside the globe
     assert 1 <= key.count() <= 4
     key.first.click()

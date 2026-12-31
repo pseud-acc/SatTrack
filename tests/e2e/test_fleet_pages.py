@@ -425,6 +425,7 @@ def in_sight(page, selector):
     return page.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight }", selector)
 
 
+@pytest.mark.alone
 def test_a_row_lights_its_fleet_and_opens_its_page(page, base_url):
     open_index(page, base_url)
     whole = lit(page)

@@ -24,6 +24,7 @@ from playwright.sync_api import expect
 from sgp4 import omm
 from sgp4.api import Satrec, jday
 
+from alone import until
 from _support import APP_DATA_DIR
 
 TIMEOUT = 60_000
@@ -107,6 +108,7 @@ def test_the_globe_draws_every_object_from_one_download_where_sgp4_puts_it(page,
     assert len(off) > 0.8 * len(drawn) and off[len(off) // 2] < 0.5 and off[int(0.98 * len(off))] < 5, (len(off), off[-8:])   # km
     before = page.evaluate("window.sattrackHomeGlobe.frames")
     page.wait_for_timeout(500)
+    until(page, lambda: page.evaluate("window.sattrackHomeGlobe.frames") > before)
     assert page.evaluate("window.sattrackHomeGlobe.frames") > before
     assert page.errors == []
 

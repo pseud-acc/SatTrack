@@ -22,6 +22,7 @@ import pytest
 from playwright.sync_api import expect
 
 import _passes_reference as reference
+from alone import until
 from _passes_support import LONDON, TIMEOUT, Visit, expected, firm, low_orbit_ids, records
 
 # NOAA NCEI, WMM2025_TestValues.txt (published in WMM2025COF.zip with the coefficients):
@@ -334,6 +335,7 @@ def test_the_shadowed_stretch_of_the_path_is_grey_and_dashed(opened):
     d = v.page.evaluate("window.sattrackLook.declination")
     page.evaluate(ANDROID_EVENTS, [(360 - (edge["bearing"] - d)) % 360, 90, 0, 60])
     page.wait_for_timeout(300)
+    until(page, lambda: page.locator("#p-look-compass .k-path.is-shadow").count() >= 1)
     dashed = page.locator("#p-look-compass .k-path.is-shadow")
     assert dashed.count() >= 1
     assert dashed.first.evaluate("e => getComputedStyle(e).strokeDasharray") != "none"
@@ -388,6 +390,7 @@ def test_an_iphone_asks_on_a_tap_and_warns_when_the_compass_is_unsure(opened):
     d = page.evaluate("window.sattrackLook.declination")
     page.evaluate(IOS_EVENTS, [200, 35, 90, 60])
     page.wait_for_timeout(300)
+    until(page, lambda: near(page.evaluate("window.sattrackLook.heading"), 200 + d, 0.5))
     assert near(page.evaluate("window.sattrackLook.heading"), 200 + d, 0.5)   # magnetic to true
     expect(page.locator("#p-look-warn")).to_have_text("Wave your phone in a figure of 8 to steady the compass.")
     assert "Compass unsure: wave your phone in a figure of 8" in page.locator("#p-look-nums").inner_text()
