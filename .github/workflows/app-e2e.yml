@@ -72,7 +72,19 @@ jobs:
         run: |
           set -euo pipefail
           UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/venv-e2e" uv sync --quiet --locked --group e2e --python "$(command -v python)"
-          "$RUNNER_TEMP/venv-e2e/bin/python" -m playwright install --with-deps chromium
+          # The system packages come from an Ubuntu mirror that is sometimes very slow (31 Dec 2026: 185 kB/s, ten
+          # minutes, twice, which left the tests too little of the job's time). A try that takes over 3 minutes is
+          # stopped and made again; a normal one takes about 25 seconds. After three, the job fails here, early.
+          for try in 1 2 3; do
+            if timeout --kill-after=10 180 "$RUNNER_TEMP/venv-e2e/bin/python" -m playwright install --with-deps chromium; then
+              break
+            fi
+            if [ "$try" = 3 ]; then
+              echo "::error::Playwright's browser and system packages did not install in three tries of 3 minutes."
+              exit 1
+            fi
+            echo "::warning::Installing Playwright's browser and system packages stalled or failed (try $try of 3); trying again."
+          done
 
       - name: List the whole suite and this group's share
         id: split
@@ -155,7 +167,9 @@ jobs:
           # This run's artifacts, through the API (the repo's allow-list has no download-artifact action).
           api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
           for group in 1 2 3 4; do
-            id=$(gh api "$api" --jq ".artifacts[] | select(.name == \"e2e-junit-$group\") | .id" | head -n 1)
+            # The newest of that name: a group run again after a failure uploads a second one, and the first may
+            # hold no results (31 Dec 2026: a re-run passed, and this check still read the cut-off first try).
+            id=$(gh api "$api" --jq "[.artifacts[] | select(.name == \"e2e-junit-$group\")] | sort_by(.created_at) | last | .id // empty")
             if [ -z "$id" ]; then
               echo "::error::No e2e-junit-$group artifact: group $group did not report its tests."
               exit 1
