@@ -1589,6 +1589,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-31: browser tests: two tests run at once inside each of the four groups (pytest-xdist), to shorten the wait for a pull request's checks
 - 2026-12-31: browser tests: a stalled install of the browser's system packages is retried after 3 minutes, and the "every test ran once" check reads a re-run group's newest results (#304)
 - 2026-12-30: Pipeline: a run that can't make one of the re-entry pages' files keeps the last one published (D-138)
 - 2026-12-30: Pipeline: satellite requests, decisions and rulings from the US regulator (FCC), read once a day from its own notices into an optional dataset; no page shows them yet (D-140)
