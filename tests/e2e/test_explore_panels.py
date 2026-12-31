@@ -20,7 +20,8 @@ def open_page(browser, base_url, view, width, tab="over-time"):
     page = context.new_page()
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
-    page.goto(f"{base_url}/explore/{view}" + (f"?view={tab}" if tab else ""), wait_until="domcontentloaded")
+    path = "/re-entries/numbers" if view == "reentries" else f"/in-orbit/{view}"   # with its subject since D-147
+    page.goto(base_url + path + (f"?view={tab}" if tab else ""), wait_until="domcontentloaded")
     if tab:
         expect(page.locator(f"#pane-{view}-over")).to_be_visible(timeout=TIMEOUT)
         expect(page.locator(f"#pane-{view}-over svg.x-pn-svg *").first).to_be_attached(timeout=TIMEOUT)

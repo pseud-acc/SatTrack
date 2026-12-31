@@ -18,7 +18,7 @@ from app.core.state import get_app_data
 from app.core.viewer import passes_config, viewer_state
 
 PAGE_ID = "page-passes"
-UNAVAILABLE_TEXT = ("Pass predictions aren't available right now. The tracker's list and the Explore pages work as "
+UNAVAILABLE_TEXT = ("Pass predictions aren't available right now. The tracker's list and the In orbit pages work as "
                     "usual.")
 
 

@@ -17,9 +17,9 @@ from app.helper.helper__app_data import ORBIT_CLASSES, ORBIT_NAMES
 LOW, MED, GSYN, GSTAT, VHIGH = ORBIT_CLASSES   # the data's orbit_class codes (D-067)
 
 TR = "/sat_visualisation"
-CARD = {"Countries": "/explore/countries", "Launches": "/explore/launches", "Orbits": "/explore/orbits",
-        "Constellations": "/explore/constellations", "Satellite systems": "/explore/systems",
-        "Missions and operators": "/explore/missions", "Space junk": "/explore/junk", "Re-entries": "/explore/reentries"}
+CARD = {"Countries": "/in-orbit/countries", "Launches": "/launches/left-in-orbit", "Orbits": "/in-orbit/orbits",
+        "Constellations": "/in-orbit/constellations", "Satellite systems": "/in-orbit/systems",
+        "Missions and operators": "/in-orbit/missions", "Space junk": "/in-orbit/junk", "Re-entries": "/re-entries/numbers"}
 
 
 def flt(**kw):
@@ -254,7 +254,7 @@ def render(A, topo):
 
 
     def crumbs(name):
-        return f'<div class="crumbs"><a href="/explore">Explore</a> <span>/</span> {name}</div>'
+        return f'<div class="crumbs"><a href="/in-orbit">In orbit</a> <span>/</span> {name}</div>'
 
 
     T = A["totals"]
@@ -535,7 +535,7 @@ def render(A, topo):
                     "in 2007." if fengyun_note(ycount) else ".")
                  + f" Objects with no launch on record ({n(A['no_launch'])}) are left out.")
     launches = frame("launches", "explore", ui.page(
-                     "launches", A, "Launches", "What launches left in orbit", launches_finding, data("objects"),
+                     "launches", A, "Left in orbit", "What launches left in orbit", launches_finding, data("objects"),
                      ui.figures([(icon_svg(CICON["Launches"]), "w", n(A["launches"]), "launches", "have left something in orbit"),
                                  (icon_svg(ICON["Navigation"]), "w", str(len(st)), "launch sites", "with objects still up"),
                                  (icon_svg(CICON["Satellite systems"]), "w", f"{ui.pct(w2020, wdated)}%", "of working satellites",
@@ -554,7 +554,7 @@ def render(A, topo):
                                 years_how, pid="launch-years")
                      + f'<p class="srcline">Launch site and vehicle from GCAT. {n(A["no_launch"])} objects have no launch on record.</p>',
                      sub=f'{n(vw["w"])} of {n(T["w"])}. Every object still up there arrived on a rocket: these are the rockets and sites that brought them. Objects that have re-entered are not counted.',
-                     topic=topic_tabs("launches", "left")))
+                     topic=topic_tabs("launches", "left"), section=("Launches", "/launches")))
 
 
     # ---- headings, plainer
@@ -967,7 +967,7 @@ def render(A, topo):
     owner_panel = ui.panel(esc(owner_title), ui.square_rows(jown, "ird", 100), ui.kind_chips("ird"),
                            "One square is 100 objects. Point at a row for its figures; select an owner to see its junk on the globe.",
                            "An object is counted under the owner on record, which for debris is the owner of the object it came "
-                           'from. <a href="/explore/countries">See all owners in the Countries view</a>', pid="junk-owners")
+                           'from. <a href="/in-orbit/countries">See all owners in the Countries view</a>', pid="junk-owners")
     junk_share = ui.share_of(junk, A["tracked"], "tracked objects", half="everything tracked")
     junk_finding = esc(ui.sentence(junk_share) + (" is junk" if "half of" in junk_share else " are junk"))
     junkpage = frame("junk", "explore", ui.page(

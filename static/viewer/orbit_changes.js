@@ -18,7 +18,7 @@
 //
 // "history" - Orbit history: pick a satellite (search, or browse lists) and see its whole life: the height chart with
 // its five biggest changes labelled, where it flies (S1), its manoeuvres (grouped by how recent or how big, folding)
-// and its close passes (each opens on Events > Close passes). The address is /events/orbit-history/<SATCAT number>.
+// and its close passes (each opens on Events > Close passes). The address is /in-orbit/orbit-history/<SATCAT number>.
 //
 // Times: "how long ago" counts from the data's own time (generated_at), which the pipeline refreshes every run.
 // Every data string is written with textContent.
@@ -733,7 +733,7 @@ async function mountRecent(root) {
       h("p", { class: "x-oc-conf", text: b ? `How sure: for satellites ${(BAND_WORDS[m.orbit_class] || [0, `in the ${m.orbit_class} band`])[1]}, about ${Math.round(b.precision * 100)}% of flagged changes are real manoeuvres; false alarms run at about ${b.false_per_object_year} per satellite per year (${b.measured_year ? `measured in ${b.measured_year}` : "measured 2004 onwards"}).` : "" }),
       h("p", { class: "x-oc-note", text: "Estimated from public element sets: we see the orbit before and after, not the engine firing." }),
       h("div", { class: "x-oc-links" },
-        h("a", { class: "x-cp-btn", href: `/events/orbit-history/${m.satcat_id}`, text: "See its whole orbit history →" }),
+        h("a", { class: "x-cp-btn", href: `/in-orbit/orbit-history/${m.satcat_id}`, text: "See its whole orbit history →" }),
         h("a", { class: "x-oc-link", href: `/sat_visualisation#v=1&sat=${m.satcat_id}`, text: "Show in the tracker" })));
     getJSON(`/data/history/${m.satcat_id}.json`).then((hd) => {
       if (tok !== histTok) return;
@@ -1000,7 +1000,7 @@ async function mountHistory(root) {
   async function open(id, push) {
     const my = ++tok;
     // the address names the satellite, so it can be shared (replaced, not pushed: the app's router owns the history)
-    if (push && location.pathname !== `/events/orbit-history/${id}`) history.replaceState(history.state, "", `/events/orbit-history/${id}`);
+    if (push && location.pathname !== `/in-orbit/orbit-history/${id}`) history.replaceState(history.state, "", `/in-orbit/orbit-history/${id}`);
     S0.selected = id;
     main.replaceChildren(h("p", { class: "x-cp-wait", text: "Loading its orbit history…" }));
     let doc;
@@ -1083,12 +1083,12 @@ async function mountHistory(root) {
       const list = cp && cp.records ? cp.records.filter((p) => p.a.satcat_id === id || p.b.satcat_id === id) : [];
       if (!cp) { cpBox.replaceChildren(h("p", { class: "x-cp-none", text: "Close passes are not available just now." })); return; }
       cpBox.replaceChildren(list.length ? h("ul", { class: "x-oc-evlist" }, ...list.slice(0, 20).map((p) => { const other = p.a.satcat_id === id ? p.b : p.a;
-        return h("li", {}, h("a", { href: `/events/close-passes#sat-${id}`, text: `${kmTxt(p.miss_km)} from ${other.object_name || `object ${other.satcat_id}`}` }), h("span", { text: ` · ${fdt(p.closest_utc)}` })); }))
+        return h("li", {}, h("a", { href: `/in-orbit/close-passes#sat-${id}`, text: `${kmTxt(p.miss_km)} from ${other.object_name || `object ${other.satcat_id}`}` }), h("span", { text: ` · ${fdt(p.closest_utc)}` })); }))
         : h("p", { class: "x-cp-none", text: "None in the current close-pass window." }));
     });
     S0.loaded = id; S0.manoeuvres = ev.length;
   }
-  const fromPath = () => { const m = location.pathname.match(/\/events\/orbit-history\/(\d+)$/); return m ? Number(m[1]) : null; };
+  const fromPath = () => { const m = location.pathname.match(/\/in-orbit\/orbit-history\/(\d+)$/); return m ? Number(m[1]) : null; };
   const id0 = fromPath(); if (id0) open(id0, false);
   S0.ready = true;
   Object.assign(S0, { open: (id) => open(id, true) });

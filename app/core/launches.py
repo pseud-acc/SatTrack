@@ -1,6 +1,6 @@
 """Upcoming launches (D-118): the launches_upcoming dataset, from The Space Devs' Launch Library 2 (LL2), the third
-recorded exception to "take data only from its original publishers" (CLAUDE.md), worked out for the Events page's
-row and Events > Upcoming launches (app/layouts/layout_events.py).
+recorded exception to "take data only from its original publishers" (CLAUDE.md), worked out for the front page's
+next launch and Launches > Coming up (app/layouts/layout_launches.py).
 
 Rules (owner's picks, 23 and 29 Dec 2026):
 - what is still to come is decided here, from this module's clock, so the same file gives the same pages at a given
@@ -133,7 +133,7 @@ PASSED, PASSED_SHORT = "Lift-off time has passed", "Time has passed"
 
 def left_words(delta, seconds=True):
     """The time left as "4 days 2 h", "3 h 12 min" or, in the last hour, "12 min 34 s"; "" once it has passed. The same
-    words as untilLiftOff in static/viewer/home_stories.js. seconds=False for a time known only to the hour."""
+    words as untilLiftOff in static/viewer/countdown.js. seconds=False for a time known only to the hour."""
     s = int(delta.total_seconds())
     if s <= 0:
         return ""
@@ -153,15 +153,6 @@ def time_words(r):
     if p == "M":
         return "Day not set"
     return PERIOD.get(p, (p,))[0]
-
-
-def when_words(r, at):
-    """Where a launch sits in time for the Events page: "Today, 22:49 UTC", "Sat 26 Dec, about 05:15 UTC"."""
-    if r["precision"] == "M":
-        return f"{MON[r['net'].month - 1]}, day not set"
-    days = (r["net"].date() - at.date()).days
-    day = "Today" if days == 0 else "Tomorrow" if days == 1 else f"{r['net']:%a} {r['net'].day} {r['net']:%b}"
-    return f"{day}, {'time not set' if r['precision'] == 'DAY' else time_words(r)}"
 
 
 def mission_words(r):
@@ -371,21 +362,21 @@ def calendar(r, made):
              f"UID:{r['id']}@sattrackapp.com", f"DTSTAMP:{made:%Y%m%dT%H%M%SZ}", f"DTSTART:{start:%Y%m%dT%H%M%SZ}",
              f"DTEND:{start + timedelta(hours=1):%Y%m%dT%H%M%SZ}",
              "SUMMARY:" + _ics_text(f"{r['rocket']} launch: {mission_words(r)}"), "LOCATION:" + _ics_text(r["site"] or ""),
-             "DESCRIPTION:" + _ics_text("Launches often slip. Check the time before you watch: https://www.sattrackapp.com/events/launches\n"
+             "DESCRIPTION:" + _ics_text("Launches often slip. Check the time before you watch: https://www.sattrackapp.com/launches\n"
                                         + CREDIT), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Launch in 30 minutes",
              "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(_fold(x) for x in lines) + "\r\n"
 
 
 def calendar_url(r):
-    return f"/events/launches/{r['id']}.ics"
+    return f"/launches/{r['id']}.ics"
 
 
 def register_launch_routes(server):
-    """/events/launches/<LL2 id>.ics: one launch for a calendar. 404 for a launch that isn't listed or has no time."""
+    """/launches/<LL2 id>.ics: one launch for a calendar. 404 for a launch that isn't listed or has no time."""
     from flask import Response, abort
 
-    @server.route("/events/launches/<launch_id>.ics")
+    @server.route("/launches/<launch_id>.ics")
     def launch_calendar(launch_id):
         from app.core.state import get_app_data
         at = now()

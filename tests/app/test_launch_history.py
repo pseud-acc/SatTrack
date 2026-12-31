@@ -139,10 +139,10 @@ def test_objects_link_to_a_page_that_exists_or_to_none(held):
             return {i: {"mean_motion": 10.8, "eccentricity": .18, "inclination": 34.2, "ra_of_asc_node": 1.0, "arg_of_pericenter": 2.0, "mean_anomaly": 3.0,
                         "epoch": "2026-12-20T00:00:00"} for i in wanted if i == ids[0]}
     markup = page(held, "1958-bet", records=Store(), fallen={ids[1]})
-    assert f'href="/satellite/{ids[0]}"' in markup and f'href="/events/reentries/{ids[1]}"' in markup
+    assert f'href="/satellite/{ids[0]}"' in markup and f'href="/re-entries/{ids[1]}"' in markup
     assert f"sat={ids[0]}" in markup and 'id="lv-tracker"' in markup
     alone = page(held, "1958-bet")
-    assert "/satellite/" not in alone and "/events/reentries/" not in alone.split('id="lv-objects"')[1] and 'id="lv-tracker"' not in alone
+    assert "/satellite/" not in alone and "/re-entries/" not in alone.split('id="lv-objects"')[1] and 'id="lv-tracker"' not in alone
 
 
 def test_a_name_from_the_data_cannot_write_markup():
@@ -183,14 +183,14 @@ def test_without_past_launches_every_launch_says_so_and_nothing_breaks():
 
 def test_each_page_answers_with_its_own_title_and_an_unknown_launch_is_not_found(client):
     titles = {}
-    for path in ("/events/launches", "/events/launches/every", "/events/launches/rockets", "/events/launches/1958-bet", "/events/launches/2024-f01"):
+    for path in ("/launches", "/launches/upcoming", "/launches/every", "/launches/rockets", "/launches/1958-bet", "/launches/2024-f01"):
         r = client.get(path)
         body = r.get_data(as_text=True)
         assert r.status_code == 200, path
         titles[path] = re.search(r"<title>(.*?)</title>", body)[1]
         assert f'<link rel="canonical" href="https://www.sattrackapp.com{path}">' in body and body.count("<h1") == 1, path
-    assert len(set(titles.values())) == len(titles) and "Vanguard I" in titles["/events/launches/1958-bet"] and "failure" in titles["/events/launches/2024-f01"]
-    for path in ("/events/launches/1958-zzz", "/events/launches/nope", "/events/launches/1958-bet/more", "/explore/fragment/launches/1958-zzz"):
+    assert len(set(titles.values())) == len(titles) and "Vanguard I" in titles["/launches/1958-bet"] and "failure" in titles["/launches/2024-f01"]
+    for path in ("/launches/1958-zzz", "/launches/nope", "/launches/1958-bet/more", "/explore/fragment/launches/1958-zzz"):
         assert client.get(path).status_code == 404, path
     for part in ("every", "countries", "1958-bet"):
         assert client.get(f"/explore/fragment/launches/{part}").status_code == 200, part
@@ -198,27 +198,28 @@ def test_each_page_answers_with_its_own_title_and_an_unknown_launch_is_not_found
 
 def test_the_sitemap_lists_every_launch_once_within_its_limit(client):
     urls = re.findall(r"<loc>(.*?)</loc>", client.get("/sitemap.xml").get_data(as_text=True))
-    mine = [u.rsplit("/", 1)[1] for u in urls if re.search(r"/events/launches/\d{4}-", u)]
+    mine = [u.rsplit("/", 1)[1] for u in urls if re.search(r"/launches/\d{4}-", u)]
     assert sorted(mine) == sorted(slug(r["launch_tag"]) for r in PAST["records"])
     assert len(urls) == len(set(urls)) < 50_000
-    for path in ("/events/launches", "/events/launches/every", "/events/launches/rockets", "/explore/launches"):
+    for path in ("/launches", "/launches/upcoming", "/launches/every", "/launches/rockets", "/launches/left-in-orbit"):
         assert f"https://www.sattrackapp.com{path}" in urls, path
 
 
 def test_the_old_addresses_still_lead_somewhere(client):
-    r = client.get("/explore/launches?view=over-time")
-    assert r.status_code == 301 and r.headers["Location"].endswith("/events/launches/every?view=countries")
-    assert client.get("/explore/launches").status_code == 200
+    r = client.get("/explore/launches?view=over-time")   # Launches' Over time tab, once under History (D-143)
+    assert r.status_code == 301 and r.headers["Location"].endswith("/launches/every?view=countries")
+    assert client.get("/launches/left-in-orbit?view=over-time").status_code == 200   # the new address is never redirected
+    assert client.get("/launches/left-in-orbit").status_code == 200
     from app.callbacks.callback_navbar import page_for, section_for
-    for path in ("/events/launches", "/events/launches/every", "/events/launches/rockets", "/events/launches/1958-bet"):
-        assert page_for(path) == "events" and section_for(path) == "events", path
+    for path in ("/launches/upcoming", "/launches/every", "/launches/rockets", "/launches/1958-bet"):
+        assert page_for(path) == "events" and section_for(path) == "launches", path
 
 
 def test_the_router_draws_each_address(client, callbacks):
     from app.layouts.layout_pages import create_events_layout
     drawn = {key: json.dumps(create_events_layout(key, q).to_plotly_json(), default=lambda c: c.to_plotly_json()) for key, q in
-             (("launches", None), ("launches/rockets", None), ("launches/every", ""), ("launches/every#c", ""), ("launches/1958-bet", None))}
-    assert "launches-next" in drawn["launches"] and "launches-reliability" not in drawn["launches"]
+             (("launches/upcoming", None), ("launches/rockets", None), ("launches/every", ""), ("launches/every#c", ""), ("launches/1958-bet", None))}
+    assert "launches-next" in drawn["launches/upcoming"] and "launches-reliability" not in drawn["launches/upcoming"]
     assert "launches-reliability" in drawn["launches/rockets"] and "launches-next" not in drawn["launches/rockets"]
     assert "/explore/fragment/launches/every" in drawn["launches/every"] and "/explore/fragment/launches/1958-bet" in drawn["launches/1958-bet"]
     countries = json.dumps(create_events_layout("launches/every", "?view=countries").to_plotly_json(), default=lambda c: c.to_plotly_json())

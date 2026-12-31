@@ -1,11 +1,11 @@
 """The Launches pages the server writes as fragments (owner's yes to round 3, 30 Dec 2026; decision D-143):
 
-    /events/launches/every                 every launch since 1957: one search and one set of choices for the globe and the list
-    /events/launches/every?view=countries  who launched the most, year by year (app/core/explore_over_time.py)
-    /events/launches/<slug>                one launch, by its number: 2021-006, 1958-bet, 1996-f03
+    /launches/every                 every launch since 1957: one search and one set of choices for the globe and the list
+    /launches/every?view=countries  who launched the most, year by year (app/core/explore_over_time.py)
+    /launches/<slug>                one launch, by its number: 2021-006, 1958-bet, 1996-f03
 
 The other two tabs are pages of their own: Coming up and Rockets and failures (app/layouts/layout_launches.py) and Left in orbit
-(/explore/launches). The server writes the words, the facts and the table of what a launch carried; static/viewer/launch_history.js
+(/launches/left-in-orbit). The server writes the words, the facts and the table of what a launch carried; static/viewer/launch_history.js
 draws the globe, the list and the lines from /data/launch_list.json (app/core/launch_history.py) and the JSON in the page.
 Drawn per request, because how long a satellite has been up depends on the day. Class names start "st-lv-" (assets/08_launch_history.css).
 """
@@ -19,7 +19,7 @@ from app.core.reentry_pages import weight
 from app.core.topic_tabs import topic_tabs
 
 esc = html.escape
-BASE = "/events/launches"
+BASE = "/launches"
 EVERY, ROCKETS, COUNTRIES = f"{BASE}/every", f"{BASE}/rockets", f"{BASE}/every?view=countries"
 MONTHS = "January February March April May June July August September October November December".split()
 OUTCOME = ("Reached orbit", "Partial success", "Failed", "Lost before lift-off", "Stopped before lift-off")
@@ -243,8 +243,9 @@ def _owner(o):
 
 
 def _crumbs(last=None):
-    here = f'<a href="{BASE}" id="lv-crumb-launches">Launches</a> / {esc(last)}' if last else "Launches"
-    return f'<nav class="st-lv-cr" aria-label="Where you are"><a href="/events" id="lv-crumb-events">Events</a> / {here}</nav>'
+    """"Launches / Every launch", or "Launches / Every launch / <one launch>": the subject's way in first."""
+    here = f'<a href="{EVERY}" id="lv-crumb-every">Every launch</a> / {esc(last)}' if last else "Every launch"
+    return f'<nav class="st-lv-cr" aria-label="Where you are"><a href="{BASE}" id="lv-crumb-launches">Launches</a> / {here}</nav>'
 
 
 def _page(kind, config, body):
@@ -268,7 +269,7 @@ def launch_page(history, slug, records, fallen, at, config):
     drawn, orbits = [], []
     for o in x.objects:
         now_ = tracked.get(o["satcat_id"])
-        o["href"] = f"/satellite/{o['satcat_id']}" if now_ else f"/events/reentries/{o['satcat_id']}" if fallen is not None and o["satcat_id"] and o["satcat_id"] in fallen else None
+        o["href"] = f"/satellite/{o['satcat_id']}" if now_ else f"/re-entries/{o['satcat_id']}" if fallen is not None and o["satcat_id"] and o["satcat_id"] in fallen else None
         if o["end"] == UP and now_ and now_.get("mean_motion"):
             orbits.append([len(drawn), *(now_[k] for k in ("mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter", "mean_anomaly")), now_["epoch"][:19]])
         drawn.append([o["name"], o["kind"], o["end"], o["ended"], o["works"], _owner(o), int(bool(re.match(r"^(month|year|decade|quarter|century)", o["ended_precision"] or "")))])

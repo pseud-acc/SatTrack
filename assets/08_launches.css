@@ -263,3 +263,18 @@ button.st-ln-tr:hover b { color: var(--st-accent-hi); }
   .st-ln-fa { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
   .st-ln-vd .st-ln-st span { min-width: 0; }
 }
+
+/* Launches' own page (/launches, app/core/launches_entry.py): the next launch, then a row per page in the In orbit
+   page's row style (assets/08_explore_landing.css). One column of text, so nothing can run out of the screen. */
+.x-frame .le-page { max-width: 860px; }
+.x-frame .le-next { margin-top: 20px; padding: 20px 0 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.x-frame .le-name { margin: 0 0 4px; font-size: var(--st-fs-sm); color: var(--muted); }
+.x-frame .le-next h2 { margin: 0 0 8px; font-size: var(--st-fs-xl); line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.x-frame .le-next p { margin: 0 0 16px; max-width: 62ch; font-size: var(--st-fs-md); line-height: 1.5; overflow-wrap: anywhere; }
+.x-frame .le-next strong { font-weight: 600; }
+.x-frame .le-next .x-cta { max-width: 100%; }
+.x-frame .le-h { margin: 28px 0 0; font-size: var(--st-fs-lg); }
+.x-frame .le-rows .x-lrow { align-items: start; }
+.x-frame .le-rows .x-lico { margin-top: 2px; }
+.x-frame .le-page .x-cap { margin-top: 18px; }
+.x-frame .le-rows .x-lrow { align-content: start; }

@@ -554,7 +554,7 @@ def test_a_page_with_two_measures_keeps_its_chips(built):
 
 def test_launches_registers_and_fails_closed(doc):
     from app.core import explore_over_time as ot, explore_ui as ui
-    assert "launches" not in ui.OVER_TIME   # a view of Launches > Every launch since D-143, not a tab of /explore/launches
+    assert "launches" not in ui.OVER_TIME   # a view of Launches > Every launch since D-143, not a tab of /launches/left-in-orbit
     assert ot.draw_launches({}) == "" and ot.draw_launches({"history_yearly": None}) == ""
     assert ot.draw_launches({"history_yearly": {"cells": {}, "years": "nope"}}) == ""
     no_launches = [r for r in doc["records"] if r["measure"] != "orbital_launches"]

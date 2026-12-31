@@ -1004,7 +1004,7 @@ class Page:
             when = (day(u["ll2_net"][:7]) if p == "M" else f"{u['ll2_net'][:4]}, date not set" if p[:1] in ("Y", "Q", "H") else day(u["ll2_net"][:10]))
             return f"<div><b>{esc(what or craft)}</b><p>{esc(craft.replace(' Block 5', ''))}, {when}</p></div>"
         return block("Next to go", f'<div class="fp-cards">{"".join(map(one, rows))}</div>',
-                     fine('Upcoming launches: Launch Library 2 (The Space Devs). <a href="/events/launches">See every upcoming launch</a>'))
+                     fine('Upcoming launches: Launch Library 2 (The Space Devs). <a href="/launches/upcoming">See every upcoming launch</a>'))
 
     def went_wrong(self, bad):
         if not bad:
@@ -1078,12 +1078,12 @@ class Page:
     # ---- risks ------------------------------------------------------------------------------------------------
     def risks(self):
         return self.close() + self.falling() + self.dead() + self.came_down() + (
-            '<p class="fp-links"><a id="fleet-reentries-soon" href="/events/reentries/soon">See everything about to fall</a> '
-            '<a id="fleet-reentries-history" href="/events/reentries/history">See everything that has fallen</a></p>')
+            '<p class="fp-links"><a id="fleet-reentries-soon" href="/re-entries">See everything about to fall</a> '
+            '<a id="fleet-reentries-history" href="/re-entries/past">See everything that has fallen</a></p>')
 
     def close(self):
         rows, screen = self.r["close_passes"], self.r["close_pass_screen"]
-        every = '<p class="fp-links"><a id="fleet-close-passes" href="/events/close-passes">See every close pass, for all satellites</a></p>'
+        every = '<p class="fp-links"><a id="fleet-close-passes" href="/in-orbit/close-passes">See every close pass, for all satellites</a></p>'
         if rows is None:
             return f"<h2>What could go wrong</h2>{para('The latest close passes aren’t available right now.')}{every}"
         if not rows:

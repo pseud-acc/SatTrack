@@ -113,7 +113,11 @@ def test_on_a_phone_the_tabs_open_the_pages(browser, base_url):
         data.tap()
         pg.wait_for_url("**/data")
         expect(pg.locator("#page-data")).to_be_visible(timeout=20_000)
-        expect(more).to_have_class(re.compile(r"\bactive\b"))
+        # on a phone More stands in for Data's label: lit there (its own class, which a wider screen ignores: D-147), as
+        # bold as a lit tab, and no tab is lit beside it
+        expect(more).to_have_class(re.compile(r"\bst-on-phone\b"))
+        assert more.evaluate("e => getComputedStyle(e).fontWeight") == "600"
+        expect(pg.locator(".st-nav .nav-link.active:visible")).to_have_count(0)
         assert errors == []
     finally:
         context.close()

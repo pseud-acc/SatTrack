@@ -747,14 +747,14 @@ class FleetStore:
                 short = desc.split("; another ")[0].rstrip(".") + "."   # too long with it: the count, without the satellites no longer working
                 desc = next((d + also for d in (desc, short) if len(d + also) <= ABOUT_MOST), desc)
             return shell.document(title, self.render(f), description=desc, canonical=f"{SITE}{ROUTE}/{f.slug}",
-                                  script=SCRIPT, current="nav-fleets").encode("utf-8")
+                                  script=SCRIPT, current="nav-orbit").encode("utf-8")
         return self._cached(("page", f.slug), build)
 
     def index_page(self, shell):
         title = "Fleets: constellations, satellite systems and operators · SatTrack"
         return self._fixed_page("", lambda: shell.document(
             title, self.render_index(), description=self.index_description(), canonical=f"{SITE}{ROUTE}",
-            script=SCRIPT, current="nav-fleets").encode("utf-8"))
+            script=SCRIPT, current="nav-orbit").encode("utf-8"))
 
     def operator_list_page(self, shell):
         title = "Every operator: working satellites by today's operator · SatTrack"
@@ -762,7 +762,7 @@ class FleetStore:
                 "operator at launch beside it. Source: GCAT.")
         return self._fixed_page(OPERATOR_LIST, lambda: shell.document(
             title, self.render_operator_list(), description=desc, canonical=f"{SITE}{ROUTE}/{OPERATOR_LIST}",
-            script=SCRIPT, current="nav-fleets").encode("utf-8"))
+            script=SCRIPT, current="nav-orbit").encode("utf-8"))
 
     def csv(self, f):
         def build():
@@ -1094,7 +1094,7 @@ class FleetStore:
                        for i, (k, label, _) in enumerate(panes))
         body = "".join(f'<div class="x-tabpane fl-pane fp-pane" id="pane-fleet-{k}" role="tabpanel" aria-labelledby="tab-fleet-{k}">{html_}</div>'
                        for k, _, html_ in panes)
-        crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
+        crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-section" href="/in-orbit">In orbit</a> <span>/</span> <a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
                   f'<a id="fleet-crumb-kind" href="{self.kind_href(f.kind)}">{KIND_PLURAL[f.kind]}</a></div>')
         return (f'<div class="x-frame"><main class="x-page x-sat fl-page fp" id="page-fleet" data-slug="{esc(f.slug)}"{config}>{crumbs}'
                 f'{hero}<div class="x-tabrow fp-tabrow"><div class="x-xtabs fl-tabs" role="tablist" aria-label="Views of this page">'
@@ -1165,7 +1165,7 @@ class FleetStore:
             return self.render_profile(f)
         if o := self.short_page(f):
             return self.render_operator(f, o)
-        crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
+        crumbs = (f'<div class="x-crumbs"><a id="fleet-crumb-section" href="/in-orbit">In orbit</a> <span>/</span> <a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> '
                   f'<a id="fleet-crumb-kind" href="{self.kind_href(f.kind)}">{KIND_PLURAL[f.kind]}</a></div>')
         tag = f'<span class="fl-tag">{KIND_LABEL[f.kind]}{" · hosted" if f.hosted else ""}</span>'
         note = (f'<p class="x-cap" id="fleet-operator-note">{esc(OPERATOR_NOTE_CURRENT if self.current else OPERATOR_NOTE)}</p>'
@@ -1317,8 +1317,8 @@ class FleetStore:
                 '<span class="fl-pin-txt"><b>Space stations</b><span>The ISS, Tiangong and the crews on board, live on '
                 f'the globe</span></span>{count}<span class="fl-pin-go">On the globe ›</span></a>')
 
-    COMPARE = {"constellation": ("fleet-more-constellations", "/explore/constellations"),
-               "system": ("fleet-more-systems", "/explore/systems")}
+    COMPARE = {"constellation": ("fleet-more-constellations", "/in-orbit/constellations"),
+               "system": ("fleet-more-systems", "/in-orbit/systems")}
 
     def _heading(self, k, count):
         """A tab's heading with its count, and for constellations and systems the way to compare them all in History on
@@ -1328,12 +1328,12 @@ class FleetStore:
             return f'<h2 class="fl-h2">{KIND_PLURAL[k]}</h2>'
         ident, href = self.COMPARE[k]
         return (f'<div class="fl-hrow"><h2 class="fl-h2">{KIND_PLURAL[k]} ({n(count)})</h2>'
-                f'<a class="fl-hlink" id="{ident}" href="{href}">Compare all in History \u203a</a></div>')
+                f'<a class="fl-hlink" id="{ident}" href="{href}">Compare them all \u203a</a></div>')
 
     def render_operator_list(self):
         """/fleets/operator: every operator, sortable, with the count by operator at launch beside today's (no small
         lines, so well over a thousand rows stay light)."""
-        crumbs = f'<div class="x-crumbs"><a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> <span>Operators</span></div>'
+        crumbs = f'<div class="x-crumbs"><a id="fleet-crumb-section" href="/in-orbit">In orbit</a> <span>/</span> <a id="fleet-crumb-index" href="{ROUTE}">Fleets</a> <span>/</span> <span>Operators</span></div>'
         working = sum(1 for f in self.operators if f.working)
         finding = (f"GCAT's catalogue names {n(len(self.operators))} operators that have ever had a satellite in orbit; "
                    f"{n(working)} of them have at least one working at the end of {esc(self._last_year())} {esc(self.part)}.")
@@ -1408,7 +1408,7 @@ def fleet_response(store, shell, slug, if_none_match=None):
         globe = store.has_profile(f) or (store.short_page(f) or {}).get("main_fleet_name")
         return html_response(store.page(f, shell), if_none_match, extra_headers=fleet_preload_header("fleet_profile.js") if globe else None)
     return html_response(shell.document("No such fleet · SatTrack", render_missing(slug), index=False, script=SCRIPT,
-                                        current="nav-fleets"), status=404)
+                                        current="nav-orbit"), status=404)
 
 
 def register_fleet_routes(app):

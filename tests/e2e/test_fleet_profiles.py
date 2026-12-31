@@ -126,7 +126,7 @@ def test_the_links_lead_to_the_other_pages(page, fleets_url):
         open_fleet(page, fleets_url, slug, "above")
         page.locator("#fleet-passes").click()
         page.wait_for_url(re.compile(r"/(tools/)?passes"))
-    for link, there in (("fleet-close-passes", "/events/close-passes"), ("fleet-reentries-soon", "/events/reentries"), ("fleet-reentries-history", "/")):
+    for link, there in (("fleet-close-passes", "/in-orbit/close-passes"), ("fleet-reentries-soon", "/re-entries"), ("fleet-reentries-history", "/")):
         open_fleet(page, fleets_url, "starlink", "risks")
         address = page.locator(f"#{link}").get_attribute("href")
         assert address.startswith(there)

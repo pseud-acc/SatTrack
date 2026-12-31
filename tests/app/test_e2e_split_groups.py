@@ -12,7 +12,7 @@ split_groups = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(split_groups)
 
 IDS = [
-    "tests/e2e/test_csp_enforced.py::test_page_loads_with_no_csp_violation[/explore/countries]",
+    "tests/e2e/test_csp_enforced.py::test_page_loads_with_no_csp_violation[/in-orbit/countries]",
     "tests/e2e/test_timebar.py::test_pause_play_speeds_and_back_to_live",
     "tests/e2e/test_look_now.py::test_look[a b.c]",
 ]

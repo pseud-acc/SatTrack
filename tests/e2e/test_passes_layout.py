@@ -144,9 +144,13 @@ def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     expect(page.locator("#p-filter-count")).to_contain_text("match", timeout=TIMEOUT)
     check("the filter screen")
     page.locator("#p-filter-back").tap()
-    # the phone's tabs stay on screen over the page, More lit (it holds the tools on a phone, D-144)
+    # the phone's tabs stay on screen over the page, Passes' own tab lit and no other (the menu by topic, D-147)
+    expect(page.locator("#nav-passes")).to_be_in_viewport()
+    expect(page.locator("#nav-passes")).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator("#nav-passes")).to_have_attribute("aria-current", "page")
+    expect(page.locator(".st-nav .nav-link.active:visible")).to_have_count(1)
     expect(page.locator("#nav-etc")).to_be_in_viewport()
-    expect(page.locator("#nav-etc")).to_have_class(re.compile(r"\bactive\b"))
+    expect(page.locator("#nav-etc")).not_to_have_class(re.compile(r"\b(active|st-on-phone)\b"))
     assert v.errors == []
 
 

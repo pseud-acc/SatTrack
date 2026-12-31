@@ -79,7 +79,7 @@ def topics(A):
         q("What does SatTrack show?",
           [f"Every object in Earth orbit that the public catalogue tracks and SatTrack can describe: {n(A['tracked'])} "
            "today. That is working satellites, satellites that have stopped working, used rocket stages and debris.",
-           "The tracker draws each one where it is now. The Explore pages count the same data by owner, mission, "
+           "The tracker draws each one where it is now. The In orbit pages count the same data by owner, mission, "
            "orbit and launch."],
           (f"{n(t['w'])} working satellites, {n(t['i'])} inactive satellites, {n(t['r'])} rocket bodies and "
            f"{n(t['d'])} pieces of debris.", "Open the tracker", TR), [SPACETRACK, GCAT]),
@@ -101,7 +101,7 @@ def topics(A):
           None, [SPACETRACK]),
         q("How do I cite a figure from SatTrack?",
           ["Select an object in the tracker and press Cite: it copies a one-line citation naming the sources and "
-           "their dates, with a link that opens the object. For a figure from an Explore page, credit SatTrack with "
+           "their dates, with a link that opens the object. For a figure from any other page, credit SatTrack with "
            "the date and the publishers listed under Sources."],
           ("The publishers to credit.", "Sources", "/sources"), []),
     ]
@@ -120,7 +120,7 @@ def topics(A):
            "bands, and SatTrack counts them by their period; their details say they are highly elliptical."],
           (f"{n(ow(LOW))} working satellites in low Earth orbit, {n(ow(MED))} in medium Earth orbit, "
            f"{n(ow(GSTAT))} geostationary, {n(ow(GSYN))} geosynchronous and {n(ow(VHIGH))} in very high Earth orbit.",
-           "See the Orbits view", "/explore/orbits"),
+           "See the Orbits view", "/in-orbit/orbits"),
           [NASA_ORBITS, GCAT_ORBITS]),
         q("Why are most satellites in low Earth orbit?",
           ["Being close to the ground has practical advantages. Cameras see more detail, crews can reach a space "
@@ -129,7 +129,7 @@ def topics(A):
            "Most of today's total comes from those constellations."],
           (f"{round(100 * ow(LOW) / working)}% of working satellites are in low Earth orbit"
            + (f"; {n(cons['w'])} of them belong to {cons['name']}." if cons else "."),
-           "See the Constellations view", "/explore/constellations"), [ESA_ORBITS]),
+           "See the Constellations view", "/in-orbit/constellations"), [ESA_ORBITS]),
         q("Why do some satellites appear to stand still?",
           ["A geostationary satellite flies above the equator from west to east and takes 23 hours, 56 minutes and "
            "4 seconds to go round, the same time the Earth takes to turn once. From the ground it stays over one "
@@ -153,13 +153,13 @@ def topics(A):
           ["SatTrack groups each satellite's purpose into mission categories, taken from the catalogue's own "
            "record of what it was built to do. A satellite can serve more than one."],
           ("The largest today: " + "; ".join(f"{m['name']} ({n(m['w'])} working)" for m in top_m) + ".",
-           "See the Missions view", "/explore/missions") if top_m else None, [GCAT]),
+           "See the Missions view", "/in-orbit/missions") if top_m else None, [GCAT]),
         q("What is a constellation, and how is it different from a satellite system?",
           ["A constellation is near-identical satellites working together, such as Starlink. A satellite system is "
            "different satellites working together on one service, such as GPS; a satellite can belong to several, "
            "for example a weather satellite that also carries a search-and-rescue repeater."],
           (f"{len(A['constellations'])} constellations and {len(A['systems'])} satellite systems are in the data.",
-           "See the Constellations view", "/explore/constellations"), [CELESTRAK]),
+           "See the Constellations view", "/in-orbit/constellations"), [CELESTRAK]),
         q("How does satellite navigation work?",
           ["Navigation satellites broadcast their position and the time. A receiver works out how far it is from "
            "four or more of them, and from those distances where it is.",
@@ -185,7 +185,7 @@ def topics(A):
            "circular."],
           (f"The objects in orbit today came from {n(A['launches'])} launches"
            + (f"; the rocket family behind the most is {vehicle['name']} ({n(vehicle['t'])} objects)." if vehicle else "."),
-           "See the Launches view", "/explore/launches"), [ESA_ORBITS]),
+           "See the Launches view", "/launches/left-in-orbit"), [ESA_ORBITS]),
         q("What happens to the rocket afterwards?",
           ["The last stage of a rocket often reaches orbit with its satellite and stays there once its work is "
            "done. The catalogue lists these as rocket bodies. International guidelines ask operators to limit how "
@@ -198,7 +198,7 @@ def topics(A):
            "geostationary transfer orbit. Sites are also chosen for safety, in sparsely populated areas."],
           (f"{len(A['sites'])} launch sites appear in the data"
            + (f"; {site['name']} has launched the most objects still in orbit ({n(site['n'])})." if site else "."),
-           "See the Launches view", "/explore/launches"), [ESA_KOUROU]),
+           "See the Launches view", "/launches/left-in-orbit"), [ESA_KOUROU]),
     ]
 
     debris = [
@@ -216,11 +216,11 @@ def topics(A):
            "SatTrack shows only tracked objects that the public catalogue publishes orbits for, so its count is "
            "lower than the totals ESA and NASA report."],
           (f"{n(t['i'])} inactive satellites, {n(t['r'])} rocket bodies and {n(t['d'])} pieces of debris.",
-           "Explore the catalogue", "/explore"), [ESA_STATS, NASA_ODPO]),
+           "See everything in orbit", "/in-orbit"), [ESA_STATS, NASA_ODPO]),
         q("What is a rocket body?",
           ["A used rocket stage left in orbit after delivering its satellite. Space-Track classes every object as "
            "a payload, a rocket body or debris, and SatTrack uses that class as it stands."],
-          (f"{n(t['r'])} rocket bodies are in orbit.", "See the Launches view", "/explore/launches"),
+          (f"{n(t['r'])} rocket bodies are in orbit.", "See the Launches view", "/launches/left-in-orbit"),
           [SPACETRACK, NASA_ODPO]),
         q("Does debris ever come down?",
           ["Yes, and how soon depends on height. Below 600 km debris normally falls back within several years. At "
@@ -229,7 +229,7 @@ def topics(A):
            "does not survive the heat of re-entry; what does is most likely to fall into an ocean or a sparsely "
            "populated area."],
           ((f"{n(rx['recent_count'])} tracked objects came down in the last 12 months, about {rx['recent_count'] / 365:.1f} a day "
-            "(GCAT).", "See the Re-entries view", "/explore/reentries") if rx and "recent_count" in rx else None),
+            "(GCAT).", "See the Re-entries view", "/re-entries/numbers") if rx and "recent_count" in rx else None),
           [NASA_ODPO, ESA_DEBRIS] + ([GCAT] if rx and "recent_count" in rx else [])),
         q("When is a satellite \"inactive\"?",
           ["A satellite's status comes from GCAT, which records whether it is believed to be still operating. "
@@ -253,13 +253,13 @@ def topics(A):
            "operator, and whether the owner is commercial, civil government, defence or academic, come from GCAT."],
           ("By country: " + "; ".join(f"{c['name']} ({n(c['t'])} objects)" for c in top_c) + "."
            + (" Working satellites by kind of owner: " + "; ".join(f"{c['name']} {n(c['w'])}" for c in classes) + "."
-              if classes else ""), "See the Countries view", "/explore/countries"), [SPACETRACK, GCAT]),
+              if classes else ""), "See the Countries view", "/in-orbit/countries"), [SPACETRACK, GCAT]),
         q("Why does an object have more than one owner?",
           ["Some satellites are joint projects between countries or organisations, and the catalogue records every "
            "owner. International law expects this: where two or more states launch an object together, the "
            "Registration Convention has them decide between them which one registers it."],
           (f"{n(A.get('two_countries', 0))} objects have owners in two countries, and {n(A.get('several_orgs', 0))} "
-           "have more than one owning organisation.", "See Missions and operators", "/explore/missions"), [UN_REG, GCAT]),
+           "have more than one owning organisation.", "See Missions and operators", "/in-orbit/missions"), [UN_REG, GCAT]),
     ]
     if ussr:
         ownership.append(q(
@@ -292,7 +292,7 @@ def topics(A):
             ["Quickly, and mostly because of large constellations. ESA counts about 28,840 satellites placed in "
              "orbit since 1957, of which about 19,770 are still in space."],
             (f"Of the satellites in orbit today, {n(years[full])} were launched in {full}, against {n(years[then])} "
-             f"in {then}.", "See the Launches view", "/explore/launches"), [ESA_STATS]))
+             f"in {then}.", "See the Launches view", "/launches/left-in-orbit"), [ESA_STATS]))
 
     # The pass predictor (roadmap 7.1, D-081). The answers state SatTrack's own rules (static/passes/passes_core.js);
     # the one outside statement, when the station can be seen, is from NASA's Spot the Station page, read 7 Dec 2026.

@@ -460,7 +460,7 @@ def render_missing(ident):
             '<h1 class="x-ptitle">No tracked object has this SATCAT number</h1>'
             f'<p class="x-plede">{lede} The pages cover the objects in the tracker.</p>'
             f'<div class="x-sat-actions"><a class="x-cta" id="sat-open-tracker" href="{TRACKER}">Open the tracker</a>'
-            '<a class="x-chip" href="/explore">Explore the catalogue</a></div></main></div>')
+            '<a class="x-chip" href="/in-orbit">See what is in orbit</a></div></main></div>')
 
 
 # ---- the document: the shared Shell (app/core/page_shell.py, D-120) ----------------------------------------
@@ -500,10 +500,12 @@ def site_paths():
     from app.layouts.layout_pages import explore_links
     data = get_app_data()["data"]
     changes = orbit_change_links()
-    paths = (["/"] + [href for _, _, href, _ in SECTIONS if href not in ("/data", satellite_uses.ROUTE)] + satellite_uses.paths() + ["/passes"]
+    # the labels' own pages, but Data's and What satellites do's (listed with their pages below) and Re-entries'
+    # (listed with the other re-entry pages, only while the data has them)
+    paths = (["/"] + [href for _, _, href, section in SECTIONS if section not in ("data", "why", "reentries")] + satellite_uses.paths() + ["/fleets"]
              + (["/radio"] if data.get("radio") is not None else [])
              + [href for _, _, href in launch_links() + close_pass_links() + events_links() + changes]
-             + (["/events/orbit-history"] if changes else [])   # the second tab of Orbit changes (D-107)
+             + (["/in-orbit/orbit-history"] if changes else [])   # the second tab of Orbit changes (D-107)
              + [href for _, _, href, _ in explore_links()] + page_paths() + ["/sources", "/faq", "/about", "/privacy"] + who_its_for.paths())
     return list(dict.fromkeys(paths))
 
@@ -532,7 +534,7 @@ def register_satellite_routes(app):
             from app.core.reentry_pages import BASE, page_ids
             more += [f"{BASE}/{i}" for i in page_ids(data["forecasts"], data.get("reentry_records"))]
         if data.get("launch_records") is not None:
-            more.append("/events/launches/rockets")
+            more.append("/launches/rockets")
         if data.get("launch_history") is not None:   # a page for each launch since 1957 (D-143)
             from app.core.launch_pages import BASE as LAUNCHES
             more += [f"{LAUNCHES}/every"] + [f"{LAUNCHES}/{slug}" for slug in data["launch_history"].slugs()]

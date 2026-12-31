@@ -35,7 +35,7 @@ def tip_text(page):
 
 
 def test_countries_four_maps_hover_and_show_all(page, base_url):
-    page.goto(base_url + "/explore/countries", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit/countries", wait_until="domcontentloaded")
     maps = page.locator("svg.x-kmap")
     expect(maps).to_have_count(4, timeout=TIMEOUT)
     for k in "wird":
@@ -70,7 +70,7 @@ def test_countries_four_maps_hover_and_show_all(page, base_url):
 
 
 def test_orbits_grouped_bars_hover_and_open_the_band(page, base_url):
-    page.goto(base_url + "/explore/orbits", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit/orbits", wait_until="domcontentloaded")
     rows = page.locator(".x-grow")
     expect(rows).to_have_count(5, timeout=TIMEOUT)
     rows.first.hover()
@@ -92,14 +92,14 @@ def test_orbits_drawing_labels_clear_the_arc(browser, base_url, width):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        pg.goto(base_url + "/explore/orbits", wait_until="domcontentloaded")
+        pg.goto(base_url + "/in-orbit/orbits", wait_until="domcontentloaded")
         expect(pg.locator("svg.x-orbit:visible")).to_have_count(1, timeout=TIMEOUT)
         got = pg.evaluate(DRAWING_CHECK)
         assert len(got["clear"]) == 4 and min(got["clear"]) >= 8, got
         assert got["touching"] == [], got
         assert got["smallest"] >= 12 - 0.5 or not phone, got   # the site's smallest text on a phone (D-109)
         assert pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
-        pg.goto(base_url + "/explore/countries", wait_until="domcontentloaded")
+        pg.goto(base_url + "/in-orbit/countries", wait_until="domcontentloaded")
         expect(pg.locator("svg.x-kmap")).to_have_count(4, timeout=TIMEOUT)
         columns = pg.locator(".x-mm4").evaluate("e => getComputedStyle(e).gridTemplateColumns.split(' ').length")
         assert columns == (1 if phone else 2)   # one map per row on a phone
