@@ -10,10 +10,10 @@ import pytest
 from _support import APP_DATA_DIR
 
 SITE = "https://www.sattrackapp.com"
-PAGES = ["/", "/sat_visualisation", "/passes", "/events", "/events/launches", "/events/reentries/soon", "/events/reentries/history",
-         "/events/close-passes", "/events/orbit-changes", "/events/orbit-history", "/explore", "/explore/reentries",
-         "/explore/constellations", "/explore/systems", "/explore/countries", "/explore/missions", "/explore/orbits",
-         "/explore/launches", "/explore/junk", "/sources", "/faq", "/about", "/privacy"]
+PAGES = ["/", "/sat_visualisation", "/passes", "/launches/upcoming", "/re-entries", "/re-entries/past",
+         "/in-orbit/close-passes", "/in-orbit/orbit-changes", "/in-orbit/orbit-history", "/in-orbit", "/re-entries/numbers",
+         "/in-orbit/constellations", "/in-orbit/systems", "/in-orbit/countries", "/in-orbit/missions", "/in-orbit/orbits",
+         "/launches/left-in-orbit", "/in-orbit/junk", "/sources", "/faq", "/about", "/privacy"]
 
 
 def get(client, path):
@@ -46,7 +46,7 @@ def test_the_first_html_says_what_the_page_is(client, path):
     assert tag(page, r"<h1[^>]*>(.*?)</h1>").strip()
     assert len(words(page)) >= 50
     links = set(re.findall(r'<li><a href="([^"]+)"', page))
-    assert {"/sat_visualisation", "/passes", "/events", "/fleets", "/explore", "/data"} - {path} <= links
+    assert {"/sat_visualisation", "/passes", "/launches", "/fleets", "/in-orbit", "/re-entries", "/what-satellites-do", "/data"} - {path} <= links
     assert 'id="react-entry-point"' in page and page.index('id="st-intro"') < page.index('id="react-entry-point"')
 
 
@@ -78,11 +78,11 @@ def test_a_page_still_speaks_when_the_data_is_missing():
 def test_the_words_keep_the_rules(client):
     said = " ".join(" ".join(words(get(client, p)[1])) for p in PAGES)
     assert not re.search(r"\bD-\d{3}\b|roadmap|decision record", said)
-    close = " ".join(words(get(client, "/events/close-passes")[1]))
+    close = " ".join(words(get(client, "/in-orbit/close-passes")[1]))
     assert "not a collision warning" in close and "must not be used to assess collision risk" in close
 
 
-@pytest.mark.parametrize("path", ["/nope", "/tracker", "/events/countries", "/explore/nope", "/events/reentries/soon/abc", "/wp-login.php"])
+@pytest.mark.parametrize("path", ["/nope", "/tracker", "/events/countries", "/in-orbit/nope", "/re-entries/abc", "/wp-login.php"])
 def test_an_unknown_address_is_a_404_with_a_way_back(client, path):
     response, page = get(client, path)
     assert response.status_code == 404
@@ -91,11 +91,11 @@ def test_an_unknown_address_is_a_404_with_a_way_back(client, path):
 
 
 def test_a_trailing_slash_and_one_objects_page(client):
-    _, page = get(client, "/explore/")
-    assert tag(page, r'<link rel="canonical" href="([^"]*)"') == SITE + "/explore"
-    response, page = get(client, "/events/orbit-history/25544")
+    _, page = get(client, "/in-orbit/")
+    assert tag(page, r'<link rel="canonical" href="([^"]*)"') == SITE + "/in-orbit"
+    response, page = get(client, "/in-orbit/orbit-history/25544")
     assert response.status_code == 200 and "25544" in tag(page, r"<title>(.*?)</title>")
-    assert tag(page, r'<link rel="canonical" href="([^"]*)"') == SITE + "/events/orbit-history/25544"
+    assert tag(page, r'<link rel="canonical" href="([^"]*)"') == SITE + "/in-orbit/orbit-history/25544"
 
 
 def test_an_objects_name_cannot_break_the_page():
@@ -105,7 +105,7 @@ def test_an_objects_name_cannot_break_the_page():
     message = {"tip_message_id": 1, "satcat_id": 5, "object_name": '</title><script>alert("x")</script>', "object_type": "DEBRIS",
                "message_epoch": "2026-12-05T10:00:00", "predicted_decay_epoch": "2026-12-05T12:00:00", "decay_window_minutes": 30,
                "flag_latest_message": 1}
-    page = page_intro.intro("/events/reentries/5", {"forecasts": Forecasts({"records": [message]})})
+    page = page_intro.intro("/re-entries/5", {"forecasts": Forecasts({"records": [message]})})
     assert "alert" in page_intro.head_html(page) and "<script>" not in page_intro.head_html(page) + page_intro.intro_html(page)
 
 

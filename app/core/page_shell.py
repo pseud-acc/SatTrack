@@ -71,7 +71,7 @@ class Shell:
 
     def topbar(self, current=None):
         """The bar, drawn per page from the data in use (the search's fleets and the update time follow a data
-        reload, D-069). current: the id of the label the page belongs to (e.g. "nav-fleets"), marked as the Dash bar
+        reload, D-069). current: the id of the label the page belongs to (e.g. "nav-orbit"), marked as the Dash bar
         marks its own."""
         from app.layouts.layout_navbar import topbar_html
         return topbar_html(current)

@@ -7,7 +7,7 @@
 import { StoryGlobe, place } from "./story_globe.js";
 import { drawing } from "./launches_page.js";
 
-const RAD = Math.PI / 180, DAY = 864e5, PAGE = "/events/launches/", NOW = Date.now();
+const RAD = Math.PI / 180, DAY = 864e5, PAGE = "/launches/", NOW = Date.now();
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), num = (n) => Number(n).toLocaleString("en-GB");
 const many = (n, one, more) => `${num(n)} ${n === 1 ? one : more || one + "s"}`, day = (d, short) => { const m = MONTHS[+d.slice(5, 7) - 1]; return `${+d.slice(8, 10)} ${short ? m.slice(0, 3) : m} ${d.slice(0, 4)}`; };

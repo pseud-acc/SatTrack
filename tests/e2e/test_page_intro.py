@@ -3,7 +3,7 @@ from playwright.sync_api import expect
 
 from test_viewer import TIMEOUT_S, check_security
 
-PATHS = ["/", "/sat_visualisation", "/passes", "/events", "/events/launches", "/explore", "/sources", "/faq", "/privacy", "/about"]
+PATHS = ["/", "/sat_visualisation", "/passes", "/launches/upcoming", "/in-orbit", "/sources", "/faq", "/privacy", "/about"]
 
 
 def test_with_scripts_off_every_page_says_what_it_is_and_leads_on(browser, base_url):
@@ -18,7 +18,7 @@ def test_with_scripts_off_every_page_says_what_it_is_and_leads_on(browser, base_
             assert "need JavaScript" in page.content(), path   # in <noscript>, which Playwright's scripts-off mode doesn't draw
             box = page.locator("#st-intro").bounding_box()
             assert box["x"] >= 0 and box["x"] + box["width"] <= 390, path
-        page.locator("#st-intro nav a", has_text="Passes over me").click()
+        page.locator("#st-intro nav").get_by_role("link", name="Passes", exact=True).click()
         expect(page).to_have_url(base_url + "/passes")
         assert page.goto(base_url + "/no-such-page").status == 404
         expect(page.locator("h1")).to_have_text("There’s no page at this address")

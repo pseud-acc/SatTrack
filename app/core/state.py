@@ -372,7 +372,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
         except (KeyError, TypeError, ValueError, zlib.error) as error:
             print(f" - Re-entries since 1957 not shown ({type(error).__name__}: {error})")
             reentry_records = None
-    # Upcoming launches (D-118): Launch Library 2's list, for the Events page's Coming up strip and Events > Upcoming
+    # Upcoming launches (D-118): Launch Library 2's list, for the front page's next launch and Launches > Coming up
     # launches. Optional; what is still to come, and whether the list is too old to show, is worked out per request
     from app.core import launches as launch_list
     try:
@@ -521,11 +521,6 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['launches_by_country'] = launches_by_country   # HTML ("": no yearly history)
     app_data['data']['radio'] = radio   # app/core/radio.py (None: not published; D-128)
     app_data['data']['reentry_history_figures'] = history_figures
-    # the Events page's Re-entries card (D-112): GCAT's re-entries since the first, and per year, as Re-entries in
-    # numbers adds them up; only while that page is drawn
-    from app.core.events_entry import reentry_totals
-    app_data['data']['reentry_totals'] = (reentry_totals(reentry.get("reentry_summary"), reentry_records)
-                                          if "reentries" in explore_html else None)
     app_data['data']['records'] = records
     app_data['data']['satellite_pages'] = satellite_pages  # app/core/satellite_page.py, served at /satellite/<id>
     app_data['data']['fleet_pages'] = fleet_pages   # app/core/fleet_pages.py, served at /fleets (None: not built)

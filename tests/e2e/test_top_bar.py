@@ -1,14 +1,18 @@
-"""E2E: the minimalist top bar (D-121), on a Dash page and a server-written page, at the owner's widths.
+"""E2E: the top bar (D-121; by topic since D-147), on a Dash page and a server-written page. What only a browser can
+answer: whether it fits, what a press does, and what is on screen. The labels, their lists and addresses are checked
+without a browser in tests/app/test_menu_by_topic.py and tests/app/test_top_bar.py.
 
-- Fits at every width (1440, 1366, 1280, 1024, 900, 768, 390, 360): nothing runs off the side, the labels are on
-  screen, none covers another or the brand, the search or the update time, and a tap or click at a label's middle lands
-  on it; the search is a box from 1024 px and an icon below; on phones the labels are tabs along the bottom.
+- Fits one px each side of every width the bar's styles change at (assets/04_shell.css: 340, 360, 768, 900, 1024, 1100,
+  1200 px, and a phone on its side below and above 660 px), at 320 px and on a laptop: nothing runs off the side, no
+  name is cut, the names keep their size, none covers another or the brand, the search or the update time, and a tap
+  or click at a label's middle lands on it. All seven labels from 1024 px; six and More from 768 px (What satellites
+  do is in More); five tabs and More along the bottom on a phone (Data is in More too).
 - Each label opens its page and is lit there, with aria-current for screen readers.
-- Tools, the bar's one menu (owner, 24 Dec 2026: "It should go back to tools > passes"), opens by mouse, touch and
-  keyboard, and its Passes over me opens /passes with Tools lit.
+- More opens by mouse, touch and keyboard, whole on the screen, and each entry opens its page.
+- The labels' lists open by mouse, keyboard and touch; never on a phone.
 - The search finds a fleet (and opens its page), a page, and a satellite, by mouse and by keyboard, on a laptop and a
   phone.
-- "Data updated" shows at every width and goes in the tracker's full screen (the owner accepted that, min2-stamp=B).
+- "Data updated" goes in the tracker's full screen (the owner accepted that, min2-stamp=B).
 - The footer's links lead somewhere.
 """
 import re
@@ -19,12 +23,20 @@ from playwright.sync_api import expect
 from test_journeys import wait_for_globe
 
 TIMEOUT = 20_000
-WIDTHS = [1440, 1366, 1280, 1024, 900, 768, 390, 360]
-LANDSCAPE = (740, 360)   # a phone on its side: the labels stay in the bar, no tabs (too short a screen for them)
-LABELS = [("nav-viz", "Tracker", "/sat_visualisation"), ("nav-why", "What satellites do", "/what-satellites-do"), ("nav-fleets", "Fleets", "/fleets"),
-          ("nav-events", "Events", "/events"), ("nav-history", "History", "/explore"), ("nav-data", "Data", "/data")]
-BAR = ["Tracker", "What satellites do", "Fleets", "Events", "History", "Tools", "Data"]   # the labels in the bar, Tools (a menu) before Data
-PHONE_BAR = BAR[:5] + ["More"]   # below 768 px More holds Tools and Data (D-144)
+# one px each side of every width the bar's styles change at, 320 px (the narrowest phone) and a laptop
+WIDTHS = [1366, 1200, 1199, 1100, 1099, 1024, 1023, 900, 899, 768, 767, 360, 359, 340, 339, 320]
+LANDSCAPE = [(740, 360), (660, 360), (659, 360)]   # a phone on its side: the labels stay in the bar, no tabs (too short a screen for them)
+LABELS = [("nav-viz", "Tracker", "/sat_visualisation"), ("nav-passes", "Passes", "/passes"), ("nav-launches", "Launches", "/launches"),
+          ("nav-orbit", "In orbit", "/in-orbit"), ("nav-reentries", "Re-entries", "/re-entries"),
+          ("nav-why", "What satellites do", "/what-satellites-do"), ("nav-data", "Data", "/data")]
+BAR = [name for _, name, _ in LABELS]                    # from 1024 px: all seven
+TABLET_BAR = BAR[:5] + ["Data", "More"]                  # 768 to 1023 px: More holds What satellites do
+PHONE_BAR = BAR[:5] + ["More"]                           # below 768 px: More holds Data too
+
+
+def bar_at(width):
+    return BAR if width >= 1024 else TABLET_BAR if width >= 768 else PHONE_BAR
+
 
 # Boxes of the bar's parts, and whether a point in each label's middle lands on that label
 LAYOUT_JS = """() => {
@@ -36,13 +48,14 @@ LAYOUT_JS = """() => {
     const b = box(e), x = (b.l + b.r) / 2, y = (b.t + b.b) / 2, hit = document.elementFromPoint(x, y);
     const name = e.querySelector('.st-nav-label');
     return {id: e.id, text: e.textContent.trim(), box: b, hits: !!hit && e.contains(hit),
-            clipped: name.scrollWidth > name.clientWidth + 1};
+            clipped: name.scrollWidth > name.clientWidth + 1, lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)),
+            font: parseFloat(getComputedStyle(name).fontSize)};
   });
   const fresh = q('#nav-freshness');
   const freshShown = fresh && [...fresh.querySelectorAll('.st-fresh-full, .st-fresh-short')].find(s => s.getBoundingClientRect().width > 0);
   return {vw: document.documentElement.clientWidth, vh: innerHeight, sw: document.documentElement.scrollWidth,
           brand: box(q('#nav-home')), input: box(q('#top-search-input')), opener: box(q('#top-search-open')),
-          fresh: box(fresh), freshText: freshShown ? freshShown.textContent : '', labels};
+          fresh: box(fresh), freshText: freshShown ? freshShown.innerText.trim() : '', freshRead: fresh.querySelector('.visually-hidden').textContent, labels};
 }"""
 
 
@@ -57,7 +70,7 @@ def context_for(browser, width, height=None):
                                is_mobile=phone)
 
 
-@pytest.mark.parametrize("width,height", [(w, None) for w in WIDTHS] + [LANDSCAPE])
+@pytest.mark.parametrize("width,height", [(w, None) for w in WIDTHS] + LANDSCAPE)
 def test_the_bar_fits_at_every_width(browser, base_url, width, height):
     context = context_for(browser, width, height)
     tabs = width < 768 and height is None   # the phone's tabs along the bottom
@@ -65,34 +78,42 @@ def test_the_bar_fits_at_every_width(browser, base_url, width, height):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path in ("/events", "/fleets"):   # a Dash page and a server-written one
+        for path in ("/in-orbit", "/fleets"):   # a Dash page and a server-written one
             pg.goto(base_url + path, wait_until="load")
             expect(pg.locator("#nav-viz")).to_be_visible(timeout=TIMEOUT)
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the search script has run
             m = pg.evaluate(LAYOUT_JS)
             assert m["sw"] <= m["vw"], (path, width, "runs off the side")
-            assert [x["text"] for x in m["labels"]] == (BAR if width >= 768 else PHONE_BAR), (path, width)
+            assert [x["text"] for x in m["labels"]] == bar_at(width), (path, width)
             parts = [m["brand"], m["fresh"], m["input"] if m["input"]["shown"] else m["opener"]]
             for i, x in enumerate(m["labels"]):
                 b = x["box"]
                 assert b["shown"] and b["l"] >= 0 and b["r"] <= m["vw"] + 0.5 and b["t"] >= 0 and b["b"] <= m["vh"] + 0.5, \
                     (path, width, x["id"], b)
                 assert x["hits"], (path, width, x["id"], "covered")
-                assert not x["clipped"], (path, width, x["id"], "name cut off")
+                assert not x["clipped"] and x["lines"] == 1, (path, width, x["id"], "name cut off or wrapped")
+                # the names are never shrunk to fit: 14 px in the bar, the tabs' 12 px (11 px below 360 px, as before D-147)
+                assert x["font"] == (14 if not tabs else 12 if width >= 360 else 11), (path, width, x["id"], x["font"])
                 assert b["h"] >= (44 if tabs else 24), (path, width, x["id"], b["h"])   # a thumb's target on phones
                 for y in m["labels"][i + 1:]:
                     assert not overlaps(b, y["box"]), (path, width, x["id"], y["id"])
                 for p in parts:
                     assert not overlaps(b, p), (path, width, x["id"], p)
             assert not overlaps(m["brand"], m["fresh"]) and not overlaps(m["fresh"], parts[2]), (path, width)
-            # the search: a box from 1024 px, an icon below (seven labels since D-144)
+            # the search: a box from 1024 px, an icon below
             assert m["input"]["shown"] == (width >= 1024) and m["opener"]["shown"] == (width < 1024), (path, width)
-            # the update time, on screen: full from 1100 px, short below
+            # the update time: in full from 1200 px, shorter below, always read out; a short phone on its side below
+            # 660 px has no room for it beside six names, so there it is read out only
             f = m["fresh"]
-            assert f["shown"] and f["l"] >= 0 and f["r"] <= m["vw"] + 0.5, (path, width, f)
-            assert m["freshText"].startswith("Data updated " if width >= 1100 else "Updated "), (path, width, m["freshText"])
+            assert m["freshRead"].startswith("Data updated "), (path, width)
+            if height is not None and width < 660:
+                assert m["freshText"] == "", (path, width, m["freshText"])
+            else:
+                assert f["shown"] and f["l"] >= 0 and f["r"] <= m["vw"] + 0.5, (path, width, f)
+                assert re.match(r"Data updated \d" if width >= 1200 else r"(Updated )?\d", m["freshText"]), (path, width, m["freshText"])
             if tabs:   # phones: the labels are tabs along the bottom, the bar keeps brand, time and search
                 assert all(abs(x["box"]["b"] - m["vh"]) < 1 for x in m["labels"]), (path, width)
+                assert max(x["box"]["w"] for x in m["labels"]) - min(x["box"]["w"] for x in m["labels"]) < 1, (path, width)
             else:      # in the bar, on its one line
                 assert all(x["box"]["b"] <= m["brand"]["b"] + 16 for x in m["labels"]), (path, width, height)
         assert errors == []
@@ -120,66 +141,85 @@ def test_each_label_opens_its_page_lit_with_aria_current(page, base_url):
     assert page.errors == []
 
 
-@pytest.mark.parametrize("width", [1366, 390])
-def test_the_tools_menu_opens_by_click_tap_and_keyboard_and_leads_to_passes(browser, base_url, width):
-    """Laptop: Tools opens its list by click and keyboard (Enter on its first entry, Escape back on the button, a click
-    elsewhere closes it), and Passes over me opens /passes with Tools lit. Phone: the Tools tab opens the same list from
-    More, which stands in for Tools and Data (D-144), whole on the screen, since Radio satellites joined it (D-128); it went straight to Passes while that was the
-    only tool (owner, 24 Dec 2026: "go straight to Passes for now")."""
+MORE = {"nav-etc-why": "/what-satellites-do", "nav-etc-radio": "/radio", "nav-etc-data": "/data"}
+
+
+@pytest.mark.parametrize("width", [1023, 768, 390, 320])
+def test_more_opens_by_click_tap_and_keyboard_and_each_entry_opens_its_page(browser, base_url, width):
+    """More holds the labels the bar has no room for (D-147): What satellites do and Radio satellites on a tablet, and
+    Data too on a phone, where it is the last tab along the bottom and its list opens above the tabs, whole on the
+    screen. It opens by click or tap, a press elsewhere closes it, and by keyboard Enter opens it on its first entry
+    and Escape closes it back on the button. On a page it stands in for, More is lit."""
     context = context_for(browser, width)
     phone = width < 768
+    want = [i for i in MORE if phone or i != "nav-etc-data"]
     try:
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path in ("/events", "/fleets"):   # a Dash page and a server-written one
+        for path in ("/in-orbit", "/fleets"):   # a Dash page and a server-written one
+            button, menu = pg.locator("#nav-etc"), pg.locator("#nav-etc-menu")
+            for ident in want:
+                pg.goto(base_url + path, wait_until="load")
+                expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
+                expect(menu).to_be_hidden()
+                (button.tap if phone else button.click)()
+                expect(menu).to_be_visible(timeout=TIMEOUT)
+                expect(button).to_have_attribute("aria-expanded", "true")
+                assert [a.get_attribute("id") for a in menu.locator("a:visible").all()] == want, (path, width)
+                box, vw, vh = pg.locator(f"#{ident}").bounding_box(), pg.viewport_size["width"], pg.viewport_size["height"]
+                assert box["x"] >= 0 and box["x"] + box["width"] <= vw and box["height"] >= 44, (ident, box)   # a thumb's target
+                assert pg.locator(f"#{ident}").evaluate("e => e.scrollWidth <= e.clientWidth + 1"), ident   # its name whole
+                if phone:
+                    assert box["y"] >= 0 and box["y"] + box["height"] <= button.bounding_box()["y"] + 0.5, ident   # above the tabs
+                else:
+                    assert box["y"] >= 0 and box["y"] + box["height"] <= vh, ident
+                (pg.locator(f"#{ident}").tap if phone else pg.locator(f"#{ident}").click)()
+                expect(pg).to_have_url(re.compile(MORE[ident] + "$"), timeout=TIMEOUT)
+                expect(pg.locator("#nav-etc-menu")).to_be_hidden(timeout=TIMEOUT)
+                if ident != "nav-etc-radio":   # Radio satellites is one of Passes' pages: Passes is lit there
+                    expect(pg.locator("#nav-etc")).to_have_class(re.compile(r"\b(active|st-on-phone)\b"), timeout=TIMEOUT)
             pg.goto(base_url + path, wait_until="load")
-            name = "nav-etc" if phone else "nav-tools"   # on a phone the tools are in More, with Data (D-144)
-            button, menu, item = pg.locator(f"#{name}"), pg.locator(f"#{name}-menu"), pg.locator(f"#{name}-passes")
-            expect(button).to_be_visible(timeout=TIMEOUT)
-            expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
-            expect(menu).to_be_hidden()
-            if phone:
-                for ident, address in (("nav-etc-data", "/data"), ("nav-etc-radio", "/radio"), ("nav-etc-passes", "/passes")):
-                    pg.goto(base_url + path, wait_until="load")
-                    expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
-                    button.tap()
-                    expect(menu).to_be_visible(timeout=TIMEOUT)
-                    box, vw = pg.locator(f"#{ident}").bounding_box(), pg.viewport_size["width"]
-                    assert box["x"] >= 0 and box["x"] + box["width"] <= vw and box["height"] >= 44
-                    assert box["y"] >= 0 and box["y"] + box["height"] <= button.bounding_box()["y"]   # above the tabs
-                    pg.locator(f"#{ident}").tap()
-                    expect(pg).to_have_url(re.compile(address + "$"), timeout=TIMEOUT)
-                    expect(pg.locator("#nav-etc-menu")).to_be_hidden(timeout=TIMEOUT)
-                    expect(button).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
-                expect(button).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
-                continue
-            button.click()
+            expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
+            expect(button).not_to_have_class(re.compile(r"\b(active|st-on-phone)\b"))
+            (button.tap if phone else button.click)()
             expect(menu).to_be_visible(timeout=TIMEOUT)
-            expect(button).to_have_attribute("aria-expanded", "true")
-            box, vw, vh = item.bounding_box(), pg.viewport_size["width"], pg.viewport_size["height"]
-            assert box["x"] >= 0 and box["x"] + box["width"] <= vw and box["y"] >= 0 and box["y"] + box["height"] <= vh
-            assert box["height"] >= 44   # a thumb's target
-            pg.mouse.click(5, vh // 2)   # a click elsewhere closes it
+            if phone:
+                pg.touchscreen.tap(width // 2, 200)   # a tap elsewhere closes it
+            else:
+                pg.mouse.click(5, pg.viewport_size["height"] // 2)
             expect(menu).to_be_hidden(timeout=TIMEOUT)
             button.focus()               # the keyboard: Enter opens it on its first entry, Escape closes it on the button
             pg.keyboard.press("Enter")
-            expect(item).to_be_focused(timeout=TIMEOUT)
+            expect(pg.locator(f"#{want[0]}")).to_be_focused(timeout=TIMEOUT)
             pg.keyboard.press("Escape")
             expect(menu).to_be_hidden(timeout=TIMEOUT)
             expect(button).to_be_focused()
-        if not phone:
-            pg.locator("#nav-tools").click()
-            pg.locator("#nav-tools-passes").click()
-            expect(pg).to_have_url(re.compile(r"/passes$"), timeout=TIMEOUT)
-            expect(pg.locator("#nav-tools")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
-        expect(pg.locator("#nav-events")).not_to_have_class(re.compile(r"\bactive\b"))
         assert errors == []
     finally:
         context.close()
 
 
-PREVIEWS = ("nav-why", "nav-fleets", "nav-events", "nav-history", "nav-data")
+def test_more_is_lit_for_data_on_a_phone_only(browser, base_url):
+    """Sources is one of Data's pages: the Data label is lit in the bar, and on a phone, where Data is in More, More is."""
+    for width, lit in ((390, "#nav-etc"), (1023, "#nav-data")):
+        context = context_for(browser, width)
+        try:
+            pg = context.new_page()
+            pg.goto(base_url + "/sources", wait_until="load")
+            expect(pg.locator("#page-sources")).to_be_visible(timeout=TIMEOUT)
+            colour = "e => getComputedStyle(e).color"
+            quiet = pg.locator("#nav-viz").evaluate(colour)
+            expect(pg.locator(lit)).to_be_visible()
+            pg.wait_for_function("([sel, quiet]) => getComputedStyle(document.querySelector(sel)).color !== quiet", arg=[lit, quiet], timeout=TIMEOUT)
+            other = "#nav-etc" if lit == "#nav-data" else None
+            if other:
+                assert pg.locator(other).evaluate(colour) == quiet
+        finally:
+            context.close()
+
+
+PREVIEWS = ("nav-passes", "nav-launches", "nav-orbit", "nav-reentries", "nav-why", "nav-data")
 
 
 def on_screen(pg, loc):
@@ -187,21 +227,23 @@ def on_screen(pg, loc):
     return box["x"] >= 0 and box["x"] + box["width"] <= vw + 0.5 and box["y"] >= 0 and box["y"] + box["height"] <= vh
 
 
-@pytest.mark.parametrize("width", [1440, 1024, 768])
+@pytest.mark.parametrize("width", [1366, 1024, 768])
 def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
     """Owner, 24 Dec 2026: "Should be similar for other tabs - events should also show preview options". With a mouse,
     hovering a label opens its short list and leaving closes it; one list at a time; the chevron opens it by keyboard
     (Enter on its first entry, Escape back on the chevron); the label itself still opens its page; each list is on the
-    screen, its entries never wider than it, the last one its page. A choice opens its page."""
+    screen, its entries never wider than it, never more than six (owner, 31 Dec 2026). A choice opens its page."""
     context = context_for(browser, width)
     try:
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path in ("/events", "/fleets"):   # a Dash page and a server-written one
+        for path in ("/in-orbit", "/fleets"):   # a Dash page and a server-written one
             pg.goto(base_url + path, wait_until="load")
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
             for i in PREVIEWS:
+                if i == "nav-why" and width < 1024:   # in More there
+                    continue
                 label, more, menu = pg.locator(f"#{i}"), pg.locator(f"#{i}-more"), pg.locator(f"#{i}-menu")
                 expect(menu).to_be_hidden()
                 label.hover()
@@ -210,34 +252,34 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
                 assert pg.locator(".st-nav-pop:visible").count() == 1, i   # one at a time
                 items = menu.locator("a")
                 assert 2 <= items.count() <= 6, i
-                if i == "nav-data":   # Datasets (the label's page) first, then Data dictionary and Sources (owner, 24 Dec)
-                    expect(items.first).to_have_attribute("href", label.get_attribute("href"))
-                elif i == "nav-why":   # its uses, each a page of its own; the label is the page of them all (D-144)
+                if i == "nav-why":   # its uses, each a page of its own; the label is the page of them all (D-144)
                     assert all("/what-satellites-do/" in a.get_attribute("href") for a in items.all())
-                else:
+                elif i in ("nav-orbit", "nav-launches"):   # its pages, then the label's own page: the page of them all
                     expect(items.last).to_have_attribute("href", label.get_attribute("href"))
+                else:   # the label's own page first: the list is the label's pages
+                    expect(items.first).to_have_attribute("href", label.get_attribute("href"))
                 for k in range(items.count()):
                     it = items.nth(k)
                     assert on_screen(pg, it), (i, k)
                     assert it.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), (i, k)   # text never overflows
                 pg.mouse.move(5, pg.viewport_size["height"] - 5)   # leaving closes it
                 expect(menu).to_be_hidden(timeout=TIMEOUT)
-            more = pg.locator("#nav-events-more")
+            more = pg.locator("#nav-orbit-more")
             more.focus()
             pg.keyboard.press("Enter")
-            expect(pg.locator("#nav-events-menu a").first).to_be_focused(timeout=TIMEOUT)
+            expect(pg.locator("#nav-orbit-menu a").first).to_be_focused(timeout=TIMEOUT)
             pg.keyboard.press("ArrowDown")
-            expect(pg.locator("#nav-events-menu a").nth(1)).to_be_focused()
+            expect(pg.locator("#nav-orbit-menu a").nth(1)).to_be_focused()
             pg.keyboard.press("Escape")
-            expect(pg.locator("#nav-events-menu")).to_be_hidden(timeout=TIMEOUT)
+            expect(pg.locator("#nav-orbit-menu")).to_be_hidden(timeout=TIMEOUT)
             expect(more).to_be_focused()
         # a click on the label opens its page (not the list); a choice in a list opens its page
-        pg.locator("#nav-history").click()
-        expect(pg).to_have_url(re.compile(r"/explore$"), timeout=TIMEOUT)
-        pg.locator("#nav-events").hover()
-        pg.locator("#nav-events-pv-close-passes").click()
-        expect(pg).to_have_url(re.compile(r"/events/close-passes$"), timeout=TIMEOUT)
-        expect(pg.locator("#nav-events")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
+        pg.locator("#nav-orbit").click()
+        expect(pg).to_have_url(re.compile(r"/in-orbit$"), timeout=TIMEOUT)
+        pg.locator("#nav-orbit").hover()
+        pg.locator("#nav-orbit-pv-close-passes").click()
+        expect(pg).to_have_url(re.compile(r"/in-orbit/close-passes$"), timeout=TIMEOUT)
+        expect(pg.locator("#nav-orbit")).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
         # the Data menu's entries (data_links): each opens its page, with the Data label lit
         for key, url, mark in (("datasets", r"/data$", "#page-data"), ("dictionary", r"/data/dictionary(/[a-z_]+)?$", "#page-data-dictionary"),
                                ("sources", r"/sources$", "#page-sources")):
@@ -251,6 +293,42 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
         context.close()
 
 
+@pytest.mark.parametrize("width", [1366, 768])
+def test_a_list_opens_over_the_analytics_question_not_behind_it(browser, base_url, width):
+    """A first visit shows the question about analytics as a strip under the bar (D-139), just where the lists open:
+    every entry of an open list is the thing under its own middle, and so is the search's first suggestion."""
+    context = browser.new_context(ask_analytics=True, viewport={"width": width, "height": 800})
+    try:
+        pg = context.new_page()
+        for path in ("/in-orbit", "/fleets"):   # a Dash page and a server-written one
+            pg.goto(base_url + path, wait_until="load")
+            expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
+            expect(pg.locator("#analytics-ask")).to_be_visible(timeout=TIMEOUT)
+            for button, menu in (("#nav-orbit-more", "#nav-orbit-menu"), ("#nav-data-more", "#nav-data-menu")) + ((("#nav-etc", "#nav-etc-menu"),) if width < 1024 else ()):
+                pg.locator(button).click()
+                expect(pg.locator(menu)).to_be_visible(timeout=TIMEOUT)
+                covered = pg.locator(f"{menu} a:visible").evaluate_all("""els => els.filter(e => { const r = e.getBoundingClientRect();
+                    const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return !(hit && e.contains(hit)); }).map(e => e.id)""")
+                assert covered == [], (path, width, menu)
+                pg.keyboard.press("Escape")
+                expect(pg.locator(menu)).to_be_hidden(timeout=TIMEOUT)
+            if width < 1024:
+                pg.locator("#top-search-open").click()
+            pg.locator("#top-search-input").fill("starl")
+            first = rows(pg).first
+            expect(first).to_contain_text("Starlink", timeout=TIMEOUT)
+            # the list is drawn twice: at once with the fleets and pages, then again when the satellite list arrives. Measure
+            # the finished one, in one step in the page, so no row is swapped out between finding it and measuring it
+            expect(pg.locator("#top-search-list")).not_to_contain_text("Loading the satellite list", timeout=TIMEOUT)
+            expect(rows(pg).filter(has_text="SATCAT").first).to_be_visible(timeout=TIMEOUT)
+            under = pg.evaluate("""() => { const e = document.querySelector('#top-search-list .st-search-row'), r = e.getBoundingClientRect();
+                const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                return hit && e.contains(hit) ? '' : (hit ? hit.tagName + '#' + hit.id + '.' + hit.className : 'nothing') + ' at ' + JSON.stringify(r); }""")
+            assert under == "", (path, width, under)
+    finally:
+        context.close()
+
+
 def test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone(browser, base_url):
     """Touch, no mouse: the chevron opens the list and a second tap closes it, a tap elsewhere closes it too, and the
     label opens its page. On a phone the labels are tabs along the bottom with no chevrons: the tab opens the page."""
@@ -259,32 +337,32 @@ def test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone(browse
         pg = context.new_page()
         pg.goto(base_url + "/fleets", wait_until="load")
         expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
-        more, menu = pg.locator("#nav-fleets-more"), pg.locator("#nav-fleets-menu")
+        more, menu = pg.locator("#nav-orbit-more"), pg.locator("#nav-orbit-menu")
         more.tap()
         expect(menu).to_be_visible(timeout=TIMEOUT)
         assert more.bounding_box()["height"] >= 32
-        pg.locator("#nav-events-more").tap()   # another opens and this one closes
-        expect(pg.locator("#nav-events-menu")).to_be_visible(timeout=TIMEOUT)
+        pg.locator("#nav-launches-more").tap()   # another opens and this one closes
+        expect(pg.locator("#nav-launches-menu")).to_be_visible(timeout=TIMEOUT)
         expect(menu).to_be_hidden()
-        pg.locator("#nav-events-more").tap()
-        expect(pg.locator("#nav-events-menu")).to_be_hidden(timeout=TIMEOUT)
+        pg.locator("#nav-launches-more").tap()
+        expect(pg.locator("#nav-launches-menu")).to_be_hidden(timeout=TIMEOUT)
         more.tap()
         expect(menu).to_be_visible(timeout=TIMEOUT)
         pg.touchscreen.tap(400, 900)
         expect(menu).to_be_hidden(timeout=TIMEOUT)
-        pg.locator("#nav-events").tap()
-        expect(pg).to_have_url(re.compile(r"/events$"), timeout=TIMEOUT)
+        pg.locator("#nav-launches").tap()
+        expect(pg).to_have_url(re.compile(r"/launches$"), timeout=TIMEOUT)
     finally:
         context.close()
     context = context_for(browser, 390)
     try:
         pg = context.new_page()
-        pg.goto(base_url + "/events", wait_until="load")
+        pg.goto(base_url + "/fleets", wait_until="load")
         expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
         for i in PREVIEWS:
             expect(pg.locator(f"#{i}-more")).to_be_hidden()
-        pg.locator("#nav-fleets").click()
-        expect(pg).to_have_url(re.compile(r"/fleets$"), timeout=TIMEOUT)
+        pg.locator("#nav-launches").tap()
+        expect(pg).to_have_url(re.compile(r"/launches$"), timeout=TIMEOUT)
         expect(pg.locator(".st-nav-pop:visible")).to_have_count(0)
     finally:
         context.close()
@@ -303,7 +381,7 @@ def test_search_finds_a_fleet_a_page_and_a_satellite(browser, base_url, width):
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
 
-        def type_(text, path="/events"):
+        def type_(text, path="/in-orbit"):
             pg.goto(base_url + path, wait_until="load")
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
             if phone:
@@ -339,7 +417,7 @@ def test_search_finds_a_fleet_a_page_and_a_satellite(browser, base_url, width):
             box.press("ArrowDown")
         expect(rows(pg).nth(target)).to_have_attribute("aria-selected", "true")
         box.press("Enter")
-        pg.wait_for_url("**/events/close-passes", timeout=TIMEOUT)
+        pg.wait_for_url("**/in-orbit/close-passes", timeout=TIMEOUT)
         # a satellite, as before: its catalogue number opens the tracker with it selected
         box = type_("25544")
         sat = rows(pg).filter(has_text="SATCAT 25544")
@@ -382,7 +460,7 @@ def test_the_update_time_goes_in_full_screen_and_comes_back(page, base_url):
 
 def test_the_footers_links_lead_somewhere(page, base_url):
     """Site info moved to the footer (D-121): each internal link opens its page, each outside one a new tab."""
-    page.goto(base_url + "/events", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
     links = page.locator("#app-footer .st-footer-links a")
     expect(links).to_have_count(8, timeout=TIMEOUT)
     for a in links.all():

@@ -67,7 +67,7 @@ def test_a_guide_promises_only_what_the_site_has(client, monkeypatch):
     for key in ("forecasts", "radio"):
         monkeypatch.setitem(d, key, None)
     text = "".join(main_of(page_of(client, p)) for p in PATHS)
-    assert "/events/reentries/soon" not in text and 'href="/radio"' not in text
+    assert "/re-entries" not in text and 'href="/radio"' not in text
     assert "Two checks before you publish" in text
 
 

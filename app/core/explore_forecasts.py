@@ -4,10 +4,10 @@ The data is the `reentry_predictions` dataset (D-076): Space-Track's TIP message
 object forecast in the last 10 days. Forecasts(doc, objects) groups them by object at start-up; the pages are drawn
 per request, because what they say depends on the time ("in 6 h", "due", "came down"):
 
-    /explore/reentries              Re-entries in numbers, under History (D-123; its old Events address redirects there)
-    /events/reentries/soon          every forecast: the map, the timeline, the table, the objects that just came down
-    /events/reentries/soon/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
-    /events/reentries/history       the D-075 view (app/core/explore_reentries.py), unchanged
+    /re-entries/numbers              Re-entries in numbers (D-123, D-147; its old addresses redirect there)
+    /re-entries          every forecast: the map, the timeline, the table, the objects that just came down
+    /re-entries/<id>     one object: its latest forecast, its map, how the forecast narrowed, every message
+    /re-entries/past       the D-075 view (app/core/explore_reentries.py), unchanged
 
 Rules, each from the first real messages (5 Dec 2026, 157 messages of 42 objects; D-077):
 - Came down: the object's latest message was generated after its own predicted time (Space-Track's example and every
@@ -36,10 +36,10 @@ from app.core.reentry_records import plain_name
 
 esc = html.escape
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-BASE = "/events" + "/reentries"   # the Events re-entry pages live under it (no page at BASE itself since D-123)
-# Re-entries in numbers is an aggregate, so it lives under History (owner, 24 Dec 2026: "shouldnt this be in the explore
-# page? Since it's an aggregated view of data?" ... "Yes - move it asap"; D-123); its old Events address redirects there
-NUMBERS = "/explore/reentries"
+BASE = "/re-entries"   # Coming down soon, and under it Re-entered objects (PAST), In numbers (NUMBERS) and one page per object
+PAST = BASE + "/past"
+# Re-entries in numbers is the subject's third tab (D-147); it was under History (D-123) and both old addresses redirect
+NUMBERS = "/re-entries/numbers"
 TYPE = {"PAYLOAD": "p", "ROCKET BODY": "r", "DEBRIS": "d"}          # Space-Track's object type -> colour class
 TYPE_NAME = {"p": "Payload", "r": "Rocket body", "d": "Debris", "u": "Type not given"}
 NARROW_MINUTES = 45        # under this the window is about half an orbit: the path is drawn at full strength
@@ -365,8 +365,8 @@ def land_defs():
 
 # ---------------------------------------------------------------- page parts
 def tabs(active=None):
-    """The head of every re-entry page: where it sits, and the subject's three pages (D-138). "Events" opens /events (D-115)."""
-    return '<div class="crumbs"><a href="/events">Events</a> <span>/</span> Re-entries</div>' + topic_tabs("reentries", active)
+    """The head of every re-entry page: where it sits, and the subject's three pages (D-138, D-147)."""
+    return '<div class="crumbs"><a href="/">SatTrack</a> <span>/</span> Re-entries</div>' + topic_tabs("reentries", active)
 
 
 def numbers_note(records):
@@ -393,7 +393,7 @@ def caveat(F):
 def empty(F):
     stamp = f" ({f_time(F.generated_at)} UTC)" if F.generated_at else ""
     return (f'<div class="fx-empty" id="fx-none"><b>No forecasts right now.</b> Space-Track had no open re-entry forecasts in '
-            f'SatTrack\'s latest data{stamp}. <a href="{BASE}/history">See past re-entries</a></div>')
+            f'SatTrack\'s latest data{stamp}. <a href="{PAST}">See past re-entries</a></div>')
 
 
 def history_figures(recent):
@@ -461,7 +461,7 @@ def render_overview(F, history, at):
         left.append(f'<p class="fx-downline"><span class="fx-badge fx-b-down">{len(downs)}</span> came down in the last {DOWN_DAYS} days, '
                     "with Space-Track's final position</p>")
     if soon or downs:
-        left.append(f'<a class="cta" id="fx-go-soon" href="{BASE}/soon">Coming down soon</a>')
+        left.append(f'<a class="cta" id="fx-go-soon" href="{BASE}">Coming down soon</a>')
     left.append("</div>")
     right = ['<div class="panel" id="fx-ov-history"><div class="phead"><h2>History</h2></div>']
     if history:
@@ -474,14 +474,14 @@ def render_overview(F, history, at):
                      + "".join(f'<span><i class="sw rx-{k.lower()}"></i>{lab} <b>{history["kinds"].get(k, 0):,}</b></span>'
                                for k, lab in (("P", "Payloads"), ("R", "Rocket bodies"), ("D", "Debris"))) + "</div>")
     right.append('<p class="hint">Re-entries each year since 1957, how they came down, how long they stayed up, where, '
-                 f'and the full list, from GCAT.</p><a class="cta" id="fx-go-history" href="{BASE}/history">History</a></div>')
+                 f'and the full list, from GCAT.</p><a class="cta" id="fx-go-history" href="{PAST}">History</a></div>')
     out += left + right + ["</div>", cite(F) if soon or downs else "", "</div></div>"]
     return "".join(out)
 
 
 # ---------------------------------------------------------------- the fragments and the satellite page's line
 def fragment(F, sub, history_html, history, at=None, numbers_html=None, records=None, urls=None):
-    """The view for /events/reentries/<sub> (and Re-entries in numbers, sub "overview"), prefixed; None for an address that is
+    """The view for /re-entries/<sub> (and Re-entries in numbers, sub "overview"), prefixed; None for an address that is
     not one. history_html: the D-075 view as drawn at start-up (already prefixed), shown while GCAT's records can't be read;
     history: history_figures(); records: reentry_records.Records; urls: {"list", "big"}, its files' addresses."""
     from app.core import reentry_pages as pages

@@ -20,7 +20,7 @@ from playwright.sync_api import expect
 from _support import APP_DATA_DIR, objects_sample
 
 TIMEOUT = 20_000
-PATH = "/explore/missions"
+PATH = "/in-orbit/missions"
 WIDTHS = [1440, 1280, 1024, 901, 768, 390, 360, 320]
 
 # Every element with text of its own in the strip and the grid panel: its text must sit inside its box (the nearest
@@ -241,5 +241,5 @@ def test_a_tap_on_a_dot_shows_its_figures_on_a_phone(browser, base_url, expected
 def test_the_old_operators_address_lands_on_missions_and_operators(page, base_url):
     page.goto(base_url + "/explore/operators", wait_until="domcontentloaded")
     expect(page.locator(".x-ptitle")).to_have_text("Missions and operators", timeout=TIMEOUT)
-    assert page.url.split("?")[0].endswith("/explore/missions")
+    assert page.url.split("?")[0].endswith("/in-orbit/missions")
     assert page.errors == []

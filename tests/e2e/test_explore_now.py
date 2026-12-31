@@ -16,8 +16,8 @@ from playwright.sync_api import expect
 from _support import APP_DATA_DIR, objects_sample
 
 TIMEOUT = 20_000
-PAGES = {"launches": "/explore/launches", "missions": "/explore/missions", "constellations": "/explore/constellations",
-         "systems": "/explore/systems", "reentries": "/explore/reentries"}
+PAGES = {"launches": "/launches/left-in-orbit", "missions": "/in-orbit/missions", "constellations": "/in-orbit/constellations",
+         "systems": "/in-orbit/systems", "reentries": "/re-entries/numbers"}
 
 
 @pytest.fixture(scope="module")

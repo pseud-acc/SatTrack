@@ -290,7 +290,7 @@ def test_the_sitemap_lists_the_fleets_section(client, expected):
 
 def test_the_page_shell_is_shared_and_names_the_fleets_section(client, expected):
     """D-062's Shell moved to app/core/page_shell.py (D-120): both kinds of page have the same head and bar; each
-    loads its own script; the bar links to /fleets and marks it on the Fleets pages."""
+    loads its own script; the bar marks In orbit, the label that holds Fleets (D-147), on the Fleets pages."""
     slug = next(iter(expected))
     response, p = page(client, f"/fleets/{slug}")
     assert [s.get("src", "inline").split("?")[0] for s in p.scripts][-1] == "/static/pages/fleets.js"
@@ -299,29 +299,29 @@ def test_the_page_shell_is_shared_and_names_the_fleets_section(client, expected)
     assert [s.get("src", "inline").split("?")[0] for s in sp.scripts][-1] == "/static/pages/satellite.js"
     assert p.sheets == sp.sheets
     assert any(s.split("?")[0].endswith("/08_fleets.css") for s in p.sheets)
-    fleets_link = re.search(r'<a href="/fleets" class="([^"]+)" id="nav-fleets" aria-current=page>', response.get_data(as_text=True))
-    assert fleets_link and "active" in fleets_link.group(1).split()   # the Fleets label marked, as Dash marks its own
+    fleets_link = re.search(r'<a href="/in-orbit" class="([^"]+)" id="nav-orbit" aria-current=page>', response.get_data(as_text=True))
+    assert fleets_link and "active" in fleets_link.group(1).split()   # the label that holds Fleets marked, as Dash marks its own
     assert 'aria-current' not in sat.get_data(as_text=True)
     assert client.get("/static/pages/fleets.js").status_code == 200
 
 
-def test_the_fleets_label_links_to_the_section(client):
-    """The Dash bar's Fleets label (D-121: a label, no menu) opens /fleets with a full page load (the server writes it)."""
+def test_the_bars_fleets_entry_links_to_the_section(client):
+    """Fleets is the first entry under In orbit in the Dash bar (D-147): a plain link, so /fleets is a full page load (the server writes it)."""
     layout = json.loads(client.get("/_dash-layout").data)
     found = []
 
     def walk(node):
         if isinstance(node, dict):
             props = node.get("props") or {}
-            if props.get("id") == "nav-fleets":
-                found.append(props)
+            if props.get("id") == "nav-orbit-pv-fleets":
+                found.append({**props, "type": node.get("type")})
             for v in props.values():
                 walk(v)
         elif isinstance(node, list):
             for v in node:
                 walk(v)
     walk(layout)
-    assert found and found[0]["href"] == "/fleets" and found[0].get("external_link") is True
+    assert found and found[0]["href"] == "/fleets" and found[0]["type"] == "A"   # html.A, not dcc.Link
 
 
 def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
@@ -330,8 +330,8 @@ def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
     from app.core.state import get_app_data
     _, p = page(client, "/fleets")
     hrefs = {a.get("id"): a.get("href") for a in p.links}
-    assert hrefs["fleet-more-constellations"] == "/explore/constellations"
-    assert hrefs["fleet-more-systems"] == "/explore/systems"
+    assert hrefs["fleet-more-constellations"] == "/in-orbit/constellations"
+    assert hrefs["fleet-more-systems"] == "/in-orbit/systems"
     assert hrefs["fleet-stations"] == "/sat_visualisation?stations=1"
     text = client.get("/fleets").get_data(as_text=True)
     assert text.index('id="fleet-stations"') < text.index('role="tab"')   # above the tabs
@@ -340,7 +340,7 @@ def test_the_index_links_what_the_old_fleets_menu_had(client, monkeypatch):
     for kind, ident in (("constellations", "fleet-more-constellations"), ("systems", "fleet-more-systems")):
         pane = re.search(rf'id="pane-fleet-{kind}"(.*?)</table>', text, re.S).group(1)
         row = re.search(r'<div class="fl-hrow">(.*?)</div>', pane, re.S).group(1)
-        assert f'id="{ident}"' in row and p.by_id[ident] == "Compare all in History ›", kind
+        assert f'id="{ident}"' in row and p.by_id[ident] == "Compare them all ›", kind
         heading = re.search(r'<h2 class="fl-h2">([^<]*)</h2>', row).group(1)
         count = len(re.findall(r'<tr data-name=', re.search(r'<table.*?</table>', pane + "</table>", re.S).group(0)))
         assert re.fullmatch(r".+ \((\d+)\)", heading) and heading.endswith(f"({count})"), (heading, count)
@@ -948,8 +948,8 @@ def test_the_server_bar_is_the_dash_bars_twin(client, expected):
     """Same labels, order, ids and addresses as the Dash bar, and the same footer links, on both kinds of server page;
     the search box (with the same fleets and pages) and "Data updated" too."""
     want = dash_bar(client)
-    assert [w[0] for w in want if "-pv-" not in w[0]] == ["nav-home", "nav-viz", "nav-why", "nav-fleets", "nav-events", "nav-history",
-                                    "nav-tools-passes", "nav-tools-radio", "nav-data", "nav-etc-passes", "nav-etc-radio", "nav-etc-data",
+    assert [w[0] for w in want if "-pv-" not in w[0]] == ["nav-home", "nav-viz", "nav-passes", "nav-launches", "nav-orbit", "nav-reentries", "nav-why", "nav-data",
+                                    "nav-etc-why", "nav-etc-radio", "nav-etc-data",
                                     "foot-sources", "foot-faq", "foot-for", "foot-about", "foot-privacy", "foot-data-docs", "foot-changelog",
                                     "foot-issues"]
     sid = read("objects.json.gz")["records"][0]["satcat_id"]

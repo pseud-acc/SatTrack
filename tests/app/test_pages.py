@@ -73,7 +73,7 @@ def working(objects):
     return objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
 
 
-@pytest.mark.parametrize("path", ["/", "/explore", "/sources", "/faq", "/about"] + [f"/explore/{k}" for k in VIEWS])
+@pytest.mark.parametrize("path", ["/", "/in-orbit", "/sources", "/faq", "/about"] + [f"/in-orbit/{k}" for k in VIEWS])
 def test_every_link_leads_somewhere(client, callbacks, path):
     """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
     or without a selection hash), or a publisher's site."""
@@ -85,10 +85,10 @@ def test_every_link_leads_somewhere(client, callbacks, path):
             assert client.get(target).status_code == 200, href
             continue
         assert target == "/" or page_for(target) != "home", href
-        if target.startswith("/explore/"):
+        if target.startswith("/in-orbit/"):
             from app.core.state import get_app_data
             drawn = get_app_data()["data"].get("explore_html", {})
-            view = target.split("/explore/")[1]
+            view = target.split("/in-orbit/")[1]
             if view.startswith("reentries/"):   # the Events pages under Re-entries (D-077): only with the forecasts
                 assert get_app_data()["data"].get("forecasts") is not None and view in ("reentries/soon", "reentries/history"), href
                 view = "reentries"
@@ -100,7 +100,7 @@ def test_every_link_leads_somewhere(client, callbacks, path):
 DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "junk"]
 
 
-@pytest.mark.parametrize("path,view", [("/explore", "summary"), ("/faq", "faq")] + [(f"/explore/{k}", k) for k in DRAWN])
+@pytest.mark.parametrize("path,view", [("/in-orbit", "summary"), ("/faq", "faq")] + [(f"/in-orbit/{k}", k) for k in DRAWN])
 def test_a_page_fetches_its_view(callbacks, path, view):
     """Each Explore page and the FAQ is a host element that assets/09_explore.js fills from the server-drawn view."""
     hosts = [n["props"]["data-st-fragment"] for n in walk({"props": {"children": page(callbacks, path)}})
@@ -109,17 +109,17 @@ def test_a_page_fetches_its_view(callbacks, path, view):
 
 
 def test_the_old_operators_page_shows_missions_and_operators_inside_the_app(callbacks):
-    """D-114: the server redirects /explore/operators; reached by a link inside the app, it draws the Missions page."""
-    hosts = [n["props"]["data-st-fragment"] for n in walk({"props": {"children": page(callbacks, "/explore/operators")}})
+    """D-114: the server redirects the old Operators address; a link to it inside the app draws the Missions page."""
+    hosts = [n["props"]["data-st-fragment"] for n in walk({"props": {"children": page(callbacks, "/in-orbit/operators")}})
              if "data-st-fragment" in n.get("props", {})]
     assert hosts == ["/explore/fragment/missions"]
 
 
 def test_explore_menu_lists_every_view():
     from app.layouts.layout_pages import explore_links
-    assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/explore")] + [
-        (k, f"/explore/{k}") for k in ("constellations", "systems", "countries", "missions", "orbits",
-                                       "launches", "junk")] + [("reentries", "/explore/reentries")]   # D-123
+    assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/in-orbit")] + [
+        (k, f"/in-orbit/{k}") for k in ("constellations", "systems", "countries", "missions", "orbits")] + [
+        ("launches", "/launches/left-in-orbit"), ("junk", "/in-orbit/junk"), ("reentries", "/re-entries/numbers")]   # with their subjects (D-147)
     # Operators share the Missions page (D-114): one item, named for both
     assert [title for key, title, _, _ in explore_links() if key == "missions"] == ["Missions and operators"]
 

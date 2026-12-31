@@ -719,7 +719,7 @@ def test_schema_4_objects_load_with_a_warning_then_schema_5_swaps_in(tmp_path, c
     assert "loaded with problems" in out and "objects: envelope breaks its contract at schema" in out
     served = json.loads(gzip.decompress(client.get("/data/objects.json", headers={"Accept-Encoding": "gzip"}).data))
     assert served["schema"] == 4 and "estimated_standard_magnitude" not in served["records"][0]
-    for path in ("/passes", "/sat_visualisation", "/explore/faq"):
+    for path in ("/passes", "/sat_visualisation", "/in-orbit/faq"):
         assert app_module.display_page(path) is not None, path   # the pages render on this data
     assert client.post("/download/objects.csv", data={"spec": "{}"}).status_code in (200, 400)
 

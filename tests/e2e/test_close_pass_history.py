@@ -74,7 +74,7 @@ LAST = DAYS[-1]
 
 
 def open_page(page, base_url, query=""):
-    page.goto(base_url + "/events/close-passes" + query, wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit/close-passes" + query, wait_until="domcontentloaded")
     page.wait_for_function("() => window.sattrackClosePasses && window.sattrackClosePasses.ready", timeout=TIMEOUT)
 
 

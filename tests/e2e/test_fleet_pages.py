@@ -64,8 +64,8 @@ CONTROLS = {
     r"fleet-op-fleet-.+": "test_operator_rows_open_their_pages_and_the_words_are_sourced",
     r"fleet-what(-(constellation|system|operator))?-src-info|fleet-src-definition-info": "test_the_source_bubbles_open_and_close",
     r"fleet-src-(grouping|definition)": "test_the_tabs_show_one_pane_and_follow_the_address",
-    r"fleet-more-(constellations|systems)": "test_the_fleets_label_opens_the_section_and_its_links_lead_on",
-    r"fleet-stations": "test_the_fleets_label_opens_the_section_and_its_links_lead_on",   # pinned card (D-121)
+    r"fleet-more-(constellations|systems)": "test_fleets_under_in_orbit_opens_the_section_and_its_links_lead_on",
+    r"fleet-stations": "test_fleets_under_in_orbit_opens_the_section_and_its_links_lead_on",   # pinned card (D-121)
 }
 
 CONTROLS_JS = """() => [...document.querySelectorAll('main a[href], main button')]
@@ -369,17 +369,18 @@ def test_operator_rows_open_their_pages_and_the_words_are_sourced(page, base_url
     assert page.errors == []
 
 
-def test_the_fleets_label_opens_the_section_and_its_links_lead_on(page, base_url):
-    """The Fleets label from a Dash page opens /fleets, a full page load (the server writes it), lit; the links the old
-    Fleets menu had besides the fleets (D-121) open their pages: All constellations and all satellite systems in
-    History, and Space stations on the globe when the data has any working."""
+def test_fleets_under_in_orbit_opens_the_section_and_its_links_lead_on(page, base_url):
+    """Fleets, the first entry under In orbit (D-147), from a Dash page opens /fleets, a full page load (the server
+    writes it), with In orbit lit; the links the old Fleets menu had besides the fleets (D-121) open their pages: all
+    constellations and all satellite systems compared, and Space stations on the globe when the data has any working."""
     page.goto(base_url + "/sources", wait_until="domcontentloaded")
     expect(page.locator("#page-sources")).to_be_visible(timeout=TIMEOUT)
     page.wait_for_load_state("networkidle")   # nothing of the page's own still loading when it is left
-    page.locator("#nav-fleets").click()
+    page.locator("#nav-orbit").hover()
+    page.locator("#nav-orbit-pv-fleets").click()
     page.wait_for_url("**/fleets")
     expect(page.locator("#page-fleets h1")).to_contain_text("satellites")
-    expect(page.locator("#nav-fleets")).to_have_attribute("aria-current", "page")
+    expect(page.locator("#nav-orbit")).to_have_attribute("aria-current", "page")
     # each tab's heading carries its History comparison (owner, 24 Dec 2026), the Operators tab none
     for ident, heading, pane in (("fleet-more-constellations", "Satellite constellations", "constellations"),
                                  ("fleet-more-systems", "Satellite systems", "systems")):
@@ -387,10 +388,10 @@ def test_the_fleets_label_opens_the_section_and_its_links_lead_on(page, base_url
         page.locator(f"#tab-fleet-{pane}").click()
         link = page.locator(f"#pane-fleet-{pane} .fl-hrow #{ident}")
         expect(link).to_be_visible()
-        expect(link).to_have_text("Compare all in History \u203a")
+        expect(link).to_have_text("Compare them all \u203a")
         link.click()
         expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
-        expect(page.locator("#nav-history")).to_have_class(re.compile(r"\bactive\b"))
+        expect(page.locator("#nav-orbit")).to_have_class(re.compile(r"\bactive\b"))
         page.wait_for_load_state("networkidle")
     page.goto(base_url + "/fleets", wait_until="load")
     # Space stations: a card pinned above the fleets, always (owner, 24 Dec 2026: "far too hidden"); it opens the tracker

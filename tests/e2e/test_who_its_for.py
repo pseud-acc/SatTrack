@@ -9,7 +9,7 @@ TIMEOUT = 20_000
 
 
 def test_the_foot_of_a_page_leads_to_a_guide(page, base_url):
-    page.goto(base_url + "/events", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
     page.locator("#foot-for").click()
     expect(page.locator("#page-for h1")).to_be_visible(timeout=TIMEOUT)
     page.locator("#for-teachers").click()

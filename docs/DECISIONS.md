@@ -3224,3 +3224,11 @@ at once on a refusal and never working round one. The newest filings are read ev
 read again about every 15 days. The file number joins it to D-140's notices, which stay because only their text states how many satellites a
 request asks for. The two sources are never mixed in one field: the filing system's fields keep the FCC's own names behind `icfs_`. A changed
 answer stores nothing and keeps the last good data. 25 fields are added to `fcc_filings`; none is renamed or removed.
+
+## D-147 The menu by topic, and every address under its topic
+**Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
+**Component:** `app/layouts/layout_navbar.py`, `app/core/addresses.py`. Record: [D-147](decisions/D-147-menu-by-topic.md).
+Seven labels, each a subject: Tracker, Passes, Launches, In orbit, Re-entries, What satellites do, Data. No list has more than six entries. The Events
+page is retired and every page's address moves under its subject, each old address answering 301. Where the bar has no room the last labels fold into
+More; no name is shrunk. Launches has a short page of its own at `/launches`, written by the server (the next launch counting down, a row per
+page); Coming up is at `/launches/upcoming`. Supersedes the menu parts of D-121 and D-144; fires D-143's "menu arranged by topic" trigger.

@@ -14,9 +14,9 @@ from test_viewer import TIMEOUT_S, check_security, wait_until
 
 SETTLE_MS = 1500   # after the page is ready: late fetches (fragments, workers, images) have time to be blocked
 
-EXPLORE = ["/explore", "/explore/countries", "/explore/launches", "/explore/orbits", "/explore/constellations",
-           "/explore/systems", "/explore/missions", "/explore/junk"]
-REENTRIES = ["/explore/reentries", "/events/reentries/soon", "/events/reentries/history"]
+EXPLORE = ["/in-orbit", "/in-orbit/countries", "/launches/left-in-orbit", "/in-orbit/orbits", "/in-orbit/constellations",
+           "/in-orbit/systems", "/in-orbit/missions", "/in-orbit/junk"]
+REENTRIES = ["/re-entries/numbers", "/re-entries", "/re-entries/past"]
 OTHER = ["/", "/faq", "/about", "/sources"]
 
 
@@ -68,7 +68,7 @@ def test_tracker_globe_flat_map_and_list_with_no_csp_violation(page, base_url):
 def test_reentry_object_page_with_no_csp_violation(page, base_url):
     """One object's forecast page, reached from the table as a visitor does."""
     page.route("**/data/history/*.json", lambda r: r.fulfill(json=None))   # the sample has no height history
-    response = open_page(page, base_url, "/events/reentries/soon")
+    response = open_page(page, base_url, "/re-entries")
     link = page.locator("#fx-list a.x-re-go").first
     expect(link).to_be_visible(timeout=TIMEOUT_S * 1000)
     link.click()

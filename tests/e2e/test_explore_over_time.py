@@ -16,7 +16,7 @@ from playwright.sync_api import expect
 from _support import APP_DATA_DIR
 
 TIMEOUT = 60_000
-PATH = "/explore/countries"
+PATH = "/in-orbit/countries"
 LABEL = {"Russian Federation": "Russia"}   # the page's short name for the long owner name (explore_ui.OWNER_SHORT)
 MEASURES = {"up": ("in_orbit_end_of_year", ("payload_working", "payload_inactive")), "launched": ("entered_orbit", ("payload",))}
 
@@ -275,7 +275,7 @@ def test_every_control_in_the_pane_does_something(pg, base_url):
 
 # ---------------------------------------------------------------------------------------------------------- Missions
 # The same component on Missions (satellites by purpose group): eight purposes named; "Other" is in All others.
-MISSIONS = "/explore/missions"
+MISSIONS = "/in-orbit/missions"
 
 
 def purpose_counts(key):
@@ -445,7 +445,7 @@ def test_missions_switches_to_operator_types_and_keeps_the_measure(pg, base_url)
 # The third page with the tab: orbital launches each year, by country launched from and By rocket (the owner's pick B,
 # 22 Dec 2026: a row per rocket that led a year, then Other rockets). Expected figures from the sample's records with
 # plain json.
-L_PATH = "/events/launches/every?view=countries"   # the second view of Launches > Every launch since D-143; /explore/launches?view=over-time leads here
+L_PATH = "/launches/every?view=countries"   # the second view of Launches > Every launch since D-143; /explore/launches?view=over-time leads here
 
 
 def launch_counts():

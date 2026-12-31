@@ -362,8 +362,8 @@ def more_link(d, key):
     if key == "navigation":
         return ("/fleets/gps", "Compare GPS with the other systems") if store is not None and any(f.slug == "gps" for f in store.fleets) \
             else ("/fleets", "Compare the systems")
-    return {"weather": ("/explore/missions", "See who runs weather satellites"), "calls": ("/fleets", "Compare the fleets"),
-            "earth": ("/explore/missions", "See who takes the pictures"), "science": ("/explore/missions", "See the other science satellites"),
+    return {"weather": ("/in-orbit/missions", "See who runs weather satellites"), "calls": ("/fleets", "Compare the fleets"),
+            "earth": ("/in-orbit/missions", "See who takes the pictures"), "science": ("/in-orbit/missions", "See the other science satellites"),
             "people": ("/passes", "See when a station passes over you")}[key]
 
 

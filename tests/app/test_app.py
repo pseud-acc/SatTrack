@@ -43,8 +43,8 @@ def test_every_callback_id_is_in_the_validation_layout(app_module, dependencies)
 
 @pytest.mark.parametrize("path, page", [
     ("/", "home"), ("/sat_visualisation", "viz"), ("/no-such-page", "home"), (None, "home"),
-    ("/explore", "explore"), ("/explore/", "explore"), ("/explore/no-such-view", "explore"),
-    ("/explore/systems", "systems"), ("/sources", "sources"), ("/faq", "faq"), ("/about", "about"),
+    ("/in-orbit", "explore"), ("/in-orbit/", "explore"), ("/in-orbit/no-such-view", "explore"),
+    ("/in-orbit/systems", "systems"), ("/sources", "sources"), ("/faq", "faq"), ("/about", "about"),
     ("/about/", "about"), ("/passes", "passes"), ("/passes/", "passes")])
 def test_router_returns_the_right_page(app_module, path, page):
     expected = {"home": lambda app: app_module.create_dash_layout_home(app),

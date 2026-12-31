@@ -57,7 +57,7 @@ class Outline(HTMLParser):
 
 def test_every_menu_page_has_a_skip_link_one_main_part_and_one_heading(client):
     pages = menu_pages()
-    assert {"/", "/sat_visualisation", "/passes", "/events/launches", "/events/close-passes", "/fleets", "/data", "/radio", "/about"} <= set(pages)
+    assert {"/", "/sat_visualisation", "/passes", "/launches", "/in-orbit/close-passes", "/fleets", "/data", "/radio", "/about"} <= set(pages)
     for path in pages:
         response = client.get(path, follow_redirects=True)
         assert response.status_code == 200, path
@@ -133,9 +133,9 @@ def test_the_first_words_group_the_links_under_the_bars_labels(client):
     from app.core.page_intro import menu
     from app.layouts.layout_navbar import bar_model
     assert [label for label, _, _ in menu()][:-1] == [s["label"] for s in bar_model() if not s.get("phone")] == [
-        "Tracker", "What satellites do", "Fleets", "Events", "History", "Tools", "Data"]
+        "Tracker", "Passes", "Launches", "In orbit", "Re-entries", "What satellites do", "Data"]
     page = client.get("/passes").get_data(as_text=True)
-    assert "<span>Tools</span>" in page and ("Passes over me", "/passes") not in first_links(client, "/passes")   # not to itself
+    assert "<span>Passes</span>" in page and ("Passes over me", "/passes") not in first_links(client, "/passes")   # not to itself
 
 
 def test_llms_txt_follows_the_menus(client):
@@ -146,12 +146,12 @@ def test_llms_txt_follows_the_menus(client):
     assert len(listed) == len(set(listed))
     site = "https://www.sattrackapp.com"
     assert {h if h.startswith("http") else site + h for _, href, under in menu() for h in [href, *[to for _, to in under]] if h} <= set(listed)
-    assert site + "/explore/countries" in listed   # a page the menus leave out is still listed
+    assert site + "/in-orbit/countries" in listed   # a page the menus leave out is still listed
 
 
 def test_a_page_added_to_a_menu_is_in_the_first_words(client, monkeypatch):
     import app.layouts.layout_navbar as nav
-    monkeypatch.setattr(nav, "TOOLS", nav.TOOLS + (("nav-tools-new", "A new tool", "/new-tool"),))
+    monkeypatch.setattr(nav, "PASSES", nav.PASSES + (("new", "A new tool", "/new-tool"),))
     assert ("A new tool", "/new-tool") in first_links(client, "/")
     assert "[A new tool](https://www.sattrackapp.com/new-tool)" in client.get("/llms.txt").get_data(as_text=True)
 

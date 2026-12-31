@@ -11,7 +11,7 @@ import pytest
 from playwright.sync_api import expect
 
 WIDTHS = [1440, 1280, 1024, 768, 412, 390, 360, 320]
-PAGES = ["/explore/systems", "/explore/constellations"]
+PAGES = ["/in-orbit/systems", "/in-orbit/constellations"]
 TIMEOUT = 20_000
 
 # Every way a card's text can fail to fit, as [card name, fault, text, size of the fault in px].
@@ -102,7 +102,7 @@ def test_card_text_fits_at_every_width(page, base_url, path):
 def test_system_cards_put_the_picture_above_the_facts_only_when_narrow(page, base_url):
     """Side by side while the worst case fits (a frame of 386px and up, measured), a band across the top below that:
     the band is no taller than the picture needs, and the facts then take the card's full width."""
-    page.goto(base_url + "/explore/systems", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit/systems", wait_until="domcontentloaded")
     card = page.locator(".x-frame .x-scard").first
     expect(card).to_be_visible(timeout=TIMEOUT)
 

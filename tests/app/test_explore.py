@@ -227,9 +227,9 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
         parts = urlsplit(href)
         if parts.path.startswith("/data/"):   # the "Get this data" button: test_every_data_button_opens_a_data_page
             continue
-        assert parts.path == "/" or page_for(parts.path) != "home", href
-        if parts.path.startswith("/explore/"):
-            assert parts.path.split("/explore/")[1] in drawn, href
+        assert parts.path in ("/", "/fleets") or page_for(parts.path) != "home", href   # /fleets: written by the server
+        if parts.path.startswith("/in-orbit/"):
+            assert parts.path.split("/in-orbit/")[1] in drawn, href
         if parts.fragment:
             assert parts.path == "/sat_visualisation" and re.fullmatch(r"(v=1&sat=[1-9][0-9]*|[a-z0-9-]+)", parts.fragment), href
         for key, values in parse_qs(parts.query).items():
@@ -240,7 +240,7 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
                 assert set(values) <= set(ORBIT_CLASSES), href
             else:
                 assert (key, values) in (("status", ["All"]), ("status", ["Active"]), ("status", ["Inactive"]),
-                                         ("types", ["all"])), href
+                                         ("types", ["all"]), ("stations", ["1"])), href   # the stations filter: the Fleets page's link too
 
 
 def test_summary_is_the_landing_with_a_row_for_every_view(client):
@@ -248,8 +248,10 @@ def test_summary_is_the_landing_with_a_row_for_every_view(client):
     in tests/app/test_explore_landing.py)."""
     text = fragment(client, "summary")
     rows = re.findall(r'<a class="x-lrow" id="explore-view-[a-z]+" href="([^"]+)"', text)
-    assert rows == ["/explore/launches", "/explore/countries", "/explore/missions",
-                    "/explore/orbits", "/explore/constellations", "/explore/systems", "/explore/junk", "/explore/reentries"]   # Operators: in Missions (D-114)
+    # Fleets, Space stations and Close passes joined with the menu by topic (D-147); Operators: in Missions (D-114)
+    assert rows == ["/launches/left-in-orbit", "/fleets", "/sat_visualisation?stations=1", "/in-orbit/countries", "/in-orbit/missions",
+                    "/in-orbit/orbits", "/in-orbit/constellations", "/in-orbit/systems", "/in-orbit/close-passes", "/in-orbit/junk",
+                    "/re-entries/numbers"]
     assert "x-mrow" not in text and "x-card" not in text
 
 
@@ -1334,16 +1336,16 @@ def test_operators_address_redirects_permanently_to_missions(client):
     for path, query in (("/explore/operators", ""), ("/explore/operators/", ""), ("/explore/operators", "a=1")):
         got = client.get(path + (f"?{query}" if query else ""))
         assert got.status_code == 301, path
-        assert urlsplit(got.headers["Location"]).path == "/explore/missions"
+        assert urlsplit(got.headers["Location"]).path == "/in-orbit/missions"
         assert urlsplit(got.headers["Location"]).query == query
     assert client.post("/explore/operators").status_code == 308
-    assert client.get("/explore/missions").status_code == 200
+    assert client.get("/in-orbit/missions").status_code == 200
     assert client.get("/explore/fragment/operators").status_code == 404   # no separate view any more
 
 
 def test_no_page_links_the_operators_address(client):
     for view in VIEWS + ["faq"]:
-        assert "/explore/operators" not in fragment(client, view), view
+        assert "/operators" not in fragment(client, view), view
 
 
 def test_orbits_head_gives_the_figures_without_repeating_the_finding(client, objects, kinds):

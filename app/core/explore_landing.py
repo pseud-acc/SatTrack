@@ -31,6 +31,11 @@ ICON = {
     "missions": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.300"/>',
     "junk": '<path d="M4 6l4-2 2 3.500-3.500 2zM14 4.500l5 1-1.500 4-3.500-1zM11 12l3.500 1.500-1.500 3.500-3-2zM4.500 15l3 1-1 3.500-3-1zM17 14.500l3.500 2-2 3-2.500-1.500z"/>',
     "reentries": '<path d="M2.500 21a13 13 0 0 1 19 0"/><path d="M5 3.500c6.500.5 11 5 11.500 12M14 13.500l2.500 2.500 2.500-2.500"/>',
+    "fleets": '<path d="M3 17.500a13 13 0 0 1 18 0"/><circle cx="5" cy="13" r="1.600"/><circle cx="12" cy="10.500" r="1.600"/><circle cx="19" cy="13" r="1.600"/>',
+    "stations": '<path d="M2 12h20"/><rect x="3.500" y="7" width="3" height="10" rx="0.500"/><rect x="17.500" y="7" width="3" height="10" rx="0.500"/><rect x="9.500" y="9.500" width="5" height="5" rx="1"/>',
+    "close": '<path d="M3 18.500L21 5.500M3 7l18 9.500"/><circle cx="8.500" cy="14.500" r="1.600"/><circle cx="15.500" cy="13.600" r="1.600"/>',
+    "changes": '<path d="M2.500 19c3.500-3.500 6-4 9.500-4M12 8.500c3.500 0 6 .5 9.500 4"/><path d="M12 15V5M9 8l3-3 3 3"/>',
+    "history": '<path d="M3 20h18M3 20V4"/><path d="M5.500 9c3 0 3.500 3 6.500 3s3-5 5.500-5 2 2 3.500 2"/>',
     "working": '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2M15 12h2M12 9V6.500M10.500 5h3"/>',
 }
 
@@ -55,10 +60,10 @@ NOTES = {
 # The two notes written on the wide chart itself (the mock's); the rest are in the year card
 MARKED = (1991, 2019)
 
-# Operators share the Missions page, "Missions and operators" (D-114); /explore/operators redirects there
-VIEW_HREF = {"launches": "/explore/launches", "countries": "/explore/countries",
-             "missions": "/explore/missions", "orbits": "/explore/orbits", "constellations": "/explore/constellations",
-             "systems": "/explore/systems", "junk": "/explore/junk", "reentries": "/explore/reentries"}
+# Operators share the Missions page, "Missions and operators" (D-114); the old Operators address redirects there
+VIEW_HREF = {"launches": "/launches/left-in-orbit", "countries": "/in-orbit/countries",
+             "missions": "/in-orbit/missions", "orbits": "/in-orbit/orbits", "constellations": "/in-orbit/constellations",
+             "systems": "/in-orbit/systems", "junk": "/in-orbit/junk", "reentries": "/re-entries/numbers"}
 VIEW_NAME = {"launches": "Launches", "countries": "Countries", "missions": "Missions and operators",
              "orbits": "Orbits", "constellations": "Constellations", "systems": "Satellite systems",
              "junk": "Space junk", "reentries": "Re-entries"}
@@ -67,6 +72,9 @@ STAGES = (("up", "Going up", "how often things are launched, and from where", ("
            ("countries", "missions", "orbits", "constellations", "systems")),
           ("left", "Left in orbit", "what stays up when the work is done", ("junk",)),
           ("down", "Came down", "how, when and where things come back", ("reentries",)))
+# What joined the page with the menu by topic (D-147): rows whose figures depend on the time or on data loaded after
+# the page is drawn, so run_app.py puts them in as the page is sent (live_rows)
+FLEETS_SLOT, NOW_SLOT = "<!--in-orbit-fleets-->", "<!--in-orbit-now-->"
 TRACKER_WORKING = "/sat_visualisation?status=Active"
 
 
@@ -471,7 +479,9 @@ def render(A, hist):
     facts = _facts(A, hist, T)
     stages = []
     for sid, head, sub, views in STAGES:
-        rows = []
+        rows = [FLEETS_SLOT] if sid == "work" else []
+        if sid == "left":
+            stages.append(NOW_SLOT)
         for v in views:
             if v not in drawn or v not in facts:
                 continue
@@ -508,3 +518,46 @@ def render(A, hist):
             + how
             + '<p class="srcline">' + esc("; ".join(credits)) + ".</p>")
     return f'<div class="frame"><div class="page landing">{body}</div></div>'
+
+
+
+def _row(key, stage, name, href, fact):
+    return (f'<a class="lrow" id="explore-view-{key}" href="{esc(href)}">{icon(key, stage)}'
+            f'<strong class="lname">{name}</strong><span class="lfact">{fact}</span></a>')
+
+
+def live_rows(data, at):
+    """{slot: HTML} for the rows of what joined In orbit with the menu by topic (D-147), in the page's own row style:
+    Fleets and Space stations at the head of "At work", and a group of their own, "On the move", for Close passes, Orbit changes and Orbit history.
+    Each row is drawn only while its page is, with a figure the app already holds: the Fleets section's own counts,
+    the stations the tracker's filter shows, and the two figures the Events page gave (app/core/events_entry.py)."""
+    from app.core import events_entry
+    from app.core.explore_render import _prefix
+    b = lambda v: f"<b>{v}</b>"
+    work, now = [], []
+    store = data.get("fleet_pages")
+    if store is not None:
+        groups = len(store.fleets)
+        fact = f'{b(n(groups))} constellations and satellite systems'
+        if store.operators:
+            fact += f', and {b(n(len(store.operators)))} operators'
+        work.append(_row("fleets", "work", "Fleets", "/fleets", fact + ", each with a page of its own"))
+    stations = data.get("fleet_stations") or {}
+    said = f'{b(n(stations["working"]))} working now, ' if stations.get("working") else ""
+    work.append(_row("stations", "work", "Space stations", stations.get("href") or "/sat_visualisation?stations=1",
+                     said + ("live on the globe" if said else "The ISS, Tiangong and the crews on board, live on the globe")))
+    # a row for each page that is drawn, with its figure when the app holds one: a page is never left without its row
+    drawn = data.get("explore_html", {})
+    close = events_entry.close_passes_card(data, at)
+    if "close-passes" in drawn:
+        now.append(_row("close", "now", "Close passes", "/in-orbit/close-passes",
+                        f'{b(close["figure"])} {esc(close["label"])}' if close else "Which satellites pass near each other, and how near"))
+    moves = events_entry.orbit_changes_card(data)
+    if "orbit-changes" in drawn:
+        now.append(_row("changes", "now", "Orbit changes", "/in-orbit/orbit-changes",
+                        f'{b(moves["figure"])} {esc(moves["label"])}' if moves else "Satellites that raised, lowered or moved their orbit"))
+        if "orbit-history" in drawn:   # the second tab of Orbit changes, two presses from the bar this way
+            now.append(_row("history", "now", "Orbit history", "/in-orbit/orbit-history", "One satellite’s height and orbit over time, and when it moved"))
+    group = (f'<section class="lstage-group" id="explore-stage-group-now"><h2 class="lhead">On the move'
+             f'<small>what is passing close, and which satellites have changed orbit</small></h2><div class="lrows">{"".join(now)}</div></section>') if now else ""
+    return {FLEETS_SLOT: _prefix("".join(work)), NOW_SLOT: _prefix(group)}
