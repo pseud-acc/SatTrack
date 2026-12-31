@@ -128,6 +128,19 @@ def shown(launches, at):
 
 # --- words ------------------------------------------------------------------------------------------------------------
 
+PASSED, PASSED_SHORT = "Lift-off time has passed", "Time has passed"
+
+
+def left_words(delta, seconds=True):
+    """The time left as "4 days 2 h", "3 h 12 min" or, in the last hour, "12 min 34 s"; "" once it has passed. The same
+    words as untilLiftOff in static/viewer/home_stories.js. seconds=False for a time known only to the hour."""
+    s = int(delta.total_seconds())
+    if s <= 0:
+        return ""
+    d, h, m = s // 86400, s % 86400 // 3600, s % 3600 // 60
+    return f"{d} day{'s' if d > 1 else ''} {h} h" if d else f"{h} h {m} min" if h else f"{m} min {s % 60} s" if seconds else f"{max(m, 1)} min"
+
+
 def time_words(r):
     """The launch time as exactly as LL2 knows it."""
     p = r["precision"]
