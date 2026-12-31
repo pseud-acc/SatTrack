@@ -3,7 +3,7 @@
 -- Never add up fcc_satellite_count across file numbers without flag_new_system_request = 1: changes to licences have
 -- their own file numbers and carry no count, so they can't be mistaken for new fleets. One system can still have more
 -- than one request. Text: US Federal Communications Commission.
-with cte_int__fcc__application_request as (
+with cte_int__fcc__fleet_or_single_satellite as (
     select
         fcc_file_number
         , fcc_filing_kind_code
@@ -52,7 +52,9 @@ with cte_int__fcc__application_request as (
         , icfs_read_at
         , flag_icfs_caught_up
         , icfs_fetched_at
-    from {{ ref('int__fcc__application_request') }}
+        , fcc_fleet_or_single_satellite
+        , fcc_fleet_or_single_satellite_basis
+    from {{ ref('int__fcc__fleet_or_single_satellite') }}
 )
 
 , cte_final as (
@@ -104,8 +106,10 @@ with cte_int__fcc__application_request as (
         , cast(icfs_read_at as timestamp) as icfs_read_at
         , cast(flag_icfs_caught_up as integer) as flag_icfs_caught_up
         , cast(icfs_fetched_at as timestamp) as icfs_fetched_at
+        , cast(fcc_fleet_or_single_satellite as varchar) as fcc_fleet_or_single_satellite
+        , cast(fcc_fleet_or_single_satellite_basis as varchar) as fcc_fleet_or_single_satellite_basis
         , {{ helper__audit_fields() }}
-    from cte_int__fcc__application_request
+    from cte_int__fcc__fleet_or_single_satellite
 )
 
 select * from cte_final

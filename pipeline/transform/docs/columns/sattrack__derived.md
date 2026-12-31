@@ -396,6 +396,18 @@ The three characters in an FCC file number that say what kind of request it is, 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}
 
+{% docs col__fcc_fleet_or_single_satellite %}
+`fleet` when a filing is for two or more satellites, `single_satellite` when it is for one satellite or other craft, or one place in geostationary orbit. NULL when nothing in it says. E.g. `fleet` for Project Sunrise's 51,600; `single_satellite` for Intelsat 902.
+
+Source: SatTrack-derived: see `int__fcc__fleet_or_single_satellite` (Batch 40).
+{% enddocs %}
+
+{% docs col__fcc_fleet_or_single_satellite_basis %}
+The rule that decided `fcc_fleet_or_single_satellite`, the first that applied: `satellite_count`, `geostationary_orbit`, `count_in_words`, `named_as_constellation`, `geostationary_words`, `one_craft_named` or `same_call_sign`. NULL when none did. E.g. `satellite_count` for Project Sunrise.
+
+Source: SatTrack-derived: see `int__fcc__fleet_or_single_satellite` (Batch 40).
+{% enddocs %}
+
 {% docs col__fcc_frequency_bands %}
 The band boxes ticked on the filing's Form 312 in ICFS, as a list in the form's order: VHF, UHF, L, S, C, X, Ku, Ka, V. Empty when none is ticked. E.g. S, Ku and Ka for `SAT-LOA-20261228-00510`; C and Ku for Intelsat 902.
 
@@ -472,6 +484,12 @@ Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs
 The number inside its FCC series. E.g. 295 for `DA-26-295`; 428286 for `DOC-428286`.
 
 Source: SatTrack-derived: see `stg__fcc__notice`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
+{% enddocs %}
+
+{% docs col__fcc_notice_sentences %}
+Every sentence the FCC's notices give about a file number, joined with spaces in alphabetical order, for the rules of `fcc_fleet_or_single_satellite` to read. NULL when no notice describes it. E.g. "Blue Origin requests authority to deploy and operate a constellation of up to 51,600 satellites ...".
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 40).
 {% enddocs %}
 
 {% docs col__fcc_notice_series %}

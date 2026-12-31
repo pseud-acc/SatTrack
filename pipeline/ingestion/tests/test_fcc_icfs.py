@@ -462,6 +462,7 @@ def render(sql: str) -> str:
 MODELS = ["staging/fcc/stg__fcc__notice", "staging/fcc/stg__fcc__read_progress", "staging/fcc/stg__fcc__icfs_filing",
           "staging/fcc/stg__fcc__icfs_read_progress", "intermediate/licensing/int__fcc__notice_entry",
           "intermediate/licensing/int__fcc__icfs_filing", "intermediate/licensing/int__fcc__application_request",
+          "intermediate/licensing/int__fcc__fleet_or_single_satellite",
           "marts/licensing/fct__fcc_notice_entry", "marts/licensing/fct__fcc_application"]
 SUNRISE = "SAT-LOA-20260310-00118"      # Blue Origin's Project Sunrise, accepted for filing by DOC-420864
 
@@ -630,7 +631,7 @@ def test_the_export_query_meets_the_contract(env, monkeypatch, filings, notices)
 
 
 def test_the_contract_adds_fields_and_takes_none_away():
-    """The fields fcc_filings had before D-146 are all still there, required, under the same names."""
+    """The fields fcc_filings had before D-146 are all still there, required, under the same names: 25 came with it and two with D-151."""
     record = json.loads(CONTRACT.read_text(encoding="utf-8"))["$defs"]["record"]
     before = ["fcc_file_number", "fcc_filing_kind_code", "fcc_filing_type", "flag_new_system_request", "fcc_applicant_name",
               "fcc_call_sign", "fcc_filed_date", "fcc_accepted_date", "fcc_request_notice_id", "fcc_request_notice_url",
@@ -639,5 +640,91 @@ def test_the_contract_adds_fields_and_takes_none_away():
               "fetched_at"]
     assert record["required"][:len(before)] == before and list(record["properties"])[:len(before)] == before
     added = record["required"][len(before):]
-    assert len(added) == 25 and all(a.startswith(("icfs_", "fcc_", "flag_icfs_")) for a in added)
+    assert len(added) == 27 and all(a.startswith(("icfs_", "fcc_", "flag_icfs_")) for a in added)
     assert set(record["required"]) == set(record["properties"])
+
+
+# --- a fleet or a single satellite (D-151) ----------------------------------------------------------------------------
+
+CASES = [
+    # a count the notice states for a new system wins
+    (dict(count=51600), "fleet", "satellite_count"),
+    (dict(count=1), "single_satellite", "satellite_count"),
+    # the filing system's own orbit type; one licence, or a transfer of one
+    (dict(orbit="GSO", kind="modification"), "single_satellite", "geostationary_orbit"),
+    (dict(orbit="GSO", kind="transfer", call_sign="S2847"), "single_satellite", "geostationary_orbit"),
+    (dict(orbit="GSO", kind="transfer", call_sign="S2847, S2931"), None, None),
+    (dict(orbit="GSO and NGSO", kind="modification"), None, None),
+    # NGSO alone never decides: one application may be for one satellite or for a constellation (47 CFR 25.114)
+    (dict(orbit="NGSO", kind="new_licence", new=1), None, None),
+    # counts in words, in figures, and as "a 248-satellite system"
+    (dict(orbit="NGSO", description="It consists of 2 small satellites of approx 80kg each."), "fleet", "count_in_words"),
+    (dict(description="STA for the launch of two Acadia satellites."), "fleet", "count_in_words"),
+    (dict(sentence="Seeks modification for its 248-satellite system."), "fleet", "count_in_words"),
+    (dict(sentence="Granted up to one million satellites."), "fleet", "count_in_words"),
+    # a satellite's own number, a length of time and a frequency are not counts
+    (dict(description="Requests an STA to relocate the EchoStar 2 satellite."), None, None),
+    (dict(description="Requests 60 days of authority for satellites in the 8,025 MHz band."), None, None),
+    # words that name a constellation or a non-geostationary system
+    (dict(description="Lunar and cislunar communications constellation"), "fleet", "named_as_constellation"),
+    (dict(sentence="Seeks a license to deploy and operate an NGSO FSS satellite system in LEO."), "fleet", "named_as_constellation"),
+    (dict(orbit="NGSO", name="Hubble-8 and Hubble-9"), "fleet", "named_as_constellation"),
+    (dict(orbit="NGSO", name="Theia Satellite System"), "fleet", "named_as_constellation"),
+    (dict(description="Approves its geostationary satellite system."), "single_satellite", "geostationary_words"),
+    # a place in geostationary orbit, written the ways the filings write it
+    (dict(sentence="Requests to relocate EchoStar 11 to the 109.8° W.L. orbital location."), "single_satellite", "geostationary_words"),
+    (dict(description="Request to continue operating Galaxy 34 at 129.0 W.L."), "single_satellite", "geostationary_words"),
+    (dict(orbit="NGSO", description="Will relay to a craft at 129.0 W.L."), None, None),
+    # one craft named by a request for something new; not when it also names more, nor for a change
+    (dict(new=1, sentence="Seeks authority to deploy and operate one NGSO satellite, Chimera-1."), "single_satellite", "one_craft_named"),
+    (dict(new=1, sentence="Seeks authority to operate a satellite, the first of its satellites."), None, None),
+    (dict(new=0, sentence="Seeks to operate a satellite at a lower power."), None, None),
+    (dict(), None, None),
+]
+
+
+def sort_filings(filings):
+    """The model over filings made here: {file number: (answer, which rule decided)}."""
+    con = duckdb.connect()
+    con.execute("create table int__fcc__application_request (fcc_file_number varchar, flag_new_system_request integer, fcc_request_kind varchar, "
+                "fcc_satellite_count integer, fcc_request_sentence varchar, icfs_application_description varchar, icfs_sat_satellite_name varchar, "
+                "fcc_orbit_type varchar, icfs_call_sign varchar, fcc_call_sign varchar, "
+                "fcc_notice_sentences varchar)")
+    model = (TRANSFORM / "models/intermediate/licensing/int__fcc__fleet_or_single_satellite.sql").read_text(encoding="utf-8")
+    made = {c[0] for c in con.execute("describe int__fcc__application_request").fetchall()}
+    for column in re.findall(r"^        , a\.(\w+)$", model, re.M):       # carried through unchanged
+        if column not in made:
+            con.execute(f"alter table int__fcc__application_request add column {column} varchar")
+    for i, f in enumerate(filings):
+        con.execute("insert into int__fcc__application_request (fcc_file_number, flag_new_system_request, fcc_request_kind, fcc_satellite_count, "
+                    "fcc_request_sentence, icfs_application_description, icfs_sat_satellite_name, fcc_orbit_type, icfs_call_sign, fcc_notice_sentences) "
+                    "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [str(i), f.get("new", 0), f.get("kind"), f.get("count"), f.get("sentence"), f.get("description"), f.get("name"),
+                     f.get("orbit"), f.get("call_sign"), f.get("sentence")])
+    sql = render(model)
+    return {int(k): (a, b) for k, a, b in con.execute(
+        f"select fcc_file_number, fcc_fleet_or_single_satellite, fcc_fleet_or_single_satellite_basis from ({sql})").fetchall()}
+
+
+def test_a_filing_is_for_a_fleet_or_a_single_satellite_only_when_something_says_so():
+    got = sort_filings([c[0] for c in CASES])
+    wrong = {str(c[0]): (got[i], c[1:]) for i, c in enumerate(CASES) if got[i] != c[1:]}
+    assert not wrong, wrong
+
+
+def test_an_undecided_filing_takes_the_answer_its_call_sign_agrees_on():
+    fleet, single = dict(count=10), dict(count=1)
+    got = sort_filings([dict(fleet, call_sign="S1"), dict(call_sign="S1"), dict(fleet, call_sign="S2"), dict(single, call_sign="S2"),
+                        dict(call_sign="S2"), dict(call_sign="S3")])
+    assert got[1] == ("fleet", "same_call_sign")
+    assert got[4] == (None, None) and got[5] == (None, None)      # the others disagree; there are no others
+
+
+def test_the_dataset_carries_the_answer_and_no_contact_details(env, monkeypatch):
+    filings = with_sunrise()
+    filings[0] = {**filings[0], "application_description": "Call Jo on (202) 555-0142 or 202-555-0143, jo.b@example.com. 8,025-8,400 MHz, S2912."}
+    by = {r["fcc_file_number"]: r for r in export(build(env, monkeypatch, filings))}
+    assert by[SUNRISE]["fcc_fleet_or_single_satellite"] == "fleet" and by[SUNRISE]["fcc_fleet_or_single_satellite_basis"] == "satellite_count"
+    assert by["SAT-MOD-20261215-00495"]["fcc_fleet_or_single_satellite"] == "single_satellite"
+    assert by[filings[0]["file_number"]]["icfs_application_description"] == (
+        "Call Jo on [phone removed] or [phone removed], [email removed]. 8,025-8,400 MHz, S2912.")

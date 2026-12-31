@@ -35,7 +35,7 @@ DOCS = ROOT / "transform" / "docs"
 ANALYSES_YML = ROOT / "transform" / "analyses" / "app_export" / "_app_export__analyses.yml"
 # The published datasets with dated copies (D-122), in the Data pages' order
 DATASETS = ("objects", "object_detail", "satellite_lifecycle", "close_passes", "reentry_predictions",
-            "reentries_recent", "recent_manoeuvres", "history_yearly", "groupings")
+            "reentries_recent", "recent_manoeuvres", "history_yearly", "groupings", "fcc_filings")
 _BLOCK = re.compile(r"\{%\s*docs\s+([a-z_0-9]+)\s*%\}(.*?)\{%\s*enddocs\s*%\}", re.S)
 _REF = re.compile(r"-\s+name:\s+([a-z_0-9]+)\s*\n\s+description:\s*'\{\{\s*doc\(\s*\"([a-z_0-9]+)\"\s*\)\s*\}\}'")
 URL = re.compile(r"https?://[^\s;,)]+")
@@ -43,7 +43,7 @@ URL = re.compile(r"https?://[^\s;,)]+")
 PUBLISHERS = (("planet4589.org", "GCAT (J. McDowell)"), ("space-track.org", "Space-Track.org"),
               ("ccsds.org", "CCSDS"), ("celestrak.org", "CelesTrak (Dr T.S. Kelso)"),
               ("thespacedevs.com", "Launch Library 2 (The Space Devs)"), ("pycountry", "ISO 3166 country lists (pycountry)"),
-              ("geonames.org", "GeoNames"), ("nasa.gov", "NASA"), ("esa.int", "ESA"))
+              ("geonames.org", "GeoNames"), ("fcc.gov", "FCC"), ("govinfo.gov", "Code of Federal Regulations"), ("nasa.gov", "NASA"), ("esa.int", "ESA"))
 
 
 def blocks() -> dict:

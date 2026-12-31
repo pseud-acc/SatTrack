@@ -6,7 +6,8 @@
 --     outside them is 'other', never a guess;
 --   * fcc_orbit_type, from the orbit type of the filing's Schedule S entries, else from the Form 312 class of station;
 --   * fcc_frequency_bands, the Form 312 band boxes that are ticked, as a list.
--- ICFS holds no satellite count, height or tilt as data, so none is made up here: a count comes only from a notice's
+-- An email address or a US phone number an applicant typed into its description is taken out: SatTrack publishes no contact
+-- details. ICFS holds no satellite count, height or tilt as data, so none is made up here: a count comes only from a notice's
 -- sentence (int__fcc__notice_entry).
 with cte_stg__fcc__icfs_filing as (
     select
@@ -90,7 +91,10 @@ with cte_stg__fcc__icfs_filing as (
         , f.icfs_filing_type
         , f.icfs_applicant_name
         , f.icfs_applicant_frn
-        , f.icfs_application_description
+        , regexp_replace(
+            regexp_replace(f.icfs_application_description, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[email removed]', 'g')
+            , '(?:\+?1[-. ])?(?:\(\d{3}\)\s?|\b\d{3}[-. ])\d{3}[-.]\d{4}\b', '[phone removed]', 'g'
+        ) as icfs_application_description
         , f.icfs_call_sign
         , f.icfs_sat_satellite_name
         , f.icfs_312_class_of_station

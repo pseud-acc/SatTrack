@@ -72,7 +72,7 @@ def test_a_guide_promises_only_what_the_site_has(client, monkeypatch):
 
 
 def test_what_no_page_shows_yet_is_not_offered(client):
-    text = "".join(page_of(client, p) for p in PATHS).lower()
+    text = "".join(main_of(page_of(client, p)) for p in PATHS).lower()
     assert "fcc" not in text and "satellite stor" not in text
 
 

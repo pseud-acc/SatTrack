@@ -9,6 +9,7 @@
 -- fcc_satellite_count is the FCC's own figure from a notice's sentence for a new system, or null (ICFS holds no count);
 -- changes to licences never carry one. fetched_at is when SatTrack last read the FCC's new notices, icfs_fetched_at when it
 -- last read ICFS, icfs_read_at when it last read this filing there (all UTC).
+-- fcc_fleet_or_single_satellite says whether the filing is for one satellite or more, by fixed rules, and is null when nothing says so (D-151).
 -- scripts/export_app_csvs.py wraps the rows in the dataset envelope and validates every record against
 -- app/contracts/fcc_filings.schema.json, leaving out a record that fails it.
 with cte_fct__fcc_application as (
@@ -57,6 +58,8 @@ with cte_fct__fcc_application as (
         , icfs_read_at
         , flag_icfs_caught_up
         , icfs_fetched_at
+        , fcc_fleet_or_single_satellite
+        , fcc_fleet_or_single_satellite_basis
     from {{ ref('fct__fcc_application') }}
 )
 
@@ -144,6 +147,8 @@ with cte_fct__fcc_application as (
         , strftime(a.icfs_read_at, '%Y-%m-%dT%H:%M:%S') as icfs_read_at
         , cast(a.flag_icfs_caught_up as integer) as flag_icfs_caught_up
         , strftime(a.icfs_fetched_at, '%Y-%m-%dT%H:%M:%S') as icfs_fetched_at
+        , cast(a.fcc_fleet_or_single_satellite as varchar) as fcc_fleet_or_single_satellite
+        , cast(a.fcc_fleet_or_single_satellite_basis as varchar) as fcc_fleet_or_single_satellite_basis
     from cte_fct__fcc_application as a
     left join cte_notices as n on n.fcc_file_number = a.fcc_file_number
 )

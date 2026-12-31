@@ -75,10 +75,10 @@ def test_the_landing_says_what_you_get_in_its_title_and_description(client):
         assert sub != html.escape(title) and sub.endswith("SatTrack") and len(html.unescape(sub)) <= 72, path
 
 
-def test_the_landing_has_an_equal_card_per_dataset_in_three_groups(client):
+def test_the_landing_has_an_equal_card_per_dataset_in_four_groups(client):
     text = page(client, "/data")
     groups = re.findall(r'<h2 class="dt-gh"[^>]*>([^<]+)</h2>', text)
-    assert groups == ["The catalogue", "Events", "History and groups"]
+    assert groups == ["The catalogue", "Events", "History and groups", "Plans"]
     for heading, names in data_pages.GROUPS:
         for name in names:
             if name in present():

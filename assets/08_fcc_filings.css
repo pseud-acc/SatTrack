@@ -1,0 +1,77 @@
+/* US satellite filings (D-151): the dataset page's list, filters and drawer (app/core/fcc_filings_page.py,
+   static/pages/fcc_filings.js). On the Data section's styles (08_data.css) and the design tokens. */
+.x-frame .dt-ds.fv-ds { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chosen" "table" "get"; }
+.x-frame .fv-ds .dt-a-chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+.x-frame .fv-ds .dt-a-chosen p { margin: 0; }
+.x-frame .fv-ds .dt-btn[hidden] { display: none; }
+.x-frame .fv-back { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 4px; }
+.x-frame .fv-back a { font-weight: 600; padding: 10px 0; }
+.x-frame #filings { scroll-margin-top: 72px; }
+.x-frame .fv-what { margin: 14px 0 0; max-width: 96ch; line-height: 1.55; }
+.x-frame .fv-fine { margin: 8px 0 0; max-width: 96ch; color: var(--muted); font-size: var(--st-fs-sm); line-height: 1.5; }
+
+/* All, Fleets, Single satellites */
+.x-frame .fv-seg { margin-top: 20px; min-width: 0; }
+.x-frame .fv-lab, .x-frame .fv-tools label { margin: 0; color: var(--muted); font-size: var(--st-fs-xs); line-height: 1.5; }
+.x-frame .fv-seg > div { display: flex; flex-wrap: wrap; margin-top: 3px; padding-left: 1px; }
+.x-frame .fv-seg > div a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 4px 16px;
+  margin: 0 0 -1px -1px; border: 1px solid var(--control); color: var(--fg); text-decoration: none; white-space: nowrap; }
+.x-frame .fv-seg > div a:hover { background: var(--hover); }
+.x-frame .fv-seg > div a b { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.x-frame .fv-seg > div a[aria-current] { background: var(--raised); font-weight: 600; }
+.x-frame .fv-seg > div a[aria-current] b { color: var(--fg); }
+.x-frame .fv-seg > div a:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; position: relative; }
+
+/* the search and the four lists */
+.x-frame .fv-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; align-items: end; margin-top: 16px; }
+.x-frame .fv-find { grid-column: span 2; min-width: 0; }
+.x-frame .fv-find > div { display: flex; gap: 8px; margin-top: 3px; }
+.x-frame .fv-find .dt-btn { min-height: 44px; }
+.x-frame .fv-filters { display: contents; }
+.x-frame .fv-filters label { grid-row: 2; min-width: 0; }
+.x-frame .fv-filters .fv-most { grid-column: 1 / -1; margin: 0; }
+.x-frame .fv-tools input[type=search], .x-frame .fv-tools select { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 0 10px;
+  background: var(--raised); color: var(--fg); border: 1px solid var(--control); border-radius: 6px; font: inherit; font-size: 16px; }
+.x-frame .fv-tools select { margin-top: 3px; text-overflow: ellipsis; }
+.x-frame .fv-tools :is(input, select):focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 1px; }
+.x-frame #fv-fbtn, .x-frame .fv-folds #fv-go { display: none; }   /* with the script the list follows the typing */
+
+/* the filings */
+.x-frame .fv-take { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; margin: 18px 0 0; min-height: 32px; }
+.x-frame .fv-log { list-style: none; margin: 0; padding: 0; }
+.x-frame .fv-log > li { display: grid; grid-template-columns: 96px 200px minmax(0, 1fr) 34px; gap: 4px 20px; padding: 14px 0;
+  border-bottom: 1px solid var(--line); line-height: 1.5; overflow-wrap: anywhere; }
+.x-frame .fv-log p { margin: 0; }
+.x-frame .fv-day { color: var(--muted); font-size: var(--st-fs-sm); }
+.x-frame .fv-who { font-weight: 600; }
+.x-frame .fv-log .fv-st { margin-top: 4px; font-size: var(--st-fs-sm); color: var(--muted); }
+.x-frame .fv-log .fv-st.s-good { color: var(--st-fleet-good); }
+.x-frame .fv-log .fv-st.s-bad { color: var(--st-fleet-bad); }
+.x-frame .fv-more { margin: 16px 0 0; }
+
+/* the standard "Get this data" card, over the right of the list; a sheet from the bottom on a phone */
+.fv-veil { position: fixed; inset: 0; z-index: 1060; background: color-mix(in srgb, var(--st-bg) 66%, transparent); }
+.fv-drawer { position: fixed; z-index: 1062; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); overflow: auto; overscroll-behavior: contain;
+  padding: 14px 16px 24px; background: var(--st-bg); border-left: 1px solid var(--control); }
+.fv-veil[hidden], .fv-drawer[hidden] { display: none; }
+.x-frame .fv-drawer > .dt-btn { display: flex; margin: 0 0 12px auto; min-height: 44px; }
+.x-frame .fv-drawer .dt-get { position: static; max-height: none; }
+html.fv-drawn { overflow: hidden; }
+
+@media (max-width: 1023.98px) {
+  .x-frame .fv-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .x-frame .fv-filters label { grid-row: auto; }
+}
+@media (max-width: 767.98px) {
+  .x-frame .fv-tools { grid-template-columns: minmax(0, 1fr); }
+  .x-frame .fv-find { grid-column: auto; }
+  .x-frame .fv-seg > div a { flex: 1 1 auto; padding: 4px 10px; }
+  .x-frame .fv-folds #fv-fbtn { display: inline-flex; justify-self: start; min-height: 44px; }
+  .x-frame .fv-folds:not(.fv-unfolded) .fv-filters { display: none; }
+  .x-frame .fv-log > li { grid-template-columns: minmax(0, 1fr) 34px; }
+  .x-frame .fv-day { grid-area: 1 / 1; }
+  .x-frame .fv-who { grid-area: 2 / 1; }
+  .x-frame .fv-i { grid-area: 1 / 2 / 3 / 3; }
+  .x-frame .fv-say { grid-area: 3 / 1 / 4 / 3; }
+  .fv-drawer { top: auto; left: 0; width: auto; max-height: 84dvh; border-left: 0; border-top: 1px solid var(--control); border-radius: 12px 12px 0 0; }
+}

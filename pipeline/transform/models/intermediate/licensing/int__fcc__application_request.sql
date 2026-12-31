@@ -99,6 +99,7 @@ with cte_int__fcc__notice_entry as (
         , arg_max(fcc_filed_date, struct_pack(d := fcc_released_date, n := fcc_notice_id)) filter (where fcc_filed_date is not null) as fcc_filed_date
         , arg_max(fcc_filing_type, struct_pack(d := fcc_released_date, n := fcc_notice_id)) filter (where fcc_filing_type is not null) as fcc_filing_type
         , count(*) as fcc_notice_count
+        , string_agg(fcc_sentence, ' ' order by fcc_sentence) as fcc_notice_sentences
     from cte_int__fcc__notice_entry
     group by fcc_file_number
 )
@@ -191,6 +192,7 @@ with cte_int__fcc__notice_entry as (
         , i.icfs_read_at
         , ip.flag_icfs_caught_up
         , ip.icfs_fetched_at
+        , a.fcc_notice_sentences
         , {{ helper__audit_fields() }}
     from cte_file_number as k
     left join cte_application as a on a.fcc_file_number = k.fcc_file_number

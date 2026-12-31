@@ -3232,3 +3232,10 @@ Seven labels, each a subject: Tracker, Passes, Launches, In orbit, Re-entries, W
 page is retired and every page's address moves under its subject, each old address answering 301. Where the bar has no room the last labels fold into
 More; no name is shrunk. Launches has a short page of its own at `/launches`, written by the server (the next launch counting down, a row per
 page); Coming up is at `/launches/upcoming`. Supersedes the menu parts of D-121 and D-144; fires D-143's "menu arranged by topic" trigger.
+
+## D-151 US satellite filings on the site: a page in Data, and what each fleet has asked for
+**Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
+**Component:** `int__fcc__fleet_or_single_satellite`, dataset `fcc_filings`, `app/core/fcc_filings_page.py`. Record: [D-151](decisions/D-151-fcc-filings-pages.md).
+A fixed rule says whether a filing is about a fleet or a single satellite and which part of it says so; a filing that doesn't say is left unknown and counted as
+such. The list at `/data/fcc_filings` is searched and narrowed by the server, its downloads hold the rows shown, and an outcome is given only where the
+FCC's own list gives one. Amends D-146's "No fleet flag".

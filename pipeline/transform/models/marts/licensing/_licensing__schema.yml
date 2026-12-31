@@ -167,6 +167,12 @@ models:
       - name: icfs_fetched_at
         data_type: timestamp
         description: '{{ doc("col__icfs_fetched_at") }}'
+      - name: fcc_fleet_or_single_satellite
+        data_type: varchar
+        description: '{{ doc("col__fcc_fleet_or_single_satellite") }}'
+      - name: fcc_fleet_or_single_satellite_basis
+        data_type: varchar
+        description: '{{ doc("col__fcc_fleet_or_single_satellite_basis") }}'
       - name: inserted_date_time
         data_type: timestamp
         description: '{{ doc("col__inserted_date_time") }}'

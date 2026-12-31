@@ -211,7 +211,7 @@ def render(sql: str) -> str:
 MODELS = ["staging/fcc/stg__fcc__notice", "staging/fcc/stg__fcc__read_progress", "intermediate/licensing/int__fcc__notice_entry",
           # the filing system's models (D-146), empty here: the request model reads them beside the notices
           "staging/fcc/stg__fcc__icfs_filing", "staging/fcc/stg__fcc__icfs_read_progress", "intermediate/licensing/int__fcc__icfs_filing",
-          "intermediate/licensing/int__fcc__application_request", "marts/licensing/fct__fcc_notice_entry",
+          "intermediate/licensing/int__fcc__application_request", "intermediate/licensing/int__fcc__fleet_or_single_satellite", "marts/licensing/fct__fcc_notice_entry",
           "marts/licensing/fct__fcc_application"]
 
 

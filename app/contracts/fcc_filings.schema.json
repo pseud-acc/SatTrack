@@ -122,7 +122,9 @@
         "icfs_action_pn_date",
         "icfs_read_at",
         "flag_icfs_caught_up",
-        "icfs_fetched_at"
+        "icfs_fetched_at",
+        "fcc_fleet_or_single_satellite",
+        "fcc_fleet_or_single_satellite_basis"
       ],
       "properties": {
         "fcc_file_number": {
@@ -490,6 +492,27 @@
           ],
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
           "description": "When SatTrack last got an answer from ICFS (UTC), the same in every record; null before the first."
+        },
+        "fcc_fleet_or_single_satellite": {
+          "enum": [
+            "fleet",
+            "single_satellite",
+            null
+          ],
+          "description": "Whether the filing is for a fleet (two or more satellites) or a single satellite, worked out by fixed rules. Null when nothing in the filing or the FCC's notices says, never a guess. Most filings that change a licence say nothing."
+        },
+        "fcc_fleet_or_single_satellite_basis": {
+          "enum": [
+            "satellite_count",
+            "geostationary_orbit",
+            "count_in_words",
+            "named_as_constellation",
+            "geostationary_words",
+            "one_craft_named",
+            "same_call_sign",
+            null
+          ],
+          "description": "Which rule decided fcc_fleet_or_single_satellite. Null when none did."
         }
       }
     },
