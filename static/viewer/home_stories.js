@@ -16,6 +16,12 @@ function savedPlace() {   // kept by Passes only while "Remember on this device"
   } catch (e) { return null; }
 }
 
+// The time left to lift-off, in the words of left_words in app/core/launches.py; "" once it has passed
+export function untilLiftOff(ms, seconds = true) {
+  const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return s <= 0 ? "" : d ? `${d} day${d > 1 ? "s" : ""} ${h} h` : h ? `${h} h ${m} min` : seconds ? `${m} min ${s % 60} s` : `${Math.max(m, 1)} min`;
+}
+
 // Every point `angle` radians from the direction of P, just above the ground
 function circle(P, angle, r = 1.003) {
   const n = Math.hypot(...P), h = P.map((v) => v / n), e = Math.hypot(h[0], h[1]) > 1e-6 ? [-h[1], h[0], 0] : [1, 0, 0], k = Math.hypot(...e);
@@ -76,6 +82,18 @@ export function mount(root, config, body) {
   window.sattrackHomeGlobe = status;
   root.classList.add("is-live");
 
+  // The next launch's countdown: its heading and its line in the list. Text changes only when the words do, and nothing is announced.
+  const due = one("#home-story-launch h2[data-net]"), dueLine = one("#home-pick-launch .st-gs-f[data-net]");
+  const put = (e, words) => { if (e && e.textContent !== words) e.textContent = words; };
+  function count() {
+    const left = untilLiftOff(Date.parse(due.dataset.net) - Date.now(), due.dataset.about !== "1");
+    put(due, left ? due.dataset.lead + left : "Lift-off time has passed"); put(dueLine, left ? `In ${left}` : "Time has passed");
+    const before = one("#home-story-launch .st-gs-before"), after = one("#home-story-launch .st-gs-after");
+    if (before && after) { before.hidden = !left; after.hidden = !!left; }
+  }
+  const clock = due ? setInterval(() => { if (!document.hidden) count(); }, 1000) : null;
+  if (due) { count(); document.addEventListener("visibilitychange", () => { if (!document.hidden && !gone) count(); }); }
+
   const barHeight = () => { const b = document.querySelector(".st-topbar"); return b ? b.offsetHeight : 48; };
   const stepping = () => wide.matches && getComputedStyle(stage).position === "sticky";
   const step = () => (root.offsetHeight - stage.offsetHeight) / keys.length;
@@ -113,7 +131,7 @@ export function mount(root, config, body) {
   addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
 
   function stop() {
-    gone = true; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); clearInterval(timer);
+    gone = true; removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); clearInterval(timer); clearInterval(clock);
     if (worker) worker.terminate(); if (globe) globe.destroy();
     if (window.sattrackHomeGlobe === status) delete window.sattrackHomeGlobe;
   }

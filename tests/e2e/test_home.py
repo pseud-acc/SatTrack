@@ -275,6 +275,37 @@ def test_labels_on_the_globe_keep_clear_of_their_markers(browser, base_url, widt
         context.close()
 
 
+# The countdown with its lift-off moved to `ms` from now: [heading, line in the list, words before shown, words after shown]
+COUNT = """async ([ms, about]) => { const q = s => document.querySelector(s), h = q('#home-story-launch h2'), f = q('#home-pick-launch .st-gs-f');
+    h.dataset.net = f.dataset.net = new Date(Date.now() + ms).toISOString(); h.dataset.about = about ? '1' : '0';
+    await new Promise(r => setTimeout(r, 1300));
+    return [h.textContent, f.textContent, !q('#home-story-launch .st-gs-before').hidden, !q('#home-story-launch .st-gs-after').hidden]; }"""
+
+
+@pytest.mark.parametrize("width,height", [(1366, 768), (320, 568)])
+def test_the_next_launch_counts_down_and_never_below_zero(browser, base_url, width, height):
+    """Owner's pick B, 31 Dec 2026: the time left is the heading. 29 days is the longest it can be."""
+    context = browser.new_context(viewport={"width": width, "height": height}, has_touch=width < 768)
+    try:
+        pg = context.new_page()
+        open_home(pg, base_url)
+        to_story(pg, "launch")
+        day, hour, minute = 86_400_000, 3_600_000, 60_000
+        for ms, about, left in ((29 * day + 23 * hour + 30 * minute, False, "29 days 23 h"), (day + hour + minute, False, "1 day 1 h"),
+                                (3 * hour + 12 * minute + 30_000, False, "3 h 12 min"), (12 * minute + 30_000, True, "12 min")):
+            heading, line, before, after = pg.evaluate(COUNT, [ms, about])
+            assert heading.endswith(f" in {left}") and line == f"In {left}" and before and not after, (heading, line)
+            assert pg.evaluate(LAYOUT) == [], (width, left)
+        first = pg.evaluate(COUNT, [12 * minute + 30_000, False])
+        assert re.search(r" in 12 min [0-9]+ s$", first[0]) and first[1] == "In " + first[0].split(" in ")[1]
+        pg.wait_for_timeout(1500)
+        assert pg.evaluate("document.querySelector('#home-story-launch h2').textContent") != first[0]   # it moves by itself
+        assert pg.evaluate(COUNT, [-4 * minute, False]) == ["Lift-off time has passed", "Time has passed", False, True]
+        assert pg.evaluate(LAYOUT) == []
+    finally:
+        context.close()
+
+
 # Everything that could be cut, run over something or stick out, for the story being shown
 LAYOUT = """() => { const r = e => e.getBoundingClientRect(), q = s => document.querySelector(s), bad = [], wide = innerWidth >= 768;
     const story = q('.st-gs-story.is-on'), row = q('.st-gs-row'), search = r(q('#home-search'));
