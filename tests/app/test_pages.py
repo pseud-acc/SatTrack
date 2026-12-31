@@ -135,28 +135,70 @@ def test_sources_credits_the_publishers_and_keeps_the_caution(callbacks):
 
 
 def test_sources_names_every_publisher_the_pipeline_downloads_from(callbacks):
-    """A source added to the pipeline without its credit on Sources fails here. Each host the ingestion code names
-    maps to the credit a visitor must be able to read; None is a host whose data no visitor sees, with the reason."""
+    """A source added to the pipeline without its card on Sources fails here. The register (app/core/sources.py REGISTER) says
+    which addresses each source is downloaded from; every address the ingestion code names must be in one entry, or in
+    NOT_SOURCES with the reason no visitor sees its data."""
     import re
     from pathlib import Path
-    credit = {
-        "www.space-track.org": "USSPACECOM via Space-Track.org", "planet4589.org": "GCAT (J. McDowell, planet4589.org)",
-        "celestrak.org": "CelesTrak (Dr T.S. Kelso)", "ll.thespacedevs.com": "Launch Library 2 (The Space Devs)",
-        "db.satnogs.org": "SatNOGS DB", "status.amsat.org": "https://status.amsat.org",
-        "satchecker.cps.iau.org": "IAU CPS SatHub SatChecker", "data.iana.org": "IANA Time Zone Database",
-        "www.iana.org": "IANA Time Zone Database", "raw.githubusercontent.com": "Natural Earth",
-        "www.naturalearthdata.com": "Natural Earth", "www.ncei.noaa.gov": "NOAA, World Magnetic Model",
-        # no page shows the US filings yet (D-140): the change that first shows them adds their credit here and on Sources
-        "docs.fcc.gov": None,
-        "github.com": None, "www.sattrackapp.com": None}   # SatTrack's own addresses, and a documentation link
+    from app.core.sources import NOT_SOURCES, REGISTER
+    by_host = {h: entry for entry in REGISTER for h in entry["hosts"]}
+    assert not set(by_host) & set(NOT_SOURCES)
     code = Path(__file__).resolve().parents[2] / "pipeline" / "ingestion" / "sattrack_ingest"
     hosts = {h for p in code.rglob("*.py") for h in re.findall(r"https?://([A-Za-z0-9.-]+[A-Za-z0-9])", p.read_text(encoding="utf-8"))}
-    assert hosts <= set(credit), f"no credit on the Sources page for {sorted(hosts - set(credit))}"
-    whole = text(page(callbacks, "/sources"))
-    for host in hosts:
-        assert credit[host] is None or credit[host] in whole, host
+    assert {"www.space-track.org", "planet4589.org", "celestrak.org", "docs.fcc.gov"} <= hosts          # the reading works
+    assert hosts <= set(by_host) | set(NOT_SOURCES), f"no entry in the register for {sorted(hosts - set(by_host) - set(NOT_SOURCES))}"
+    tree = page(callbacks, "/sources")
+    for host in hosts - set(NOT_SOURCES):
+        entry = by_host[host]
+        assert entry["who"] in text(by_id(tree, entry["id"])), host
     for package in ("pycountry", "GeoNames"):   # packaged lists, with no host in the code
-        assert package in whole
+        assert package in text(tree)
+
+
+def test_the_sources_page_is_the_register_card_for_card(callbacks):
+    """The page draws the register and nothing else, so the two can't drift: one card per entry, in its order, with its
+    title, its publisher linked, and its words."""
+    from app.core.sources import REGISTER
+    tree = page(callbacks, "/sources")
+    cards = [n for n in walk(tree) if n.get("type") == "Article"]
+    assert [c["props"]["id"] for c in cards] == [e["id"] for e in REGISTER] and len({e["id"] for e in REGISTER}) == len(REGISTER)
+    for card, entry in zip(cards, REGISTER):
+        title, who = card["props"]["children"][:2]
+        assert text(title) == entry["title"] and text(who) == entry["who"], entry["id"]
+        hrefs = [n["props"]["href"] for n in walk(card) if n.get("type") == "A"]
+        assert hrefs[0] == entry["href"] and entry["text"].strip() in text(card), entry["id"]
+        assert entry["group"] in ("data", "pictures") and entry["href"].startswith("https://"), entry["id"]
+    assert not any("wikipedia" in e["href"].lower() + e["text"].lower() for e in REGISTER)
+
+
+def test_every_credit_a_dataset_carries_names_a_publisher_on_sources(callbacks):
+    """Each dataset's header credits its publishers (pipeline/scripts/export_app_csvs.py, the *_ATTRIBUTION lists). A new
+    dataset whose credit names nobody on the Sources page fails here. The publishers' names are read from the lines
+    themselves: the words after the colon, up to the licence."""
+    import ast
+    from pathlib import Path
+    tree = ast.parse((Path(__file__).resolve().parents[2] / "pipeline" / "scripts" / "export_app_csvs.py").read_text(encoding="utf-8"))
+    lines = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "").endswith("ATTRIBUTION"):
+            lines |= {c.value for c in ast.walk(node.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    assert len(lines) >= 12 and "Satellite filings: US Federal Communications Commission (FCC)" in lines
+    whole = text(page(callbacks, "/sources"))
+    for line in sorted(lines):
+        if line.startswith("Definitions:"):       # the groupings' definitions name their own publisher in each record
+            continue
+        publisher = line.split(": ", 1)[1].split(", CC BY")[0].replace(" (db.satnogs.org)", "").replace(" (TIP messages)", "")
+        assert publisher in whole, line
+
+
+def test_sources_names_the_fcc_and_says_what_it_covers(callbacks):
+    """The US regulator in full, linked to the FCC, with the dataset's own credit, what a visitor gets and from when."""
+    from app.core.sources import FCC_CREDIT
+    card = by_id(page(callbacks, "/sources"), "sources-fcc")
+    said = text(card)
+    assert "US Federal Communications Commission (FCC)" in said and FCC_CREDIT in said
+    assert "decisions on a fleet’s licences" in said and "since January 2026" in said and "open API" in said
+    assert [n["props"]["href"] for n in walk(card) if n.get("type") == "A"] == ["https://www.fcc.gov"]
 
 
 def test_every_source_is_a_card_and_none_is_in_the_text_above(callbacks):

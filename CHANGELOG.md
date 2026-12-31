@@ -55,6 +55,18 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.54.1] - 2026-12-31
+
+### Changed
+- **A re-entry's page** now always says how big the object was. Its size is listed under "What it was", and "Not recorded" shows where the catalogue gives
+  no weight or size. The ⓘ beside the weight says which weight it is: without fuel where the catalogue gives one, otherwise at launch.
+- **Fleet pages name the US regulator**: the FCC, the Federal Communications Commission. A fleet's page that lists licence decisions now says so in its title
+  and description, and the Fleets page says which decisions link to the FCC's own documents.
+- **Sources** now lists the FCC, for US licence decisions and satellite filings, and NASA, for the photographs.
+
+### Fixed
+- The Data page's title and description now say what you can download: every object, re-entries and close passes, free.
+
 ## [2.54.0] - 2026-12-31
 
 ### Added
