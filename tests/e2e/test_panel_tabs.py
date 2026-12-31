@@ -204,6 +204,10 @@ def test_owner_and_constellation_colour_the_six_largest_shown(page, viewer_url, 
         # The six are recounted when the filters change: with LEO only, the key's counts are LEO's
         with subtests.test(mode=mode, recounted="back to the opening filters" if leo_only else "LEO only"):
             changes = page.evaluate("window.sattrackViewer.filterChanges")
+            # the pointer still rests where the last press was: a definition bubble it opened must close when the pointer
+            # leaves, or it would cover the rail's button (seen in the PR checks, 31 Dec 2026)
+            page.mouse.move(2, 2)
+            expect(page.locator(".tooltip.show")).to_have_count(0, timeout=TIMEOUT)
             open_tab(page, "filter")
             if leo_only:
                 page.locator("#filter-clear-all").click()

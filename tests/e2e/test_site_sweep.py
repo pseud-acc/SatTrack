@@ -25,6 +25,7 @@ test_who_its_for.test_nothing_runs_off_the_side, the page loop of test_page_intr
 test_journeys.test_home_and_explore_fit_a_phone.
 """
 import json
+import os
 import urllib.request
 from urllib.parse import urlsplit
 
@@ -257,8 +258,9 @@ def test_every_page_fits_and_loads_clean(browser, request, subtests, section):
                     with subtests.test(page=path, size=name):
                         fits, wrong = visit(visitor.page(size[0] < 768), url, path, size, family, walk=size == sizes[-1])
                         assert not wrong, f"{path} at {name}: " + "; ".join(wrong)
-                        if (path, name) in KNOWN:   # a strict expected failure
-                            assert fits, f"{path} at {name} fits now: remove its entry from KNOWN in tests/e2e/sweep_pages.py"
+                        if (path, name) in KNOWN:   # an expected failure: strict in the PR checks, whose fonts the table is
+                            # calibrated on; a few px of text can differ on another system's fonts, so not strict elsewhere
+                            assert fits or not os.environ.get("CI"), f"{path} at {name} fits now: remove its entry from KNOWN in tests/e2e/sweep_pages.py"
                             pytest.xfail(f"{path} at {name}: {KNOWN[(path, name)]}")
                         assert not fits, f"{path} at {name}: " + "; ".join(fits)
     finally:
