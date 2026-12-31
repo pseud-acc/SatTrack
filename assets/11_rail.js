@@ -57,7 +57,9 @@
   }
   function sheetNeed() {
     var drawer = document.getElementById("tool-drawer"), tab = body.dataset.drawer;
-    if (!drawer || !tab || !drawer.offsetParent) return;
+    // shown at all: its boxes, not offsetParent, which is always null for the phones' sheet (position: fixed), so the
+    // need was never measured there and 320 x 568 cut the first group (found 31 Dec 2026)
+    if (!drawer || !tab || !drawer.getClientRects().length) return;
     // the first thing to show whole: Filter's Type group, Colour's first choice, Find's search box
     var first = document.getElementById({ filter: "type-filter", colour: "colour-by-status", find: "sat-search" }[tab]);
     if (!first) return;

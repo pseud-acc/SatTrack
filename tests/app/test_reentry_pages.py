@@ -8,9 +8,11 @@ sample). Expected figures are worked out here with plain Python and pandas from 
 - the two files the browser reads hold every fall, and every one of a tonne or more;
 - an object keeps its page after its messages leave the forecast file, and after GCAT lists it; every page is in the sitemap;
 - a message about a time already past is a report, never scored as a forecast;
-- what isn't recorded is never the first thing a page says.
+- what isn't recorded is never the first thing a page says;
+- an object's page gives its weight and size from GCAT, or says they aren't recorded, in the page and in the words before the scripts.
 """
 import gzip
+import html
 import json
 import math
 import re
@@ -248,3 +250,74 @@ def test_a_subjects_tabs_lead_to_pages_that_answer(client):
         assert f'aria-label="{name}"' in html and html.count('aria-current="page"') == 1 and topic_tabs(subject).count("aria-current") == 0
         for _, label, href in pages:
             assert f'href="{href}"' in html and label in html and client.get(href).status_code == 200, href
+
+
+# ---- weight and size ---------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("facts,said", [
+    ({"length_m": 36.1, "diameter_m": 6.6, "span_m": 36.1, "shape": "Cyl + Pan"}, "36.1 m long, 6.6 m wide"),           # panels no wider than the body
+    ({"length_m": 10.4, "diameter_m": 3.3, "span_m": 18.4, "shape": "Step Cyl + 2 Pan"}, "10.4 m long, 3.3 m wide, 18.4 m across its panels"),
+    ({"length_m": 0.2, "diameter_m": 2.8, "span_m": 9.0, "shape": "Box + pan"}, "2.8 m wide, 0.2 m thick, 9 m across its panels"),   # a flat body
+    ({"length_m": 9.4, "diameter_m": 3.0, "span_m": 12.0, "shape": "Cyl"}, "9.4 m long, 3 m wide"),                      # no panels named: no reach
+    ({"length_m": 2.0, "diameter_m": None, "span_m": None, "shape": None}, "2 m long"),
+    ({"length_m": None, "diameter_m": 1.5}, "1.5 m wide"),
+    ({"length_m": None, "diameter_m": None, "span_m": None, "shape": None}, None),
+    ({}, None)])
+def test_size_is_said_in_words_from_gcats_figures(facts, said):
+    from app.core.reentry_pages import size_words
+    assert size_words(facts) == said
+
+
+def test_an_objects_page_gives_its_weight_and_size_or_says_they_are_not_recorded():
+    """A recorded weight is one of the figures at the top, with what GCAT's mass means behind its ⓘ; the size is under "What it was".
+    What GCAT doesn't give reads "Not recorded", in the page and in the words sent before the scripts. Nothing is said about what survives."""
+    from app.core.reentry_pages import object_page, object_words, subject
+    f, at = forecasts(), forecast_time()
+    R = load(f=f)
+    past = [r for r in rows("reentries_past") if r["satcat_id"] and r["satcat_id"] not in f.objects]
+    known = next(r for r in past if r["mass_kg"] and r["length_m"] and r["diameter_m"] and not r["flag_mass_estimated"])
+    guessed = next(r for r in past if r["mass_kg"] and r["flag_mass_estimated"])
+    bare = next(r for r in past if not r["mass_kg"] and not r["length_m"] and not r["diameter_m"])
+
+    page = object_page(f, R, known["satcat_id"], at)
+    top, what = words(page.split("<h2>How it ended</h2>")[1].split("</section>")[0]), words(page.split('id="fx-what"')[1])
+    assert top.rstrip().endswith(" weight") and "estimated" not in top and "Not recorded" not in top
+    assert f"Size {known['length_m']:g} m" in what or f"Size {known['diameter_m']:g} m wide" in what
+    assert "Weight" not in what                                              # said once, at the top
+    notes = html.unescape(" ".join(re.findall(r'data-note="([^"]*)"', page)))
+    assert "a reasonable proxy for the mass of the object after its active lifetime" in notes    # GCAT's words for its dry mass
+    assert "at launch (meaning, at initial orbital insertion)" in notes                           # ... and for its mass
+    assert "of the main body of the object" in notes and "hopefully good to about 20 percent" not in notes
+    assert "planet4589.org/space/gcat" in notes                                                    # GCAT credited behind the ⓘ, as elsewhere
+    text = " ".join(object_words(subject(f, R, known["satcat_id"], at), at)[3])
+    assert re.search(r"It was [\d.]+ m (long|wide), [\d.]+ m (wide|thick)", text) and "recorded" not in text.split("It was")[-1]
+
+    page = object_page(f, R, guessed["satcat_id"], at)
+    assert "weight, estimated" in words(page.split("<h2>How it ended</h2>")[1].split("</section>")[0])
+    assert "hopefully good to about 20 percent" in html.unescape(" ".join(re.findall(r'data-note="([^"]*)"', page)))
+
+    page = object_page(f, R, bare["satcat_id"], at)
+    top, what = words(page.split("<h2>How it ended</h2>")[1].split("</section>")[0]), words(page.split('id="fx-what"')[1])
+    assert "weight" not in top and "Size Not recorded" in what and "Weight Not recorded" in what
+    assert what.index("Not recorded") > what.index("Country") if "Country" in what else True      # never the first thing said
+    said = object_words(subject(f, R, bare["satcat_id"], at), at)
+    assert said[3][-1] == "Its weight and size aren’t recorded." and "recorded" not in said[1]
+    for each in (known, guessed, bare):
+        assert not re.search(r"surviv", words(object_page(f, R, each["satcat_id"], at)).split("What it was")[1], re.I)
+
+
+def test_a_forecast_objects_page_gives_weight_and_size_too():
+    from app.core.reentry_pages import object_page, object_words, subject
+    f, at = forecasts(), forecast_time()
+    R = load(f=f)
+    assert f.objects
+    for sid in sorted(f.objects):
+        s = subject(f, R, sid, at)
+        r = s["facts"]
+        page, said = object_page(f, R, sid, at), object_words(s, at)[3]
+        what = words(page.split('id="fx-what"')[1])
+        sized = bool(r.get("length_m") or r.get("diameter_m"))
+        assert ("Size Not recorded" in what) != sized, sid
+        assert ("Weight Not recorded" in what) != bool(r.get("mass_kg")), sid
+        assert any("recorded." in p or re.match(r"It (is|was) [\d.]+ m ", p) for p in said), sid
+        assert len(said[0]) > 20 and "recorded" not in said[0], sid

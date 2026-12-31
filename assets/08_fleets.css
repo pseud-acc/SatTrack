@@ -63,6 +63,11 @@
 @media (max-width: 480px) {
   .x-frame .fl-table.fl-six th, .x-frame .fl-table.fl-six td { padding: 6px 2px; font-size: var(--st-fs-xs); }
 }
+/* the narrowest phones (320 px): every table takes the tighter cells, so none is wider than its box and scrolls sideways */
+@media (max-width: 359.98px) {
+  .x-frame .fl-table th, .x-frame .fl-table td { padding: 6px 2px; font-size: var(--st-fs-xs); }
+  .x-frame .fl-table.fl-six th, .x-frame .fl-table.fl-six td { padding: 6px 1px; }
+}
 /* the Satellites tab (static/pages/fleets.js pages it); long names wrap rather than widen the table */
 .x-frame .fl-sats .fl-name { overflow-wrap: anywhere; min-width: 8ch; }
 .x-frame .fl-sats th button { white-space: normal; }
