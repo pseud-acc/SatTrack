@@ -57,12 +57,13 @@ def said(words):
 
 def story(s, first):
     """One story's words. A story with choices (the fleets) has a sentence for each and a row to choose from."""
-    choices = s.get("choices") or []
+    choices, count = s.get("choices") or [], s.get("count")   # count: the next launch's countdown
     return html.Article([
         html.P(s["title"], className="st-gs-name"),
-        html.H2(s["heading"]),
+        html.H2(s["heading"], **({"data-net": count["net"], "data-lead": count["lead"], "data-about": "1" if count["about"] else "0"} if count else {})),
         *([html.P(said(c["text"]), className="st-gs-said", hidden=i > 0, **{"data-name": c["name"]}) for i, c in enumerate(choices)]
-          or [html.P(said(s["text"]))]),
+          or ([html.P(said(s["text"]), className="st-gs-before", hidden=count["passed"]), html.P(said(s["after"]), className="st-gs-after", hidden=not count["passed"])]
+              if count else [html.P(said(s["text"]))])),
         html.Div([html.Button(c["name"], type="button", className="st-gs-choice", id=f"home-fleet-{c['name'].lower()}",
                               **{"data-name": c["name"], "aria-pressed": "true" if i == 0 else "false"})
                   for i, c in enumerate(choices)], className="st-gs-choices", role="group", **{"aria-label": "Fleet"})
@@ -114,7 +115,7 @@ def hero(data, found):
         html.Div([html.Div([
             html.H3(name),
             html.Div([html.Button([html.Span(className=f"st-gs-ic st-gs-ic-{s['key']}", **{"aria-hidden": "true"}),
-                                   html.Span(s["title"], className="st-gs-t"), html.Span(s["fact"], className="st-gs-f")],
+                                   html.Span(s["title"], className="st-gs-t"), html.Span(s["fact"], className="st-gs-f", **({"data-net": s["count"]["net"]} if s.get("count") else {}))],
                                   type="button", className="st-gs-pick", id=f"home-pick-{s['key']}",
                                   **{"data-story": s["key"], "aria-pressed": "true" if s is found[0] else "false"}) for s in rows],
                      className="st-gs-picks", **{"data-n": str(len(rows))}),

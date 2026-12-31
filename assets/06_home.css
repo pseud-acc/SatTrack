@@ -168,3 +168,5 @@
 .st-info-pop { display: block; max-width: min(520px, 100%); margin-top: var(--st-2); padding: var(--st-2) var(--st-3); background: var(--st-bar);
   border: 1px solid var(--st-line); border-radius: var(--st-r); color: var(--st-fg); }
 .st-info-pop[hidden] { display: none; }
+/* the next launch counts down: its figures keep their width, so nothing beside them moves */
+#home-story-launch h2, #home-pick-launch .st-gs-f { font-variant-numeric: tabular-nums; }

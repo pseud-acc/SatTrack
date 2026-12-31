@@ -15,6 +15,7 @@ import pytest
 
 from _support import APP_DATA_DIR, REPO_ROOT, forecast_time, launches_time
 from app.core import home_now, home_stories
+from app.core import launches as launch_list
 from tests.app.test_explore_forecasts import latest, soon   # noqa: F401  (fixtures: pandas over the forecasts)
 from tests.app.test_pages import by_id, links, page, prose, text, walk
 
@@ -244,20 +245,43 @@ def launches(**kw):
 
 def test_the_next_launch_says_what_when_and_where_and_marks_the_pad():
     s = home_stories.launch_story(launches(), AT)
-    assert s["heading"] == "The next rocket leaves from French Guiana"
-    assert words(s) == ("Vega-C is due to lift off at 09:44 UTC on 28 December carrying IRIDE 1. Launches often slip, so "
-                        "check back.")
+    left = launch_list.left_words(datetime(2026, 12, 28, 9, 44) - AT)
+    assert s["heading"] == f"The next rocket leaves in {left}" and s["fact"] == f"In {left}"
+    assert words(s) == ("Vega-C is due to lift off from Guiana Space Centre in French Guiana at 09:44 UTC on 28 December, carrying "
+                        "IRIDE 1. Launches often slip, so check back.")
+    assert s["count"] == {"net": "2026-12-28T09:44:00Z", "lead": "The next rocket leaves in ", "about": False, "passed": False}
     assert s["globe"]["site"] == {"lat": 5.236, "lon": -52.775} and s["globe"]["label"] == "Guiana Space Centre"
     assert s["go"] == "See upcoming launches" and s["href"] == "/events/launches"
 
 
 @pytest.mark.parametrize("change,said", [
-    ({"ll2_net_precision": "DAY"}, "is due to lift off on 28 December, time not set"),
-    ({"ll2_net": "2026-12-27T20:00:00"}, "is due to lift off at 20:00 UTC today"),
+    ({"ll2_net_precision": "DAY"}, "Vega-C leaves from Guiana Space Centre in French Guiana, time not set, carrying IRIDE 1."),
+    ({"ll2_net": "2026-12-27T20:00:00"}, "at 20:00 UTC today, carrying"),
     ({"ll2_status_code": "TBC", "flag_date_confirmed": 0}, "The date isn’t confirmed yet, so check back."),
     ({"flag_payload_announced": 0}, "on 28 December. Launches")])
 def test_the_next_launch_says_only_what_is_known(change, said):
     assert said in words(home_stories.launch_story(launches(**change), AT))
+
+
+@pytest.mark.parametrize("left,said", [
+    (timedelta(days=4, hours=2, minutes=59), "4 days 2 h"), (timedelta(days=1), "1 day 0 h"), (timedelta(hours=3, minutes=12), "3 h 12 min"),
+    (timedelta(minutes=12, seconds=34), "12 min 34 s"), (timedelta(seconds=1), "0 min 1 s"), (timedelta(0), ""), (timedelta(hours=-1), "")])
+def test_the_time_left_in_words(left, said):
+    assert launch_list.left_words(left) == said
+
+
+def test_the_countdown_never_claims_more_than_is_known():
+    def story(**kw):
+        return home_stories.launch_story(launches(**kw), AT)
+    day = story(ll2_net_precision="DAY")
+    assert day["heading"] == "The next rocket is due on 28 December" and day["fact"] == "28 Dec" and "count" not in day   # nothing counts down
+    hour = story(ll2_net_precision="HR")
+    assert hour["heading"].startswith("The next rocket leaves in about ") and hour["count"]["about"]
+    assert launch_list.left_words(timedelta(minutes=12, seconds=34), seconds=False) == "12 min"
+    assert story(ll2_status_code="TBC", flag_date_confirmed=0)["heading"].startswith("The next rocket is due in ")
+    gone = story(ll2_net=f"{AT - timedelta(minutes=4):%Y-%m-%dT%H:%M:%S}")
+    assert gone["heading"] == "Lift-off time has passed" and gone["fact"] == "Time has passed" and gone["count"]["passed"]
+    assert "was due to lift off" in gone["after"] and "We don’t yet know if it left." in gone["after"]
 
 
 def test_without_a_pad_position_the_launch_is_told_with_no_mark_on_the_globe():

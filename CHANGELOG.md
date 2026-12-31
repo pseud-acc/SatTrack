@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.54.1] - 2026-12-31
+## [2.55.1] - 2026-12-31
 
 ### Changed
 - **A re-entry's page** now always says how big the object was. Its size is listed under "What it was", and "Not recorded" shows where the catalogue gives
@@ -66,6 +66,11 @@ version is deployed.
 
 ### Fixed
 - The Data page's title and description now say what you can download: every object, re-entries and close passes, free.
+## [2.55.0] - 2026-12-31
+
+### Added
+- The front page counts down to the next launch: the time left is the story's heading and its line in the list, in seconds during the last hour. With only a day
+  known nothing counts down, and once the time has passed the page says so.
 
 ## [2.54.0] - 2026-12-31
 
@@ -1569,6 +1574,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2026-12-31: browser tests: a stalled install of the browser's system packages is retried after 3 minutes, and the "every test ran once" check reads a re-run group's newest results (#304)
 - 2026-12-30: Pipeline: a run that can't make one of the re-entry pages' files keeps the last one published (D-138)
 - 2026-12-30: Pipeline: satellite requests, decisions and rulings from the US regulator (FCC), read once a day from its own notices into an optional dataset; no page shows them yet (D-140)
 - 2026-12-30: Pipeline: a run that can't make the past launches or the FCC filings keeps the last ones published, as for the Fleets pages (D-135, D-140)
