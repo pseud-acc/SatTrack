@@ -149,6 +149,7 @@ class Visit:
                 for r in doc["records"]:
                     if r["satcat_id"] in flag:
                         r["flag_space_station"] = 1
+                        r["estimated_standard_magnitude"] = 3.8   # the ISS's own: a small satellite's is not a station's
                 if edit:
                     edit(doc)
                 route.fulfill(json=doc)
