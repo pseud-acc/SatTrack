@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.58.0] - 2026-12-31
+## [2.58.0] - 2027-01-01
 
 ### Added
 - **Re-entries has a page of its own**: the next object due to fall back to Earth, with when it is expected and how far out that could be, then the
@@ -63,6 +63,13 @@ version is deployed.
 
 ### Changed
 - Coming down soon is now at `/re-entries/soon`. Old links still work.
+
+## [2.57.1] - 2026-12-31
+
+### Fixed
+
+- **Worth looking up lists only what you can see with just your eyes.** Two tiny satellites released from the space station, DUPLEX and KNACKSAT-2, were listed with the station although they need a telescope.
+- **Removing a filter from the satellite list works every time.** If the list updated at the moment you pressed a filter's remove button, or Clear all, the press could do nothing.
 
 ## [2.57.0] - 2026-12-31
 

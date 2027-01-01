@@ -157,7 +157,9 @@ function matches(sel) {
   }
   if (sel.which === "best") {
     return (r) => {
-      if (r.flag_space_station === 1) return true;
+      // a station's estimate is too faint (one module's size), but every module and visiting craft still clears the
+      // best case below; a small satellite released from a station, in the same group, never does (D-084)
+      if (r.flag_space_station === 1 && !Number.isFinite(r[MAG])) return true;
       const f = core.orbitFactsOf(r.mean_motion, r.eccentricity, r.inclination);
       if (!f) return false;
       const a = (f.apogee - 50) / (1 + r.eccentricity);   // the semi-major axis, km
