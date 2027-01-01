@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.58.0] - 2026-12-31
+## [2.59.0] - 2027-01-01
 
 ### Added
 - **US satellite filings, a new page in Data**: what companies have asked the US regulator (the FCC) for permission to launch or change, in the FCC's or the
@@ -63,6 +63,22 @@ version is deployed.
 - Three buttons show all filings, those about fleets, or those about a single satellite. When a filing doesn't say which it is, the page says so.
 - When the FCC has withdrawn an order and issued it again, the list names the one in force, with the day of the first decision and of the new version.
 - **Download or use in code** gives every filing, or only the ones you have on screen, as a spreadsheet file or JSON.
+
+## [2.58.0] - 2027-01-01
+
+### Added
+- **Re-entries has a page of its own**: the next object due to fall back to Earth, with when it is expected and how far out that could be, then the
+  way to everything coming down soon, every re-entry since 1957 and the numbers. It reads in full without scripts.
+
+### Changed
+- Coming down soon is now at `/re-entries/soon`. Old links still work.
+
+## [2.57.1] - 2026-12-31
+
+### Fixed
+
+- **Worth looking up lists only what you can see with just your eyes.** Two tiny satellites released from the space station, DUPLEX and KNACKSAT-2, were listed with the station although they need a telescope.
+- **Removing a filter from the satellite list works every time.** If the list updated at the moment you pressed a filter's remove button, or Clear all, the press could do nothing.
 
 ## [2.57.0] - 2026-12-31
 
@@ -1615,6 +1631,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2027-01-01: browser tests: the five that measure speed run with no other test beside them, and 20 checks wait for their result on a busy machine instead of looking once
 - 2026-12-31: browser tests: eight groups named by subject (it was four numbered ones), with two tests at once inside each (pytest-xdist), to shorten the wait for a pull request's checks
 - 2026-12-31: browser tests: a stalled install of the browser's system packages is retried after 3 minutes, and the "every test ran once" check reads a re-run group's newest results (#304)
 - 2026-12-30: Pipeline: a run that can't make one of the re-entry pages' files keeps the last one published (D-138)

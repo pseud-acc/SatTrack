@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 from playwright.sync_api import expect
+from alone import until
 
 TIMEOUT = 60_000
 WIDTHS = [(1380, 860), (1280, 800), (1024, 768), (768, 1024), (390, 844), (360, 780)]
@@ -246,6 +247,7 @@ def test_the_globe_turns_on_a_press_and_never_from_scrolling(browser, base_url):
             const c = JSON.parse(document.querySelector('#launches-page').dataset.config).globe.launches, on = c[sattrackLaunches.launch];
             [...document.querySelectorAll('.st-ln-item')].find(e => c[e.dataset.launch] && (!on || c[e.dataset.launch].site !== on.site)).querySelector('.st-ln-ro').click(); }""")
         pg.wait_for_timeout(1500)
+        until(pg, lambda: pg.evaluate(where) != still)
         assert pg.evaluate(where) != still
         assert pg.errors == []
     finally:
@@ -306,6 +308,7 @@ def test_pressing_a_launch_site_opens_its_launches_in_turn(browser, base_url, wi
             assert pg.evaluate(OPEN) == m["launches"][n - 2]
         # and the other way: a row lights its own site's marker
         pg.wait_for_timeout(300)
+        until(pg, lambda: pg.evaluate("document.querySelectorAll('.st-ln-mk[aria-pressed=true]:not([hidden])').length") == 1)
         assert pg.evaluate("document.querySelectorAll('.st-ln-mk[aria-pressed=true]:not([hidden])').length") == 1
         assert pg.evaluate("[...document.querySelectorAll('.st-ln-mk')].every(b => b.hidden || (b.offsetWidth >= 44 && b.offsetHeight >= 44))")
         assert pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1") and pg.errors == []
@@ -376,8 +379,10 @@ def test_the_keyboard_reaches_the_sites_and_shows_a_label(browser, base_url):
         site = pg.evaluate("+document.activeElement.dataset.site")
         want = next(m["launches"][0] for m in pg.evaluate(MARKS) if site in m["ids"])
         pg.keyboard.press("Enter")
+        until(pg, lambda: pg.evaluate(OPEN) == want and the_open_launch_is_in_sight(pg))
         assert pg.evaluate(OPEN) == want and the_open_launch_is_in_sight(pg)
         pg.wait_for_timeout(1500)
+        until(pg, lambda: pg.evaluate("document.activeElement.matches('.st-ln-mk:not([hidden])')"))
         assert pg.evaluate("document.activeElement.matches('.st-ln-mk:not([hidden])')")   # the focus stays on the marker as the globe turns
         assert pg.errors == []
     finally:

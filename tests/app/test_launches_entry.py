@@ -77,7 +77,7 @@ def test_the_whole_page_is_written_by_the_server_and_marks_its_label(page):
     assert "_dash-" not in page and "st-x-wait" not in main(page) and "Loading" not in main(page)
     lit = re.findall(r'<a\b[^>]*aria-current="?page"?[^>]*>', page.split("<main ", 1)[0])
     assert len(lit) == 1 and 'id="nav-launches"' in lit[0]
-    assert len(re.findall(r"<script\b[^>]*/static/pages/launches\.js", page)) == 1
+    assert len(re.findall(r"<script\b[^>]*/static/pages/entry\.js", page)) == 1
 
 
 def test_trailing_slash_and_a_browser_that_holds_the_page(client, page):
@@ -118,7 +118,7 @@ def test_the_next_launch_is_the_front_pages_own_story(client, page):
 def test_the_countdown_is_one_script_for_both_pages():
     """The front page's script and this page's both take the countdown from static/viewer/countdown.js; neither has its own."""
     viewer = REPO_ROOT / "static" / "viewer"
-    home, own = (viewer / "home_stories.js").read_text(encoding="utf-8"), (REPO_ROOT / "static" / "pages" / "launches.js").read_text(encoding="utf-8")
+    home, own = (viewer / "home_stories.js").read_text(encoding="utf-8"), (REPO_ROOT / "static" / "pages" / "entry.js").read_text(encoding="utf-8")
     assert 'import { keepCounting } from "./countdown.js"' in home and 'import("/static/viewer/countdown.js")' in own
     for text in (home, own):
         assert "setInterval(" not in text.split("keepCounting", 1)[0] and "86400" not in text

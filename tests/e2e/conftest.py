@@ -19,6 +19,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # the repo root: app.core.viewer's host list
 from _support import load_sample, reference_time  # noqa: E402
+from alone import turn_for  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LOCAL = "http://127.0.0.1"
@@ -27,6 +28,20 @@ CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 # Console messages caused by the blocked third-party requests (below). Requests to the app itself are checked
 # separately (requestfailed / HTTP status), so ignoring these can't hide a failure of the app.
 BLOCKED_REQUEST_MESSAGES = ("Failed to load resource", "Failed to fetch")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "alone: measures speed, so no other test runs beside it (tests/e2e/alone.py)")
+
+
+@pytest.hookimpl(hookwrapper=True, tryfirst=True)   # outermost: the wait for a turn is not part of the test's own time limit
+def pytest_runtest_protocol(item):
+    turn = turn_for(item)
+    if turn is None:
+        yield
+    else:
+        with turn:
+            yield
 
 
 def _free_port():

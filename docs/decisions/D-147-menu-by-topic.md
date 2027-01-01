@@ -89,7 +89,7 @@ not yet seen the page.
 | `/events/launches/every` | `/launches/every` |
 | `/events/launches/rockets` | `/launches/rockets` |
 | `/explore/launches` | `/launches/left-in-orbit` |
-| `/events/reentries/soon` | `/re-entries` |
+| `/events/reentries/soon` | `/re-entries/soon` (since D-148; `/re-entries` is the subject's own page) |
 | `/events/reentries/history` | `/re-entries/past` |
 | `/explore/reentries` | `/re-entries/numbers` |
 | `/events/close-passes` | `/in-orbit/close-passes` |
@@ -110,7 +110,7 @@ Addresses that already redirected, now in one hop:
 | Old | New |
 |---|---|
 | `/events/reentries` | `/re-entries/numbers` |
-| `/explore/reentries/soon` | `/re-entries` |
+| `/explore/reentries/soon` | `/re-entries/soon` (since D-148) |
 | `/explore/reentries/history` | `/re-entries/past` |
 | `/explore/close-passes` | `/in-orbit/close-passes` |
 | `/explore/operators` | `/in-orbit/missions` |

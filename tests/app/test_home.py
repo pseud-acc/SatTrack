@@ -155,7 +155,7 @@ def test_every_story_is_short_and_no_mark_up_shows(callbacks):
     assert "**" not in json.dumps(home)
 
 
-LANDS = {"/in-orbit": "Everything put in orbit since 1957", "/re-entries": "Next to fall",
+LANDS = {"/in-orbit": "Everything put in orbit since 1957", "/re-entries/soon": "Next to fall",
          "/in-orbit/close-passes": "close passes in", "/launches/upcoming": "A rocket sets off for orbit"}
 SERVED = ("/fleets", "/radio")   # server-written pages, not the router's
 PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)

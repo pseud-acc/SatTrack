@@ -44,7 +44,7 @@ def events_links():
         return []
     out = [("explore-reentries", "Re-entries", "/re-entries/numbers")]
     if data.get("forecasts") is not None:
-        out += [("events-soon", "Coming down soon", "/re-entries"),
+        out += [("events-soon", "Coming down soon", "/re-entries/soon"),
                 ("events-history", "Re-entered objects", "/re-entries/past")]
     return out
 
@@ -82,7 +82,7 @@ SECTIONS = (
     ("nav-data", "Data", "/data", "data"),
 )
 SERVER_PAGES = ("/what-satellites-do", "/fleets", "/data", "/radio", "/for")   # pages the server writes in full (a full page load from a Dash page)
-SERVER_PAGE = ("/launches",)   # ... and one whose own pages (/launches/...) are Dash's: this address alone
+SERVER_PAGE = ("/launches", "/re-entries")   # ... and one whose own pages (/launches/...) are Dash's: this address alone
 
 # Below 1024 px the longest label gives way to More, which lists it (D-147): the seven names don't fit beside the brand,
 # the search icon and the update time, and a name is never cut, wrapped or made smaller. On a phone, where a sixth tab
@@ -188,7 +188,7 @@ def _uses_preview():
 
 
 PREVIEWS = {"nav-passes": (_passes_preview, None), "nav-launches": (_launches_preview, "All launches"), "nav-orbit": (_orbit_preview, "All in orbit"),
-            "nav-reentries": (_reentries_preview, None), "nav-why": (_uses_preview, None), "nav-data": (data_links, None)}
+            "nav-reentries": (_reentries_preview, "All re-entries"), "nav-why": (_uses_preview, None), "nav-data": (data_links, None)}
 
 
 def preview_items(label_id, href):
@@ -200,8 +200,8 @@ def preview_items(label_id, href):
         items = make()[:PREVIEW_MAX - (1 if all_label else 0)]
     except Exception:   # the bar must render even if the data didn't load
         items = []
-    if len(items) < 2 and not all_label:
-        return []   # one entry would only repeat the label
+    if len(items) < 2 and not all_label or not items and label_id != "nav-orbit":
+        return []   # one entry would only repeat the label (In orbit's page is always there, with rows of its own)
     return items + ([_item(label_id, "all", all_label, href)] if all_label else [])
 
 
@@ -279,6 +279,7 @@ def _page_entries():
               for _, title, href in events[:1]]
     pages += [(title, href, "re-entries reentries events") for _, title, href in events[1:]]
     pages += [(title, href, "events conjunctions") for _, title, href in close_pass_links() + orbit_change_links()]
+    pages += [("Re-entries", "/re-entries", "reentries falling back to earth decay what is coming down")]
     pages += [("Launches", "/launches", "rockets launch schedule history")]
     pages += [(title, href, "launches rockets coming up schedule") for _, title, href in launch_links()]
     held = get_app_data()["data"]   # the other Launches pages (D-143), when past launches are published

@@ -56,7 +56,7 @@ def test_plain_http_goes_to_https_first(client):
     resp = client.get("/explore/reentries/soon?x=1", base_url="http://www.sattrackapp.com", headers={"X-Forwarded-Proto": "http"})
     assert (resp.status_code, resp.headers["Location"]) == (301, "https://www.sattrackapp.com/explore/reentries/soon?x=1")
     resp = client.get("/explore/reentries/soon?x=1", base_url="https://www.sattrackapp.com", headers={"X-Forwarded-Proto": "https"})
-    assert (resp.status_code, resp.headers["Location"]) == (301, "/re-entries?x=1")
+    assert (resp.status_code, resp.headers["Location"]) == (301, "/re-entries/soon?x=1")
 
 
 def test_head_is_redirected_too(client):
@@ -65,7 +65,7 @@ def test_head_is_redirected_too(client):
 
 
 @pytest.mark.parametrize("path, cid", [
-    ("/re-entries/numbers", "page-explore-reentries"), ("/re-entries", "page-explore-reentries-soon"), ("/re-entries/past", "page-explore-reentries-history"),
+    ("/re-entries/numbers", "page-explore-reentries"), ("/re-entries/soon", "page-explore-reentries-soon"), ("/re-entries/past", "page-explore-reentries-history"),
     ("/in-orbit/close-passes", "page-explore-close-passes"), ("/in-orbit", "page-explore"), ("/in-orbit/junk", "page-explore-junk"),
     ("/launches/left-in-orbit", "page-explore-launches"), ("/launches/every", "page-events-launches-every"), ("/launches/upcoming", "page-events-launches"),
     ("/launches/rockets", "page-events-launches-rockets")])
@@ -80,8 +80,8 @@ def test_a_new_address_draws_its_own_page(client, callbacks, path, cid):
 # an old address as a link would name it; the fragment endpoints (/explore/fragment/...) are the pages' own files, not pages
 OLD = re.compile(r"""(?<![\w.])/(?:events|explore)(?![\w.]|/fragment)""")
 PAGES = ["/", "/sat_visualisation", "/passes", "/in-orbit", "/in-orbit/countries", "/launches/left-in-orbit", "/in-orbit/junk", "/re-entries/numbers",
-         "/re-entries", "/re-entries/past", "/in-orbit/close-passes", "/launches/upcoming", "/launches/rockets", "/sources", "/faq", "/about"]
-SERVER = ["/launches", "/fleets", "/fleets/starlink", "/what-satellites-do", "/data", "/data/api", "/data/cite", "/radio", "/for", "/sitemap.xml", "/llms.txt", "/robots.txt"]
+         "/re-entries/soon", "/re-entries/past", "/in-orbit/close-passes", "/launches/upcoming", "/launches/rockets", "/sources", "/faq", "/about"]
+SERVER = ["/launches", "/re-entries", "/fleets", "/fleets/starlink", "/what-satellites-do", "/data", "/data/api", "/data/cite", "/radio", "/for", "/sitemap.xml", "/llms.txt", "/robots.txt"]
 
 
 def test_no_page_links_to_an_old_address(client, callbacks):

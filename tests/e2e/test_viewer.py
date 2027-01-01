@@ -557,6 +557,7 @@ def job_summary(markdown):
     report("\n" + markdown)
 
 
+@pytest.mark.alone
 def test_budget_full_catalogue(page, browser, budget_url):
     """D-027 budget and D-042's fixed start-up budgets, the parts CI can check without a GPU, with payloads (the
     default view) of a full-size catalogue served by the app (Brotli): bytes and records before the first positions,
@@ -616,6 +617,7 @@ def test_budget_full_catalogue(page, browser, budget_url):
 FILTER_MAIN_MS = 50   # the viewer's main-thread work per filter change (D-027: no viewer task over 50 ms)
 
 
+@pytest.mark.alone
 def test_filter_change_cost(page, budget_url):
     """Roadmap 3.3b: what a filter change costs on a full-size catalogue. For each change: the time from the click to
     the spec reaching the viewer (Dash's round trip: the server builds the spec and the panel summary), then to the
@@ -656,6 +658,7 @@ def test_filter_change_cost(page, budget_url):
     assert page.errors == []
 
 
+@pytest.mark.alone
 def test_startup_against_baseline(browser, budget_url, baseline_url):
     """D-042, amended for issue #136: cold visits to this branch and the baseline (the target branch, same runner,
     same data), interleaved and alternating which goes first, compared phase by phase on each side's lower quartile
@@ -844,6 +847,7 @@ PHONE_PANEL_S = 1.5               # Filters tapped to panel open (2.5 s before, 
 PHONE_BUSY = 0.6                  # share of the main thread in long tasks, 10-20 s after load (0.98 before, 0.32 after)
 
 
+@pytest.mark.alone
 def test_phone_budget(browser, budget_url):
     """D-052: the tracker on a phone-sized page with the CPU slowed 4x and the full-size catalogue. Limits on the
     three things the owner found unusable: the main thread's load once started (it drew every frame), opening Filters

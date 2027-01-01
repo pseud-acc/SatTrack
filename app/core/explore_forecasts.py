@@ -36,7 +36,8 @@ from app.core.reentry_records import plain_name
 
 esc = html.escape
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-BASE = "/re-entries"   # Coming down soon, and under it Re-entered objects (PAST), In numbers (NUMBERS) and one page per object
+BASE = "/re-entries"   # the subject; under it Coming down soon (SOON), Re-entered objects (PAST), In numbers (NUMBERS) and one page per object
+SOON = BASE + "/soon"   # /re-entries itself is the subject's own page (app/core/reentries_entry.py)
 PAST = BASE + "/past"
 # Re-entries in numbers is the subject's third tab (D-147); it was under History (D-123) and both old addresses redirect
 NUMBERS = "/re-entries/numbers"
@@ -366,7 +367,14 @@ def land_defs():
 # ---------------------------------------------------------------- page parts
 def tabs(active=None):
     """The head of every re-entry page: where it sits, and the subject's three pages (D-138, D-147)."""
-    return '<div class="crumbs"><a href="/">SatTrack</a> <span>/</span> Re-entries</div>' + topic_tabs("reentries", active)
+    return crumbs(active) + topic_tabs("reentries", active)
+
+
+def crumbs(active=None):
+    """"Re-entries / Coming down soon": the subject's own page first, then the tab this page is (or is under)."""
+    from app.core.topic_tabs import SUBJECTS
+    here = next((label for key, label, _ in SUBJECTS["reentries"][1] if key == active), None)
+    return f'<div class="crumbs"><a href="{BASE}">Re-entries</a>' + (f" <span>/</span> {esc(here)}" if here else "") + "</div>"
 
 
 def numbers_note(records):
@@ -461,7 +469,7 @@ def render_overview(F, history, at):
         left.append(f'<p class="fx-downline"><span class="fx-badge fx-b-down">{len(downs)}</span> came down in the last {DOWN_DAYS} days, '
                     "with Space-Track's final position</p>")
     if soon or downs:
-        left.append(f'<a class="cta" id="fx-go-soon" href="{BASE}">Coming down soon</a>')
+        left.append(f'<a class="cta" id="fx-go-soon" href="{SOON}">Coming down soon</a>')
     left.append("</div>")
     right = ['<div class="panel" id="fx-ov-history"><div class="phead"><h2>History</h2></div>']
     if history:

@@ -17,6 +17,7 @@ import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
+from alone import until
 from _support import APP_DATA_DIR
 
 TIMEOUT = 20_000
@@ -248,6 +249,7 @@ def test_a_mark_and_a_row_both_open_the_card_beside_the_globe(page, base_url):
     assert point, "no mark in the clear middle of the globe"
     page.mouse.click(*point)
     page.wait_for_timeout(400)
+    until(page, lambda: page.evaluate("window.sattrackReentryGlobe.selected") and page.locator("#rx-card h3").inner_text().startswith(page.evaluate("window.sattrackReentryGlobe.selected")))
     name = page.evaluate("window.sattrackReentryGlobe.selected")
     assert name and page.locator("#rx-card h3").inner_text().startswith(name)
     expect(page.locator(".x-rx-sellab")).to_have_text(name)

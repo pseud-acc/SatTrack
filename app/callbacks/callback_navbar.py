@@ -28,7 +28,9 @@ from app.core.addresses import IN_ORBIT, LAUNCHES, LEFT_IN_ORBIT, REENTRIES, mov
 # passes, the re-entry pages, What launches left in orbit) and the Events layout (the other Launches pages, Orbit
 # changes and Orbit history).
 ORBIT_VIEWS = ("orbit-changes", "orbit-history")   # drawn by create_events_layout (D-107)
-REENTRY_KEYS = {"": "reentries/soon", "past": "reentries/history", "numbers": "reentries"}
+# /re-entries itself is written by the server (app/core/reentries_entry.py) and every link to it is a full page load;
+# were the router ever asked for it, it draws Coming down soon
+REENTRY_KEYS = {"": "reentries/soon", "soon": "reentries/soon", "past": "reentries/history", "numbers": "reentries"}
 
 
 def _first(rest):

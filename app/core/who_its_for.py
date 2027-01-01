@@ -39,7 +39,8 @@ def there(path, d):
     """Whether the page at an address has its data today. Pages that are always there need no entry."""
     from app.core import satellite_uses
     drawn, sets = d.get("explore_html") or {}, d.get("datasets") or {}
-    need = {"/re-entries": d.get("forecasts") is not None, "/in-orbit/close-passes": "close-passes" in drawn,
+    forecasts = d.get("forecasts") is not None
+    need = {"/re-entries": forecasts, "/re-entries/soon": forecasts, "/in-orbit/close-passes": "close-passes" in drawn,
             "/in-orbit/orbit-changes": "orbit-changes" in drawn, "/radio": d.get("radio") is not None, "/fleets": d.get("fleet_pages") is not None,
             "/data/satellite_lifecycle": "satellite_lifecycle" in sets,
             USES: bool(satellite_uses.items(d.get("uses") or {}))}
@@ -68,13 +69,13 @@ GUIDES = {
         "name": "Journalists", "heading": "Figures you can quote, with their source",
         "what": "Checking a claim about satellites, launches or something falling to Earth.",
         "gets": ("launches", "fleets", "falls", "close", "record"),
-        "start": ((FULL, "Copy a figure with its source"), ("/re-entries", "Check what is falling, and how sure it is"), ("/data/cite", "Cite the exact file you used")),
+        "start": ((FULL, "Copy a figure with its source"), ("/re-entries/soon", "Check what is falling, and how sure it is"), ("/data/cite", "Cite the exact file you used")),
         "good": "Every figure names its source, and dated files never change, so a reader can check yours. Forecasts of falling objects are times with a margin, never places."},
     "skywatchers": {
         "name": "Skywatchers", "title": "When does the space station pass over me?", "heading": "See the space station go over",
         "what": "Knowing when to look up, and where.", "gets": ("passes", "orbits", "falls", "launches"),
         "description": "Find when the space station or any satellite passes over you, where to look, and what is about to fall back. Free, with no account, and your place stays with you.",
-        "start": (("/passes", "Find the next passes over you"), ("/sat_visualisation?stations=1", "See where the stations are now"), ("/re-entries", "See what is about to fall back")),
+        "start": (("/passes", "Find the next passes over you"), ("/sat_visualisation?stations=1", "See where the stations are now"), ("/re-entries/soon", "See what is about to fall back")),
         "good": "Your place stays in your browser, rounded to about 1 km. It is never sent to SatTrack. The times do not say how bright a pass will be, and there are no alerts yet."},
     "teachers": {
         "name": "Teachers and students", "title": "Satellites for the classroom: live and free", "heading": "Real satellites, live, in a lesson",
@@ -158,7 +159,7 @@ def quotes(d):
         if soon:
             add("falling", "reentry_predictions", "What is about to fall back?", f"On {_day(made)}, {n(soon)} object{'s' if soon != 1 else ''} had an open forecast of when "
                 f"{'they' if soon != 1 else 'it'} would fall back to Earth.", "Each forecast is a time with a margin, often of hours. A low object goes round the Earth in about 90 "
-                "minutes, so it cannot say where. Always give the margin.", "/re-entries", "See the forecasts")
+                "minutes, so it cannot say where. Always give the margin.", "/re-entries/soon", "See the forecasts")
     c = d.get("close_pass_summary")
     if c and "close_passes" in heads and "close-passes" in (d.get("explore_html") or {}) and c.get("passes") and c.get("window_end") and c.get("window_hours") and c.get("threshold_km"):
         start = c["window_end"] - timedelta(hours=c["window_hours"])
@@ -210,7 +211,7 @@ def render_journalists(d):
               f'<div class="gd-answers">{answers}</div></div>') if asked else '<p class="gd-lead">Today’s figures aren’t available right now. Try again in a few hours.</p>'
     store = d.get("fleet_pages")
     star = store is not None and any(f.slug == "starlink" for f in store.fleets)
-    checks = [("Something is falling to Earth", "Look at the margin on the time. If it is hours, nobody knows where it will come down.", "/re-entries", "Check the forecast"),
+    checks = [("Something is falling to Earth", "Look at the margin on the time. If it is hours, nobody knows where it will come down.", "/re-entries/soon", "Check the forecast"),
               ("A company says how many it has", "Compare the claim with the number launched, still up and still working.", "/fleets", "Check Starlink" if star else "Check the fleets")]
     if d.get("launch_records") is not None:
         checks.append(("A launch has failed", "See what was aboard, and how that rocket has done before.", "/launches/rockets", "Check the rocket’s record"))

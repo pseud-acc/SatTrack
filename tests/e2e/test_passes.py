@@ -671,7 +671,7 @@ def test_objects_flying_together_are_listed_once(visit):
     def twin(route):
         doc = route.fetch().json()
         src = next(r for r in doc["records"] if r["satcat_id"] == a)
-        src["flag_space_station"] = 1
+        src["flag_space_station"], src["estimated_standard_magnitude"] = 1, 3.8   # as the ISS's
         doc["records"].append({**src, "satcat_id": 99999, "object_name": "DOCKED CRAFT", "object_id": "2026-999A"})
         route.fulfill(json=doc)
     v.context.route("**/data/objects.json", twin)
