@@ -72,8 +72,10 @@ def test_a_guide_promises_only_what_the_site_has(client, monkeypatch):
 
 
 def test_what_no_page_shows_yet_is_not_offered(client):
-    text = "".join(page_of(client, p) for p in PATHS).lower()
-    assert "fcc" not in text and "satellite stor" not in text
+    text = "".join(main_of(page_of(client, p)) for p in PATHS).lower()
+    from app.core import alerts
+    from app.core.state import get_app_data
+    assert ("fcc" in text) == ("fcc" in alerts.offered(get_app_data()["data"])) and "satellite stor" not in text   # the filings, only as an alert that is on offer
 
 
 def test_it_is_at_the_foot_of_both_kinds_of_page_and_not_in_the_menu(client):

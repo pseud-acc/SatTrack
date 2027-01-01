@@ -162,7 +162,7 @@ def _land(topo, antarctica=False):
 # The line above the title. The D-075 view (shown at /re-entries/past when no forecasts are published) sits in
 # Re-entries (D-147), as Re-entries in numbers does at /re-entries/numbers. With forecasts published app/core/explore_forecasts.py
 # puts the subject's tabs in CRUMBS' place on Re-entered objects (D-077).
-CRUMBS = '<div class="crumbs"><a href="/">SatTrack</a> <span>/</span> Re-entries</div>'
+CRUMBS = '<div class="crumbs"><a href="/re-entries">Re-entries</a></div>'
 
 
 EVENTS_SLOT = "<!--rx-events-->"   # where the numbers page says which falls its totals leave out (explore_forecasts)
@@ -221,9 +221,9 @@ def render(R, topo, part="all", data_href=""):
     now = "".join(out) + src[:-len("</div></div>")]
     sub = (f"{n(R['total'])} have come down since {R['first_year']}. " if "recent_count" in R else "") + lede
     return ('<div class="frame"><div class="page">'
-            + explore_ui.page("reentries", R, "Re-entries", "Re-entries in numbers", finding,
+            + explore_ui.page("reentries", R, "In numbers", "Re-entries in numbers", finding,
                               data_href, now, sub=sub,
-                              section=("SatTrack", "/"))   # one of Re-entries' three pages (D-147)
+                              section=("Re-entries", "/re-entries"))   # one of Re-entries' three pages (D-147), under its own page (D-148)
             + "</div></div>")
 
 

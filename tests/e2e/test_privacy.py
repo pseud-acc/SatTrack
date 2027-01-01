@@ -13,7 +13,7 @@ from app.layouts.layout_pages import KEPT_IN_BROWSER
 
 TIMEOUT = 60_000
 KEYS = tuple(k for keys, _, _ in KEPT_IN_BROWSER for k in keys)
-PATHS = ["/", "/sat_visualisation", "/passes", "/launches", "/launches/upcoming", "/in-orbit/close-passes", "/re-entries",
+PATHS = ["/", "/sat_visualisation", "/passes", "/launches", "/launches/upcoming", "/in-orbit/close-passes", "/re-entries", "/re-entries/soon",
          "/in-orbit/orbit-changes", "/in-orbit", "/in-orbit/orbits", "/fleets", "/fleets/gps", "/radio", "/alerts", "/data", "/data/objects",
          "/satellite/25544", "/sources", "/faq", "/about", "/privacy"]
 

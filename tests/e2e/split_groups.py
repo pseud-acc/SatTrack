@@ -34,10 +34,11 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
     "layout": ("Tracker layout and the menu bar", (
         "floating_no_overlap", "zoom_clear_of_key", "bottom_controls_on_screen", "phone_sheet_fits", "top_bar")),
     "passes": ("Front page, passes and radio", ("home", "passes", "passes_layout", "passes_many", "look_now", "radio", "alerts")),
-    "launches": ("Launches and re-entries", ("launches", "launches_entry", "launch_history", "explore_forecasts", "explore_reentries")),
+    "launches": ("Launches and re-entries", ("launches", "launches_entry", "launch_history", "explore_forecasts", "explore_reentries",
+        "reentries_entry")),
     "orbits": ("Orbit changes and close passes", ("orbit_changes", "close_passes", "close_pass_history")),
     "fleets": ("Fleets and in orbit", (
-        "fleet_pages", "fleet_profiles", "explore_cards_fit", "explore_countries_orbits", "explore_landing",
+        "fleet_pages", "fleet_profiles", "fcc_filings", "explore_cards_fit", "explore_countries_orbits", "explore_landing",
         "explore_missions_operators", "explore_now", "explore_over_time", "explore_panels")),
     "whole-site": ("Whole site: every control, journeys, privacy, accessibility", (
         "production_controls", "journeys", "privacy", "accessibility", "csp_enforced", "click_count", "page_intro", "who_its_for")),

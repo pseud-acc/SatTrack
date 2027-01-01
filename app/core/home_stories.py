@@ -241,7 +241,7 @@ def down_story(data, at):
             "text": f"Expected at about **{due:%H:%M} UTC {'today' if today else f'on {due.day} {due:%B}'}**"
                     + (f", **±{give}**." if window else ".") + why,
             "go": f"See all {_many(len(soon), 're-entry forecast')}" if len(soon) > 1 else "See the re-entry forecast",
-            "href": "/re-entries", "globe": {"satcat_id": o["id"], "label": o["name"]}}
+            "href": "/re-entries/soon", "globe": {"satcat_id": o["id"], "label": o["name"]}}
 
 
 def you_story(data, at):

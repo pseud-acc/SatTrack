@@ -353,7 +353,7 @@ def privacy(d):
 
 PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/launches/upcoming": launches, "/launches/every": every_launch,
          "/launches/rockets": rockets,
-         "/re-entries": soon, "/re-entries/past": reentered, "/in-orbit/close-passes": close,
+         "/re-entries/soon": soon, "/re-entries/past": reentered, "/in-orbit/close-passes": close,
          "/in-orbit/orbit-changes": orbit_changes, "/in-orbit/orbit-history": orbit_history, "/in-orbit": summary,
          "/re-entries/numbers": numbers, **{"/launches/left-in-orbit" if k == "launches" else f"/in-orbit/{k}": v for k, v in VIEWS.items()},
          "/sources": sources, "/faq": faq, "/about": about, "/privacy": privacy}
@@ -498,7 +498,8 @@ def llms_txt(d):
 
 
 # What the pages the server writes in full are, for /llms.txt (their own HTML says the rest)
-SERVER_PAGES = {"/launches": "The next rocket launch with a countdown, the schedule, every launch since 1957, each rocket’s record and what launches left in orbit.",
+SERVER_PAGES = {"/re-entries": "What is about to fall back to Earth and how sure each forecast is, every re-entry since 1957, and the numbers.",
+                "/launches": "The next rocket launch with a countdown, the schedule, every launch since 1957, each rocket’s record and what launches left in orbit.",
                 "/fleets": "Constellations, satellite systems and operators, each with its satellites and how it has grown.",
                 "/radio": "Amateur radio satellites, their frequencies and when they pass over you.",
                 "/alerts": "Reminders in a calendar before a satellite passes over you, and news of launches, re-entries and fleets as calendar and feed addresses.",

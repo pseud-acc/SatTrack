@@ -108,7 +108,7 @@ def test_filings_wait_until_they_are_news():
     told = A.filings({"generated_at": "2026-12-30T00:00:00Z", "records": [icfs]})
     assert told["filings"] and [x["title"] for x in told["fcc"]] == ["The FCC acted on a request by Acme Space, LLC", "Acme Space, LLC filed a request with the FCC"]
     assert told["fcc"][0]["body"] == "File SAT-LOA-2, last acted on 21 Dec 2026. The FCC’s system lists it as “Closed”. Source: US Federal Communications Commission."
-    assert told["fcc"][1]["href"] == "/data/fcc_filings?q=SAT-LOA-2" and "GRA" not in str(told) and "narrative" not in str(told)
+    assert told["fcc"][1]["href"] == "/data/fcc_filings?q=SAT-LOA-2#fv-results" and "GRA" not in str(told) and "narrative" not in str(told)
 
 
 def test_a_radio_alert_names_a_satellite_that_was_heard_and_comes_over():
@@ -122,7 +122,7 @@ def test_a_radio_alert_names_a_satellite_that_was_heard_and_comes_over():
 def test_each_visitors_alerts_are_ticked(client):
     for kind in A.kinds(A.offered(data_of())):
         _, ticked, config = page(client, f"?for={kind}")
-        assert ticked == config["suggest"][kind] == [k for k in config["order"] if k in A.TYPES[kind][2]], kind   # nothing else is ticked
+        assert ticked == config["suggest"][kind] == [k for k in A.TYPES[kind][2] if k in config["order"]], kind   # the likeliest first, and nothing else is ticked
     assert page(client)[1] == [] and page(client, "?for=nobody")[1] == []
 
 

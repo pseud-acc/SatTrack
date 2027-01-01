@@ -178,7 +178,7 @@ def test_longitude_is_degrees_east_from_0_to_360(east, expected):
 def test_the_three_pages_share_one_row_of_tabs(client, soon):
     """D-138: Coming down soon, Re-entered objects and In numbers carry the same tabs in the same order, straight after the
     crumbs, with the page you are on marked; an object's page has them with none marked."""
-    want = [("/re-entries", "Coming down soon"), ("/re-entries/past", "Re-entered objects"), ("/re-entries/numbers", "In numbers")]
+    want = [("/re-entries/soon", "Coming down soon"), ("/re-entries/past", "Re-entered objects"), ("/re-entries/numbers", "In numbers")]
     for part, here in (("soon", 0), ("history", 1), ("overview", 2), (str(soon.index[0]), None)):
         html = fragment(client, part)
         nav = re.search(r'<nav class="st-topics"[^>]*>(.*?)</nav>', html, re.S)
@@ -207,7 +207,7 @@ def test_the_page_carries_every_open_forecast_and_no_dead_links(client, soon, la
             if href.startswith("https://"):
                 assert 'target="_blank"' in tag and "noopener" in tag, tag
                 continue
-            assert re.fullmatch(r"/data/[a-z_]+(\?[\w=&;%.,+-]+)?|/|/in-orbit|/launches/left-in-orbit|/re-entries(/past(#object=\d+)?|/numbers|/\d+)?|/satellite/\d+"
+            assert re.fullmatch(r"/data/[a-z_]+(\?[\w=&;%.,+-]+)?|/|/in-orbit|/launches/left-in-orbit|/re-entries(/soon|/past(#object=\d+)?|/numbers|/\d+)?|/satellite/\d+"
                                 r"|/sat_visualisation(#v=1&amp;sat=\d+|\?[\w=&;%.,+-]+)|/faq|/in-orbit/[a-z-]+", href), (part, href)
 
 
@@ -387,7 +387,7 @@ def test_the_explore_card_and_the_home_row_count_the_forecasts(client, callbacks
     home = page(callbacks, "/")   # the front page's re-entry story (D-129)
     assert f"{len(soon)} forecasts" in text(by_id(home, "home-pick-down"))
     go = by_id(home, "home-story-down-go")
-    assert text(go) == f"See all {len(soon)} re-entry forecasts" and go["props"]["href"] == "/re-entries"
+    assert text(go) == f"See all {len(soon)} re-entry forecasts" and go["props"]["href"] == "/re-entries/soon"
 
 
 def test_the_satellite_page_section(forecasts, latest):

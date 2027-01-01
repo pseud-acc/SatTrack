@@ -187,8 +187,10 @@ from app.core.alerts import register_alert_routes  # noqa: E402
 register_alert_routes(app)   # D-149: /alerts, and its news as calendar and feed addresses
 from app.core.launches import register_launch_routes  # noqa: E402
 from app.core.launches_entry import register_launches_entry  # noqa: E402
+from app.core.reentries_entry import register_reentries_entry  # noqa: E402
 register_launch_routes(server)   # D-130: one launch as a calendar file
 register_launches_entry(app)   # D-147: /launches, the subject's way in
+register_reentries_entry(app)   # D-148: /re-entries, the same
 # The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads
 from app.core.data_pages import register_data_pages  # noqa: E402
 register_data_pages(app)

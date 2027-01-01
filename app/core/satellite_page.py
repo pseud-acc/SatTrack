@@ -500,9 +500,9 @@ def site_paths():
     from app.layouts.layout_pages import explore_links
     data = get_app_data()["data"]
     changes = orbit_change_links()
-    # the labels' own pages, but Data's and What satellites do's (listed with their pages below) and Re-entries'
-    # (listed with the other re-entry pages, only while the data has them)
-    paths = (["/"] + [href for _, _, href, section in SECTIONS if section not in ("data", "why", "reentries")] + satellite_uses.paths() + ["/fleets"]
+    # the labels' own pages, but Data's and What satellites do's (listed with their pages below). Re-entries' own page is
+    # always there (app/core/reentries_entry.py); its other pages are listed only while the data has them
+    paths = (["/"] + [href for _, _, href, section in SECTIONS if section not in ("data", "why")] + satellite_uses.paths() + ["/fleets"]
              + (["/radio"] if data.get("radio") is not None else [])
              + [href for _, _, href in launch_links() + close_pass_links() + events_links() + changes]
              + (["/in-orbit/orbit-history"] if changes else [])   # the second tab of Orbit changes (D-107)

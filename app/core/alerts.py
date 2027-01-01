@@ -289,7 +289,7 @@ def filings(doc):
             asked += "." if asked and asked[-1] not in ".…!?" else ""
             out["fcc"].append({**item(f"fcc/{ident}/{kind}" + (f"/{day}" if kind == "acted" else ""), title,
                                       " ".join(x for x in (asked, f"File {ident}, {did} {day_words(day, True)}.{state if kind == 'acted' else ''}", "Source: US Federal Communications Commission.") if x),
-                                      f"/data/fcc_filings?q={ident}", datetime.combine(day, time()), day), "company": slug})
+                                      f"/data/fcc_filings?q={ident}#fv-results", datetime.combine(day, time()), day), "company": slug})
     out["fcc"].sort(key=lambda x: (x["at"], x["id"]), reverse=True)
     out["filings"] = newest is not None and made.date() - newest <= timedelta(days=FCC_FRESH_DAYS)
     return out

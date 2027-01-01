@@ -41,6 +41,9 @@ Left out, because today's data cannot support them: a new satellite train, a qui
   median of 24 to 33 minutes, against 0.15 minutes for the space station. A calendar entry would be wrong within days.
 - **Large falls:** Space-Track's final message came a median of 4.2 hours after the fall and at most 8.1 hours (13 cases), hence "Often within a day".
 - **FCC:** the live file of 31 Dec 2026 has 34 records, the newest decision dated 21 Jan 2026, so the alert is hidden.
+- **FCC, 1 Jan 2027:** the documents read so far end on 9 July 2026, but the filing system's own dates (D-146) run to 31 December, 27 filings in the
+  last 30 days. The alert uses both, so it is on offer. An outcome is given only from the FCC's lists and orders; an action in the filing system is told
+  as "The FCC acted on a request", because its codes have no published meaning. Each entry opens its row on the filings page (D-151).
 - **Calendar steps** follow Google's, Microsoft's and Apple's own help pages, read on 31 Dec 2026. Microsoft says a subscribed calendar can take
   more than 24 hours to update.
 

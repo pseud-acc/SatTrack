@@ -3049,6 +3049,703 @@
      }
     }
    ]
+  },
+  {
+   "dataset": "fcc_filings",
+   "fields": [
+    {
+     "field": "fcc_file_number",
+     "definition": "The FCC's file number of one request: SAT for satellites, a code for the kind of request, the date it was entered and a serial number. Requests and decisions carry the same one. E.g. SAT-LOA-20260310-00118, Blue Origin's Project Sunrise.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_filing_kind_code",
+     "definition": "The three characters in an FCC file number that say what kind of request it is, as the lists pair them with a type: LOA launch and operating authority, MOD modification, AMD amendment, STA special temporary authority, PDR petition for declaratory ruling. E.g. LOA in SAT-LOA-20260310-00118.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_filing_type",
+     "definition": "The kind of request, in the words the FCC prints under \"Date filed:\". 47 CFR 25.117 covers a \"Modification of station license\", 25.116 \"Amendments to applications\". E.g. \"Launch and Operating Authority\"; \"Special Temporary Authority\"; \"Modification\".",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_new_system_request",
+     "definition": "1 when the FCC file number is a request for a station or system of its own: LOA, LOI, PDR or PPL. 0 for amendments, modifications, temporary authority and transfers. E.g. 1 for Project Sunrise; 0 for Planet's modification SAT-MOD-20261030-00421.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_applicant_name",
+     "definition": "The company the FCC names beside, or on the line above, the file number in its lists, as printed. NULL for rulings, which name it in fcc_grantee_name. E.g. \"Blue Origin, LLC\"; \"BlackSky Global LLC\".",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_call_sign",
+     "definition": "The call sign the FCC prints after the file number, its identifier for the station or system. NULL when the list prints none, as for most transfers of control. E.g. S3202 (BlackSky Global); S3069/2992, two together.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_filed_date",
+     "definition": "The date after \"Date filed:\" in the FCC's lists. It can differ from the date inside the file number. E.g. 2026-03-10 for SAT-STA-20260310-00117; 2026-02-28 for SAT-MOD-20260227-00101.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_accepted_date",
+     "definition": "The release date of the first FCC notice that accepted the request for filing. NULL when that was before January 2026, where the reading starts, or not read yet. E.g. 2026-04-17 for Project Sunrise.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_request_notice_id",
+     "definition": "The FCC notice that accepted the request for filing. E.g. DOC-420864 for Project Sunrise.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_request_notice_url",
+     "definition": "The address of the FCC notice that accepted the request for filing. E.g. https://docs.fcc.gov/public/attachments/DOC-420864A1.txt.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_request_sentence",
+     "definition": "The FCC's own sentence about the request, from the notice that accepted it (fcc_sentence). E.g. \"Viasat, Inc. requests authority for the ViaSat-3F3 space station to access the United States market...\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_satellite_count",
+     "definition": "How many satellites a request for a new system asks for, only when the FCC's sentence states one total in figures. NULL otherwise, and always for changes to licences. E.g. 51,600 for Project Sunrise; NULL for SpaceX's \"up to one million satellites\".",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_satellite_count_is_maximum",
+     "definition": "1 when the FCC's sentence puts \"up to\" before the count, 0 when it states the count plainly. NULL without a count. E.g. 1 for Project Sunrise (\"up to 51,600\"); 0 for Amazon Leo's 5,105.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_latest_decided_date",
+     "definition": "The date of the latest FCC decision read for this file number (fcc_decided_date). NULL when none was read, which is not the same as still pending. E.g. 2026-12-08 for SAT-MOD-20261030-00421.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_latest_outcome",
+     "definition": "The latest outcome read for this file number, in the FCC's words (fcc_outcome). E.g. \"Grant of Authority\" for Planet's SAT-MOD-20261030-00421.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_latest_outcome_group",
+     "definition": "The group of the latest FCC outcome (fcc_outcome_group). E.g. granted for SAT-MOD-20261030-00421.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_latest_outcome_notice_id",
+     "definition": "The FCC notice that gave the latest outcome. E.g. DA-26-1333 for SAT-MOD-20261030-00421.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "notices",
+     "definition": "Every notice entry that names the file number, oldest first. Empty for a filing that only the filing system (ICFS) holds: most filings from before January 2026.",
+     "source": null
+    },
+    {
+     "field": "flag_fcc_caught_up",
+     "definition": "1 when the reading of the FCC's numbers has reached the newest documents, 0 while it is still catching up on 2026 and more filings are to come. In the marts, 1 only when every series has.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fetched_at",
+     "definition": "When SatTrack last read the FCC's new notices (UTC), the same in every record; null before the first reading.",
+     "source": null
+    },
+    {
+     "field": "fcc_satellite_count_source",
+     "definition": "Where fcc_satellite_count comes from: fcc_notice_sentence when a notice's sentence states the count, NULL when there is no count. ICFS holds no count, so no other value exists. E.g. fcc_notice_sentence for Project Sunrise's 51,600.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_icfs_record",
+     "definition": "1 when ICFS holds the file number, so the icfs_ columns are filled; 0 when only notices name it, because the walk through ICFS has not reached it yet or ICFS does not list it. E.g. 1 for SAT-LOA-20261228-00510.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_request_kind",
+     "definition": "The kind of request in plain words, from the code in the file number as ICFS pairs it with a type: new_licence (LOA), us_market_access (LOI, PDR, PPL), amendment (AMD, APL), modification (MOD, MPL), temporary_authority (STA), transfer (ASG, T/C), else other. E.g. new_licence for SAT-LOA-20261228-00510.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_filing_type",
+     "definition": "ICFS's filing_type: the kind of filing in the FCC's words, always paired with the code in the file number. The FCC publishes no definition list. E.g. \"Launch and Operating Authority\" for SAT-LOA-20261228-00510; \"Amendment to PDR/PPL\" for SAT-APL-20261208-00486.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_applicant_name",
+     "definition": "ICFS's applicant_name: the company or body that filed, as it wrote its name on the filing. The FCC publishes no definition. E.g. \"Space Exploration Holdings, LLC\" for SAT-LOA-20261228-00510; \"WESTERN UNION TELEGRAPH COMPANY\" for SAT-A/O-19700730-00003.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_applicant_frn",
+     "definition": "ICFS's applicant_frn: the applicant's FCC Registration Number, which 47 CFR 1.8001 calls \"a 10-digit unique identifying number\" for those doing business with the FCC. NULL on old filings. E.g. 0025985060 for Space Exploration Holdings, LLC.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_application_description",
+     "definition": "ICFS's application_description: the applicant's own short account of what it asks for, as typed on the filing. The FCC publishes no definition. E.g. \"Lunar and cislunar communications constellation\" for SAT-LOA-20261228-00510.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_call_sign",
+     "definition": "ICFS's call_sign: the FCC's identifier for the station or system the filing is about. NULL when the filing has none, as for an assignment. The FCC publishes no definition. E.g. S03253 for SAT-LOA-20261228-00510; S3069/2992 for SpaceX's second-generation system.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_sat_satellite_name",
+     "definition": "ICFS's sat_satellite_name: the name the applicant gives the satellite or system. NULL when it gives none. The FCC publishes no definition. E.g. \"Lunarlink\" for SAT-LOA-20261228-00510; \"SpaceX Gen2 System\" for SAT-LOA-20200526-00055; \"Intelsat 902\".",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_312_class_of_station",
+     "definition": "ICFS's 312_class_of_station: the class of station ticked on FCC Form 312, the form 47 CFR 25.114 requires for a space station application. NULL on filings without the form. E.g. \"Non-Geostationary Space Station\" for SAT-LOA-20261228-00510; \"Geostationary Space Station\" for SAT-MOD-20260227-00101.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_312_nature_of_service_list",
+     "definition": "ICFS's 312_nature_of_service_list: the kinds of radio service ticked on FCC Form 312, in the form's words. Empty when none is given. E.g. \"Fixed-Satellite Service\" for SpaceX's second-generation system; \"Earth Exploration-Satellite Service\".",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_orbit_type",
+     "definition": "GSO (geostationary), NGSO (not geostationary) or GSO and NGSO, from the orbit type of the filing's Schedule S entries in ICFS, else from the opening words of its Form 312 class of station. NULL when ICFS gives neither. E.g. NGSO for SAT-LOA-20261228-00510; GSO for Intelsat 902.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_frequency_bands",
+     "definition": "The band boxes ticked on the filing's Form 312 in ICFS, as a list in the form's order: VHF, UHF, L, S, C, X, Ku, Ka, V. Empty when none is ticked. E.g. S, Ku and Ka for SAT-LOA-20261228-00510; C and Ku for Intelsat 902.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_state",
+     "definition": "ICFS's state: where the filing stands in the FCC's system, in its words. The FCC publishes no definition of the values. Seen on 31 December 2026: \"Pending Review\", \"Pending Payment\", \"Current\", \"Closed\". E.g. \"Pending Review\" for SAT-LOA-20261228-00510.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_last_action",
+     "definition": "ICFS's last_action: a short code for the latest action on the filing. NULL while none has been taken. The FCC publishes no list of these codes, so SatTrack gives them no meaning. Seen: GRA, WTD, DSG, DFG, DIP, D/G. E.g. GRA for SAT-STA-20261218-00503.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_last_action_date",
+     "definition": "ICFS's last_action_date: the date of the latest action on the filing. NULL while none has been taken. The FCC publishes no definition. E.g. 2026-12-30 for SAT-STA-20261218-00503; 2026-04-29 for SAT-MOD-20260227-00101.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_date_filed",
+     "definition": "ICFS's date_filed: when the filing was submitted, to the second. The FCC states no time zone. ICFS lists filings by it, newest first, and it can be later than the date inside the file number. E.g. 2026-12-29 03:35:21 for SAT-LOA-20261228-00510.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_grant_date",
+     "definition": "ICFS's grant_date, as given. It can be earlier than the filing itself, so it seems to belong to the licence the filing is about; the FCC publishes no definition. NULL for most filings. E.g. 2024-06-26 for SAT-MOD-20260227-00101, filed in February 2026.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_term_begin",
+     "definition": "ICFS's term_begin, as given: the first day of a licence term. Like icfs_grant_date it can be earlier than the filing; the FCC publishes no definition. NULL for most filings. E.g. 2024-04-30 for SAT-MOD-20260227-00101.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_term_end",
+     "definition": "ICFS's term_end, as given: the last day of a licence term. The FCC publishes no definition. NULL for most filings. E.g. 2026-02-28 for SAT-MOD-20260227-00101, Intelsat 902, whose filing asks for a longer term.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_accepted_pn_date",
+     "definition": "ICFS's accepted_pn_date: the date of a public notice that listed the filing as accepted for filing. NULL when there is none yet. The FCC publishes no definition. E.g. 2026-03-27 for SAT-MOD-20260227-00101.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_action_pn_date",
+     "definition": "ICFS's action_pn_date: the date of a public notice that listed an action on the filing. NULL when there is none yet. The FCC publishes no definition. E.g. 2026-05-01 for SAT-MOD-20260227-00101; 1973-01-18 for SAT-A/O-19700730-00003.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ],
+       [
+        "Code of Federal Regulations",
+        "https://www.govinfo.gov/content/pkg/CFR-2024-title47-vol1/xml/CFR-2024-title47-vol1-sec1-10005.xml"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_read_at",
+     "definition": "When SatTrack last read this filing from ICFS, in UTC. Recent filings are read every run, older ones about every 15 days, so a change on an old filing can be that long unseen. E.g. 2026-12-31 10:00:00.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "flag_icfs_caught_up",
+     "definition": "1 once SatTrack has read the whole ICFS list, back to its oldest filing, at least once; 0 while the first walk is still going and older filings are missing. The same in every row.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "icfs_fetched_at",
+     "definition": "When SatTrack last got an answer from ICFS, in UTC, whether or not anything had changed. The same in every row. E.g. 2026-12-31 10:00:00.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://api.fcc.gov/icfs-public/exp/api/v1/filing"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_fleet_or_single_satellite",
+     "definition": "fleet when a filing is for two or more satellites, single_satellite when it is for one satellite or other craft, or one place in geostationary orbit. NULL when nothing in it says. E.g. fleet for Project Sunrise's 51,600; single_satellite for Intelsat 902.",
+     "source": {
+      "derived": true,
+      "publishers": []
+     }
+    },
+    {
+     "field": "fcc_fleet_or_single_satellite_basis",
+     "definition": "The rule that decided fcc_fleet_or_single_satellite, the first that applied: satellite_count, geostationary_orbit, count_in_words, named_as_constellation, geostationary_words, one_craft_named or same_call_sign. NULL when none did. E.g. satellite_count for Project Sunrise.",
+     "source": {
+      "derived": true,
+      "publishers": []
+     }
+    },
+    {
+     "field": "fcc_grantee_name",
+     "definition": "The company after \"Licensee/Grantee:\" on the grant stamp, the form page some FCC rulings carry, without the short name the order adds in brackets. NULL for lists and for rulings without a stamp. E.g. \"Space Exploration Holdings, LLC\" in DA-26-1384.",
+     "source": {
+      "derived": false,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_latest_reissued_date",
+     "definition": "The day the FCC reissued the latest decision on this file number (fcc_reissued_date). NULL when it was not reissued, or a later decision has followed. E.g. 2026-12-28 for SAT-LOA-20260108-00016, first approved in part on 25 November 2026.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    },
+    {
+     "field": "fcc_latest_reissued_notice_id",
+     "definition": "The FCC document the latest decision on this file number was reissued as, the one in force. NULL when it was not reissued. E.g. DA-26-1384 for SAT-LOA-20260108-00016.",
+     "source": {
+      "derived": true,
+      "publishers": [
+       [
+        "FCC",
+        "https://docs.fcc.gov/public/attachments/DOC-428286A1.txt"
+       ]
+      ]
+     }
+    }
+   ]
   }
  ]
 }

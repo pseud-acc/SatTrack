@@ -489,7 +489,9 @@ def filing(number="SAT-LOA-20260310-00118", **kw) -> dict:
                fcc_frequency_bands=["Ku", "Ka"], icfs_state="Pending Review", icfs_last_action=None,
                icfs_last_action_date=None, icfs_date_filed=datetime(2026, 3, 19, 21, 4, 50), icfs_grant_date=None,
                icfs_term_begin=None, icfs_term_end=None, icfs_accepted_pn_date=date(2026, 4, 17), icfs_action_pn_date=None,
-               icfs_read_at=datetime(2026, 12, 31, 4, 0), flag_icfs_caught_up=1, icfs_fetched_at=datetime(2026, 12, 31, 10, 0))
+               icfs_read_at=datetime(2026, 12, 31, 4, 0), flag_icfs_caught_up=1, icfs_fetched_at=datetime(2026, 12, 31, 10, 0),
+               fcc_fleet_or_single_satellite="fleet", fcc_fleet_or_single_satellite_basis="satellite_count", fcc_grantee_name=None,
+               fcc_latest_reissued_date=None, fcc_latest_reissued_notice_id=None)
     row.update(kw)
     return row
 
@@ -508,16 +510,18 @@ def add_fcc_marts(con, rows: list[dict]) -> None:
         fcc_orbit_type varchar, fcc_frequency_bands varchar[], icfs_state varchar, icfs_last_action varchar,
         icfs_last_action_date date, icfs_date_filed timestamp, icfs_grant_date date, icfs_term_begin date, icfs_term_end date,
         icfs_accepted_pn_date date, icfs_action_pn_date date, icfs_read_at timestamp, flag_icfs_caught_up integer,
-        icfs_fetched_at timestamp)""")
+        icfs_fetched_at timestamp, fcc_fleet_or_single_satellite varchar, fcc_fleet_or_single_satellite_basis varchar,
+        fcc_grantee_name varchar, fcc_latest_reissued_date date, fcc_latest_reissued_notice_id varchar)""")
     con.execute("""create table marts.fct__fcc_notice_entry (fcc_file_number varchar, fcc_entry_order integer,
         fcc_notice_id varchar, fcc_notice_kind varchar, fcc_released_date date, fcc_notice_url varchar, flag_fcc_note integer,
-        fcc_decided_date date, fcc_outcome varchar, fcc_outcome_group varchar, fcc_sentence varchar)""")
+        fcc_decided_date date, fcc_outcome varchar, fcc_outcome_group varchar, fcc_sentence varchar,
+        fcc_adopted_date date, fcc_replaced_by_notice_id varchar)""")
     for i, r in enumerate(rows, 1):
         con.execute(f"insert into marts.fct__fcc_application ({', '.join(r)}) values ({', '.join('?' * len(r))})", list(r.values()))
         if r["fcc_request_sentence"] is None:     # a filing only the filing system holds: no notice names it
             continue
         con.execute("insert into marts.fct__fcc_notice_entry values (?, ?, 'DOC-420864', 'accepted_list', date '2026-04-17', ?, 0, "
-                    "null, null, null, ?)", [r["fcc_file_number"], i, FCC_URL, r["fcc_request_sentence"]])
+                    "null, null, null, ?, null, null)", [r["fcc_file_number"], i, FCC_URL, r["fcc_request_sentence"]])
 
 
 # The radio marts (D-126, D-128): SO-50's voice channel and a signal of a satellite outside the GP feed (never published),

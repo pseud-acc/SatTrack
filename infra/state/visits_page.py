@@ -38,7 +38,7 @@ NAME = re.compile(re.escape(PREFIX) + r"(\d{4}-\d{2}-\d{2})/[0-9a-f]+\.json")
 # The page groups of visit_count.page_group(), in the words of the site's menus. One that isn't here shows its address.
 PAGES = {
     "/": "Front page", "/sat_visualisation": "Live tracker", "/passes": "Passes over me", "/events": "Events (retired)",
-    "/launches": "Launches: the entry page",
+    "/launches": "Launches: the entry page", "/re-entries": "Re-entries: the entry page",
     "/events/launches": "Launches: coming up, and single launches",
     "/events/launches/every": "Launches: every launch", "/events/launches/rockets": "Launches: rockets and failures",
     "/events/reentries/soon": "Re-entries: coming down soon",

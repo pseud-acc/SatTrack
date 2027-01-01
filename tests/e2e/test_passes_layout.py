@@ -283,7 +283,7 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
         # the laptop's tour has brightness estimates in its data (schema 5's field, added here), so the order is offered
         def mags(doc):
             for r in doc["records"]:
-                r["estimated_standard_magnitude"] = 9.0 if r["satcat_id"] in stations() else None
+                r["estimated_standard_magnitude"] = 3.8 if r["satcat_id"] in stations() else None
         v = Visit(browser, base_url, width=width, height=height, flag=stations(), edit=mags if width > 600 else None)
         try:
             page = v.open()

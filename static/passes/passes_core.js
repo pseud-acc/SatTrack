@@ -435,8 +435,8 @@ export function engine(sat) {
 
 // ---- which satellites a long search covers (D-085) -----------------------------------------------------------------
 
-// "Worth looking up": the space stations group always (GCAT's size for a station is one module, so its estimate is
-// far too faint: D-084), and any pass whose estimated brightness at its highest visible point is this bright or
+// "Worth looking up": every pass of the space stations group (GCAT's size for a station is one module, so its estimate
+// is far too faint: D-084) except its small satellites, too faint even on their best pass; and any pass whose estimated brightness at its highest visible point is this bright or
 // brighter (smaller is brighter). Owner, 7 Dec 2026: 4.0. The estimate is used to choose and to rank, never shown.
 export const WORTH_LOOKING_UP_MAGNITUDE = 4.0;
 // The brightest an object with this standard magnitude can look from the ground: no nearer than its perigee height

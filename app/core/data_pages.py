@@ -46,7 +46,7 @@ from urllib.parse import urlencode
 
 from flask import Response, abort, redirect, request
 
-from app.core import data_api, filter_spec, list_download, orbit_history
+from app.core import data_api, fcc_filings, filter_spec, list_download, orbit_history
 from app.core.data_controls import code_block, format_switch, link_field
 from app.core.page_shell import SITE, Shell, html_response
 from app.core.state import get_app_data
@@ -81,6 +81,8 @@ CATALOGUE = (
      "Counts per year since 1957: in orbit, launched and came down, by owner, operator, orbit and purpose."),
     ("groupings", "Constellations and systems",
      "The constellations and satellite systems SatTrack groups satellites into, with where each comes from."),
+    ("fcc_filings", "US satellite filings",
+     "Who has asked the US regulator (the FCC) to launch or change satellites, in its own words, and what it decided."),
 )
 TITLES = {name: title for name, title, _ in CATALOGUE}
 # The landing page's title and description for search results and shared links: what a visitor gets, naming only
@@ -95,6 +97,7 @@ GROUPS = (
     ("The catalogue", ("objects", "satellite_lifecycle")),
     ("Events", ("close_passes", "reentry_predictions", "reentries_recent", "recent_manoeuvres")),
     ("History and groups", ("history_yearly", "groupings")),
+    ("Plans", ("fcc_filings",)),
 )
 # The Data section's side list (owner's pick, round 4: a side list of sections): (key, title, address, icon)
 SECTIONS = (
@@ -118,6 +121,7 @@ ICONS = {
     "recent_manoeuvres": '<path d="M4 18c4-1 6-5 8-9s5-5 8-5M16 4h4v4"/>',
     "history_yearly": '<path d="M3 19h18M5 16l4-5 4 3 6-8"/>',
     "groupings": '<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/>',
+    "fcc_filings": '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
 }
 # Fields whose counts can be clicked on a dataset's page, and the columns of its preview table (a nested field as
 # "a.object_name"). Hand-picked per dataset: the fields a person narrows by.
@@ -424,6 +428,7 @@ def _fields_of(name):
 # side at the top of the landing page, and as a switch above the table on both pages. Both are always drawn: a dataset
 # the app does not hold right now says so instead of disappearing.
 CHOICES = ("objects", "satellite_lifecycle")
+ALWAYS = (*CHOICES, "fcc_filings")   # cards that are always drawn (D-151: the filings page says so too when it has no file)
 CAME_DOWN = {}   # the full history's SHA-256 -> how many of its objects came down (one pass over the records, 0.8 s)
 
 
@@ -497,7 +502,7 @@ def landing(srcs, shell):
     groups = []
     for gi, (heading, names) in enumerate(GROUPS):
         cards = [_card(name, srcs[name], srcs) if name in srcs else unavailable_card(name)
-                 for name in names if name in srcs or name in CHOICES]
+                 for name in names if name in srcs or name in ALWAYS]
         if cards:
             groups.append(f'<section class="dt-group" aria-labelledby="data-g{gi}"><h2 class="dt-gh" id="data-g{gi}">'
                           f'{esc(heading)}</h2><div class="dt-cards">{"".join(cards)}</div></section>')
@@ -791,39 +796,56 @@ def missing_page(name, shell):
 
 
 # --------------------------------------------------------------------------------------------------- downloads
+def chosen_filters(name, args):
+    """The filters in an address, of any dataset: its count fields, or the filings page's own (app/core/fcc_filings.py)."""
+    return fcc_filings.filters_from(args) if name == fcc_filings.NAME else filters_from(args, FACETS.get(name, ()))
+
+
+def filter_words(name, filters):
+    if name == fcc_filings.NAME:
+        return [f"{fcc_filings.LABELS[f]}: {fcc_filings.words(f, v)}" for f, v in filters.items()]
+    return [f"{f} is {label_of(None if v == MISSING else v)}" for f, v in filters.items()]
+
+
 def _notes(name, src, filters, rows, now):
     head = src.head
     out = [f"SatTrack: {TITLES.get(name, name)} ({name}). {SITE}{ROUTE}/{name}",
            f"Downloaded: {now:%Y-%m-%d %H:%M:%S} UTC",
            f"Rows: {rows} of {head.get('count')}",
            "Filters applied (every line must hold):",
-           *([f"  {f} is {label_of(None if v == MISSING else v)}" for f, v in filters.items()] or ["  none: every row"]),
+           *([f"  {t}" for t in filter_words(name, filters)] or ["  none: every row"]),
            f"Published by SatTrack: {when(head.get('generated_at')) or 'unknown'}",
            "Sources:", *[f"  {a}" for a in head.get("attribution") or []],
            *([f"Caution: {head['caution']}"] if head.get("caution") else []),
            f"Cite as: {citation_text(name, head)}",
            f"Definitions: {SITE}{ROUTE}/dictionary#{name}",
            "A nested field is written as parent.field (e.g. a.satcat_id). A list in one cell is joined with a "
-           "semicolon and a space. A gap is an empty cell.",
+           "semicolon and a space; a list of records is JSON. A gap is an empty cell.",
            "Text beginning with = + - or @ has a ' put in front so that a spreadsheet does not run it as a formula.",
            "Lines beginning with # are notes. In pandas: read_csv(path, comment='#')"]
     return out
+
+
+def flat(value):
+    """A value for one cell: a list of records (a filing's notices) as its JSON, which any tool can read back."""
+    return json.dumps(value, ensure_ascii=False) if isinstance(value, list) and value and isinstance(value[0], dict) else value
 
 
 def csv_chunks(name, src, filters, now):
     """A dataset's CSV, streamed: the byte-order mark, the notes, the header, then the rows (500 at a time)."""
     cols = _contract_columns(name)
     rows = src.head.get("count")
+    keep = fcc_filings.keeper(filters) if name == fcc_filings.NAME else lambda r: _matches(r, filters)
     if filters:
-        rows = sum(1 for r in src.records() if _matches(r, filters))
+        rows = sum(1 for r in src.records() if keep(r))
     nl = list_download.NEWLINE
     head = [list_download.note_line(t) for t in _notes(name, src, filters, rows, now)] + [",".join(cols)]
     yield list_download.BOM + (nl.join(head) + nl).encode("utf-8")
     batch = []
     for rec in src.records():
-        if filters and not _matches(rec, filters):
+        if filters and not keep(rec):
             continue
-        batch.append(",".join(list_download.cell(value_at(rec, c)) for c in cols) + nl)
+        batch.append(",".join(list_download.cell(flat(value_at(rec, c))) for c in cols) + nl)
         if len(batch) >= 500:
             yield "".join(batch).encode("utf-8")
             batch = []
@@ -909,8 +931,7 @@ def readme(name, src, filters, now):
     head = src.head
     lines = [f"SatTrack: {TITLES.get(name, name)} ({name})", f"{SITE}{ROUTE}/{name}", "",
              f"Downloaded: {now:%Y-%m-%d %H:%M:%S} UTC",
-             "Filters: " + ("; ".join(f"{f} is {label_of(None if v == MISSING else v)}" for f, v in filters.items())
-                            if filters else "none (every row)"), "",
+             "Filters: " + ("; ".join(filter_words(name, filters)) or "none (every row)"), "",
              f"{name}.csv: the rows (lines beginning with # are notes).",
              f"{name}-definitions.csv: what each field means, and its source.", "",
              "Sources:", *[f"  {a}" for a in head.get("attribution") or []],
@@ -1022,6 +1043,13 @@ def register_data_pages(app):
         if name == "object_detail":   # part of the catalogue now (every catalogue file holds the details)
             return redirect(f"{ROUTE}/objects", code=301)
         srcs = sources()
+        if name == fcc_filings.NAME:
+            from app.core import fcc_filings_page
+            filters, came, rows = fcc_filings_page.address(request.args)
+            if "q" in filters:   # a search is written once and not kept
+                return html_response(fcc_filings_page.page(shell, filters, came, rows), request.headers.get("If-None-Match"))
+            return page(("filings", tuple(filters.items()), tuple(came.items()), rows), srcs,
+                        lambda: fcc_filings_page.page(shell, filters, came, rows))
         src = srcs.get(name) if NAME.fullmatch(name) and name in TITLES else None
         if src is None:
             return html_response(missing_page(name, shell), status=404)
@@ -1037,7 +1065,7 @@ def register_data_pages(app):
         src = srcs.get(name) if NAME.fullmatch(name) else None
         if src is None:
             abort(404)
-        filters = filters_from(request.args, FACETS.get(name, ()))
+        filters = chosen_filters(name, request.args)
         now = list_download._now()
         if name == "satellite_lifecycle" and ext == "zip" and not filters and \
                 get_app_data()["data"]["datasets"].get(name, {}).get("zip"):
