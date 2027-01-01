@@ -496,6 +496,23 @@ def test_the_list_shows_a_loading_box_then_the_rows(page, base_url):
     assert page.errors == []
 
 
+def test_a_chip_can_be_removed_while_the_list_updates(page, base_url):
+    """The grid tells the page it has updated even when no filter changed. The chips were rebuilt each time, so an update
+    between the press and the release lost the click (seen in CI, 31 Dec 2026)."""
+    tracker_list(page, base_url)
+    page.locator("#list-search").fill("deb")
+    chips = page.locator("#list-chips .st-lg-chip")
+    expect(chips).to_have_count(1)
+    box = chips.first.get_by_role("button").bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.evaluate("window.sattrackList.api.refreshClientSideRowModel('filter')")
+    page.wait_for_timeout(300)   # the grid sends its events a moment later
+    page.mouse.up()
+    expect(page.locator("#list-chips")).to_be_hidden()
+    expect(page.locator("#list-search")).to_have_value("")
+
+
 def test_a_failed_load_says_so_and_retries(page, base_url):
     """If the grid's script can't load, the list's area says so (the globe's error box); opening the tab again tries
     once more and then shows the list."""
