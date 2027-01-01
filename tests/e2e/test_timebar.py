@@ -27,6 +27,7 @@ from playwright.sync_api import expect
 from test_selection import geodetic, phone, python_state
 from test_viewer import check_security, open_viewer, python_positions, report, sample_records, settle, wait_until
 from test_journeys import open_pane
+from alone import until
 
 CLOCK = re.compile(r"^LIVE · \d{1,2} [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d UTC$")
 STATE = "window.sattrackViewer.timeState()"
@@ -119,6 +120,23 @@ def rate(page, r):
     page.locator(f"#sattrack-time-rate-{r}").click()
 
 
+def seen_rate(page, least, most, first_ms):
+    """How fast the clock runs, against the page's own. It moves once a frame, so over a short stretch one late frame on
+    a busy machine reads as a slow clock (7.99 against 8, 1 Jan 2027). A reading outside the limits is taken again over a
+    longer stretch from the same start, where a late frame fades and a wrong speed doesn't."""
+    sample = f"[{STATE}.ms, performance.now()]"
+    a = page.evaluate(sample)
+    page.wait_for_timeout(first_ms)
+    seen = []
+
+    def met():
+        b = page.evaluate(sample)
+        seen.append((b[0] - a[0]) / (b[1] - a[1]))
+        return least <= seen[-1] <= most
+    until(page, met)
+    return seen[-1]
+
+
 def test_pause_play_speeds_and_back_to_live(page, viewer_url):
     open_viewer(page, viewer_url)
     bar = page.locator("#sattrack-timebar")
@@ -146,10 +164,7 @@ def test_pause_play_speeds_and_back_to_live(page, viewer_url):
     expect(page.locator("#sattrack-time-rate-100")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#sattrack-time-rate-1")).to_have_attribute("aria-pressed", "false")
     expect(speed).to_contain_text("100×")                                     # the button shows the speed
-    a = page.evaluate(f"[{STATE}.ms, performance.now()]")
-    page.wait_for_timeout(2000)
-    b = page.evaluate(f"[{STATE}.ms, performance.now()]")
-    rate_seen = (b[0] - a[0]) / (b[1] - a[1])
+    rate_seen = seen_rate(page, 80, 120, 2000)
     assert 80 <= rate_seen <= 120, rate_seen
     expect(bar.locator(".sattrack-timebar-offset")).to_have_text(re.compile(r"ahead of now · estimated$"))   # the speed: on its button only
     assert "replay" not in bar.inner_text().lower()
@@ -410,10 +425,8 @@ def test_every_bar_control_has_an_effect_check(page, base_url):
     open_viewer(page, base_url)
     rate(page, 10)
     wait_until(page, f"() => {STATE}.rate === 10")
-    a = page.evaluate(f"[{STATE}.ms, performance.now()]")
-    page.wait_for_timeout(1500)
-    b = page.evaluate(f"[{STATE}.ms, performance.now()]")
-    assert 8 <= (b[0] - a[0]) / (b[1] - a[1]) <= 12
+    rate_seen = seen_rate(page, 8, 12, 1500)
+    assert 8 <= rate_seen <= 12, rate_seen
     ids = set(page.evaluate("[...document.querySelectorAll('#sattrack-timebar button, #sattrack-timebar input, "
                             "#sattrack-timebar [role=slider]')].map(e => e.id)"))
     assert ids == set(BAR_CONTROLS)
