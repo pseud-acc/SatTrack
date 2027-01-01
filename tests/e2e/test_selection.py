@@ -24,6 +24,7 @@ from tests.e2e.test_explore_reentries import LABELS_FIT, VALUES_WRAP_AT_SPACES
 
 from tests.e2e.test_viewer import open_viewer, sample_records, settle, wait_until, check_security
 from test_journeys import open_more as open_tools_more, open_pane   # open_more here is the card's More
+from alone import until
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DETAIL = REPO_ROOT / "tests" / "app_data" / "object_detail.json.gz"
@@ -107,6 +108,7 @@ def test_click_selects_and_the_panel_shows_the_headline_and_sources(page, viewer
     page.evaluate(f"window.sattrackViewer.selectSatcat({satcat_id})")
     expect(panel.locator("#sattrack-select-sec-orbit")).to_have_attribute("open", "")   # remembered
     # the hash carries the selection (D-024)
+    until(page, lambda: page.evaluate("location.hash") == f"#v=1&sat={satcat_id}")
     assert page.evaluate("location.hash") == f"#v=1&sat={satcat_id}"
     # the ring and label sit on the dot
     assert page.evaluate("window.sattrackViewer.selection.satcat_id") == satcat_id
@@ -456,6 +458,7 @@ def test_minimise_keeps_the_selection_and_the_pill_brings_it_back(page, viewer_u
     pill = page.locator("#sattrack-select-pill")
     expect(pill).to_be_visible()
     assert page.evaluate("window.sattrackViewer.selection.satcat_id") == satcat_id   # still selected
+    until(page, lambda: page.evaluate("location.hash") == f"#v=1&sat={satcat_id}")
     assert page.evaluate("location.hash") == f"#v=1&sat={satcat_id}"
     pill.click()
     expect(page.locator("#sattrack-select")).to_be_visible()
@@ -734,6 +737,7 @@ def test_reset_view_returns_to_the_whole_earth_and_stops_follow(page, viewer_url
     wait_until(page, "() => window.sattrackViewer.selection && window.sattrackViewer.selection.live")
     page.locator("#sattrack-select-follow").click()
     page.wait_for_timeout(500)
+    until(page, lambda: page.evaluate("window.sattrackViewer.cameraHeight()") < start / 2)
     assert page.evaluate("window.sattrackViewer.cameraHeight()") < start / 2      # follow moved in close
     open_tools_more(page)                                                        # Reset view is under More (pick B)
     page.locator("#sattrack-reset-view").click()
@@ -1032,12 +1036,14 @@ def test_on_a_phone_the_flat_map_fills_the_viewer_and_stops_at_the_poles(browser
         for _ in range(5):
             pg.evaluate("document.getElementById('sattrack-zoom-out').click()")
             pg.wait_for_timeout(300)
+            until(pg, lambda: abs((edges()["top"] - edges()["bottom"]) / 2 - edges()["widest"]) < 1)
         e = edges()
         assert abs((e["top"] - e["bottom"]) / 2 - e["widest"]) < 1                 # out to the whole world, no further
         assert abs(e["top"] + e["bottom"]) < 1                                     # and centred
         open_tools_more(pg, tap=True)
         pg.locator("#sattrack-reset-view").tap()
         pg.wait_for_timeout(500)
+        until(pg, lambda: abs(edges()["top"] - edges()["maxY"]) < 1)
         e = edges()
         assert abs(e["top"] - e["maxY"]) < 1 and abs(e["bottom"] + e["maxY"]) < 1     # Reset view: the opening view
         for _ in range(2):
