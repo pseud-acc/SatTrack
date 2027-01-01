@@ -211,7 +211,7 @@ def render(sql: str) -> str:
 MODELS = ["staging/fcc/stg__fcc__notice", "staging/fcc/stg__fcc__read_progress", "intermediate/licensing/int__fcc__notice_entry",
           # the filing system's models (D-146), empty here: the request model reads them beside the notices
           "staging/fcc/stg__fcc__icfs_filing", "staging/fcc/stg__fcc__icfs_read_progress", "intermediate/licensing/int__fcc__icfs_filing",
-          "intermediate/licensing/int__fcc__application_request", "marts/licensing/fct__fcc_notice_entry",
+          "intermediate/licensing/int__fcc__application_request", "intermediate/licensing/int__fcc__fleet_or_single_satellite", "marts/licensing/fct__fcc_notice_entry",
           "marts/licensing/fct__fcc_application"]
 
 
@@ -356,13 +356,72 @@ def test_a_decision_joins_its_request_by_file_number_and_the_latest_outcome_wins
     assert [r[0] for r in con.execute("select fcc_outcome_group from fct__fcc_notice_entry order by fcc_notice_id").fetchall()] == ["granted", "withdrawn", None]
 
 
-def test_a_rulings_outcome_is_not_read_only_its_sentence(env, short):
+def test_a_ruling_without_a_grant_stamp_gives_its_sentence_and_no_outcome(env, short):
     text = ("DA 26-900\nIn the Matter of\nExample Space LLC\n)\n)\nICFS File No. SAT-LOA-20261101-00001\n\nORDER\n\nAdopted:  November 2, 2026\t"
             "Released: November 3, 2026\n\nI. INTRODUCTION\n1. In this Order, we grant the request of Example Space LLC to deploy "
             "a constellation of 1,200 satellites. The rest follows.\n")
     con = build(env, short, {"DA-26-900": text.encode()})
-    assert con.execute("select fcc_notice_kind, fcc_released_date, fcc_outcome, fcc_satellite_count, fcc_sentence from fct__fcc_notice_entry").fetchall() == [
-        ("ruling", date(2026, 11, 3), None, None, "In this Order, we grant the request of Example Space LLC to deploy a constellation of 1,200 satellites.")]
+    assert con.execute("select fcc_notice_kind, fcc_released_date, fcc_adopted_date, fcc_outcome, fcc_satellite_count, fcc_sentence from fct__fcc_notice_entry").fetchall() == [
+        ("ruling", date(2026, 11, 3), date(2026, 11, 2), None, None, "In this Order, we grant the request of Example Space LLC to deploy a constellation of 1,200 satellites.")]
+
+
+def stamped(top: str, rest: str, *, number="SAT-LOA-20260108-00016", adopted="November 25, 2026") -> bytes:
+    """The opening of a ruling with a grant stamp, laid out as the FCC's plain-text copies are."""
+    return (f"In the Matter of\nSpace Exploration Holdings LLC\n)\n)\nICFS File No. {number}\nMEMORANDUM OPINION AND ORDER\n\n"
+            f"Adopted:  {adopted}\tReleased:  {adopted}\n\nBy the Chief, Space Bureau:\n\n{top}\n\nSpace Bureau \n{rest}\n"
+            "4. The request for waiver of the disposal rule is DEFERRED.\n").encode()
+
+
+HOLDINGS = "Licensee/Grantee:Space Exploration Holdings, LLC (SpaceX)Call Sign:S00798Satellite Name: Starmind"
+STARMIND = "ICFS File No(s):SAT-LOA-20260108-00016 Space Exploration Holdings, LLC, Application (filed Jan. 30, 2026).\nGRANTED-IN-PART/DEFERRED-IN-PART \u2013\nWith Conditions"
+
+
+@pytest.mark.parametrize("number, top, rest, expected", [
+    # DA 26-1273
+    ("LOA-20260108-00016", STARMIND, HOLDINGS + "\nAction Date:November 25, 2026Term DatesFrom: see conditions",
+     ("GRANTED-IN-PART/DEFERRED-IN-PART", "granted_in_part", date(2026, 11, 25), "Space Exploration Holdings, LLC", None)),
+    # DA 26-1078: a comma between the two outcomes, and "Action Date:" left blank, so the day it was adopted
+    ("LOA-20250916-00282", "ICFS File No(s):SAT-LOA-20250916-00282 and SAT-AMD-20251125-00339 filed.\nGRANTED-IN-PART, DEFERRED-IN-PART",
+     "Licensee/Grantee:Space Exploration Technologies Corp. (SpaceX)Call Sign:S00735\nAction Date:Term DatesFrom:  See conditions",
+     ("GRANTED-IN-PART/DEFERRED-IN-PART", "granted_in_part", date(2026, 11, 25), "Space Exploration Technologies Corp.", None)),
+    # DA 26-1101: letters spaced out, and a reissue said on the stamp itself
+    ("LOA-20250701-00129", "GRANT (REISSUED)\nReflect Orbital Inc.\nICFS File No(s):SAT-LOA-20250701-00129\nG R A N T E D \u2013\nWith Conditions",
+     "Licensee/Grantee:Reflect Orbital Inc  (Reflect Orbital)Call Sign:S00711\nAction Date:July 9, 2026 (as reissued on October 9, 2026)",
+     ("GRANTED", "granted", date(2026, 7, 9), "Reflect Orbital Inc", date(2026, 10, 9))),
+    # DA 26-36: a scanned page, its numbers broken by spaces and the outcome in a column beside them
+    ("AMD-20210818-00105", "  GRANT\n   Space Exploration Holdings, LLC\n ICFS File Nos. SAT-LOA-20200526-00055,    SAT-AMD-202   10818-00105\n\n"
+     "  ICFS  File No(s):       SAT-LOA-20200526-00055,    SAT-AMD-202    10818-       GRANTED-IN-PART       /\n"
+     "                          00105                                               DEFERRED-IN-PART        -",
+     "  Licensee/Grantee:       Space Exploration Holdings, LLC (SpaceX)\n  Call Sign:              S2992/3069\n Action Date:   January 9, 2026",
+     ("GRANTED-IN-PART/DEFERRED-IN-PART", "granted_in_part", date(2026, 1, 9), "Space Exploration Holdings, LLC", None)),
+    # a file number the stamp doesn't list gets nothing from it
+    ("MOD-20260105-00005", STARMIND, HOLDINGS + "\nAction Date:November 25, 2026", (None, None, None, None, None)),
+    # a stamp without the outcome in capitals: the company, and no guess at the rest
+    ("LOA-20260108-00016", "ICFS File No(s):SAT-LOA-20260108-00016 is granted in part.", HOLDINGS + "\nAction Date:November 25, 2026",
+     (None, None, None, "Space Exploration Holdings, LLC", None))])
+def test_a_grant_stamps_labels_give_the_outcome_the_date_and_the_company(env, short, number, top, rest, expected):
+    con = build(env, short, {"DA-26-1273": stamped(top, rest, number="SAT-" + number)})
+    assert con.execute("select fcc_outcome, fcc_outcome_group, fcc_decided_date, fcc_grantee_name, fcc_reissued_date from fct__fcc_notice_entry "
+                       "where fcc_file_number = ?", ["SAT-" + number]).fetchall() == [expected]
+
+
+@pytest.mark.parametrize("reissued_as, new_order_for, in_force, reissued", [
+    ("DA-1384", "SAT-LOA-20260108-00016", "DA-26-1384", True),        # the number as DOC-428637 prints it, without its year
+    ("DA 26-1384", "SAT-LOA-20260108-00016", "DA-26-1384", True),
+    ("DA 26-1384", "SAT-LOA-20260108-00099", "DA-26-1273", False),    # the new document is for another filing: nothing is replaced
+    ("DA 26-1385", "SAT-LOA-20260108-00016", "DA-26-1384", False)])   # not held, so nothing is replaced: only the newest document
+def test_an_erratum_puts_the_reissued_order_in_force(env, short, reissued_as, new_order_for, in_force, reissued):
+    rest = HOLDINGS + "\nAction Date:November 25, 2026Term DatesFrom: See conditions"
+    erratum = ("In the Matter of \nSpace Exploration Holdings, LLC \n\nICFS File No. SAT-LOA-20260108-00016 \nERRATUM \nReleased: December 28, 2026\n"
+               "2. The Chief of the Space Bureau hereby rescinds DA 26-1273, and reissues the Memorandum Opinion and Order and Authorization, "
+               f"attached to this Erratum as {reissued_as}, to reflect typographical corrections.\n")
+    con = build(env, short, {"DA-26-1273": stamped(STARMIND, rest), "DOC-428637": erratum.encode(),
+                             "DA-26-1384": stamped(STARMIND.replace("SAT-LOA-20260108-00016", new_order_for), rest, number=new_order_for, adopted="December 28, 2026")})
+    assert con.execute("select fcc_latest_outcome_group, fcc_latest_decided_date, fcc_latest_outcome_notice_id, fcc_latest_reissued_date, "
+                       "fcc_latest_reissued_notice_id from fct__fcc_application where fcc_file_number = 'SAT-LOA-20260108-00016'").fetchall() == [
+        ("granted_in_part", date(2026, 11, 25), in_force, date(2026, 12, 28) if reissued else None, "DA-26-1384" if reissued else None)]
+    assert con.execute("select fcc_replaced_by_notice_id from fct__fcc_notice_entry where fcc_notice_id = 'DA-26-1273'").fetchall() == [
+        ("DA-26-1384" if reissued else None,)]
 
 
 def singular(con, name):

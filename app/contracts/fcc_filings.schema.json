@@ -122,7 +122,12 @@
         "icfs_action_pn_date",
         "icfs_read_at",
         "flag_icfs_caught_up",
-        "icfs_fetched_at"
+        "icfs_fetched_at",
+        "fcc_fleet_or_single_satellite",
+        "fcc_fleet_or_single_satellite_basis",
+        "fcc_grantee_name",
+        "fcc_latest_reissued_date",
+        "fcc_latest_reissued_notice_id"
       ],
       "properties": {
         "fcc_file_number": {
@@ -227,7 +232,7 @@
             "null"
           ],
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "description": "Date of the latest decision in the FCC's lists; null when none was read, which does not mean it is pending."
+          "description": "Date of the latest decision in the FCC's lists or in a ruling's grant stamp; null when none was read, which does not mean it is pending."
         },
         "fcc_latest_outcome": {
           "type": [
@@ -235,7 +240,7 @@
             "null"
           ],
           "minLength": 1,
-          "description": "The latest outcome in the FCC's words. Outcomes given only in a ruling are not read: see notices."
+          "description": "The latest outcome in the FCC's words, from its lists or a ruling's grant stamp. A ruling without a stamp has none: see notices."
         },
         "fcc_latest_outcome_group": {
           "enum": [
@@ -255,7 +260,7 @@
             "string",
             "null"
           ],
-          "description": "The notice that gave it."
+          "description": "The notice that gave it, never one the FCC has replaced."
         },
         "notices": {
           "type": "array",
@@ -490,6 +495,51 @@
           ],
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
           "description": "When SatTrack last got an answer from ICFS (UTC), the same in every record; null before the first."
+        },
+        "fcc_fleet_or_single_satellite": {
+          "enum": [
+            "fleet",
+            "single_satellite",
+            null
+          ],
+          "description": "Whether the filing is for a fleet (two or more satellites) or a single satellite, worked out by fixed rules. Null when nothing in the filing or the FCC's notices says, never a guess. Most filings that change a licence say nothing."
+        },
+        "fcc_fleet_or_single_satellite_basis": {
+          "enum": [
+            "satellite_count",
+            "geostationary_orbit",
+            "count_in_words",
+            "named_as_constellation",
+            "geostationary_words",
+            "one_craft_named",
+            "same_call_sign",
+            null
+          ],
+          "description": "Which rule decided fcc_fleet_or_single_satellite. Null when none did."
+        },
+        "fcc_grantee_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The company a ruling's grant stamp names after 'Licensee/Grantee:'. Null when no ruling with a stamp lists the filing."
+        },
+        "fcc_latest_reissued_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "The day the FCC reissued the latest decision in a new document, the decision itself keeping its first date. Null when it was not reissued."
+        },
+        "fcc_latest_reissued_notice_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The document it was reissued as, the one in force."
         }
       }
     },
@@ -505,7 +555,9 @@
         "fcc_decided_date",
         "fcc_outcome",
         "fcc_outcome_group",
-        "fcc_sentence"
+        "fcc_sentence",
+        "fcc_replaced_by_notice_id",
+        "fcc_adopted_date"
       ],
       "properties": {
         "fcc_notice_id": {
@@ -579,6 +631,22 @@
           ],
           "minLength": 1,
           "description": "The FCC's own sentence."
+        },
+        "fcc_replaced_by_notice_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The document that replaced this one, when an erratum says the FCC rescinded it and reissued it. Null for a notice that stands."
+        },
+        "fcc_adopted_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "The day a ruling was adopted, after its label 'Adopted:'. Null for a notice that is not a ruling."
         }
       }
     }
