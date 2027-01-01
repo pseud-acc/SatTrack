@@ -602,7 +602,7 @@ def object_page(F, R, satcat_id, at):
         figures.append((weight(f["mass_kg"]), ("weight, estimated" + info(WEIGHT_NOTE + WEIGHT_ESTIMATED)) if f.get("flag_mass_estimated")
                         else "weight" + info(WEIGHT_NOTE)))
     out = ['<div class="frame"><div class="page fx-page re" id="fx-object">', fx.land_defs(),
-           fx.tabs(), f'<a class="re-tl" id="fx-back" href="{fx.PAST if fallen else BASE}">‹ {"Re-entered objects" if fallen else "All forecasts"}</a>',
+           fx.tabs(), f'<a class="re-tl" id="fx-back" href="{fx.PAST if fallen else fx.SOON}">‹ {"Re-entered objects" if fallen else "All forecasts"}</a>',
            f'<h1 class="ptitle" id="fx-name"><i class="sw fx-{s["type"]}"></i>{name} {badge}</h1><p class="plede">{lede}</p>',
            numbers("How it ended" if fallen else "Where it stands", figures)]
     # where, and how the forecast moved
@@ -678,7 +678,7 @@ def object_page(F, R, satcat_id, at):
 def unknown_page(F):
     return ('<div class="frame"><div class="page fx-page re" id="fx-object">' + fx.tabs("soon") + '<h1 class="ptitle">Nothing to show for this object</h1>'
             '<p class="plede">It has no re-entry forecast in SatTrack’s latest data, and it isn’t among the objects that have come down.</p>'
-            f'<p><a href="{BASE}">All forecasts</a> · <a href="{fx.PAST}">Re-entered objects</a></p></div></div>')
+            f'<p><a href="{fx.SOON}">All forecasts</a> · <a href="{fx.PAST}">Re-entered objects</a></p></div></div>')
 
 
 # ---------------------------------------------------------------- Re-entered objects

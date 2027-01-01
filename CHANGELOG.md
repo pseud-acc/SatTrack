@@ -55,6 +55,15 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.58.0] - 2027-01-01
+
+### Added
+- **Re-entries has a page of its own**: the next object due to fall back to Earth, with when it is expected and how far out that could be, then the
+  way to everything coming down soon, every re-entry since 1957 and the numbers. It reads in full without scripts.
+
+### Changed
+- Coming down soon is now at `/re-entries/soon`. Old links still work.
+
 ## [2.57.1] - 2026-12-31
 
 ### Fixed
