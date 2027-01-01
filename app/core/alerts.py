@@ -255,6 +255,7 @@ def moves(doc, objects):
 def filings(doc):
     """The FCC's space filings and decisions of the last RECENT_DAYS before the file was made. Offered only once the newest is
     recent, so nobody is sent last year's filings as news while the archive is still being filled in."""
+    from app.core.fcc_filings import only_points_to_a_document   # here: that module reads app/core/state.py, which reads this one
     out = {"fcc": [], "companies": {}, "filings": False}
     if not doc or not isinstance(doc.get("records"), list):
         return out
@@ -263,25 +264,32 @@ def filings(doc):
         return out
     newest = None
     for r in doc["records"]:
-        who = r.get("fcc_applicant_name") or r.get("icfs_applicant_name")
+        who = r.get("icfs_applicant_name") or r.get("fcc_applicant_name")
         ident = r.get("fcc_file_number")
         if not who or not ident:
             continue
-        for kind, key in (("decided", "fcc_latest_decided_date"), ("asked", "fcc_accepted_date")):
-            if not r.get(key):
+        outcome, decided = (r.get("fcc_latest_outcome") or "").lower(), (r.get("fcc_latest_decided_date") or "")[:10]
+        filed, accepted, acted = (r.get("icfs_date_filed") or r.get("fcc_filed_date") or "")[:10], (r.get("fcc_accepted_date") or "")[:10], (r.get("icfs_last_action_date") or "")[:10]
+        state = f" The FCC’s system lists it as “{r['icfs_state']}”." if r.get("icfs_state") else ""
+        # an outcome comes only from the FCC's own lists and orders. Its filing system says when it last acted, sooner, in codes it
+        # doesn't explain, so that is told as an action and no more (D-146)
+        for kind, day, title, did in (("asked", filed or accepted, f"{who} filed a request with the FCC", "filed" if filed else "accepted"),
+                                      ("decided", decided, f"The FCC decided a request by {who}: {outcome or 'decided'}", "decided"),
+                                      ("acted", acted if acted > decided else "", f"The FCC acted on a request by {who}", "last acted on")):
+            if not day:
                 continue
-            day = date.fromisoformat(r[key][:10])
+            day = date.fromisoformat(day)
             newest = max(newest or day, day)
             if made.date() - timedelta(days=RECENT_DAYS) > day:
                 continue
             slug = slug_of(who)
             out["companies"][slug] = who
-            asked = r.get("fcc_request_sentence") or ""
-            notices = [x.get("fcc_notice_url") for x in r.get("notices") or [] if x.get("fcc_notice_url")]
-            link = (r.get("fcc_request_notice_url") if kind == "asked" else None) or (notices[-1] if notices else None) or "https://www.fcc.gov/space"
-            title = f"{who} filed a request with the FCC" if kind == "asked" else f"The FCC decided a request by {who}: {(r.get('fcc_latest_outcome') or 'decided').lower()}"
-            out["fcc"].append({**item(f"fcc/{ident}/{kind}", title, " ".join(x for x in (asked, f"File {ident}, {'accepted' if kind == 'asked' else 'decided'} {day_words(day, True)}.",
-                                                                                            "Source: US Federal Communications Commission.") if x), link, datetime.combine(day, time()), day), "company": slug})
+            asked = " ".join((r.get("fcc_request_sentence") or r.get("icfs_application_description") or "").split())
+            asked = "" if only_points_to_a_document(asked) else asked if len(asked) <= 400 else asked[:400].rsplit(" ", 1)[0] + "…"
+            asked += "." if asked and asked[-1] not in ".…!?" else ""
+            out["fcc"].append({**item(f"fcc/{ident}/{kind}" + (f"/{day}" if kind == "acted" else ""), title,
+                                      " ".join(x for x in (asked, f"File {ident}, {did} {day_words(day, True)}.{state if kind == 'acted' else ''}", "Source: US Federal Communications Commission.") if x),
+                                      f"/data/fcc_filings?q={ident}", datetime.combine(day, time()), day), "company": slug})
     out["fcc"].sort(key=lambda x: (x["at"], x["id"]), reverse=True)
     out["filings"] = newest is not None and made.date() - newest <= timedelta(days=FCC_FRESH_DAYS)
     return out

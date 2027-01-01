@@ -102,6 +102,13 @@ def test_filings_wait_until_they_are_news():
     assert new["filings"] and new["fcc"][0]["title"] == "The FCC decided a request by Acme Space, LLC: granted" and new["companies"] == {"acme-space-llc": "Acme Space, LLC"}
     assert not A.filings({"generated_at": "2026-12-30T00:00:00Z", "records": [{**record, "fcc_latest_decided_date": "2026-01-21"}]})["filings"]
     assert A.filings(None) == {"fcc": [], "companies": {}, "filings": False}
+    # the FCC's filing system is days ahead of its published lists: its dates count, and an action there is never called a decision
+    icfs = {"icfs_applicant_name": "Acme Space, LLC", "fcc_file_number": "SAT-LOA-2", "icfs_date_filed": "2026-12-15T09:00:00", "icfs_state": "Closed",
+            "icfs_last_action": "GRA", "icfs_last_action_date": "2026-12-21", "icfs_application_description": "See narrative."}
+    told = A.filings({"generated_at": "2026-12-30T00:00:00Z", "records": [icfs]})
+    assert told["filings"] and [x["title"] for x in told["fcc"]] == ["The FCC acted on a request by Acme Space, LLC", "Acme Space, LLC filed a request with the FCC"]
+    assert told["fcc"][0]["body"] == "File SAT-LOA-2, last acted on 21 Dec 2026. The FCC’s system lists it as “Closed”. Source: US Federal Communications Commission."
+    assert told["fcc"][1]["href"] == "/data/fcc_filings?q=SAT-LOA-2" and "GRA" not in str(told) and "narrative" not in str(told)
 
 
 def test_a_radio_alert_names_a_satellite_that_was_heard_and_comes_over():
