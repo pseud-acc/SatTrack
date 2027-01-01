@@ -561,7 +561,7 @@ def test_the_sitemap_lists_every_page_a_visitor_can_reach_from_the_menus(client)
     page must answer itself: a search engine drops an address that redirects."""
     locs = [u[len(SITE):] for u in re.findall(r"<loc>([^<]+)</loc>", client.get("/sitemap.xml").get_data(as_text=True))]
     pages = [p for p in locs if not p.startswith(("/satellite/", "/fleets/"))]
-    for path in ("/in-orbit/close-passes", "/re-entries", "/re-entries/past", "/launches", "/launches/upcoming",
+    for path in ("/in-orbit/close-passes", "/re-entries", "/re-entries/soon", "/re-entries/past", "/launches", "/launches/upcoming",
                  "/data", "/data/objects", "/data/dictionary/objects", "/data/api", "/data/cite"):
         assert path in pages, path
     from app.layouts.layout_navbar import _page_entries, data_links
