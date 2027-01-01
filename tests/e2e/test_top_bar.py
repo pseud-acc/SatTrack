@@ -141,12 +141,12 @@ def test_each_label_opens_its_page_lit_with_aria_current(page, base_url):
     assert page.errors == []
 
 
-MORE = {"nav-etc-why": "/what-satellites-do", "nav-etc-radio": "/radio", "nav-etc-data": "/data"}
+MORE = {"nav-etc-why": "/what-satellites-do", "nav-etc-radio": "/radio", "nav-etc-alerts": "/alerts", "nav-etc-data": "/data"}
 
 
 @pytest.mark.parametrize("width", [1023, 768, 390, 320])
 def test_more_opens_by_click_tap_and_keyboard_and_each_entry_opens_its_page(browser, base_url, width):
-    """More holds the labels the bar has no room for (D-147): What satellites do and Radio satellites on a tablet, and
+    """More holds the labels the bar has no room for (D-147): What satellites do, Radio satellites and Alerts on a tablet, and
     Data too on a phone, where it is the last tab along the bottom and its list opens above the tabs, whole on the
     screen. It opens by click or tap, a press elsewhere closes it, and by keyboard Enter opens it on its first entry
     and Escape closes it back on the button. On a page it stands in for, More is lit."""
@@ -177,7 +177,7 @@ def test_more_opens_by_click_tap_and_keyboard_and_each_entry_opens_its_page(brow
                 (pg.locator(f"#{ident}").tap if phone else pg.locator(f"#{ident}").click)()
                 expect(pg).to_have_url(re.compile(MORE[ident] + "$"), timeout=TIMEOUT)
                 expect(pg.locator("#nav-etc-menu")).to_be_hidden(timeout=TIMEOUT)
-                if ident != "nav-etc-radio":   # Radio satellites is one of Passes' pages: Passes is lit there
+                if ident not in ("nav-etc-radio", "nav-etc-alerts"):   # two of Passes' pages: Passes is lit there
                     expect(pg.locator("#nav-etc")).to_have_class(re.compile(r"\b(active|st-on-phone)\b"), timeout=TIMEOUT)
             pg.goto(base_url + path, wait_until="load")
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
@@ -462,7 +462,7 @@ def test_the_footers_links_lead_somewhere(page, base_url):
     """Site info moved to the footer (D-121): each internal link opens its page, each outside one a new tab."""
     page.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
     links = page.locator("#app-footer .st-footer-links a")
-    expect(links).to_have_count(8, timeout=TIMEOUT)
+    expect(links).to_have_count(9, timeout=TIMEOUT)
     for a in links.all():
         href = a.get_attribute("href")
         if href.startswith("/"):

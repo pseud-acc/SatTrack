@@ -76,7 +76,7 @@ GUIDES = {
         "what": "Knowing when to look up, and where.", "gets": ("passes", "orbits", "falls", "launches"),
         "description": "Find when the space station or any satellite passes over you, where to look, and what is about to fall back. Free, with no account, and your place stays with you.",
         "start": (("/passes", "Find the next passes over you"), ("/sat_visualisation?stations=1", "See where the stations are now"), ("/re-entries/soon", "See what is about to fall back")),
-        "good": "Your place stays in your browser, rounded to about 1 km. It is never sent to SatTrack. The times do not say how bright a pass will be, and there are no alerts yet."},
+        "good": "Your place stays in your browser, rounded to about 1 km. It is never sent to SatTrack. The times do not say how bright a pass will be."},
     "teachers": {
         "name": "Teachers and students", "title": "Satellites for the classroom: live and free", "heading": "Real satellites, live, in a lesson",
         "what": "Showing a class what is up there, with nothing to install.", "gets": ("orbits", "uses", "launches", "fleets", "falls"),
@@ -188,7 +188,8 @@ def guide(slug, d):
     heading = g["heading"] if slug != "researchers" or there("/data/satellite_lifecycle", d) else "Every object in orbit, in files you can cite"
     start = "".join(f'<li><a href="{esc(h)}">{t}</a></li>' for h, t in g["start"] if there(h, d))
     full = f'<p class="gd-act"><a class="gd-go" id="guide-full" href="{FULL}">Open the full guide</a></p>' if slug == "journalists" else ""
-    return (f'<section class="gd-guide" id="guide" aria-labelledby="guide-title"><h2 id="guide-title">{heading}</h2><h3>What you get</h3>{gets(slug, d)}'
+    from app.core.alerts import guide_section
+    return (f'<section class="gd-guide" id="guide" aria-labelledby="guide-title"><h2 id="guide-title">{heading}</h2><h3>What you get</h3>{gets(slug, d)}{guide_section(slug, d)}'
             f'<h3>Start here</h3><ul class="gd-start">{start}</ul><h3>Good to know</h3><p>{g["good"]}</p>{full}</section>')
 
 

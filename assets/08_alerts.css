@@ -1,0 +1,79 @@
+/* The Alerts page (D-149): app/core/alerts.py and static/pages/alerts.js. It sits in the guides' page frame (.gd-page, 08_who_for.css) */
+.al-who { display: grid; grid-template-columns: auto minmax(0, 300px) minmax(0, 1fr); align-items: center; gap: 8px 14px; padding: 14px 0; border-block: 1px solid var(--st-line); }
+.al-who label { font-size: 17px; font-weight: 600; color: var(--st-fg); }
+.al-who span { font-size: 15px; color: var(--st-muted); }
+.al-page:not(.is-live) :is(.al-who, .al-check input, .al-select, .al-own, .al-foot, .al-how) { display: none; }   /* nothing to press without scripts */
+.al-plain li { margin: 6px 0; }
+.al-two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 0 56px; align-items: start; }
+.gd-page .al-list h2, .gd-page .al-how h2 { margin: 24px 0 6px; font-size: 21px; }
+.gd-page .al-list h3 { margin: 14px 0 0; color: var(--st-muted); font-size: 15px; }
+.al-from { font-weight: 400; }
+.gd-page .al-rows { border-top: 1px solid var(--st-line); }
+.gd-page .al-list h3 + .al-rows { margin-top: 4px; }
+.al-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px; align-items: center; gap: 4px 20px; padding: 8px 0; border-bottom: 1px solid var(--st-line); }
+.al-check { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; min-height: 44px; cursor: pointer; }
+.al-page:not(.is-live) .al-check { grid-template-columns: minmax(0, 1fr); cursor: auto; }
+.al-check:only-child { grid-column: 1 / -1; }
+.al-check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--st-accent); }
+.al-check b { display: block; font-size: 17px; line-height: 1.35; font-weight: 600; color: var(--st-fg); }
+.al-check span span { display: block; font-size: 15px; line-height: 1.4; }
+.al-check small { display: block; font-size: 14px; color: var(--st-muted); }
+.al-check:hover b { color: var(--st-accent-hi); }
+.al-select { appearance: none; width: 100%; min-height: 44px; padding: 6px 32px 6px 12px; border: 1px solid var(--st-control); border-radius: var(--st-r); color: var(--st-fg); font: 400 16px var(--st-font); text-overflow: ellipsis;
+  background: var(--st-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%2394a3b8'/%3E%3C/svg%3E") right 12px center / 10px 6px no-repeat; }
+.al-page :is(.al-select, input, summary):focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
+.al-btn { width: 100%; min-height: 44px; padding: 6px 12px; border: 1px solid var(--st-control); border-radius: var(--st-r); background: var(--st-raised); color: var(--st-fg); font: 400 16px/1.3 var(--st-font); text-align: left; overflow-wrap: anywhere; }
+.al-btn:hover { background: var(--st-hover); }
+#al-own-list { grid-column: 1 / -1; padding: 4px 0 8px; font-size: 15px; }
+#al-own-list label { display: block; margin-bottom: 6px; }
+.al-text { min-height: 40px; padding: 0; border: 0; background: none; color: var(--st-accent-hi); font: inherit; }
+.al-text:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* where they go */
+.al-how { scroll-margin-top: calc(var(--st-bar-h) + 4px); outline: none; }
+.al-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.al-methods.is-list { grid-template-columns: minmax(0, 1fr); }
+.al-methods legend { float: left; grid-column: 1 / -1; width: 100%; margin: 0; font-size: 17px; line-height: 1.4; font-weight: 600; color: var(--st-fg); }
+.al-method { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 10px 10px 10px 12px; border: 1px solid var(--st-control); border-radius: var(--st-r); cursor: pointer; }
+.al-method:hover { background: var(--st-hover); }
+.al-method:has(:checked) { border-color: var(--st-accent); background: var(--st-accent-soft); }
+.al-method input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--st-accent); }
+.al-method b { display: block; font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--st-fg); }
+.al-method small { display: block; font-size: 13px; line-height: 1.35; color: var(--st-muted); }
+.al-way { padding: 14px 0; border-top: 1px solid var(--st-line); }
+.gd-page .al-way h3 { margin: 0 0 10px; font-size: 17px; }
+.gd-page .al-way p { margin: 10px 0 0; font-size: 15px; }
+.gd-page .al-way h3 + p { margin: 0 0 10px; }
+.al-full { width: 100%; justify-content: center; text-align: center; }
+.gd-page .al-steps { margin: 10px 0 0; padding-left: 22px; list-style: decimal; font-size: 15px; }
+.al-steps li { padding: 2px 0; }
+.gd-page .al-way p.al-fine { font-size: 14px; color: var(--st-muted); }
+.gd-page .al-way p.al-addr { font-size: 14px; color: var(--st-fg); overflow-wrap: anywhere; user-select: all; }
+.al-done { margin-top: 10px; font-size: 15px; }
+.al-done b { color: var(--st-fg); }
+.al-way progress { width: 100%; height: 6px; margin-top: 10px; accent-color: var(--st-accent); }
+.gd-page .al-eg-h { margin: 4px 0 8px; font-size: 17px; }
+.gd-page .al-msgs { display: grid; gap: 8px; }
+.al-msg { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 12px; background: var(--st-panel); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.al-msg-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; color: var(--st-muted); }
+.al-msg b { font-size: 15px; font-weight: 600; color: var(--st-fg); }
+.al-msg > span { color: var(--st-muted); }
+.al-foot { display: none; }
+.gd-page .gd-small { font-size: 14px; color: var(--st-muted); }
+.al-page [hidden] { display: none; }
+#al-back { display: inline-flex; align-items: center; min-height: 40px; }
+
+@media (max-width: 1023.98px) {
+  html:has(.al-foot) { scroll-padding-bottom: calc(var(--st-tabs-h) + 76px); }   /* what the keyboard reaches is never under the strip */
+  .al-two-col { grid-template-columns: minmax(0, 1fr); }
+  .al-foot.is-past { visibility: hidden; }   /* where the alerts go is on the screen: the strip has done its job, and it keeps no room of its own */
+  .al-how { max-width: 620px; }
+  .al-foot { position: fixed; inset: auto 0 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 8px 20px; background: var(--st-bar); border-top: 1px solid var(--st-line); }
+}
+@media (max-width: 767.98px) {
+  .al-who { grid-template-columns: auto minmax(0, 1fr); }
+  .al-who span { grid-column: 1 / -1; }
+  .al-foot { bottom: calc(var(--st-tabs-h) + env(safe-area-inset-bottom, 0px)); padding: 8px 16px; }
+}
+@media (max-width: 559.98px) { .al-row { grid-template-columns: minmax(0, 1fr); } .al-row :is(.al-select, .al-own) { width: calc(100% - 34px); margin-left: 34px; } }
+@media (max-width: 359.98px) { .al-who { grid-template-columns: minmax(0, 1fr); } }

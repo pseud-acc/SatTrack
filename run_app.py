@@ -183,6 +183,8 @@ from app.core.satellite_uses import register_use_routes  # noqa: E402
 register_use_routes(app)   # D-144: /what-satellites-do and a page for each use
 from app.core.who_its_for import register_for_routes  # noqa: E402
 register_for_routes(app)   # D-144: /for and its guides
+from app.core.alerts import register_alert_routes  # noqa: E402
+register_alert_routes(app)   # D-149: /alerts, and its news as calendar and feed addresses
 from app.core.launches import register_launch_routes  # noqa: E402
 from app.core.launches_entry import register_launches_entry  # noqa: E402
 from app.core.reentries_entry import register_reentries_entry  # noqa: E402

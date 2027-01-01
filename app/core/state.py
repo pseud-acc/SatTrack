@@ -443,11 +443,12 @@ def initialise_app_data(raw=None, source=None, origin=None):
     import brotli
     from app.core import orbit_history
     from app.core.home_now import orbit_change_summary
-    orbit_summary = None
+    orbit_summary = moves_doc = None
     if orbit_history.enabled():
         try:
             body = orbit_history.recent_manoeuvres_bytes("br")
-            orbit_summary = orbit_change_summary(json.loads(brotli.decompress(body))) if body else None
+            moves_doc = json.loads(brotli.decompress(body)) if body else None
+            orbit_summary = orbit_change_summary(moves_doc)
         except (orbit_history.Unavailable, brotli.error, ValueError) as error:
             print(f" - Orbit changes card not shown ({type(error).__name__}: {error})")
     # What satellites do and Who it's for (D-144): the counts, names and totals their pages state, a few kilobytes
@@ -482,6 +483,8 @@ def initialise_app_data(raw=None, source=None, origin=None):
     home_has_iss = any(r.get("satcat_id") == home_stories.ISS for r in objects_doc["records"])
     from app.core.home_now import lifecycle_figures   # the History card: the history_summary dataset (D-086), optional
     lifecycle_figs = lifecycle_figures(_detail_records(datasets.get("history_summary"), "history_summary"))
+    objects_generated_at = objects_doc.get("generated_at")
+    has_brightness = any(r.get("estimated_standard_magnitude") is not None for r in objects_doc["records"])   # D-084
     del objects_doc
     missing = int((~df["SatCatId"].isin(filter_table["satcat_id"])).sum())
     print(f" - Filter table: {len(filter_table):,} objects from the objects dataset; "
@@ -526,6 +529,14 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['fleet_pages'] = fleet_pages   # app/core/fleet_pages.py, served at /fleets (None: not built)
     app_data['data']['summary'] = summary   # home page and Explore pages (app/core/catalogue_summary.py)
     app_data['data']['download'] = download   # served by app/core/list_download.py (POST /download/objects.csv)
+    app_data['data'].update(objects_generated_at=objects_generated_at, has_brightness=has_brightness)
+    # Alerts (D-149): the news that only changes with the data, worked out once from what is loaded above
+    from app.core import alerts
+    try:
+        app_data['data']['alerts'] = alerts.digest(app_data['data'], moves_doc, alerts.fcc_doc(datasets))
+    except (KeyError, TypeError, ValueError, AttributeError) as error:   # the site never fails to start over an alert
+        print(f" - Alerts' news not worked out ({type(error).__name__}: {error})")
+        app_data['data']['alerts'] = {}
 
     # Visualisation filters
     app_data['filter'] = dict()

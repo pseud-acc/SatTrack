@@ -506,7 +506,7 @@ def site_paths():
              + (["/radio"] if data.get("radio") is not None else [])
              + [href for _, _, href in launch_links() + close_pass_links() + events_links() + changes]
              + (["/in-orbit/orbit-history"] if changes else [])   # the second tab of Orbit changes (D-107)
-             + [href for _, _, href, _ in explore_links()] + page_paths() + ["/sources", "/faq", "/about", "/privacy"] + who_its_for.paths())
+             + [href for _, _, href, _ in explore_links()] + page_paths() + ["/alerts", "/sources", "/faq", "/about", "/privacy"] + who_its_for.paths())
     return list(dict.fromkeys(paths))
 
 

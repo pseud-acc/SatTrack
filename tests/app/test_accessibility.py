@@ -57,7 +57,7 @@ class Outline(HTMLParser):
 
 def test_every_menu_page_has_a_skip_link_one_main_part_and_one_heading(client):
     pages = menu_pages()
-    assert {"/", "/sat_visualisation", "/passes", "/launches", "/in-orbit/close-passes", "/fleets", "/data", "/radio", "/about"} <= set(pages)
+    assert {"/", "/sat_visualisation", "/passes", "/launches", "/in-orbit/close-passes", "/fleets", "/data", "/radio", "/alerts", "/about"} <= set(pages)
     for path in pages:
         response = client.get(path, follow_redirects=True)
         assert response.status_code == 200, path

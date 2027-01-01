@@ -3240,6 +3240,13 @@ The rule (UX rule N8): an area with several pages has a short, server-written pa
 thing and a row per page with one figure. One builder writes them all. Re-entries' is `/re-entries`: the next object to fall with its
 margin, no countdown; Coming down soon moves to `/re-entries/soon`, its old addresses redirecting in one hop. Builds on D-147.
 
+## D-149 Alerts: ticks for each kind of visitor, delivered by calendar and feed
+**Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
+**Component:** `app/core/alerts.py`, `static/pages/alerts.js`. Record: [D-149](decisions/D-149-alerts.md).
+One page, `/alerts`, where a kind of visitor ticks the likeliest alerts and hand-made ticks stay. Passes are worked out in the browser and go in a
+calendar file; news has an address (`/alerts/<names>.ics` and `.xml`) that names alerts, never a visitor. Nothing is stored. An alert is offered only
+while its data is there. Messages from the browser and email are not built: both would need places or addresses stored.
+
 ## D-151 US satellite filings on the site: a page in Data, and what each fleet has asked for
 **Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
 **Component:** `int__fcc__fleet_or_single_satellite`, dataset `fcc_filings`, `app/core/fcc_filings_page.py`. Record: [D-151](decisions/D-151-fcc-filings-pages.md).

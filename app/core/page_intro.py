@@ -502,6 +502,7 @@ SERVER_PAGES = {"/re-entries": "What is about to fall back to Earth and how sure
                 "/launches": "The next rocket launch with a countdown, the schedule, every launch since 1957, each rocket’s record and what launches left in orbit.",
                 "/fleets": "Constellations, satellite systems and operators, each with its satellites and how it has grown.",
                 "/radio": "Amateur radio satellites, their frequencies and when they pass over you.",
+                "/alerts": "Reminders in a calendar before a satellite passes over you, and news of launches, re-entries and fleets as calendar and feed addresses.",
                 "/data": "Every dataset as CSV or JSON, with definitions and an open API.",
                 "/data/dictionary": "What each column of the datasets means."}
 

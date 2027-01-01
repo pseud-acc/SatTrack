@@ -81,12 +81,12 @@ SECTIONS = (
     ("nav-why", "What satellites do", "/what-satellites-do", "why"),   # D-144: the casual visitor's way in
     ("nav-data", "Data", "/data", "data"),
 )
-SERVER_PAGES = ("/what-satellites-do", "/fleets", "/data", "/radio", "/for")   # pages the server writes in full (a full page load from a Dash page)
+SERVER_PAGES = ("/what-satellites-do", "/fleets", "/data", "/radio", "/alerts", "/for")   # pages the server writes in full (a full page load from a Dash page)
 SERVER_PAGE = ("/launches", "/re-entries")   # ... and one whose own pages (/launches/...) are Dash's: this address alone
 
 # Below 1024 px the longest label gives way to More, which lists it (D-147): the seven names don't fit beside the brand,
 # the search icon and the update time, and a name is never cut, wrapped or made smaller. On a phone, where a sixth tab
-# is all there is room for, Data folds into More as well. More also has Radio satellites, which a phone can't reach
+# is all there is room for, Data folds into More as well. More also has Radio satellites and Alerts, which a phone can't reach
 # from Passes' list (tabs open their page; there are no lists on phones).
 FOLDED = {"why": "tablet", "data": "phone"}   # section: the widest kind of screen on which More stands in for its label
 MORE_MENU = {"id": "nav-etc", "label": "More", "section": "etc", "menu": "nav-etc-menu", "phone": True}
@@ -95,19 +95,21 @@ PASSES = (("passes", "Passes over me", "/passes"),)
 
 
 def pass_links():
-    """(key, label, href) under Passes: Passes over me, then Radio satellites while the data has signals (D-128)."""
+    """(key, label, href) under Passes: Passes over me, Radio satellites while the data has signals (D-128), then Alerts
+    (D-149)."""
+    from app.core import alerts
     from app.core.radio import links
     try:
-        return PASSES + tuple(links())
+        return PASSES + tuple(links()) + (alerts.link(),)
     except Exception:   # the bar must render even if the data didn't load
-        return PASSES
+        return PASSES + (alerts.link(),)
 
 
 def more_items():
     folded = [{"id": f"nav-etc-{section}", "label": label, "href": href, **({"phone": True} if FOLDED[section] == "phone" else {})}
               for _, label, href, section in SECTIONS if section in FOLDED]
-    radio = [{"id": f"nav-etc-{key}", "label": label, "href": href} for key, label, href in pass_links()[len(PASSES):]]
-    return folded[:1] + radio + folded[1:]
+    under_passes = [{"id": f"nav-etc-{key}", "label": label, "href": href} for key, label, href in pass_links()[len(PASSES):]]
+    return folded[:1] + under_passes + folded[1:]
 
 
 # The footer's links on every page (site info, moved out of the bar): (id, label, href, opens in a new tab)
@@ -115,6 +117,7 @@ FOOTER_LINKS = (
     ("foot-sources", "Sources", "/sources", False),
     ("foot-faq", "FAQ", "/faq", False),
     ("foot-for", "Who it’s for", "/for", False),
+    ("foot-alerts", "Alerts", "/alerts", False),
     ("foot-about", "About", "/about", False),
     ("foot-privacy", "Privacy", "/privacy", False),
     ("foot-data-docs", "Data definitions", DOCS, True),
@@ -288,7 +291,8 @@ def _page_entries():
         ("Rockets and failures", "/launches/rockets", "launches most reliable rocket failed exploded", "launch_records")) if held.get(key) is not None]
     pages.append(("Passes over me", "/passes", "tools passes over you when can i see the iss tonight sky"))
     pages += [(title, href, "tools amateur ham radio frequencies doppler transponder repeater scanner")
-              for _, title, href in pass_links()[len(PASSES):]]
+              for key, title, href in pass_links()[len(PASSES):] if key != "alerts"]
+    pages.append(("Alerts", "/alerts", "alert reminder notify notification calendar ics rss feed atom subscribe iss launch"))
     pages += [("In orbit" if key == "summary" else "What launches left in orbit" if key == "launches" else f"In orbit: {title}", href, "explore history summary catalogue in orbit")
               for key, title, href, _ in explore_links() if key != "reentries"]
     pages += [("Data: sources and credits", "/sources", "data sources credits citation"),

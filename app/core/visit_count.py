@@ -52,6 +52,7 @@ EVENTS = {
     "passes_found": "Found passes for a place", "radio_passes_found": "Got radio pass times",
     **{f"filter_{kind}": f"Used a filter: {kind}" for kind in ("type", "status", "orbit", "owner", "launch", "purpose", "fleet")},
     "close_pass_opened": "Opened a close pass", "reentry_opened": "Opened a re-entry", "launch_opened": "Opened a launch",
+    "alerts_calendar": "Made a calendar of passes", "alerts_address": "Took a news address",
     "link_copied": "Copied a link", "data_taken": "Downloaded or copied data", "search_empty": "Search found nothing"}
 EVENT_ROUTE = "/_did"
 NOT_PAGES = ("/_", "/static/", "/assets/", "/explore/fragment/", "/download/")
@@ -103,7 +104,7 @@ def page_group(path):
         return before(known, item is not None)
     if path in ("/launches", "/re-entries"):   # the subject's way in, written by the server (app/core/launches_entry.py)
         return path
-    for section in ("/satellite", "/fleets", "/data", "/radio", "/what-satellites-do", "/for"):
+    for section in ("/satellite", "/fleets", "/data", "/radio", "/what-satellites-do", "/alerts", "/for"):
         if path == section and section != "/satellite":
             return section
         if path.startswith(section + "/"):

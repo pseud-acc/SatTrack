@@ -55,6 +55,18 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.60.0] - 2027-01-01
+
+### Added
+
+- **Alerts.** Say what describes you, and the likeliest alerts are ticked for you. Tick any others you want: passes over you,
+  launches, large objects falling back, fleets, orbit changes and close passes. No account and no email address.
+- **Passes over you as a calendar file**, for the next 10 days: the space station, the brightest other pass of each night, an
+  amateur radio satellite with its frequency, or any satellite you choose. Each has a reminder 10 minutes before. The file is
+  made in your browser, so your place stays with you.
+- **News as an address** for Apple Calendar, Google Calendar, Outlook or a feed reader. New entries then arrive by themselves.
+- Alerts is under Passes in the menu, at the foot of every page, on the guides for each kind of visitor, and on the Passes page.
+
 ## [2.59.0] - 2027-01-01
 
 ### Added
