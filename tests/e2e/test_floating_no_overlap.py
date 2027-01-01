@@ -25,6 +25,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e.test_viewer import settle, wait_until
+from tests.e2e.alone import until
 from tests.e2e.test_zoom_clear_of_key import assert_tools_clear, rotated, switch_colour
 from test_journeys import open_pane
 
@@ -104,13 +105,20 @@ def settled(pg):
     return settle(pg, BOXES, timeout_ms=3000, stable_ms=200)
 
 
-def check(pg, where):
-    boxes = settled(pg)
+def overlapping(pg, boxes):
     sheet = pg.evaluate(SHEET_OVER_BAR)
+    return [o for o in overlaps(boxes) if not (sheet and {o[0], o[1]} == {"time bar", "selection card"})]
+
+
+def check(pg, where):
+    # A busy machine can pause for 200 ms while the card is still sliding in, which reads as settled: a real overlap is
+    # still there 5 s later, a card on its way is not.
+    until(pg, lambda: overlapping(pg, settled(pg)) == [], timeout_s=5)
+    boxes = settled(pg)
     names = [b[0] for b in boxes]
     opener = "tool rail" in names
     assert "view strip" in names and opener and "time bar" in names, (where, names)
-    bad = [o for o in overlaps(boxes) if not (sheet and {o[0], o[1]} == {"time bar", "selection card"})]
+    bad = overlapping(pg, boxes)
     assert bad == [], (where, bad, boxes)
     strip = next(b for b in boxes if b[0] == "view strip")
     rail = next((b for b in boxes if b[0] == "tool rail"), None)
