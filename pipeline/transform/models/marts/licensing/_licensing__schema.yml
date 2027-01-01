@@ -36,6 +36,9 @@ models:
       - name: fcc_applicant_name
         data_type: varchar
         description: '{{ doc("col__fcc_applicant_name") }}'
+      - name: fcc_grantee_name
+        data_type: varchar
+        description: '{{ doc("col__fcc_grantee_name") }}'
       - name: fcc_call_sign
         data_type: varchar
         description: '{{ doc("col__fcc_call_sign") }}'
@@ -80,6 +83,12 @@ models:
       - name: fcc_latest_outcome_notice_id
         data_type: varchar
         description: '{{ doc("col__fcc_latest_outcome_notice_id") }}'
+      - name: fcc_latest_reissued_date
+        data_type: date
+        description: '{{ doc("col__fcc_latest_reissued_date") }}'
+      - name: fcc_latest_reissued_notice_id
+        data_type: varchar
+        description: '{{ doc("col__fcc_latest_reissued_notice_id") }}'
       - name: fcc_latest_outcome_notice_url
         data_type: varchar
         description: '{{ doc("col__fcc_latest_outcome_notice_url") }}'
@@ -167,6 +176,12 @@ models:
       - name: icfs_fetched_at
         data_type: timestamp
         description: '{{ doc("col__icfs_fetched_at") }}'
+      - name: fcc_fleet_or_single_satellite
+        data_type: varchar
+        description: '{{ doc("col__fcc_fleet_or_single_satellite") }}'
+      - name: fcc_fleet_or_single_satellite_basis
+        data_type: varchar
+        description: '{{ doc("col__fcc_fleet_or_single_satellite_basis") }}'
       - name: inserted_date_time
         data_type: timestamp
         description: '{{ doc("col__inserted_date_time") }}'
@@ -235,6 +250,9 @@ models:
       - name: fcc_applicant_name
         data_type: varchar
         description: '{{ doc("col__fcc_applicant_name") }}'
+      - name: fcc_grantee_name
+        data_type: varchar
+        description: '{{ doc("col__fcc_grantee_name") }}'
       - name: fcc_call_sign
         data_type: varchar
         description: '{{ doc("col__fcc_call_sign") }}'
@@ -262,6 +280,15 @@ models:
       - name: fcc_decided_date
         data_type: date
         description: '{{ doc("col__fcc_decided_date") }}'
+      - name: fcc_adopted_date
+        data_type: date
+        description: '{{ doc("col__fcc_adopted_date") }}'
+      - name: fcc_reissued_date
+        data_type: date
+        description: '{{ doc("col__fcc_reissued_date") }}'
+      - name: fcc_replaced_by_notice_id
+        data_type: varchar
+        description: '{{ doc("col__fcc_replaced_by_notice_id") }}'
       - name: fcc_sentence
         data_type: varchar
         description: '{{ doc("col__fcc_sentence") }}'

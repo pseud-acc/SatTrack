@@ -3239,3 +3239,10 @@ page); Coming up is at `/launches/upcoming`. Supersedes the menu parts of D-121 
 The rule (UX rule N8): an area with several pages has a short, server-written page that its label opens in one press, with one focal
 thing and a row per page with one figure. One builder writes them all. Re-entries' is `/re-entries`: the next object to fall with its
 margin, no countdown; Coming down soon moves to `/re-entries/soon`, its old addresses redirecting in one hop. Builds on D-147.
+
+## D-151 US satellite filings on the site: a page in Data, and what each fleet has asked for
+**Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
+**Component:** `int__fcc__fleet_or_single_satellite`, dataset `fcc_filings`, `app/core/fcc_filings_page.py`. Record: [D-151](decisions/D-151-fcc-filings-pages.md).
+A fixed rule says whether a filing is about a fleet or a single satellite and which part of it says so; a filing that doesn't say is left unknown and counted as
+such. The list at `/data/fcc_filings` is searched and narrowed by the server, its downloads hold the rows shown, and an outcome is given only where the
+FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the FCC withdrew and reissued gives way to the new one by rule. Amends D-146's "No fleet flag".

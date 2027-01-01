@@ -339,19 +339,31 @@ filings: US Federal Communications Commission (FCC)" and "Source: FCC, Internati
 and `fetched_at` may be null before the notices are first read. The file now also holds filings from before January
 2026, which have no notice fields. Files written before then lack the new fields.
 
+**Changed again on 31 Dec 2026 (D-151), schema kept at 1 (additive).** Added: `fcc_fleet_or_single_satellite` (`fleet`,
+`single_satellite` or null) and `fcc_fleet_or_single_satellite_basis` (the fixed rule that decided). An email address or US phone
+number typed into `icfs_application_description` is replaced by `[email removed]` or `[phone removed]`. Also added:
+`fcc_grantee_name` (the company on a ruling's grant stamp), `fcc_latest_reissued_date` and `fcc_latest_reissued_notice_id`
+(the latest decision was reissued, when, and as which document), and `fcc_replaced_by_notice_id` in each of `notices` (the
+FCC rescinded this document and reissued it as that one) beside `fcc_adopted_date` (the day a ruling was made). `fcc_latest_decided_date`, `fcc_latest_outcome`,
+`fcc_latest_outcome_group` and `fcc_latest_outcome_notice_id` are now also filled from a ruling's grant stamp, and never
+from a replaced document. Files written before then lack the new fields.
+
 Rules for anything that shows it:
 
 - Put the FCC's sentence beside every figure. `fcc_satellite_count` is filled only when a notice's sentence states one
   total for a new system in figures (`fcc_satellite_count_source`); when it is null, show the sentence and no number.
   **ICFS holds no satellite count, height or tilt**, so a filing without a notice has none: never work one out.
 - Add up requests only where `flag_new_system_request` is 1. Amendments, modifications, temporary authority and transfers
-  have file numbers of their own and are changes, not new fleets. Nothing in this file says whether a request is for a
-  fleet or for one satellite, unless a count is given.
-- A filing is permission asked for or given, not satellites built. No outcome does not mean pending: rulings' outcomes are
-  not read, and while `flag_fcc_caught_up` is 0 the download is still reading the year.
+  have file numbers of their own and are changes, not new fleets. Whether a filing is for
+  a fleet or one satellite is `fcc_fleet_or_single_satellite` (D-151); null means nothing says, so show it as not known.
+- A filing is permission asked for or given, not satellites built. No outcome does not mean pending: a ruling's outcome is
+  read only from its grant stamp, which not every ruling has (a notice with
+  `fcc_adopted_date` and no `fcc_outcome` is such a ruling: link it), and while `flag_fcc_caught_up` is 0 the download is still reading the year.
 - `icfs_state` "Closed" is not an outcome, and `icfs_last_action` is the FCC's code, which it does not explain: show them
   as given. `icfs_grant_date`, `icfs_term_begin` and `icfs_term_end` can be older than the filing and seem to describe the
   licence it is about: never show one as the day the filing was granted.
+- A reissued decision keeps its first date in `fcc_latest_decided_date`: say both ("approved 25 Nov 2026, reissued 28 Dec
+  2026") and link `fcc_latest_outcome_notice_id`, the document in force.
 - `icfs_applicant_name` and `icfs_application_description` are the applicant's words. There is no short company name;
   `icfs_applicant_frn` groups one company's filings.
 - Say how old it is: `icfs_read_at` is when that filing was last read (every run for the newest hundred, about every 15

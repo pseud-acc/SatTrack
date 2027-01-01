@@ -217,3 +217,6 @@ Pegasus F05 Stage 4 754; CZ-6A Y21 Stage 2 705; Iridium 33 680. GCAT (J. McDowel
 - `reentries_past`, `reentry_messages`, `reentry_objects` (`.json.br`, `.json.gz`; D-138): cut on 30 Dec 2026 from an export of the
   pipeline's own warehouse with these models built: 383, 53 and 14 records, chosen to go with `reentries_recent` and `reentry_predictions`
   here, plus the named big objects. Built with the export's own envelope, contract check and compression.
+- `fcc_filings.json.br`, `.gz`: 49 real US satellite filings (D-140, D-146, D-151), chosen for the page's kinds, outcomes and fleets, built on
+  31 Dec 2026 by the project's own models and export query from FCC notices and filing-system answers already saved. `run_id` "sample".
+  Satellite filings: US Federal Communications Commission (FCC).

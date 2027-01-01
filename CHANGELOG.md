@@ -55,6 +55,15 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.59.0] - 2027-01-01
+
+### Added
+- **US satellite filings, a new page in Data**: what companies have asked the US regulator (the FCC) for permission to launch or change, in the FCC's or the
+  company's own words, and what was decided. Search it, or narrow it by company, kind of filing, outcome or year.
+- Three buttons show all filings, those about fleets, or those about a single satellite. When a filing doesn't say which it is, the page says so.
+- When the FCC has withdrawn an order and issued it again, the list names the one in force, with the day of the first decision and of the new version.
+- **Download or use in code** gives every filing, or only the ones you have on screen, as a spreadsheet file or JSON.
+
 ## [2.58.0] - 2027-01-01
 
 ### Added

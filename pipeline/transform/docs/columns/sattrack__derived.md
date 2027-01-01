@@ -379,7 +379,7 @@ Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https
 {% enddocs %}
 
 {% docs col__fcc_decided_date %}
-The date of the FCC's decision: its date of action, or the notice's release date when a new decision has none, as the lists' own rule says. NULL without an outcome. E.g. 2026-03-24 for `SAT-STA-20260310-00117`.
+The date of the FCC's decision: its date of action, or the notice's release date when a new decision in a list has none, as the lists' own rule says. NULL without an outcome. E.g. 2026-03-24 for `SAT-STA-20260310-00117`.
 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}
@@ -394,6 +394,18 @@ Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs
 The three characters in an FCC file number that say what kind of request it is, as the lists pair them with a type: `LOA` launch and operating authority, `MOD` modification, `AMD` amendment, `STA` special temporary authority, `PDR` petition for declaratory ruling. E.g. `LOA` in `SAT-LOA-20260310-00118`.
 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
+{% enddocs %}
+
+{% docs col__fcc_fleet_or_single_satellite %}
+`fleet` when a filing is for two or more satellites, `single_satellite` when it is for one satellite or other craft, or one place in geostationary orbit. NULL when nothing in it says. E.g. `fleet` for Project Sunrise's 51,600; `single_satellite` for Intelsat 902.
+
+Source: SatTrack-derived: see `int__fcc__fleet_or_single_satellite` (Batch 40).
+{% enddocs %}
+
+{% docs col__fcc_fleet_or_single_satellite_basis %}
+The rule that decided `fcc_fleet_or_single_satellite`, the first that applied: `satellite_count`, `geostationary_orbit`, `count_in_words`, `named_as_constellation`, `geostationary_words`, `one_craft_named` or `same_call_sign`. NULL when none did. E.g. `satellite_count` for Project Sunrise.
+
+Source: SatTrack-derived: see `int__fcc__fleet_or_single_satellite` (Batch 40).
 {% enddocs %}
 
 {% docs col__fcc_frequency_bands %}
@@ -450,6 +462,18 @@ The FCC's own sentence in the entry with the latest outcome (`fcc_sentence`). E.
 Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}
 
+{% docs col__fcc_latest_reissued_date %}
+The day the FCC reissued the latest decision on this file number (`fcc_reissued_date`). NULL when it was not reissued, or a later decision has followed. E.g. 2026-12-28 for `SAT-LOA-20260108-00016`, first approved in part on 25 November 2026.
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 41).
+{% enddocs %}
+
+{% docs col__fcc_latest_reissued_notice_id %}
+The FCC document the latest decision on this file number was reissued as, the one in force. NULL when it was not reissued. E.g. `DA-26-1384` for `SAT-LOA-20260108-00016`.
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 41).
+{% enddocs %}
+
 {% docs col__fcc_next_notice_number %}
 The FCC document number the next run reads on from. E.g. 417600 while catching up on January 2026.
 
@@ -472,6 +496,12 @@ Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs
 The number inside its FCC series. E.g. 295 for `DA-26-295`; 428286 for `DOC-428286`.
 
 Source: SatTrack-derived: see `stg__fcc__notice`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
+{% enddocs %}
+
+{% docs col__fcc_notice_sentences %}
+Every sentence the FCC's notices give about a file number, joined with spaces in alphabetical order, for the rules of `fcc_fleet_or_single_satellite` to read. NULL when no notice describes it. E.g. "Blue Origin requests authority to deploy and operate a constellation of up to 51,600 satellites ...".
+
+Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 40).
 {% enddocs %}
 
 {% docs col__fcc_notice_series %}
@@ -508,6 +538,18 @@ Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs
 When SatTrack downloaded the FCC notice, in UTC. E.g. 2026-12-30 10:00:00.
 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
+{% enddocs %}
+
+{% docs col__fcc_reissued_date %}
+The day the FCC reissued an earlier decision as this document: its adoption date when an erratum says so, or the date on its grant stamp after "as reissued on". NULL otherwise. E.g. 2026-12-28 for `DA-26-1384`; 2026-10-09 for `DA-26-1101`.
+
+Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 41).
+{% enddocs %}
+
+{% docs col__fcc_replaced_by_notice_id %}
+The document in force instead of this one, when an FCC erratum "rescinds" this one and "reissues" it "as" that one. NULL for a document that stands. E.g. `DA-26-1384` for `DA-26-1273`, SpaceX's one-million-satellite order.
+
+Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 41).
 {% enddocs %}
 
 {% docs col__fcc_request_kind %}

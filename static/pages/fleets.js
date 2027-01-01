@@ -33,7 +33,10 @@
     }
     return Promise.resolve(fallback(text));
   }
-  document.querySelectorAll("button[data-copy], button[data-copy-from]").forEach(function (button) {
+  // state.wire(root) gives a part of the page its copy buttons, file switch and ⓘ bubbles: the whole page here, and the
+  // parts static/pages/fcc_filings.js puts in later
+  function wireCopy(root) {
+  root.querySelectorAll("button[data-copy], button[data-copy-from]").forEach(function (button) {
     var label = button.textContent;
     button.hidden = false;
     button.addEventListener("click", function () {
@@ -61,7 +64,7 @@
   // ---- the download controls (app/core/data_controls.py): the CSV | JSON switch moves the Download button, the
   // "Your link" field, its copy button and the code line to the chosen file; the field shows its whole address when
   // focused (selected) and in its title
-  document.querySelectorAll("[data-seg]").forEach(function (seg) {
+  root.querySelectorAll("[data-seg]").forEach(function (seg) {
     var box = seg.closest(".dt-get");
     var radios = Array.prototype.slice.call(seg.querySelectorAll("[role=radio]"));
     seg.hidden = false;
@@ -89,9 +92,11 @@
       });
     });
   });
-  document.querySelectorAll("input.dt-url").forEach(function (field) {
+  root.querySelectorAll("input.dt-url").forEach(function (field) {
     field.addEventListener("focus", function () { field.select(); });
   });
+  }
+  wireCopy(document);
 
   // ---- tabs ---------------------------------------------------------------------------------------------------
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".fl-tabs a[role=tab]"));
@@ -472,8 +477,12 @@
     if (pinned === button) pinned = null;
     if (state.info === button.id) state.info = null;
   }
-  var infos = Array.prototype.slice.call(document.querySelectorAll("button.fl-info"));
-  infos.forEach(function (button) {
+  var infos = [];
+  function wireInfos(root) {
+  infos = infos.filter(function (b) { return b.isConnected; });
+  if (pinned && !pinned.isConnected) pinned = null;
+  Array.prototype.slice.call(root.querySelectorAll("button.fl-info")).forEach(function (button) {
+    infos.push(button);
     var pop = bubble(button);
     button.hidden = false;
     pop.hidden = true;
@@ -496,6 +505,9 @@
     pop.addEventListener("mouseleave", function () { if (!pinned) closeInfo(button); });
     pop.addEventListener("click", function (e) { e.stopPropagation(); });
   });
+  }
+  wireInfos(document);
+  state.wire = function (root) { wireCopy(root); wireInfos(root); };
   document.addEventListener("click", function () { if (pinned) closeInfo(pinned); });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;

@@ -12,6 +12,7 @@ with cte_int__fcc__notice_entry as (
         , fcc_notice_url
         , flag_fcc_note
         , fcc_applicant_name
+        , fcc_grantee_name
         , fcc_call_sign
         , fcc_filed_date
         , fcc_filing_kind_code
@@ -21,6 +22,9 @@ with cte_int__fcc__notice_entry as (
         , fcc_outcome
         , fcc_outcome_group
         , fcc_decided_date
+        , fcc_adopted_date
+        , fcc_reissued_date
+        , fcc_replaced_by_notice_id
         , fcc_sentence
         , fcc_satellite_count
         , flag_satellite_count_is_maximum
@@ -39,6 +43,7 @@ with cte_int__fcc__notice_entry as (
         , cast(fcc_notice_url as varchar) as fcc_notice_url
         , cast(flag_fcc_note as integer) as flag_fcc_note
         , cast(fcc_applicant_name as varchar) as fcc_applicant_name
+        , cast(fcc_grantee_name as varchar) as fcc_grantee_name
         , cast(fcc_call_sign as varchar) as fcc_call_sign
         , cast(fcc_filed_date as date) as fcc_filed_date
         , cast(fcc_filing_kind_code as varchar) as fcc_filing_kind_code
@@ -48,6 +53,9 @@ with cte_int__fcc__notice_entry as (
         , cast(fcc_outcome as varchar) as fcc_outcome
         , cast(fcc_outcome_group as varchar) as fcc_outcome_group
         , cast(fcc_decided_date as date) as fcc_decided_date
+        , cast(fcc_adopted_date as date) as fcc_adopted_date
+        , cast(fcc_reissued_date as date) as fcc_reissued_date
+        , cast(fcc_replaced_by_notice_id as varchar) as fcc_replaced_by_notice_id
         , cast(fcc_sentence as varchar) as fcc_sentence
         , cast(fcc_satellite_count as integer) as fcc_satellite_count
         , cast(flag_satellite_count_is_maximum as integer) as flag_satellite_count_is_maximum

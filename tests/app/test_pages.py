@@ -197,7 +197,7 @@ def test_sources_names_the_fcc_and_says_what_it_covers(callbacks):
     card = by_id(page(callbacks, "/sources"), "sources-fcc")
     said = text(card)
     assert "US Federal Communications Commission (FCC)" in said and FCC_CREDIT in said
-    assert "decisions on a fleet’s licences" in said and "since 1960" in said and "since January 2026" in said and "open API" in said
+    assert "decisions on a fleet’s licences" in said and "since 1960" in said and "since January 2026" in said and "US satellite filings in Data" in said
     assert [n["props"]["href"] for n in walk(card) if n.get("type") == "A"] == ["https://www.fcc.gov"]
 
 
