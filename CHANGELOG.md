@@ -59,7 +59,7 @@ version is deployed.
 
 ### Added
 
-- A page of what to watch, at /tracker: follow the space station, Tiangong, Hubble, Landsat 9 or two famous dead satellites on a live globe, see what each is over, how high it is and when it next passes above you, or light up a whole group such as Starlink or GPS.
+- A page of what to watch, at /tracker: follow the space station, Tiangong, Hubble, Landsat 9 or two famous satellites that no longer work on a live globe, see what each is over, how high it is and when it next passes above you, or light up a whole group such as Starlink or GPS.
 - A list under Tracker in the top bar: pick what satellites are for, then open the tracker with just that fleet, system or satellite. On a phone the list opens from the Tracker tab.
 
 ### Changed

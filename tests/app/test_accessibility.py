@@ -116,7 +116,8 @@ def test_the_first_words_link_what_the_menus_link(client):
     def walk(node):
         if isinstance(node, dict):
             p = node.get("props", {})
-            if p.get("href"):
+            # the tracker's own filters in Tracker's list (D-154) are on /tracker, not among the first words
+            if p.get("href") and not (str(p.get("id")).startswith("nav-viz-") and set("?#") & set(p["href"])):
                 want.setdefault(p["href"], p.get("id"))
             walk(p.get("children"))
         elif isinstance(node, list):

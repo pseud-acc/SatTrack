@@ -56,7 +56,7 @@ CRAFT = (
     (TIANGONG, "Tiangong", "Tiangong, China’s space station", "Its first module, Tianhe, was launched in April 2021.", True),
     (20580, "Hubble", "Hubble Space Telescope", "In orbit since 1990. It has made more than 1.7 million observations.", True),
     (49260, "Landsat 9", "Landsat 9", "With Landsat 8, it photographs the same place every eight days.", True),
-    (27386, "Envisat", "Envisat, a dead satellite", "Europe’s largest Earth observation satellite. It fell silent on 8 April 2012 and is still up there.", False),
+    (27386, "Envisat", "Envisat, no longer working", "Europe’s largest Earth observation satellite. It fell silent on 8 April 2012 and is still up there.", False),
     (5, "Vanguard 1", "Vanguard 1, the oldest in orbit", "Launched in March 1958, it is the oldest satellite still going round.", False),
 )
 
@@ -151,7 +151,7 @@ def build(records, details, uses, services, fleet_names=None):
             old = min((r for r in dead if launched.get(r["satcat_id"])), key=lambda r: (launched[r["satcat_id"]], r["satcat_id"]), default=None)
             heavy = max((r for r in dead if mass.get(r["satcat_id"])), key=lambda r: (mass[r["satcat_id"]], -r["satcat_id"]), default=None)
             items += [entry(str(r["satcat_id"]), f"{plain_name(r)}, the {what}", one(r["satcat_id"])) for r, what in ((old, "oldest"), (heavy, "heaviest")) if r]
-            items.append(entry("all", "All dead satellites", shown(status="Inactive"), len(dead)))
+            items.append(entry("all", "All that no longer work", shown(status="Inactive"), len(dead)))
         if items:
             menu.append((key, heading, items))
 
@@ -174,8 +174,8 @@ def _groups(records, working, dead, stations):
         ("navigation", "GPS and its rivals", way, "GPS, Galileo, GLONASS and BeiDou: the signals your phone finds its way by.", shown(system=systems)),
         ("weather", "Weather", weather, "Most fly low. A few sit far out over one spot and never leave it.", shown(purpose=purposes)),
         ("stations", "Space stations", len(stations), "The International Space Station and Tiangong, and the craft that visit them.", shown(stations=1)),
-        ("dead", "Dead satellites", len(dead), "They no longer work, but nothing has brought them down yet.", shown(status="Inactive")),
-        ("everything", "Satellites and junk", every, f"{n(len(working))} working satellites, {n(len(dead))} dead ones, {n(kinds['ROCKET BODY'])} rocket stages and "
+        ("dead", "No longer working", len(dead), "Nothing has brought them down yet, so they are still going round.", shown(status="Inactive")),
+        ("everything", "Satellites and junk", every, f"{n(len(working))} working satellites, {n(len(dead))} that no longer work, {n(kinds['ROCKET BODY'])} rocket stages and "
          f"{n(kinds['DEBRIS'])} pieces of debris.", EVERYTHING),
     ]
     return [{"key": key, "name": name, "count": count, "say": say, "href": href, **({"ids": stations} if key == "stations" else {})}
@@ -226,7 +226,7 @@ def render(d, config):
             '<dl class="te-facts" id="te-facts" hidden></dl>'
             f'<div class="te-act"><a class="wd-link" id="te-follow" href="{esc(go[0])}">{esc(go[1])}</a>{place_select("")}</div>') if first else ""
     return (f'<main class="te-page{"" if config else " is-off"}" id="page-tracker" data-config="{attr(config or {})}" data-chosen="{attr(chosen)}">'
-            '<header class="te-top"><div><h1>Follow a satellite, live</h1><p>Every dot is a real satellite, where it is right now. Pick one, or light up a whole group.</p></div>'
+            '<header class="te-top"><div><h1>Follow a satellite, live</h1><p>Every dot is a real satellite, where it is now. Pick one, or light up a whole group.</p></div>'
             f'<a class="wd-go te-go" id="te-open" href="{TRACKER}">Open the full tracker</a></header>'
             f'<div class="te-main"><div class="te-choose">{lists}</div><div class="te-right"><div class="te-sky">'
             '<canvas class="wd-gl" role="img" aria-label="Live globe: the chosen satellite and its path, or the chosen group, where they are now"></canvas>'

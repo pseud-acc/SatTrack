@@ -75,7 +75,7 @@ No page that needs an exact URL. A new section ships with its top-bar entry.
 - *Owner:* “No way of reaching it through the toolbar (needs exact url)” — 24 Dec · Data section
 
 ### N4 · Top-bar labels get short preview menus
-Clicking a label opens its landing page; a short menu (at most 6 items, picked by a rule from the data, ending "All … →") opens on hover and from a caret button for keyboard and touch. Same caret style and spacing as the existing menus.
+Clicking a label opens its landing page; a short menu (at most 6 items, picked by a rule from the data, ending "All … →"; In orbit has two groups and Tracker two steps, D-153, D-154) opens on hover and from a caret button for keyboard and touch. Same caret style and spacing as the existing menus.
 - *Check:* Each label: page on click, menu on hover/caret, Esc closes, one open at a time.
 - *Owner:* “is it not worth having preview options? … Should be similar for other tabs - events should also show preview options” · “Arrows are too close to the text - what happened to the old style of arrow?” — 24 Dec · #244
 

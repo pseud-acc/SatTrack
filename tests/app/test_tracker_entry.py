@@ -104,8 +104,8 @@ def test_the_page_says_it_all_without_its_script(page, objects):
     for href, key, count in groups:
         if count and key != "everything":   # the tracker also holds objects nobody has identified, which the words don't name
             assert int(count.replace(",", "")) == len(tracker_shows(objects, unescape(href))), key
-    for word in ("docked", "D-154", "owner"):
-        assert word not in re.sub(r"<[^>]+>", " ", main).lower()
+    for word in ("docked", "d-154", "owner", "dead", "defunct", "right now"):   # the last three: words the owner ruled out (D-059)
+        assert not re.search(rf"\b{word}\b", re.sub(r"<[^>]+>", " ", "<main " + main).lower()), word
 
 
 def test_the_words_for_the_country_below_agree_with_the_servers(client):
