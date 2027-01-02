@@ -55,6 +55,12 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.61.1] - 2027-01-02
+
+### Fixed
+- **Re-entry pages: choosing an object always brings its card into view.** If the move to the card is cut short, the page now finishes it, unless you have
+  started to scroll, touch or type yourself.
+
 ## [2.61.0] - 2027-01-02
 
 ### Added
