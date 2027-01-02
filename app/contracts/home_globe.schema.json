@@ -71,6 +71,8 @@
         "flag_working",
         "flag_amateur_radio",
         "launch_year",
+        "flag_rocket_stage",
+        "flag_debris",
         "flag_oneweb",
         "flag_starlink",
         "flag_gps",
@@ -97,6 +99,8 @@
         "flag_working",
         "flag_amateur_radio",
         "launch_year",
+        "flag_rocket_stage",
+        "flag_debris",
         "flag_oneweb",
         "flag_starlink",
         "flag_gps",
@@ -210,6 +214,26 @@
             ]
           },
           "description": "Launch year; null when unknown."
+        },
+        "flag_rocket_stage": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 when object_type is ROCKET BODY (D-153)."
+        },
+        "flag_debris": {
+          "type": "array",
+          "items": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "1 when object_type is DEBRIS (D-153)."
         },
         "flag_oneweb": {
           "type": "array",
