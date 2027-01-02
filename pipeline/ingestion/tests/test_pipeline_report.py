@@ -183,3 +183,25 @@ def test_public_output_holds_no_data(tmp_path):
         for private in ("32,730", "69,999", "boxscore", "launchlog=", "marts_tracking.fct__gp_elements",
                         "32,672", "15fd711e", "renamed build DB", "kept last good build"):
             assert private not in text, private
+
+
+@pytest.mark.parametrize("stage, detail, said", [
+    ("ingest:fcc_icfs", "rows filings_read=100, requests=2; stopped on page 10: HTTP 500; kept everything read so far", "stopped on page 10: HTTP 500"),
+    ("ingest:fcc_icfs", "stopped on page 10: no answer (TimeoutError); kept everything read so far", "stopped on page 10: no answer (TimeoutError)"),
+    ("ingest:fcc_icfs", "stopped on page 10: page 10 of 42 holds 99 filings, not 100; kept everything", "stopped on page 10: page 10 of 42 holds 99 filings, not 100"),
+    ("ingest:fcc_icfs", "stopped on page 10: the shape changed: filing 4 on page 10 has no PRIVATE; kept everything", "stopped on page 10: the shape changed"),
+    ("ingest:fcc_icfs", "stopped on page 10: not JSON: '<p>PRIVATE refused 1.0 h ago (wait 2 h)'; kept everything", "stopped on page 10: not JSON"),
+    ("ingest:fcc_icfs", "stopped on page 10: SAT-PRIVATE HTTP 500 is not a satellite filing; kept everything", "stopped on page 10: another problem, in the private log"),
+    ("ingest:fcc_icfs", "refused (HTTP 403) 6.1 h ago (wait 20 h)", "not due: refused (HTTP 403) 6.1 h ago (wait 20 h)"),
+    ("ingest:fcc_icfs", "the FCC's allowance was nearly used: waiting 31 more minutes", "not due: the FCC's allowance was nearly used: waiting 31 more minutes"),
+    ("ingest:fcc", "rows satellite_notices=3; stopped: HTTP 503; kept everything read so far", "stopped: HTTP 503"),
+    ("ingest:fcc", "refused 6.1 h ago (wait 20 h)", "not due: refused 6.1 h ago (wait 20 h)"),
+    ("ingest:fcc", "read less than 24 h ago", "not due: read less than 24 h ago"),
+    ("ingest:fcc", "PRIVATE", "reason in the private log"),
+])
+def test_a_skipped_fcc_reader_says_why_and_never_quotes_the_answer(tmp_path, stage, detail, said):
+    line = f"  {stage:<18}  skipped      12s  {detail}\n"
+    code, out, page = run(tmp_path, summary=SPOTLESS.replace("  dbt:tracking ", line + "  dbt:tracking ", 1))
+    assert f"{stage} skipped, {said}" in out.splitlines() and f"{stage}=skipped" in out
+    assert "PRIVATE" not in out + page and "kept everything" not in out
+    assert code == 0 and outputs(tmp_path)["status"] == "ok"        # said, not a new alert

@@ -44,6 +44,8 @@ asked. And **it holds no satellite count, height or tilt as data**: a count is s
    days late. Outcomes are covered sooner by the notices' weekly lists of decisions, read daily. Each record carries `icfs_read_at`.
 6. **Fail closed.** A page is stored whole or not at all. A missing or renamed field, a wrong page, a changed page size or anything that is not
    the FCC's JSON stores nothing and leaves what was read as it was. A field the FCC adds is ignored and named in the run log.
+   When a run skips or stops, the public run report says why and on which page, in one of a fixed set of phrases; the FCC's answer is only ever quoted
+   in the private log.
 7. **Two sources, never mixed in one field.** `fct__fcc_application` has one row per file number from either source. ICFS's fields keep the
    FCC's own names behind `icfs_` (`icfs_state`, `icfs_last_action`, `icfs_grant_date`). D-140's fields keep their names and their meaning: what
    a notice printed. Where both hold a fact (applicant, call sign, filing type, date filed) both are published. ICFS is the record of the

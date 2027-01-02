@@ -5,7 +5,8 @@ published is a good run): the report hands their summary to the workflow's `noti
 "Pipeline warnings" issue so GitHub emails it (D-037). Each warning shows how long it has been warning.
 
 Prints to the public Actions log and the run's summary page only what is safe to publish: the overall result,
-each stage's name and status, the names of dbt checks that did not pass, and the dates of the data the app now
+each stage's name and status, why an FCC reader was skipped (one of a fixed set of phrases and numbers, never the FCC's
+answer, which the private log may quote), the names of dbt checks that did not pass, and the dates of the data the app now
 serves. Never row data, identifiers of objects, credentials or the private log's other content.
 
 A problem is any of:
@@ -34,6 +35,26 @@ STAGE = re.compile(r"^  (\S+)\s+(ok|warn|error|held|skipped|failed|crashed|fail)
 SINCE = r"(?: since (\d{4}-\d\d-\d\d \d\d:\d\d) UTC \((\d+) runs?\))?"   # runlog.since_suffix
 ISSUE = re.compile(r"^\s+(fail|error|warn|skipped): (\S+)(?: \((\d+) rows\))?" + SINCE)
 FRESHNESS = re.compile(r"^\s+not pass: (\S+) (\w+): ([\d.]+ h old \(warn after [^)]*\))" + SINCE)
+
+# Why an FCC reader was skipped (fcc_icfs.py, fcc_notices.py): not due, or stopped on a problem
+FCC_STAGES = ("ingest:fcc_icfs", "ingest:fcc")
+NOT_DUE = re.compile(r"refused (?:\(HTTP \d{3}\) )?[\d.]+ h ago \(wait [\d.]+ h\)|read less than [\d.]+ h ago"
+                     r"|the FCC's allowance was nearly used: waiting \d+ more minutes")
+STOPPED = re.compile(r"\bstopped(?: on page (\d+))?: (.*)")
+PROBLEM = re.compile(r"HTTP \d{3}\b|no answer \(\w+\)|not JSON|the shape changed|the page size changed|a web page instead of a document"
+                     r"|asked for page \d+, got page \d+|page \d+ of \d+ holds \d+ filings, not \d+|page \d+ is over \d+ bytes"
+                     r"|a file number is listed twice")
+
+
+def _why_skipped(line):
+    """An FCC stage's reason in words that are safe to publish: only what the patterns above allow."""
+    stopped = STOPPED.search(line)
+    if stopped:
+        page, rest = stopped.groups()
+        known = PROBLEM.match(rest)          # at the start only: what follows can quote the FCC's answer
+        return f"stopped{f' on page {page}' if page else ''}: " + (known.group(0) if known else "another problem, in the private log")
+    waiting = NOT_DUE.search(line)
+    return f"not due: {waiting.group(0)}" if waiting else "reason in the private log"
 
 
 def _parse_ts(value):
@@ -92,11 +113,13 @@ def main() -> int:
         result = result_line.split()[1] if len(result_line.split()) > 1 else "missing"
         units = dict(u.split("=", 1) for u in result_line.split()[2:] if "=" in u)
         lines.append(f"Result: {' '.join(result_line.split()[1:]) or 'missing'}")
-        stages, issues, skipped = [], [], 0
+        stages, issues, skipped, why = [], [], 0, []
         for l in text:
             m = STAGE.match(l)
             if m:
                 stages.append(f"{m.group(1)}={m.group(2).lower()}")
+                if m.group(1) in FCC_STAGES and m.group(2).lower() == "skipped":
+                    why.append(f"{m.group(1)} skipped, {_why_skipped(l)}")
             i = ISSUE.match(l)
             f = FRESHNESS.match(l)
             if i and i.group(1) == "skipped":
@@ -111,6 +134,7 @@ def main() -> int:
                               + _for_how_long(f.group(4), f.group(5), now))
                 warnings.append(issues[-1])
         lines.append("Stages: " + ", ".join(stages))
+        lines += why
         if issues:
             lines.append("Checks not passing:")
             lines += [f"  - {x}" for x in issues]

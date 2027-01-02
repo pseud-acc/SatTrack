@@ -330,6 +330,7 @@ class _Reader:
     def __init__(self, opener, clock, sleep):
         self.opener, self.clock, self.sleep = opener, clock, sleep
         self.requests, self.answered, self.bytes = 0, 0, 0
+        self.asked: int | None = None       # the page asked for last: where a problem stopped the run
         self.low_at: int | None = None      # the FCC's remaining allowance when it fell below RESERVE
         self.not_before: float | None = None
         self.added_fields: set[str] = set()
@@ -341,6 +342,7 @@ class _Reader:
         if self.requests:
             self.sleep(PAUSE_S)
         self.requests += 1
+        self.asked = number
         body, headers = post(number, self.opener, self.clock())
         self.bytes += len(body)
         self._allowance(headers)
@@ -454,7 +456,7 @@ def ingest_icfs(con, ops, ctx: RunContext, opener=_open, clock=time.time, sleep=
         notes.append("the FCC added fields SatTrack does not read: " + ", ".join(sorted(reader.added_fields)[:10]))
     if problem:
         return {**out, "stage_status": "skipped",
-                "reason": "; ".join([f"stopped: {problem}; kept everything read so far"] + notes)}
+                "reason": "; ".join([f"stopped on page {reader.asked}: {problem}; kept everything read so far"] + notes)}
     if reader.low_at is not None:
         notes.append(f"stopped early: the FCC said {reader.low_at} requests were left")
     if passes == 0:
