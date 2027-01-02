@@ -318,3 +318,15 @@ def test_a_forecast_objects_page_gives_weight_and_size_too():
         assert ("Weight Not recorded" in what) != bool(r.get("mass_kg")), sid
         assert any("recorded." in p or re.match(r"It (is|was) [\d.]+ m ", p) for p in said), sid
         assert len(said[0]) > 20 and "recorded" not in said[0], sid
+
+
+def test_each_photo_says_its_own_size():
+    """The card keeps the photo's place from these numbers while it loads, so they must be the file's own (read from its JPEG header)."""
+    from pathlib import Path
+    from app.core.reentry_pages import PICTURES
+    for picture in PICTURES.values():
+        raw = (Path(__file__).resolve().parents[2] / picture["file"].lstrip("/")).read_bytes()
+        at = 2
+        while not 0xC0 <= raw[at + 1] <= 0xC3:   # from one segment to the next, to the frame's header
+            at += 2 + int.from_bytes(raw[at + 2:at + 4], "big")
+        assert picture["size"] == (int.from_bytes(raw[at + 7:at + 9], "big"), int.from_bytes(raw[at + 5:at + 7], "big")), picture["file"]
