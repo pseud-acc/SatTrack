@@ -409,7 +409,7 @@ def test_the_headline_follows_the_count_rule():
     assert (alpha.working, alpha.inactive, alpha.change, alpha.working_now) == (9, 4, 4, 2)   # GCAT's, not the tracker's
     assert alpha.years == [2025, 2026] and alpha.series["w"] == [5, 9] and alpha.series["add"] == [5, 4]
     assert (beta.has_history, beta.working, beta.inactive, beta.change) == (False, 1, 1, None)   # the tracker's
-    assert store.total_working == 100 and store.paths() == ["/fleets", "/fleets/alpha", "/fleets/beta"]
+    assert store.total_working == 100 and store.paths() == ["/fleets", "/fleets/planned", "/fleets/alpha", "/fleets/beta"]
     assert store.get("gone") is None
 
 
