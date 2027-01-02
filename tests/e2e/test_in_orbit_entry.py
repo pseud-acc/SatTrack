@@ -85,6 +85,7 @@ def test_the_globe_turns_by_itself_and_never_because_the_page_scrolls(page, base
     a = cam(page)
     page.wait_for_function("(a) => Math.abs(window.sattrackInOrbit.globe.cam.lon - a) > 0.05", arg=a, timeout=TIMEOUT)
     page.evaluate("() => { window.sattrackInOrbit.globe.spin = false; }")
+    page.wait_for_function("() => Math.abs(window.sattrackInOrbit.globe.cam.lat - 18) < 0.002", timeout=TIMEOUT)   # its first tilt is over
     page.wait_for_timeout(500)
     still = page.evaluate("() => ({ ...window.sattrackInOrbit.globe.cam })")
     page.mouse.move(900, 300)   # over the globe

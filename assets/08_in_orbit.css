@@ -41,7 +41,7 @@
 .x-io-nums a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px; border-bottom: 1px solid var(--st-line); color: var(--st-fg); text-decoration: none; }
 .x-io-nums a:hover { background: var(--st-hover); color: var(--st-fg); }
 .x-io-nums strong { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.3; }
-.x-io-nums span { flex: none; max-width: 55%; text-align: right; font-size: 14px; line-height: 1.3; color: var(--st-muted); }
+.x-io-nums span { flex: none; max-width: calc(100% - 160px); text-align: right; text-wrap: balance; font-size: 14px; line-height: 1.3; color: var(--st-muted); }
 .x-io-nums b { color: var(--st-fg); font-variant-numeric: tabular-nums; }
 .x-frame .x-io-also { margin: 22px 0 0; max-width: 62ch; font-size: 15px; color: var(--st-muted); }
 :is(.x-io-tile, .x-io-nums a, .x-io-also a, .x-io-stage .x-cta):focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
@@ -57,5 +57,4 @@
   .x-io-stage .x-cta { grid-column: 1 / -1; margin-top: 0; }
   .x-io-sky::after { opacity: .6; }
 }
-@container (max-width: 340px) { .x-io-nums span { max-width: 40%; text-wrap: balance; } }
 @media (prefers-reduced-motion: reduce) { .x-io-gl, .x-io-ov { transition: none; } }

@@ -140,6 +140,35 @@ def test_a_header_sorts_and_the_launch_filter_uses_the_year(page, base_url):
     assert page.errors == []
 
 
+def test_an_older_filter_state_from_dash_never_undoes_the_visitors(page, base_url):
+    """dash-ag-grid sets its filterModel property on the grid again after every change, late on a busy page, so a filter
+    changed in the meantime was lost (CI, 1 Jan 2027: a typed filter never applied, a cleared one came back). Here the
+    older state arrives every time, after the newer change."""
+    tracker_list(page, base_url)
+    total = len(page.evaluate(ALL_ROWS))
+    late = "(model) => window.dash_clientside.set_props('satellite-list', { filterModel: model })"
+    model = "() => window.sattrackList.api.getFilterModel()"
+    older = {"alt": {"filterType": "range", "from": 700, "to": None}}
+    open_filter(page, "launch")
+    page.get_by_label("Launch date from year").fill("2020")
+    close_filter(page)
+    chips = page.locator("#list-chips .st-lg-chip")
+    expect(chips).to_have_count(1)
+    shown = sorted(page.evaluate(SHOWN_IDS))
+    page.evaluate(late, older)
+    page.wait_for_timeout(500)   # long enough for it to have been applied
+    assert list(page.evaluate(model)) == ["launch"]
+    assert sorted(page.evaluate(SHOWN_IDS)) == shown
+    expect(chips).to_contain_text("Launch date")
+    chips.get_by_role("button").click()
+    expect(chips).to_have_count(0)
+    page.evaluate(late, dict(older))
+    page.wait_for_timeout(500)
+    assert page.evaluate(model) == {}
+    expect(page.locator(COUNT)).to_have_text(f"{total:,} of {total:,} objects")
+    assert page.errors == []
+
+
 def test_as_filtered_download_holds_the_rows_shown_with_the_shown_columns(page, base_url):
     tracker_list(page, base_url)
     rows = page.evaluate(ALL_ROWS)
