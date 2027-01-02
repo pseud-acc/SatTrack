@@ -19,7 +19,7 @@ import pytest
 from _support import APP_DATA_DIR, objects_sample
 from app.callbacks.callback_navbar import page_for
 
-VIEWS = ["summary", "countries", "launches", "orbits", "missions", "constellations", "systems", "junk"]   # Operators: part of Missions (D-114)
+VIEWS = ["growth", "countries", "launches", "orbits", "missions", "constellations", "systems", "junk"]   # Operators: part of Missions (D-114)
 # The five orbit classes (D-067), written out: the data's orbit_class codes and the full names the pages show
 ORBIT_CLASSES = ["LEO", "MEO", "GSO", "GEO", "VHEO"]
 ORBIT_NAMES = {"LEO": "Low Earth orbit", "MEO": "Medium Earth orbit", "GSO": "Geosynchronous orbit",
@@ -243,19 +243,7 @@ def test_every_link_in_a_view_leads_somewhere(client, app_module, view):
                                          ("types", ["all"]), ("stations", ["1"])), href   # the stations filter: the Fleets page's link too
 
 
-def test_summary_is_the_landing_with_a_row_for_every_view(client):
-    """D-109: the summary page is the lifecycle landing; each view is a row grouped by stage (the figures are tested
-    in tests/app/test_explore_landing.py)."""
-    text = fragment(client, "summary")
-    rows = re.findall(r'<a class="x-lrow" id="explore-view-[a-z]+" href="([^"]+)"', text)
-    # Fleets, Space stations and Close passes joined with the menu by topic (D-147); Operators: in Missions (D-114)
-    assert rows == ["/launches/left-in-orbit", "/fleets", "/sat_visualisation?stations=1", "/in-orbit/countries", "/in-orbit/missions",
-                    "/in-orbit/orbits", "/in-orbit/constellations", "/in-orbit/systems", "/in-orbit/close-passes", "/in-orbit/junk",
-                    "/re-entries/numbers"]
-    assert "x-mrow" not in text and "x-card" not in text
-
-
-def test_summary_and_junk_state_the_samples_numbers(client, objects, kinds):
+def test_junk_states_the_samples_numbers(client, objects, kinds):
     junk = int((kinds != "w").sum())
     page = visible(fragment(client, "junk"))
     assert f"{junk:,} of {len(objects):,} objects" in page
@@ -326,11 +314,11 @@ def test_a_thin_catalogue_never_breaks_explore(capsys):
     from app.core.state import draw_explore
     objects, details = read("objects.json.gz"), read("object_detail.json.gz")
     thin = draw_explore(objects[:1], details)
-    assert thin == {} or set(thin) == set(VIEWS + ["faq"])
+    assert thin == {} or set(thin) == set(VIEWS + ["faq", "in-orbit"])   # in-orbit: what the In orbit page states (D-153)
     if thin == {}:
         assert "showing the plain tables instead" in capsys.readouterr().out
     assert draw_explore(objects, None) == {}
-    assert set(draw_explore(objects, details)) == set(VIEWS + ["faq"])
+    assert set(draw_explore(objects, details)) == set(VIEWS + ["faq", "in-orbit"])
 
 
 # ---- questions and answers ------------------------------------------------------------------------------------------

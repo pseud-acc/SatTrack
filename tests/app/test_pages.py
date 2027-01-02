@@ -73,7 +73,7 @@ def working(objects):
     return objects[(objects["object_type"] == "PAYLOAD") & (objects["operational_status"] == "Active")]
 
 
-@pytest.mark.parametrize("path", ["/", "/in-orbit", "/sources", "/faq", "/about"] + [f"/in-orbit/{k}" for k in VIEWS])
+@pytest.mark.parametrize("path", ["/", "/in-orbit/growth", "/sources", "/faq", "/about"] + [f"/in-orbit/{k}" for k in VIEWS])
 def test_every_link_leads_somewhere(client, callbacks, path):
     """No dead links: internal links go to a page the router knows (not the home page by default), the tracker (with
     or without a selection hash), or a publisher's site."""
@@ -100,7 +100,7 @@ def test_every_link_leads_somewhere(client, callbacks, path):
 DRAWN = ["countries", "launches", "orbits", "missions", "constellations", "systems", "junk"]
 
 
-@pytest.mark.parametrize("path,view", [("/in-orbit", "summary"), ("/faq", "faq")] + [(f"/in-orbit/{k}", k) for k in DRAWN])
+@pytest.mark.parametrize("path,view", [("/in-orbit/growth", "growth"), ("/faq", "faq")] + [(f"/in-orbit/{k}", k) for k in DRAWN])
 def test_a_page_fetches_its_view(callbacks, path, view):
     """Each Explore page and the FAQ is a host element that assets/09_explore.js fills from the server-drawn view."""
     hosts = [n["props"]["data-st-fragment"] for n in walk({"props": {"children": page(callbacks, path)}})
@@ -117,7 +117,7 @@ def test_the_old_operators_page_shows_missions_and_operators_inside_the_app(call
 
 def test_explore_menu_lists_every_view():
     from app.layouts.layout_pages import explore_links
-    assert [(key, href) for key, _, href, _ in explore_links()] == [("summary", "/in-orbit")] + [
+    assert [(key, href) for key, _, href, _ in explore_links()] == [("growth", "/in-orbit/growth")] + [
         (k, f"/in-orbit/{k}") for k in ("constellations", "systems", "countries", "missions", "orbits")] + [
         ("launches", "/launches/left-in-orbit"), ("junk", "/in-orbit/junk"), ("reentries", "/re-entries/numbers")]   # with their subjects (D-147)
     # Operators share the Missions page (D-114): one item, named for both

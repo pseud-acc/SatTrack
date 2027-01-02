@@ -158,7 +158,7 @@ def test_each_page_has_its_tabs_and_panes_and_no_dead_control(client, expected):
         assert data["href"] == "/sources" and p.by_id["fleet-all-data"] == "All SatTrack data \u203a"
         # buttons that need the script are hidden until it loads (static/pages/fleets.js shows them)
         for b in p.buttons:   # the top bar's Tools and preview buttons work from the bar's own script (13_topsearch.js)
-            assert "hidden" in b or b.get("id") in ("nav-tools", "nav-etc") or b.get("id", "").endswith("-more"), (slug, b)
+            assert "hidden" in b or b.get("id") in ("nav-tools", "nav-etc") or b.get("id", "").endswith("-more") or b["id"].startswith("nav-viz-"), (slug, b)   # the bar's: tests/e2e/test_tracker_entry.py
         globe = next(a for a in p.links if a.get("id") == "fleet-open-globe")
         field = "constellation" if e["kind"] == "constellation" else "system"
         assert globe["href"].startswith(f"/sat_visualisation?{field}=")
@@ -445,7 +445,7 @@ def test_names_from_the_data_are_escaped(app_module):
         assert "<script>alert" not in text and "<img" not in text and "onerror=alert(1)>" not in text
     p = Page(texts[0])
     assert p.h1 == HOSTILE and p.title.startswith(HOSTILE)
-    assert {b["id"] for b in p.buttons if not b["id"].endswith("-more")} - {"nav-tools", "nav-etc"} == {"fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
+    assert {b["id"] for b in p.buttons if not b["id"].endswith("-more") and not b["id"].startswith("nav-viz-")} - {"nav-tools", "nav-etc"} == {"fleet-cite-working", "fleet-copy-cite", "fleet-copy-link",
                                                             "fleet-cite-info", "fleet-what-src-info", "fleet-src-info"}
 
 

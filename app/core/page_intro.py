@@ -48,10 +48,10 @@ def _groups(d, key):
 def menu():
     """[(label, address or None, [(label, address)])]: the bar's labels in order, each with the pages its menu lists,
     then the footer's links under "This site". A page is listed once, where it comes first; the "All ..." entries are
-    the label's own page. More is left out: it repeats other labels' pages."""
+    the label's own page, and the tracker's filters (D-154) are left to its own page. More is left out: it repeats other labels' pages."""
     from app.layouts.layout_navbar import FOOTER_LINKS, bar_model
     out, seen = [], set()
-    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", [])]) for s in bar_model() if not s.get("phone")] + [
+    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", []) if "steps" not in s or not set("?#") & set(i["href"])]) for s in bar_model() if not s.get("phone")] + [
             ("This site", None, [(label, href) for _, label, href, _ in FOOTER_LINKS])]:
         seen.add(href)
         under = []
@@ -247,16 +247,16 @@ def orbit_history(d):
              "SatTrack works this out from the satellite’s public orbits, updated every six hours."])
 
 
-def summary(d):
+def growth(d):
     figures = d.get("lifecycle_figures") or {}
     made, down, first = figures.get("catalogued"), figures.get("came_down"), figures.get("first_year")
     said = f"{_n(made)} objects have been catalogued in orbit since {first}, and {_n(down)} of them have come back down." if made and down and first else ""
     return (f"The history of satellites and space junk since {first or 1957} · SatTrack",
-            _join(said, "See who owns the rest and how much is junk."),
+            _join(said, "See how orbit filled up, year by year, and how much is junk."),
             f"Everything put in orbit since {first or 1957}, and what became of it",
-            [said, "See how orbit filled up: who owns the satellites, what they are for, which rockets carried them, how high they fly and how much is "
-             "now junk. Most pages show both today and the change over time.",
-             "The main picture grows year by year, split into working satellites, dead ones, rocket stages, debris and what has come down. "
+            [said, "See how orbit filled up, and how much of it is now junk. Who owns the satellites, what they are for and how high they fly "
+             "have pages of their own, under In orbit.",
+             "The picture grows year by year, split into working satellites, dead ones, rocket stages, debris and what has come down. "
              "Choose a year to see its figures.",
              "The history comes from GCAT, Jonathan McDowell’s catalogue of space objects, and today’s orbits from Space-Track. "
              "The figures can be downloaded."])
@@ -354,7 +354,7 @@ def privacy(d):
 PAGES = {"/": home, "/sat_visualisation": tracker, "/passes": passes, "/launches/upcoming": launches, "/launches/every": every_launch,
          "/launches/rockets": rockets,
          "/re-entries/soon": soon, "/re-entries/past": reentered, "/in-orbit/close-passes": close,
-         "/in-orbit/orbit-changes": orbit_changes, "/in-orbit/orbit-history": orbit_history, "/in-orbit": summary,
+         "/in-orbit/orbit-changes": orbit_changes, "/in-orbit/orbit-history": orbit_history, "/in-orbit/growth": growth,
          "/re-entries/numbers": numbers, **{"/launches/left-in-orbit" if k == "launches" else f"/in-orbit/{k}": v for k, v in VIEWS.items()},
          "/sources": sources, "/faq": faq, "/about": about, "/privacy": privacy}
 # one object's page under these: the parent's words, with the object's name or number in the title
@@ -498,7 +498,9 @@ def llms_txt(d):
 
 
 # What the pages the server writes in full are, for /llms.txt (their own HTML says the rest)
-SERVER_PAGES = {"/re-entries": "What is about to fall back to Earth and how sure each forecast is, every re-entry since 1957, and the numbers.",
+SERVER_PAGES = {"/tracker": "What to watch on a live globe: six well-known spacecraft, or a whole group such as Starlink or GPS, then the full tracker.",
+                "/in-orbit": "Everything circling Earth on a live globe, with the way to fleets, space stations, close passes and orbit changes, and to the numbers.",
+                "/re-entries": "What is about to fall back to Earth and how sure each forecast is, every re-entry since 1957, and the numbers.",
                 "/launches": "The next rocket launch with a countdown, the schedule, every launch since 1957, each rocket’s record and what launches left in orbit.",
                 "/fleets": "Constellations, satellite systems and operators, each with its satellites and how it has grown.",
                 "/radio": "Amateur radio satellites, their frequencies and when they pass over you.",

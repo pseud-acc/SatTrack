@@ -57,7 +57,7 @@ class Outline(HTMLParser):
 
 def test_every_menu_page_has_a_skip_link_one_main_part_and_one_heading(client):
     pages = menu_pages()
-    assert {"/", "/sat_visualisation", "/passes", "/launches", "/in-orbit/close-passes", "/fleets", "/data", "/radio", "/about"} <= set(pages)
+    assert {"/", "/tracker", "/sat_visualisation", "/passes", "/launches", "/in-orbit/close-passes", "/fleets", "/data", "/radio", "/about"} <= set(pages)
     for path in pages:
         response = client.get(path, follow_redirects=True)
         assert response.status_code == 200, path
@@ -116,7 +116,8 @@ def test_the_first_words_link_what_the_menus_link(client):
     def walk(node):
         if isinstance(node, dict):
             p = node.get("props", {})
-            if p.get("href"):
+            # the tracker's own filters in Tracker's list (D-154) are on /tracker, not among the first words
+            if p.get("href") and not (str(p.get("id")).startswith("nav-viz-") and set("?#") & set(p["href"])):
                 want.setdefault(p["href"], p.get("id"))
             walk(p.get("children"))
         elif isinstance(node, list):

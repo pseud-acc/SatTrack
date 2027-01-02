@@ -186,9 +186,13 @@ register_for_routes(app)   # D-144: /for and its guides
 from app.core.launches import register_launch_routes  # noqa: E402
 from app.core.launches_entry import register_launches_entry  # noqa: E402
 from app.core.reentries_entry import register_reentries_entry  # noqa: E402
+from app.core.in_orbit_entry import register_in_orbit_entry  # noqa: E402
 register_launch_routes(server)   # D-130: one launch as a calendar file
 register_launches_entry(app)   # D-147: /launches, the subject's way in
 register_reentries_entry(app)   # D-148: /re-entries, the same
+register_in_orbit_entry(app)   # D-153: /in-orbit, the same, with the live globe
+from app.core.tracker_entry import register_tracker_entry  # noqa: E402
+register_tracker_entry(app)   # D-154: /tracker, what to watch; /sat_visualisation stays the tracker itself
 # The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads
 from app.core.data_pages import register_data_pages  # noqa: E402
 register_data_pages(app)
@@ -218,18 +222,6 @@ def explore_fragment(view):
     if view == "close-passes" and "orbit-history" in data.get("explore_html", {}):
         # each object in the close-pass card links to its orbit history, only when that page exists
         fragment = fragment.replace('id="cp-ev"', 'id="cp-ev" data-oh="1"', 1)
-    if view == "summary":   # the Re-entries card's "N coming down soon" line depends on the time (D-077)
-        from app.core import explore_forecasts, explore_landing
-        for slot, rows in explore_landing.live_rows(data, explore_forecasts.now()).items():   # Fleets, stations, close passes, orbit changes (D-147)
-            fragment = fragment.replace(slot, rows, 1)
-        count = explore_forecasts.soon_count(data.get("forecasts"))
-        fragment = fragment.replace(
-            "<!--fx-soon-->", f'<span class="x-fx-soon" id="explore-card-forecasts">{count} coming down soon</span>' if count else "")
-        # Look refresh: the Re-entries row carries the name its page and the menu have, "Re-entries in numbers", when that page
-        # is the one shown (forecasts published)
-        if (data.get("forecasts") is not None
-                and "reentries_numbers" in data.get("explore_html", {})):
-            fragment = fragment.replace('x-lname">Re-entries</strong>', 'x-lname">Re-entries in numbers</strong>', 1)
     return Response(fragment, mimetype="text/html", headers={"Cache-Control": "no-cache"})
 
 
@@ -285,7 +277,8 @@ def display_page(pathname, search=None):
         / - Home page (landing/welcome)
         /sat_visualisation - Live satellite tracking (3D/2D/Table)
         /passes - when a satellite passes over the visitor's place (roadmap 7.1, D-081)
-        /in-orbit, /in-orbit/<view> - the catalogue summary and its views (D-059)
+        /in-orbit/<view> - growth since 1957 and the other views of what is in orbit (D-059, D-153; /in-orbit itself is
+            written by the server, app/core/in_orbit_entry.py)
         /re-entries/..., /in-orbit/close-passes - each under its subject (D-147; the old addresses redirect)
         /in-orbit/orbit-changes, /in-orbit/orbit-history[/<id>] - Events > Orbit changes (D-107)
         /launches/upcoming, /launches/rockets - Launches: Coming up, Rockets and failures (D-118, D-135, D-143; /launches itself
@@ -299,8 +292,8 @@ def display_page(pathname, search=None):
         return create_dash_layout_sat_visualisations(app, search)
     if page == "passes":
         return create_passes_layout()
-    if page == "explore":   # /in-orbit is the summary, /in-orbit/<view> one view; the re-entry pages; What launches left in orbit
-        return create_explore_layout(view_key(pathname))   # an unknown view shows the summary
+    if page == "explore":   # /in-orbit/<view>, one view; the re-entry pages; What launches left in orbit
+        return create_explore_layout(view_key(pathname))   # an unknown view shows Growth since 1957
     if page == "events":    # the Launches pages (D-143); /in-orbit/orbit-changes, /in-orbit/orbit-history[/<id>] (D-107)
         return create_events_layout(events_key(pathname), search)
     if page == "sources":

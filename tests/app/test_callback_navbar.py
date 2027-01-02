@@ -30,7 +30,7 @@ def test_the_bar_has_its_labels_each_a_page(callbacks):
     Data; the brand goes home."""
     assert callbacks.initial("nav-home", "href") == "/"
     labels = ("nav-viz", "nav-passes", "nav-launches", "nav-orbit", "nav-reentries", "nav-why", "nav-data")
-    assert [callbacks.initial(i, "href") for i in labels] == ["/sat_visualisation", "/passes", "/launches", "/in-orbit", "/re-entries",
+    assert [callbacks.initial(i, "href") for i in labels] == ["/tracker", "/passes", "/launches", "/in-orbit", "/re-entries",
                                                               "/what-satellites-do", "/data"]
     assert callbacks.initial("nav-etc", "aria-controls") == "nav-etc-menu"
     assert callbacks.initial("nav-passes-pv-passes", "href") == "/passes"

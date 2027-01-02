@@ -382,7 +382,8 @@ def test_globe_survives_tab_switches_and_page_changes(page, viewer_url):
     # home page's content was still on its way left the old tracker in place, so no new canvas ever came (CI, #240).
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT_S * 1000)
     expect(page.locator("#globe canvas")).to_have_count(0)
-    page.locator("#nav-viz, a[href='/sat_visualisation']").first.click()
+    page.locator("#nav-viz-more").click()
+    page.locator("#nav-viz-pv-full").click()
     wait_until(page, "() => !!document.querySelector('#globe canvas') && "
                      "document.querySelector('#globe canvas') !== window.__firstCanvas && window.sattrackViewer.ready")
     assert page.errors == []

@@ -75,6 +75,8 @@ def before(page, one_item=False):
     """The address a page had before it moved, or its own address if it never did. What the visit count saves a page
     under (app/core/visit_count.py), so a page's count carries on in one series across the move. one_item: the page of
     one launch, object or satellite under `page`; one object's re-entry had a group of its own."""
+    if page == IN_ORBIT + "/growth":   # new with D-153, never at an old address: saved beside its sister pages, so the report names it as it names them
+        return "/explore/growth"
     if one_item and page == REENTRIES:
         return "/events/reentries"
     if one_item and page == LAUNCHES:   # one launch's page was counted with Coming up, and still is

@@ -55,6 +55,28 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.63.0] - 2027-01-02
+
+### Added
+
+- A page of what to watch, at /tracker: follow the space station, Tiangong, Hubble, Landsat 9 or two famous satellites that no longer work on a live globe, see what each is over, how high it is and when it next passes above you, or light up a whole group such as Starlink or GPS.
+- A list under Tracker in the top bar: pick what satellites are for, then open the tracker with just that fleet, system or satellite. On a phone the list opens from the Tracker tab.
+
+### Changed
+
+- Tracker in the top bar opens the new page. The full tracker is the first entry in its list and the main button on the page; its own address, and every link to it, works as before.
+
+## [2.62.0] - 2027-01-02
+
+### Added
+- **In orbit opens on a live globe**: everything circling Earth, where it is right now, coloured by what it is: working satellites, inactive ones, rocket
+  stages and debris. Under it are the live tools, then the totals, each with its figure.
+- **Growth since 1957 has a page of its own**, at `/in-orbit/growth`: the chart of how orbit filled up, year by year, with its totals.
+
+### Changed
+- **On a phone, tapping Passes, Launches, In orbit or Re-entries opens a list of everything there**, so each page is two taps away. The tab's own page is in the list.
+- In orbit's list in the menu now has every page under it, in two groups: Explore and The numbers.
+
 ## [2.61.0] - 2027-01-02
 
 ### Added

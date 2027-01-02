@@ -299,6 +299,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     fleet_daily_doc = _dataset_doc(datasets.get("fleet_daily"), "fleet_daily")
     history["debris_breakups"] = _dataset_doc(datasets.get("debris_breakups"), "debris_breakups")
     explore_html = draw_explore(objects_doc["records"], detail_records, reentry, history, datasets=set(datasets))
+    in_orbit = json.loads(explore_html.pop("in-orbit", "{}"))   # what the In orbit page states (app/core/in_orbit_entry.py, D-153)
     launches_by_country = explore_html.pop("launches-countries", "")   # Launches > Every launch's second view (D-143)
     # The Fleets section (/fleets, D-120): a page per constellation and satellite system, from the same parses; only
     # the figures it draws are kept, and each page is rendered on its first request (app/core/fleet_pages.py)
@@ -454,6 +455,11 @@ def initialise_app_data(raw=None, source=None, origin=None):
     from app.core import satellite_uses, who_its_for
     uses = satellite_uses.build(objects_doc["records"], detail_records)
     counted = who_its_for.junk(objects_doc["records"])
+    # The Tracker's own page and its list in the bar (D-154): which fleets, their counts and links, a few kilobytes
+    from app.core import tracker_entry
+    from app.core.fleet_profile_pages import title
+    services = {(r["fleet_kind"], r["fleet_name"]): r["service"] for r in (_dataset_doc(datasets.get("fleet_profiles"), "fleet_profiles") or {}).get("records", [])}
+    tracker = tracker_entry.build(objects_doc["records"], detail_records, uses, services, title)
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -501,6 +507,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['objects_df'] = objects_df   # the list view's rows (every object type)
     app_data['data']['fleet_stations'] = fleet_stations
     app_data['data']['fleets'] = fleets   # PREVIEW ONLY: the top bar's Fleets menu (app/core/fleet_menu.py)
+    app_data['data']['in_orbit'] = in_orbit   # {}: the Explore views could not be drawn
     app_data['data']['explore_html'] = explore_html   # app/core/explore_render.py, served by /explore/fragment/<view>
     # The home page's "New: Re-entries" row (D-075): the last 12 months' count, only when the view was drawn
     # every page's count is the same one, with the falls awaiting GCAT's entry (D-138)
@@ -516,7 +523,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['launches'] = launches   # app/core/launches.py (None: not published; D-118)
     app_data['data']['launch_records'] = launch_records   # app/core/launch_records.py (None: launches_past not published; D-135)
-    app_data['data'].update(uses=uses, counted=counted)   # app/core/satellite_uses.py, app/core/who_its_for.py (D-144)
+    app_data['data'].update(uses=uses, counted=counted, tracker_entry=tracker)   # app/core/satellite_uses.py, app/core/who_its_for.py (D-144)
     app_data['data']['launch_history'] = launch_history   # app/core/launch_history.py (None: launches_past not published; D-143)
     app_data['data']['launches_by_country'] = launches_by_country   # HTML ("": no yearly history)
     app_data['data']['radio'] = radio   # app/core/radio.py (None: not published; D-128)
@@ -539,8 +546,8 @@ def draw_explore(objects, details, reentry=None, history=None, datasets=None):
     """{view: html} for the Explore pages, the home page's quick links and the FAQ; {} when they cannot be drawn.
     reentry: {dataset name: records or None} for the Re-entries view (D-075); without reentry_summary there is no
     such view, and a fault in it leaves the other views drawn. history: {dataset name: document or None} for the
-    landing page's lifecycle (D-109; app/core/explore_landing.py); without them, or if they cannot be counted, the
-    landing keeps what the tracked catalogue gives. The Over time tabs (app/core/explore_over_time.py) read
+    growth page (D-109; app/core/explore_landing.py); without them, or if they cannot be counted, it
+    keeps what the tracked catalogue gives. The Over time tabs (app/core/explore_over_time.py) read
     history_yearly; without it a page has no such tab. datasets: the names of the datasets the app holds, so a page's
     "Get this data" button links only to a Data section page that exists (None: not checked)."""
     agg = build_explore(objects, details)
@@ -583,7 +590,9 @@ def draw_explore(objects, details, reentry=None, history=None, datasets=None):
         agg["history"] = None
     world = json.loads((Path(__file__).parent / "data" / "world_110m.json").read_text(encoding="utf-8"))
     try:
-        return with_questions(agg, render_explore(agg, world))
+        views = with_questions(agg, render_explore(agg, world))
+        views["in-orbit"] = json.dumps(explore_landing.entry_figures(agg, agg["history"]))   # not a page: initialise_app_data keeps it apart
+        return views
     except (IndexError, KeyError, ZeroDivisionError, ValueError) as error:
         print(f" - Explore views not drawn ({type(error).__name__}: {error}); showing the plain tables instead")
         return {}

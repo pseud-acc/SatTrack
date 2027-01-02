@@ -155,7 +155,7 @@ def test_every_story_is_short_and_no_mark_up_shows(callbacks):
     assert "**" not in json.dumps(home)
 
 
-LANDS = {"/in-orbit": "Everything put in orbit since 1957", "/re-entries/soon": "Next to fall",
+LANDS = {"/in-orbit/growth": "Everything put in orbit since 1957", "/re-entries/soon": "Next to fall",
          "/in-orbit/close-passes": "close passes in", "/launches/upcoming": "A rocket sets off for orbit"}
 SERVED = ("/fleets", "/radio")   # server-written pages, not the router's
 PTITLE = re.compile(r'<h1 class="[^"]*\bx-ptitle\b[^"]*"[^>]*>(.*?)</h1>', re.S)
@@ -431,7 +431,7 @@ def test_the_home_page_hints_the_globes_files_and_no_other_page_does(client, cal
                 *(f"{config['sky']}{s}/{f}.jpg" for s in ("nasa-1k", "nasa-2k") for f in ("px", "mx", "py", "my", "pz", "mz")),
                 config["sky"] + "moon.jpg"]:
         assert client.get(url).status_code == 200, url
-    for path in ("/sat_visualisation", "/in-orbit", "/passes", "/faq", "/_dash-layout", "/data/objects.json"):
+    for path in ("/sat_visualisation", "/in-orbit/growth", "/passes", "/faq", "/_dash-layout", "/data/objects.json"):
         assert "Link" not in client.get(path).headers, path
 
 

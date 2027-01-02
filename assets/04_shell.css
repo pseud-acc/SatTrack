@@ -102,6 +102,38 @@ main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole p
 .st-nav-pop-pv { left: 0; right: auto; max-width: min(320px, calc(100vw - 16px)); }
 .st-nav-pop-pv .st-nav-pop-item { white-space: normal; line-height: 1.3; min-height: 40px; }
 .st-nav-pop-all { margin-top: 4px; border-top: 1px solid var(--st-line); border-radius: 0 0 8px 8px; color: var(--st-accent-hi); font-weight: 600; }
+/* In orbit's list: its two groups side by side (D-153). Every list scrolls when the window is too short for it. */
+.st-nav-pop-pv:has(> .st-nav-pop-cols) { max-width: min(440px, calc(100vw - 16px)); }
+.st-nav-pop-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 4px; width: 420px; max-width: 100%; }
+.st-nav-pop-cols p { margin: 8px 12px 2px; color: var(--st-muted); font-size: var(--st-fs-xs); }
+.st-nav-pop-pv { max-height: calc(100dvh - var(--st-bar-h) - 12px); overflow-y: auto; overscroll-behavior: contain; }
+/* Tracker's list has two steps (D-154): the groups, then what is in one beside them. The second column is as tall as its longest
+   list, so nothing moves from group to group; on a phone it takes the first one's place. */
+.st-nav-pop-two { width: 520px; }
+.st-nav-pop-pv.st-nav-pop-two { max-width: calc(100vw - 16px); }
+.st-nav-pop-two > a:first-child { font-weight: 600; }
+.st-nav-n { margin-left: auto; padding-left: 12px; color: var(--st-muted); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.st-nav-two { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 4px; margin: 4px 0; padding: 4px 0; border: solid var(--st-line); border-width: 1px 0; }
+.st-nav-pop button { width: 100%; border: 0; background: none; font-family: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.st-nav-step::after { content: ""; flex: none; margin-left: auto; width: 7px; height: 7px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); opacity: .7; }
+.st-nav-pop .st-nav-step:hover, .st-nav-pop .st-nav-step:focus-visible, .st-nav-step[aria-expanded=true] { background: var(--st-hover); }
+.st-nav-subs { display: grid; padding-left: 4px; border-left: 1px solid var(--st-line); }
+.st-nav-sub { grid-area: 1 / 1; }
+.st-nav-sub[hidden] { display: block; visibility: hidden; }
+.st-nav-sub p { margin: 6px 12px 2px; color: var(--st-fg); font-size: var(--st-fs-sm); font-weight: 600; }
+.st-nav-pop .st-nav-back { display: none; }
+.st-nav-pop-two .st-nav-pop-all { gap: 5px; border-top: 0; margin-top: 0; }
+@media (pointer: coarse) { .st-nav-pop-pv.st-nav-pop-two .st-nav-pop-item { min-height: 44px; } }
+@media (max-width: 767.98px) {
+  .st-nav-pop-two { width: auto; }
+  .st-nav-two { display: block; }
+  .st-nav-subs { padding: 0; border: 0; }
+  .st-nav-sub[hidden] { display: none; }
+  .st-nav-step[aria-expanded=true]:not(:hover, :focus-visible) { background: none; }
+  .st-nav-pop .st-nav-back { display: flex; border-bottom: 1px solid var(--st-line); border-radius: 0; color: var(--st-accent-hi); font-weight: 600; }
+  .st-nav-pop-two.is-in > a, .is-in .st-nav-steps { display: none; }
+  .is-in .st-nav-two { border: 0; margin: 0; padding: 0; }
+}
 /* the last label's list opens leftwards, so it stays on the screen (More follows it in the page, and is not drawn there) */
 .st-nav > .st-nav-pv:nth-last-child(2) .st-nav-pop-pv { left: auto; right: 0; }
 .st-fresh { display: inline-flex; flex: none; align-items: center; gap: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs);
@@ -133,10 +165,14 @@ main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole p
   .st-nav .nav-link.active { color: var(--st-fg); font-weight: 600; }
   .st-nav .nav-link.active .st-nav-ic { background: var(--st-accent-hi); }
   .st-nav-menu .st-nav-caret { display: none; }
-  .st-nav-more, .st-nav-pop-pv { display: none !important; }   /* no preview menus on phones: the tab opens the page */
+  .st-nav-more { display: none !important; }   /* the tab itself opens its list (D-153, assets/13_topsearch.js) */
   .st-nav-pv { display: flex; align-items: stretch; }
   .st-nav button.nav-link { font-size: var(--st-fs-xs); line-height: 1.2; }
   .st-nav-pop { position: fixed; top: auto; right: var(--st-2); bottom: calc(var(--st-tabs-h) + env(safe-area-inset-bottom, 0px) + 6px); }
+  .st-nav > .st-nav-pv .st-nav-pop-pv { left: var(--st-2); right: var(--st-2); max-width: none; max-height: calc(100dvh - var(--st-tabs-h) - env(safe-area-inset-bottom, 0px) - 20px); }
+  .st-nav-pop-cols { width: auto; }
+  .st-nav-pop-pv .st-nav-pop-item { min-height: 48px; }
+  .st-nav .nav-link[aria-expanded=true] { color: var(--st-fg); }
   .st-nav-ic { display: block; width: 22px; height: 22px; background: currentColor; flex: none;
     -webkit-mask: var(--st-nav-icon) center / contain no-repeat; mask: var(--st-nav-icon) center / contain no-repeat; }
 }
@@ -352,8 +388,12 @@ main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole p
   .st-topsearch-list { position: static; width: auto; margin-top: var(--st-2); max-height: 50vh; }
 }
 
-@media (max-width: 767.98px) and (max-height: 499.98px) {   /* landscape phones: no preview menus either */
-  .st-nav-more, .st-nav-pop-pv { display: none !important; }
+@media (max-width: 767.98px) and (max-height: 499.98px) {   /* landscape phones: the label opens its list too, under the bar */
+  .st-nav-more { display: none !important; }
+  .st-nav > .st-nav-pv .st-nav-pop-pv { position: fixed; top: var(--st-bar-h); bottom: auto; left: var(--st-2); right: var(--st-2); max-width: none; }
+  .st-nav-pop-cols { width: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .st-nav-pop-cols > :last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .st-nav-pop-cols > :last-child p { grid-column: 1 / -1; }
 }
 /* the home page has its own big search box, so the top bar's is hidden there only (owner, 24 Dec 2026) */
 body:has(#home-search) #top-search { display: none !important; }

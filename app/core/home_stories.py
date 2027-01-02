@@ -271,7 +271,7 @@ def past_story(data, at):
     return {"key": "past", "section": "past", "title": f"Since {first}", "fact": f"{at.year - first} years",
             "heading": "Watch orbit fill up",
             "text": f"Each dot appears in the year it was launched.{gone}",
-            "go": "Explore the history", "href": "/in-orbit", "globe": {"first_year": first, "year": at.year}}
+            "go": "Explore the history", "href": "/in-orbit/growth", "globe": {"first_year": first, "year": at.year}}
 
 
 STORIES = (now_story, fleet_story, launch_story, near_story, down_story, you_story, radio_story, past_story)

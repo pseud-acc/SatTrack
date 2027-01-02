@@ -262,8 +262,8 @@ def render(A, topo):
 
     # ---------------------------------------------------------------- 1 home
 
-    # ---------------------------------------------------------------- 2 explore summary
-    # The landing page: the lifecycle since 1957 (D-109), drawn by app/core/explore_landing.py below, once the
+    # ---------------------------------------------------------------- 2 growth since 1957
+    # The lifecycle since 1957 (D-109), a page of its own since D-153, drawn by app/core/explore_landing.py below, once the
     # Re-entries view is known
 
     miss = A["missions"]
@@ -977,10 +977,10 @@ def render(A, topo):
                      sub=f'{n(junk)} of {n(A["tracked"])} {tied("objects", now_caveat(A, "junk"), ",")} sharing orbit with {n(T["w"])} working satellites. Space junk is objects in orbit that no longer serve a purpose.'))
 
     RX = A.get("reentries")
-    from app.core.explore_landing import render as render_landing
-    summary = render_landing(A, A.get("history"))
+    from app.core.explore_landing import render as render_growth
+    growth = render_growth(A, A.get("history"))
 
-    views = {"summary": summary, "countries": countries, "launches": launches, "orbits": orbits, "missions": missions,
+    views = {"growth": growth, "countries": countries, "launches": launches, "orbits": orbits, "missions": missions,
              "constellations": constellations, "systems": systems, "junk": junkpage}
     if RX:
         from app.core.explore_reentries import render as render_reentries

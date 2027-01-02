@@ -14,7 +14,7 @@ from test_viewer import TIMEOUT_S, check_security, wait_until
 
 SETTLE_MS = 1500   # after the page is ready: late fetches (fragments, workers, images) have time to be blocked
 
-EXPLORE = ["/in-orbit", "/in-orbit/countries", "/launches/left-in-orbit", "/in-orbit/orbits", "/in-orbit/constellations",
+EXPLORE = ["/in-orbit", "/in-orbit/growth", "/in-orbit/countries", "/launches/left-in-orbit", "/in-orbit/orbits", "/in-orbit/constellations",
            "/in-orbit/systems", "/in-orbit/missions", "/in-orbit/junk"]
 REENTRIES = ["/re-entries/numbers", "/re-entries", "/re-entries/soon", "/re-entries/past"]
 OTHER = ["/", "/faq", "/about", "/sources", "/launches"]

@@ -25,7 +25,7 @@ from _support import APP_DATA_DIR, REPO_ROOT
 
 FIELDS = ["satcat_id", "epoch", "mean_motion", "eccentricity", "inclination", "ra_of_asc_node", "arg_of_pericenter",
           "mean_anomaly", "bstar"]
-STORY_FIELDS = ["flag_working", "flag_amateur_radio", "launch_year", "flag_oneweb", "flag_starlink", "flag_gps",
+STORY_FIELDS = ["flag_working", "flag_amateur_radio", "launch_year", "flag_rocket_stage", "flag_debris", "flag_oneweb", "flag_starlink", "flag_gps",
                 "flag_navigation", "flag_weather", "flag_communications", "flag_earth_observation", "flag_science"]   # what each is for (D-144)
 
 
@@ -81,6 +81,9 @@ def test_the_storys_flags_pick_out_the_right_satellites(client, version, objects
     active = df["operational_status"] == "Active"
     assert doc["columns"]["flag_working"] == active.astype(int).tolist()
     assert doc["columns"]["launch_year"] == [None if pd.isna(y) else int(y) for y in df["launch_year"]]
+    for field, kind in (("flag_rocket_stage", "ROCKET BODY"), ("flag_debris", "DEBRIS")):   # the In orbit page's colours (D-153)
+        assert doc["columns"][field] == (df["object_type"] == kind).astype(int).tolist() and sum(doc["columns"][field]) > 0
+        assert not ((df["object_type"] == kind) & active).any(), "a working dot is a satellite: no dot is two kinds"
     for name in ("OneWeb", "Starlink"):
         assert doc["columns"][f"flag_{name.lower()}"] == ((df["satellite_constellation_name"] == name) & active).astype(int).tolist()
     gps = df["satellite_system_names"].map(lambda v: isinstance(v, list) and "GPS" in v)

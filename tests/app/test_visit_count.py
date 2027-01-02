@@ -109,7 +109,7 @@ def test_redirects_and_missing_pages_are_answers_not_visitors():
     ("/fleets/starlink", "/fleets/*"), ("/data/objects", "/data/*"), ("/what-satellites-do", "/what-satellites-do"), ("/what-satellites-do/weather", "/what-satellites-do/*"), ("/for/journalists", "/for/*"),
     ("/forum", "other"),
     # a page that moved with the menu by topic keeps the group it was saved under before (D-147), so its series carries on
-    ("/in-orbit/orbit-history/25544", "/events/orbit-history"), ("/in-orbit/orbits/", "/explore/orbits"), ("/in-orbit", "/explore"),
+    ("/in-orbit/orbit-history/25544", "/events/orbit-history"), ("/in-orbit/orbits/", "/explore/orbits"), ("/in-orbit", "/explore"), ("/in-orbit/growth", "/explore/growth"),
     ("/re-entries/soon", "/events/reentries/soon"), ("/re-entries", "/re-entries"), ("/re-entries/25544", "/events/reentries"), ("/re-entries/past", "/events/reentries/history"),
     ("/launches/upcoming", "/events/launches"), ("/launches/1958-bet", "/events/launches"), ("/launches", "/launches"), ("/launches/", "/launches"), ("/launches/left-in-orbit", "/explore/launches"),
     ("/events", "other"), ("/explore/orbits", "other"),   # the old addresses themselves only redirect now

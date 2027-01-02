@@ -33,7 +33,10 @@ def story_columns(records, amateur):
     from app.core.satellite_uses import FLAGS, in_use
     out = {"flag_working": [int(r.get("operational_status") == "Active") for r in records],
            "flag_amateur_radio": [int(r.get("satcat_id") in amateur) for r in records],
-           "launch_year": [r.get("launch_year") for r in records]}
+           "launch_year": [r.get("launch_year") for r in records],
+           # with flag_working these tell the four kinds apart, as the In orbit page colours them (D-153)
+           "flag_rocket_stage": [int(r.get("object_type") == "ROCKET BODY") for r in records],
+           "flag_debris": [int(r.get("object_type") == "DEBRIS") for r in records]}
     for name in FLEETS:
         out[f"flag_{name.lower()}"] = [int(in_fleet(r, name) and r.get("operational_status") == "Active") for r in records]
     for key, name in FLAGS.items():   # what each working satellite is for: the What satellites do pages (D-144)

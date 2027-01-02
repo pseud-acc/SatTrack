@@ -1,14 +1,13 @@
-"""The Explore landing page in the browser (D-109; app/core/explore_landing.py, assets/09_explore_landing.js).
+"""Growth since 1957, /in-orbit/growth, in the browser (D-109, D-153; app/core/explore_landing.py, assets/09_explore_landing.js).
 
 The main chart's year card: pointing at a year shows that year's figures (each kind, the total in orbit and everything
 come down so far) and a guide line; the keyboard reaches the chart and the arrow keys, Home and End move the year;
-key years carry their note. Every view row leads to its page (no dead controls; no Data control until the workbench exists, owner 22 Dec 2026), and the chart
+key years carry their note. The chart
 uses its narrow drawing on a phone without a script error. Expected figures come from the sample's history_yearly
 dataset, read here with pandas.
 """
 import gzip
 import json
-import re
 
 import pandas as pd
 import pytest
@@ -46,7 +45,7 @@ def expect_year(page, year, r, last):
 
 
 def open_landing(page, base_url):
-    page.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit/growth", wait_until="domcontentloaded")
     expect(page.locator("#explore-lifecycle")).to_be_visible(timeout=TIMEOUT)
 
 
@@ -89,21 +88,6 @@ def test_the_arrow_keys_move_the_year(page, base_url, rows):
     assert page.errors == []
 
 
-VIEWS = (("launches", "/launches/left-in-orbit"), ("countries", "/in-orbit/countries"),
-         ("missions", "/in-orbit/missions"), ("orbits", "/in-orbit/orbits"), ("constellations", "/in-orbit/constellations"),
-         ("systems", "/in-orbit/systems"), ("junk", "/in-orbit/junk"), ("reentries", "/re-entries/numbers"))
-
-
-def test_each_view_row_leads_to_its_page(page, base_url):
-    for key, path in VIEWS:
-        open_landing(page, base_url)
-        page.locator(f"#explore-view-{key}").click()
-        expect(page).to_have_url(re.compile(re.escape(path) + "$"), timeout=TIMEOUT)
-        expect(page.locator(".x-ptitle")).to_be_visible(timeout=TIMEOUT)
-        expect(page.locator(".st-x-host")).not_to_contain_text("could not be loaded")
-    assert page.errors == []
-
-
 def test_on_a_phone_the_chart_uses_its_narrow_drawing_and_a_tap_shows_a_year(browser, base_url, rows):
     context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     page = context.new_page()
@@ -130,7 +114,7 @@ def test_the_four_figures_sit_level(browser, base_url, width):
     """History's row of figures: every figure and every label on the same line as the others in its row (owner,
     24 Dec 2026: "remove the text below working now as it means the numbers arent aligned")."""
     pg = browser.new_page(viewport={"width": width, "height": 900})
-    pg.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
+    pg.goto(base_url + "/in-orbit/growth", wait_until="domcontentloaded")
     expect(pg.locator(".x-lstages .x-lstage").first).to_be_visible(timeout=TIMEOUT)
     boxes = pg.evaluate("""() => [...document.querySelectorAll('.x-lstages .x-lstage')].map(s => {
         const r = s.getBoundingClientRect(), b = s.querySelector('b').getBoundingClientRect(),

@@ -19,7 +19,7 @@ from plotly.utils import PlotlyJSONEncoder
 DOCS = "https://pseud-acc.github.io/SatTrack/"
 CHANGELOG = "https://github.com/pseud-acc/SatTrack/blob/main/CHANGELOG.md"
 ISSUES = "https://github.com/pseud-acc/SatTrack/issues"
-MENU = ["/sat_visualisation", "/what-satellites-do", "/fleets", "/in-orbit/constellations", "/in-orbit/systems",
+MENU = ["/tracker", "/sat_visualisation", "/what-satellites-do", "/fleets", "/in-orbit/constellations", "/in-orbit/systems",
         "/re-entries", "/re-entries/soon", "/re-entries/past", "/in-orbit/close-passes", "/launches", "/launches/upcoming", "/passes", "/radio",
         "/in-orbit",
         "/in-orbit/countries", "/in-orbit/missions", "/in-orbit/orbits", "/launches/left-in-orbit", "/in-orbit/junk",
@@ -28,7 +28,7 @@ MENU = ["/sat_visualisation", "/what-satellites-do", "/fleets", "/in-orbit/const
 PAGE = {"/sat_visualisation": "tracker", "/passes": "passes", "/launches/upcoming": "events",
         "/sources": "sources",
         "/about": "about", "/faq": "faq", "/privacy": "privacy"}
-SERVER = ("/fleets", "/what-satellites-do", "/radio", "/data", "/launches", "/re-entries")   # written by the server, not the router
+SERVER = ("/tracker", "/fleets", "/what-satellites-do", "/radio", "/data", "/launches", "/re-entries")   # written by the server, not the router
 
 
 def hrefs_in(tree):
@@ -41,7 +41,7 @@ def hrefs_in_html(text):
 
 # ---- the labels' lists on both kinds of page ---------------------------------------------------------------------------
 
-LISTED = ("nav-passes", "nav-launches", "nav-orbit", "nav-reentries", "nav-why", "nav-data")
+LISTED = ("nav-viz", "nav-passes", "nav-launches", "nav-orbit", "nav-reentries", "nav-why", "nav-data")
 
 
 def test_more_is_a_button_and_a_list_on_both_kinds_of_page(client):
@@ -61,16 +61,15 @@ def test_each_list_is_a_link_a_chevron_and_a_list_on_both_kinds_of_page(client):
     text = client.get("/fleets").get_data(as_text=True)
     dash = json.dumps(create_navbar(), cls=PlotlyJSONEncoder)
     model = {s["id"]: s for s in bar_model()}
-    assert "preview" not in model["nav-viz"]   # Tracker is a link alone
     for i in LISTED:
         assert re.search(rf'<button type="button" class="st-nav-more" id="{i}-more" aria-expanded="false" '
                          rf'aria-controls="{i}-menu" data-st-menu="{i}-menu" aria-label="More in [\w -]+">', text), i
-        assert f'<div class="st-nav-pop st-nav-pop-pv" id="{i}-menu" hidden>' in text
+        assert f'<div class="st-nav-pop st-nav-pop-pv{" st-nav-pop-two" if i == "nav-viz" else ""}" id="{i}-menu" hidden>' in text
         for item in model[i]["items"]:
             assert f'id="{item["id"]}"' in text and f'"id": "{item["id"]}"' in dash, item
         assert f'"data-st-menu": "{i}-menu"' in dash, i
     # Launches, In orbit and Re-entries end with an "All ..." entry, set apart, that opens the label's own page: the other lists are the whole of their label
-    assert re.findall(r'class="st-nav-pop-item st-nav-pop-all" id="([a-z-]+)"', text) == ["nav-launches-pv-all", "nav-orbit-pv-all", "nav-reentries-pv-all", "nav-data-pv-sources"]
+    assert re.findall(r'class="st-nav-pop-item st-nav-pop-all" id="([a-z-]+)"', text) == ["nav-viz-pv-all", "nav-launches-pv-all", "nav-orbit-pv-all", "nav-reentries-pv-all", "nav-data-pv-sources"]
 
 
 def test_every_entry_of_every_list_answers(client):

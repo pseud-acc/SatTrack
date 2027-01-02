@@ -63,6 +63,9 @@
   }
   function open(id) {
     if (window.sattrackDid) window.sattrackDid("satellite_opened_search");
+    show(id);
+  }
+  function show(id) {
     var v = window.sattrackViewer, globe = document.getElementById("globe");
     if (location.pathname === "/sat_visualisation" && v && v.ready && v.selectSatcat && globe && globe.offsetParent !== null) {
       v.selectSatcat(Number(id), { fly: true });
@@ -256,8 +259,10 @@
       if (el && el !== seen[id]) { seen[id] = el; mount(el, id); }
     });
   }
-  check();
-  new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+  var phone = window.matchMedia("(max-width: 767.98px)");
+  function look() { check(); tabs(); }
+  look();
+  new MutationObserver(look).observe(document.documentElement, { childList: true, subtree: true });
 
   // The bar's one menu, Tools (owner, 24 Dec 2026): a button that opens a short list of links, on the Dash pages and
   // the server's alike. Enter, Space or a tap opens it and moves to its first entry; Escape or a tap elsewhere closes
@@ -265,9 +270,41 @@
   function menuOf(b) { return document.getElementById(b.getAttribute("data-st-menu")); }
   function setMenu(b, on, focus) {
     var m = menuOf(b); if (!m) return;
-    m.hidden = !on; b.setAttribute("aria-expanded", String(on));
+    m.hidden = !on; b.setAttribute("aria-expanded", String(on)); tabs();
+    if (on && m.querySelector(".st-nav-step")) { m.classList.remove("is-in"); step(m, phone.matches ? null : m.querySelector(".st-nav-step")); m.scrollTop = 0; }
     if (on && focus) { var first = m.querySelector("a"); if (first) first.focus(); }
   }
+
+  // Tracker's list has two steps (D-154): what satellites are for, then what there is of each. With room, the second list is
+  // beside the first and one group is always open; on a phone a group's list takes the place of the first, with a way back.
+  function step(m, b) {
+    var all = m.querySelectorAll(".st-nav-step");
+    for (var i = 0; i < all.length; i++) {
+      all[i].setAttribute("aria-expanded", String(all[i] === b));
+      document.getElementById(all[i].getAttribute("aria-controls")).hidden = all[i] !== b;
+    }
+  }
+  function inside(m, b) { return document.getElementById(b.getAttribute("aria-controls")).querySelectorAll(m.classList.contains("is-in") ? "a, button" : "a"); }
+  function into(m, b, focus) {
+    step(m, b); m.classList.toggle("is-in", phone.matches); m.scrollTop = 0;
+    if (focus) inside(m, b)[0].focus();
+  }
+  function back(m) {
+    var b = m.querySelector(".st-nav-step[aria-expanded=true]");
+    m.classList.remove("is-in"); if (phone.matches) step(m, null); if (b) b.focus();
+  }
+  // the mouse opens a group by resting on it. While it is on its way to the second list, groups it only crosses stay shut
+  var last = null, rest = null;
+  document.addEventListener("pointermove", function (e) {
+    var two = e.pointerType === "mouse" && !phone.matches && e.target.closest && e.target.closest(".st-nav-two");
+    if (!two) { last = null; return; }
+    var b = e.target.closest(".st-nav-step"), from = last || { x: e.clientX, y: e.clientY };
+    last = { x: e.clientX, y: e.clientY };
+    if (!b || b.getAttribute("aria-expanded") === "true") { clearTimeout(rest); return; }
+    var to = two.lastChild.getBoundingClientRect(), dx = last.x - from.x, k = dx > 0 ? (to.left - last.x) / dx : -1, y = last.y + (last.y - from.y) * k;
+    clearTimeout(rest);
+    rest = setTimeout(function () { step(two.parentNode, b); }, k >= 0 && y > to.top - 40 && y < to.bottom + 40 ? 320 : 60);
+  });
   function closeMenus(except) {
     var open = document.querySelectorAll("[data-st-menu][aria-expanded=true]");
     for (var i = 0; i < open.length; i++) if (open[i] !== except) setMenu(open[i], false);
@@ -285,27 +322,75 @@
       b.removeAttribute("data-st-kept");
       closeMenus(b); setMenu(b, keep || b.getAttribute("aria-expanded") !== "true", e.detail === 0); return;
     }
-    if (e.target.closest && e.target.closest(".st-nav-pop a")) { closeMenus(); return; }
+    var s = e.target.closest && e.target.closest(".st-nav-step, .st-nav-back");
+    if (s) {
+      clearTimeout(rest);
+      if (s.classList.contains("st-nav-back")) back(s.closest(".st-nav-pop")); else into(s.closest(".st-nav-pop"), s, phone.matches || e.detail === 0);
+      return;
+    }
+    var link = e.target.closest && e.target.closest(".st-nav-pop a");
+    if (link) {
+      closeMenus();
+      // the Full tracker, pressed on the tracker: start afresh, with none of the filters it was opened with
+      if (link.getAttribute("href") === "/sat_visualisation" && location.pathname === "/sat_visualisation" && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) location.assign("/sat_visualisation");
+      // one satellite: on the tracker itself it is chosen in place, as from the search box
+      var one = (link.getAttribute("href") || "").match(/^\/sat_visualisation#v=1&sat=(\d+)$/);
+      if (one && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) {
+        e.preventDefault();
+        // the pressed link is hidden now: the focus goes back to what opened the list, so Tab carries on from there
+        var from = document.querySelector('[data-st-menu="' + link.closest(".st-nav-pop").id + '"]');
+        if (from) (phone.matches && tabOf(from) || from).focus();
+        show(one[1]);
+      }
+      return;
+    }
     if (!(e.target.closest && e.target.closest(".st-nav-pop"))) closeMenus();
   });
   document.addEventListener("keydown", function (e) {
     var m = e.target.closest && e.target.closest(".st-nav-pop");
     if (e.key === "Escape") {
+      if (m && m.classList.contains("is-in")) { back(m); return; }
       var b = m ? document.querySelector('[data-st-menu="' + m.id + '"]') : (e.target.closest && e.target.closest("[data-st-menu]"));
-      if (b && b.getAttribute("aria-expanded") === "true") { setMenu(b, false); b.focus(); }
+      if (!b) b = pvButton(e.target);   // the tab that opened it, on a phone
+      if (b && b.getAttribute("aria-expanded") === "true") { setMenu(b, false); (phone.matches && tabOf(b) || b).focus(); }
       return;
     }
     if (m && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      var items = m.querySelectorAll("a"), k = Array.prototype.indexOf.call(items, e.target);
+      var sub = e.target.closest(".st-nav-sub"), items = sub ? inside(m, m.querySelector(".st-nav-step[aria-expanded=true]")) : m.querySelectorAll(
+        ".st-nav-pop > a, .st-nav-pop-cols a, .st-nav-step"), k = Array.prototype.indexOf.call(items, e.target);
       e.preventDefault();
-      items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+      var next = items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+      next.focus(); if (!phone.matches && next.classList.contains("st-nav-step")) step(m, next);
     }
+    if (m && e.key === "ArrowRight" && e.target.classList.contains("st-nav-step")) { e.preventDefault(); into(m, e.target, true); }
+    if (m && e.key === "ArrowLeft" && e.target.closest(".st-nav-sub")) { e.preventDefault(); back(m); }
   });
 
   // The labels' preview menus (owner, 24 Dec 2026: "add the short fleets menu ... Should be similar for other tabs"):
   // the label still opens its page; its chevron opens the list by click, tap or keyboard (above), and with a mouse
   // hovering the label or the list opens it too, and leaving both closes it after a moment. One list open at a time.
-  // Phones have none (assets/04_shell.css hides the chevrons; the tab opens the page).
+
+  // Phones (owner, 2 Jan 2027, D-153): there is no chevron; the tab itself opens its list, whose entries include the
+  // label's own page, and says so (aria-expanded). Caught before Dash's router sees the press. Without this script, and
+  // with Ctrl or a middle click, the tab is the link it always was.
+  function tabOf(b) { var w = b.closest(".st-nav-pv"); return w && w.querySelector(".nav-link"); }
+  function tabs() {
+    var all = document.querySelectorAll(".st-nav-pv > .st-nav-more");
+    for (var i = 0; i < all.length; i++) {
+      var a = tabOf(all[i]), on = all[i].getAttribute("aria-expanded");
+      if (!a) continue;
+      if (!phone.matches) { a.removeAttribute("aria-expanded"); a.removeAttribute("aria-controls"); continue; }
+      if (a.getAttribute("aria-expanded") !== on) a.setAttribute("aria-expanded", on);
+      a.setAttribute("aria-controls", all[i].getAttribute("data-st-menu"));
+    }
+  }
+  phone.addEventListener("change", function () { closeMenus(); tabs(); });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest(".st-nav-pv > .nav-link"), b = a && pvButton(a);
+    if (!b || !phone.matches || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return;
+    e.preventDefault(); e.stopPropagation();
+    closeMenus(b); setMenu(b, b.getAttribute("aria-expanded") !== "true", e.detail === 0);
+  }, true);
   var mouse = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 768px)"), leaveTimer = null;
   function pvButton(t) {
     var w = t && t.closest && t.closest(".st-nav-pv");

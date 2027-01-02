@@ -1,17 +1,18 @@
 """The menu by topic (D-147; the owner's pick of 31 Dec 2026, "menu A"): the seven labels in their order, no list longer
-than six, every page of the site at most two presses from the bar, the In orbit page's rows for what joined it, and the
-label each page lights. Whether the bar fits its screen is a browser's question: tests/e2e/test_top_bar.py."""
+than six but In orbit's two groups (D-153), every page of the site at most two presses from the bar, on a phone too, and
+the label each page lights. The In orbit page's own rows: tests/app/test_in_orbit_entry.py. Whether the bar fits its screen is a browser's question: tests/e2e/test_top_bar.py."""
 import json
 import re
 
 import pytest
 from plotly.utils import PlotlyJSONEncoder
 
-LABELS = [("Tracker", "/sat_visualisation"), ("Passes", "/passes"), ("Launches", "/launches"), ("In orbit", "/in-orbit"),
+LABELS = [("Tracker", "/tracker"), ("Passes", "/passes"), ("Launches", "/launches"), ("In orbit", "/in-orbit"),
           ("Re-entries", "/re-entries"), ("What satellites do", "/what-satellites-do"), ("Data", "/data")]
 LISTS = {"Passes": ["Passes over me", "Radio satellites"],
          "Launches": ["Coming up", "Every launch", "Rockets and failures", "Left in orbit", "All launches"],
-         "In orbit": ["Fleets", "Space stations", "Close passes", "Space junk", "All in orbit"],   # Orbit changes: behind its flag
+         "In orbit": ["Fleets", "Space stations", "Close passes",   # Orbit changes and Orbit history: behind their flag
+                      "Growth since 1957", "Space junk", "Countries", "Missions and operators", "Orbits", "Constellations", "Satellite systems", "All in orbit"],
          "Re-entries": ["Coming down soon", "Re-entered objects", "In numbers", "All re-entries"],
          "Data": ["Datasets", "Data dictionary", "Sources"]}
 
@@ -31,23 +32,24 @@ def test_seven_labels_in_the_owners_order_then_more():
 
 def test_each_labels_list_is_its_own_pages():
     got = {s["label"]: [i["label"] for i in s.get("items", [])] for s in model()}
-    assert got["Tracker"] == []
+    assert got["Tracker"][0] == "Full tracker" and got["Tracker"][-1] == "What to watch"   # the rest: tests/app/test_tracker_entry.py
     for label, want in LISTS.items():
         assert got[label] == want, label
     from app.core.satellite_uses import items
     assert got["What satellites do"] == [title for _, title, _ in items()]
 
 
-def test_no_list_has_more_than_six_entries(monkeypatch):
-    """Owner, 31 Dec 2026: no list under a label longer than six. With every optional page there, too."""
+def test_no_list_but_in_orbits_has_more_than_six_entries(monkeypatch):
+    """Owner, 31 Dec 2026: no list under a label longer than six; 2 Jan 2027: In orbit's holds every place under it, in
+    two groups (D-153), and Tracker's has two steps, each of them short (D-154). With every optional page there, too."""
     from app.core.state import get_app_data
     drawn = get_app_data()["data"]["explore_html"]
     monkeypatch.setitem(drawn, "orbit-changes", "x")
     monkeypatch.setitem(drawn, "orbit-history", "x")
-    lists = {s["label"]: s.get("items", []) for s in model()}
-    assert [i["label"] for i in lists["In orbit"]] == ["Fleets", "Space stations", "Close passes", "Orbit changes", "Space junk", "All in orbit"]
+    lists = {s["label"]: s.get("items", []) for s in model() if s["label"] != "Tracker"}
+    assert [i["label"] for i in lists["In orbit"]][:6] == ["Fleets", "Space stations", "Close passes", "Orbit changes", "Orbit history", "Growth since 1957"]
     for label, items in lists.items():
-        assert len(items) <= 6, (label, [i["label"] for i in items])
+        assert len(items) <= (13 if label == "In orbit" else 6), (label, [i["label"] for i in items])
         ids = [i["id"] for i in items]
         assert len(ids) == len(set(ids))
 
@@ -62,9 +64,48 @@ def test_launches_and_re_entries_list_their_subjects_tabs():
     assert not {"/launches", "/re-entries"} & {href for subject in ("launches", "reentries") for _, _, href in SUBJECTS[subject][1]}
 
 
+def test_in_orbits_list_is_the_pages_own_two_groups_on_both_kinds_of_page(client):
+    """One definition (app/core/in_orbit_entry.py groups): the page's two groups, the list on the server's pages and the
+    list on the Dash pages hold the same places in the same order, each group named, the page itself last."""
+    from app.core.in_orbit_entry import groups
+    from app.layouts.layout_navbar import create_navbar
+    want = [(name, [(label, href) for _, label, href in places]) for _, name, places in groups()]
+    assert [name for name, _ in want] == ["Explore", "The numbers"]
+    page = client.get("/in-orbit").get_data(as_text=True)
+    menu = page[page.index('id="nav-orbit-menu"'):page.index('id="nav-reentries"')]
+    entry = r'<a href="([^"]+)" class="st-nav-pop-item" id="nav-orbit-pv-[a-z-]+">([^<]+)</a>'
+    assert [(name, [(label, href) for href, label in re.findall(entry, body)]) for name, body in
+            re.findall(r'<div role="group" aria-label="([^"]+)"><p aria-hidden="true">[^<]+</p>(.*?)</div>', menu)] == want
+    assert re.findall(r'<a href="([^"]+)" class="st-nav-pop-item st-nav-pop-all"', menu) == ["/in-orbit"] and menu.rindex("All in orbit") > menu.rindex("Satellite systems")
+    main = page.split("<main ", 1)[1]
+    assert re.findall(r'<a [^>]*?id="io-[a-z-]+"[^>]*>', main)   # the page's own links, in the same order
+    shown = [re.search(r'href="([^"]+)"', a)[1] for a in re.findall(r'<a [^>]*?id="io-(?!track)[a-z-]+"[^>]*>', main)]
+    assert shown == [href for _, places in want for _, href in places]
+
+    def walk(node):
+        if isinstance(node, dict):
+            props = node.get("props", {})
+            if props.get("role") == "group" and "st-nav-sub" not in props.get("className", ""):   # Tracker's second step is its own test
+                yield props["aria-label"], [(c["props"]["children"], c["props"]["href"]) for c in props["children"] if "href" in c["props"]]
+            for v in node.values():
+                yield from walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from walk(v)
+    assert list(walk(json.loads(json.dumps(create_navbar(), cls=PlotlyJSONEncoder)))) == want
+
+
+def test_every_tab_with_a_list_has_its_own_page_in_it():
+    """On a phone the tab opens the list, not the page (owner, 2 Jan 2027, D-153), so the page must be an entry: the last
+    one, except Passes', whose page is the first of its two."""
+    for s in model():
+        if s.get("items") and s["label"] in ("Tracker", "Passes", "Launches", "In orbit", "Re-entries"):
+            assert s["items"][0 if s["label"] == "Passes" else -1]["href"] == s["href"], s["label"]
+
+
 def test_more_lists_what_folds_into_it_and_radio(client):
-    """Below 1024 px What satellites do gives way to More, and on a phone Data does too (assets/04_shell.css); a phone
-    has no lists, so Radio satellites is there as well. No tab of its own for What satellites do (owner, 31 Dec 2026)."""
+    """Below 1024 px What satellites do gives way to More, and on a phone Data does too (assets/04_shell.css); Radio
+    satellites is there as well, as before phones had lists. No tab of its own for What satellites do (owner, 31 Dec 2026)."""
     from app.layouts.layout_navbar import bar_html, create_navbar
     more = model()[-1]
     assert [(i["label"], i["href"], i.get("phone", False)) for i in more["items"]] == [
@@ -126,10 +167,8 @@ def site_pages(client):
 def on_page(client, path):
     """The addresses a page links to: its tabs and rows."""
     from app.core.topic_tabs import SUBJECTS
-    if path in ("/launches", "/re-entries"):   # a subject's own page: a row for each of its pages
+    if path in ("/launches", "/re-entries", "/in-orbit"):   # a subject's own page: a row for each of its pages
         return hrefs_in(client.get(path).get_data(as_text=True).split("<main ", 1)[1].split("</main>", 1)[0])
-    if path == "/in-orbit":
-        return hrefs_in(client.get("/explore/fragment/summary").get_data(as_text=True))
     if path == "/":
         return set(re.findall(r'"href": "([^"#]+)', json.dumps(client.get("/_dash-layout").get_json()) + json.dumps(__import__("run_app").display_page("/"), cls=PlotlyJSONEncoder)))
     if path in ("/what-satellites-do", "/data", "/for", "/fleets", "/radio"):
@@ -151,13 +190,13 @@ def test_every_page_is_at_most_two_presses_from_the_bar(client):
 
 
 def test_on_a_phone_every_page_is_at_most_three_presses_away(client):
-    """No lists on a phone: five tabs and More. Two presses for all but the pages under What satellites do and Data,
-    which are behind More (three)."""
+    """Five tabs and More. A tab opens its list (D-153): two presses for everything in it, the tab's own page included.
+    Two for all but the pages under What satellites do and Data, which are behind More (three)."""
     from app.layouts.layout_navbar import FOOTER_LINKS, FOLDED
-    tabs = {s["href"] for s in model() if s.get("href") and s["section"] not in FOLDED}
-    one = tabs | {href for _, _, href, _ in FOOTER_LINKS} | {"/"}
+    tabs = [s for s in model() if s.get("href") and s["section"] not in FOLDED]
+    one = {s["href"] for s in tabs if not s.get("items")} | {href for _, _, href, _ in FOOTER_LINKS} | {"/"}
     more = {i["href"] for i in model()[-1]["items"]}
-    two = one | more
+    two = one | more | {i["href"] for s in tabs for i in s.get("items", [])}
     for path in sorted(p for p in one if p.startswith("/")):
         two |= on_page(client, path)
     three = set(two)
@@ -174,78 +213,12 @@ def test_the_page_list_before_scripts_follows_the_menu(client):
     from app.core.page_intro import menu
     groups = menu()
     assert [label for label, _, _ in groups] == [label for label, _ in LABELS] + ["This site"]
-    text = client.get("/in-orbit").get_data(as_text=True)
+    text = client.get("/passes").get_data(as_text=True)
     nav = text.split('<nav aria-label="Pages">', 1)[1].split("</nav>", 1)[0]
     for label, href in LABELS:
-        if href != "/in-orbit":
+        if href != "/passes":
             assert f'<a href="{href}">{label}</a>' in nav, label
-    assert "<span>In orbit</span>" in nav and '<a href="/fleets">Fleets</a>' in nav and "/events" not in nav and "/explore" not in nav
-
-
-# ---- the In orbit page ------------------------------------------------------------------------------------------------
-
-def rows(client):
-    text = client.get("/explore/fragment/summary").get_data(as_text=True)
-    return text, dict(re.findall(r'<a class="x-lrow" id="explore-view-([a-z]+)" href="([^"]+)"', text))
-
-
-def test_in_orbit_has_a_row_for_everything_under_the_label(client):
-    text, found = rows(client)
-    assert found == {"launches": "/launches/left-in-orbit", "fleets": "/fleets", "stations": "/sat_visualisation?stations=1",
-                     "countries": "/in-orbit/countries", "missions": "/in-orbit/missions", "orbits": "/in-orbit/orbits",
-                     "constellations": "/in-orbit/constellations", "systems": "/in-orbit/systems", "close": "/in-orbit/close-passes",
-                     "junk": "/in-orbit/junk", "reentries": "/re-entries/numbers"}
-    order = re.findall(r'id="explore-(?:stage-group|view)-([a-z]+)"', text)
-    assert order == ["up", "launches", "work", "fleets", "stations", "countries", "missions", "orbits", "constellations", "systems",
-                     "now", "close", "left", "junk", "down", "reentries"]
-    assert "<!--in-orbit" not in text
-    for href in found.values():
-        assert client.get(href).status_code == 200, href
-
-
-def test_the_new_rows_figures_are_the_apps_own(client):
-    """Fleets: the Fleets section's counts. Space stations: the tracker's filter's. Close passes: the pairs in the next
-    24 hours, counted here from the dataset's summary."""
-    from datetime import timedelta
-    from app.core import explore_forecasts
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    text, _ = rows(client)
-    fact = lambda key: re.sub(r"<[^>]+>", "", re.search(rf'id="explore-view-{key}".*?<span class="x-lfact">(.*?)</span></a>', text)[1])
-    store = data["fleet_pages"]
-    assert fact("fleets") == f"{len(store.fleets):,} constellations and satellite systems, and {len(store.operators):,} operators, each with a page of its own"
-    working = data["fleet_stations"]["working"]
-    assert fact("stations") == (f"{working:,} working now, live on the globe" if working else "The ISS, Tiangong and the crews on board, live on the globe")
-    at, cp = explore_forecasts.now(), data["close_pass_summary"]
-    ahead = sum(1 for t, _ in cp["passes"] if at <= t < at + timedelta(hours=24))
-    assert fact("close").startswith(f"{ahead:,} pair") and fact("close").endswith("in the next 24 hours")
-
-
-def test_orbit_changes_and_orbit_history_get_rows_when_their_pages_are_drawn(client, monkeypatch):
-    from app.core import explore_forecasts, explore_landing
-    from app.core.state import get_app_data
-    data = get_app_data()["data"]
-    at = explore_forecasts.now()
-    assert "explore-view-changes" not in "".join(explore_landing.live_rows(data, at).values())
-    made = at
-    with monkeypatch.context() as m:
-        m.setitem(data["explore_html"], "orbit-changes", "x")
-        m.setitem(data["explore_html"], "orbit-history", "x")
-        m.setitem(data, "orbit_change_summary", {"generated_at": made, "events": [(made, 5), (made, 5), (made, 6)]})
-        group = explore_landing.live_rows(data, at)[explore_landing.NOW_SLOT]
-    assert re.findall(r'id="explore-view-([a-z]+)" href="([^"]+)"', group) == [
-        ("close", "/in-orbit/close-passes"), ("changes", "/in-orbit/orbit-changes"), ("history", "/in-orbit/orbit-history")]
-    assert "<b>3</b> orbit changes this week" in group
-
-
-def test_without_fleets_or_the_close_passes_page_their_rows_are_left_out(monkeypatch):
-    from app.core import explore_forecasts, explore_landing
-    from app.core.state import get_app_data
-    held = get_app_data()["data"]
-    pages = {k: v for k, v in held["explore_html"].items() if k not in ("close-passes", "orbit-changes", "orbit-history")}
-    data = dict(held, fleet_pages=None, close_pass_summary=None, fleet_stations=None, explore_html=pages)
-    got = explore_landing.live_rows(data, explore_forecasts.now())
-    assert re.findall(r'id="explore-view-([a-z]+)"', got[explore_landing.FLEETS_SLOT]) == ["stations"] and got[explore_landing.NOW_SLOT] == ""
+    assert "<span>Passes</span>" in nav and '<a href="/in-orbit/growth">Growth since 1957</a>' in nav and '<a href="/fleets">Fleets</a>' in nav and "/events" not in nav and "/explore" not in nav
 
 
 # ---- the retired Events page, crumbs and the sitemap ---------------------------------------------------------------------
@@ -256,7 +229,7 @@ def test_the_events_page_is_gone_from_every_list(client):
     for path in ("/sitemap.xml", "/llms.txt"):
         text = client.get(path).get_data(as_text=True)
         assert "/events" not in text and "/explore" not in text, path
-    for new in ("/launches", "/re-entries", "/in-orbit", "/in-orbit/close-passes", "/launches/left-in-orbit", "/re-entries/numbers", "/fleets"):
+    for new in ("/launches", "/re-entries", "/in-orbit", "/in-orbit/growth", "/in-orbit/close-passes", "/launches/left-in-orbit", "/re-entries/numbers", "/fleets"):
         assert f"<loc>https://www.sattrackapp.com{new}</loc>" in client.get("/sitemap.xml").get_data(as_text=True), new
 
 
@@ -275,15 +248,3 @@ def test_each_page_says_where_it_sits_now(client, fragment, crumb):
 def test_a_fleets_page_leads_back_to_in_orbit(client):
     text = client.get("/fleets/starlink").get_data(as_text=True)
     assert '<a id="fleet-crumb-section" href="/in-orbit">In orbit</a> <span>/</span> <a id="fleet-crumb-index" href="/fleets">Fleets</a>' in text
-
-
-def test_a_page_without_its_figure_still_has_its_row(monkeypatch):
-    """Close passes and Orbit changes are drawn from files the app may not hold a summary of: the row stays, in words."""
-    from datetime import datetime
-    from app.core import explore_landing
-    data = {"explore_html": {"close-passes": "x", "orbit-changes": "x", "orbit-history": "x"}, "fleets": []}
-    rows = explore_landing.live_rows(data, datetime(2026, 12, 31, 12, 0))[explore_landing.NOW_SLOT]
-    assert re.findall(r'id="explore-view-([a-z]+)" href="([^"]+)"', rows) == [
-        ("close", "/in-orbit/close-passes"), ("changes", "/in-orbit/orbit-changes"), ("history", "/in-orbit/orbit-history")]
-    assert "Which satellites pass near each other, and how near" in rows and "Satellites that raised, lowered or moved their orbit" in rows
-    assert explore_landing.live_rows({"explore_html": {}, "fleets": []}, datetime(2026, 12, 31))[explore_landing.NOW_SLOT] == ""

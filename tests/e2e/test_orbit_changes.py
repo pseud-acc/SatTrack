@@ -58,9 +58,9 @@ def test_recent_manoeuvres_load_with_the_globe_and_the_menu(page, orbit_url, rec
     assert page.evaluate("window.sattrackOrbitChanges.globeError") is None
     assert page.evaluate("window.sattrackOrbitChanges.trails") >= 1
     expect(page.locator('.x-oc-tab[aria-selected="true"]')).to_have_text("Recent manoeuvres")
-    # the In orbit label opens its page, whose Orbit changes row leads here (D-147)
+    # the In orbit label opens its page, whose Orbit changes tile leads here (D-153)
     page.locator("#nav-orbit").click()
-    expect(page.locator('.x-lrow[href="/in-orbit/orbit-changes"]')).to_be_visible()
+    expect(page.locator('#io-orbit-changes[href="/in-orbit/orbit-changes"]')).to_be_visible(timeout=TIMEOUT)
     assert not page.errors, page.errors
 
 

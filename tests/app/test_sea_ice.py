@@ -85,7 +85,7 @@ def test_every_globe_and_map_draws_the_one_picture():
     for name in cesium:
         assert re.search(r"\baddSeaIce\((C|Cesium), scene", texts[name]), name
     own = {n: re.findall(r"new StoryGlobe\((.*)", t) for n, t in texts.items() if "new StoryGlobe(" in t}
-    assert set(own) == {"home_stories.js", "satellite_uses.js", "fleets_entry.js", "fleet_profile.js", "launches_page.js"}
+    assert set(own) == {"home_stories.js", "satellite_uses.js", "fleets_entry.js", "fleet_profile.js", "launches_page.js", "in_orbit.js", "tracker_entry.js"}
     for name, calls in own.items():
         assert all(re.search(r"\bice: [\w.]+\.ice\b", c) for c in calls), name
     assert "...config.globe" in texts["launch_history.js"]                                          # takes every picture it is handed

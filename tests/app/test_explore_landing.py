@@ -1,10 +1,11 @@
-"""The Explore landing page: the lifecycle since 1957 (D-109; app/core/explore_landing.py), on the sample data.
+"""Growth since 1957, /in-orbit/growth (D-109, D-153; app/core/explore_landing.py), on the sample data, and the figures
+the same counts give the In orbit page (entry_figures; the page itself: tests/app/test_in_orbit_entry.py).
 
 Scope: every figure the page states, against plain pandas over the sample's history_yearly and history_summary
 datasets (read directly, never through the app); the chart's data, notes and drawing; the fall-backs when either
 history dataset is missing or unreadable (optional datasets: the page keeps what it can count and never shows a
-figure it could not); escaping; the landing served by the app. The links are checked by test_explore.py's
-test_every_link_in_a_view_leads_somewhere (the summary is one of its views).
+figure it could not); escaping; the page served by the app. The links are checked by test_explore.py's
+test_every_link_in_a_view_leads_somewhere (Growth is one of its views).
 """
 import gzip
 import html
@@ -26,13 +27,6 @@ def doc(name):
 
 def visible(text):
     text = re.sub(r'data-lc="[^"]*"', "", text)
-    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
-
-
-def plain(text):
-    """Text with the tags taken out in place (so "<b>1,000</b>;" reads "1,000;"), spaces collapsed."""
-    text = re.sub(r'data-lc="[^"]*"', "", text)
-    text = re.sub(r"</?b>", "", text)
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
 
 
@@ -62,7 +56,15 @@ def inputs():
 def draw(inputs, history):
     from app.core.state import draw_explore
     objects, details, reentry = inputs
-    return draw_explore(objects, details, reentry, history)["summary"]
+    return draw_explore(objects, details, reentry, history)["growth"]
+
+
+def stated(inputs, history):
+    """{row: "figure unit"} and the headline's figures the In orbit page gets from the same inputs."""
+    from app.core.state import draw_explore
+    objects, details, reentry = inputs
+    got = json.loads(draw_explore(objects, details, reentry, history)["in-orbit"])
+    return got, {key: " ".join(words) for key, words in got["rows"].items()}
 
 
 @pytest.fixture(scope="module")
@@ -87,11 +89,9 @@ def expected(yearly, summary):
     w, i, r, d = (int(rows.loc[last, k]) for k in "wird")
     e = {"last": last, "rows": rows, "ever": int(summary["object_count"].sum()), "working": w, "left": i + r + d,
          "in_orbit": w + i + r + d, "came_down": int(rows.loc[last, "c"]),
-         "came_down_summary": int(summary.loc[summary.orbit_end_kind == "came_down_to_earth", "object_count"].sum()),
-         "came_down_last_full": (last - 1, int(down.loc[last - 1]))}
+         "came_down_summary": int(summary.loc[summary.orbit_end_kind == "came_down_to_earth", "object_count"].sum())}
     launches = yearly[yearly.measure == "orbital_launches"]
     launches = launches[launches.breakdown == "all"].set_index("year")["object_count"]
-    e["launches"] = int(launches.sum())
     e["peak"] = (int(launches.idxmax()), int(launches.max()))
     own_ever = entered[(entered.breakdown == "owner_state") & (entered.object_kind == "payload")]["group_name"].nunique()
     own_now = now[(now.breakdown == "owner_state") & now.object_kind.isin(["payload_working", "payload_inactive"])]
@@ -116,10 +116,6 @@ def expected(yearly, summary):
     s_now = now[(now.breakdown == "satellite_system") & (now.object_kind == "payload_working")]
     e["systems"] = (yearly[yearly.breakdown == "satellite_system"]["group_name"].nunique(), int(s_ever["object_count"].sum()),
                     int(s_now["object_count"].sum()))
-    junk = rows.i + rows.r + rows.d
-    peak_year = int(junk.idxmax())
-    e["junk"] = {"latest": i + r + d, "peak_year": peak_year, "peak": int(junk.max()), "share": (i + r + d) / (w + i + r + d),
-                 "working_peak": int(rows.loc[peak_year, "w"]), "working_latest": w}
     return e
 
 
@@ -137,21 +133,15 @@ def test_the_finding_and_the_four_stage_counts(page, expected):
         assert f"> {figure:,} {label}" in "> " + visible(block[block.index(">") + 1:block.index("</a>")]), key
 
 
-def test_each_view_row_states_its_change_since_1957(page, expected):
-    text = visible(page)
+def test_each_numbers_row_states_what_is_up_now(inputs, expected):
+    """The In orbit page's rows: one figure each, of what is up now (Growth: everything put up), and the headline's two."""
     e = expected
-    for line in (
-            f"Launches {e['launches']:,} orbital launches since 1957; {e['peak'][1]:,} in {e['peak'][0]}, the most in a year",
-            f"Countries {e['owners'][0]} countries and organisations have owned a satellite since 1957; "
-            f"{e['owners'][1]} have one in orbit now",
-            "Missions and operators {} is {} of all satellites ever launched and {} of those up now".format(*e["missions"]),
-            "Orbits {}: {} of everything put in orbit since 1957, {} of what is up now".format(*e["orbits"]),
-            "Constellations {} of all satellites ever launched belong to a constellation; {} of those working now do"
-            .format(*e["constellations"]),
-            "Satellite systems {1:,} satellites launched for {0} systems since 1957; {2:,} work now".format(*e["systems"]),
-            f"Re-entries {e['came_down']:,} of {e['ever']:,} objects have come down; {e['came_down_last_full'][1]:,} in "
-            f"{e['came_down_last_full'][0]}"):
-        assert line in text, line
+    got, rows = stated(inputs, {"history_yearly": doc("history_yearly"), "history_summary": doc("history_summary")})
+    assert (got["in_orbit"], got["working"], got["history"]) == (e["in_orbit"], e["working"], True)
+    assert e["orbits"][0] == "Low Earth orbit"
+    assert rows == {"growth": f"{e['ever']:,} put up", "junk": f"{e['left']:,} pieces up", "countries": f"{e['owners'][1]} up now",
+                    "missions": f"{e['missions'][2]} {e['missions'][0].lower()}", "orbits": f"{e['orbits'][2]} in low orbit",
+                    "constellations": f"{e['constellations'][1]} of working ones", "systems": f"{e['systems'][2]:,} working"}
 
 
 def test_the_charts_data_is_each_years_real_figures(page, expected):
@@ -214,8 +204,11 @@ def test_without_the_history_the_landing_keeps_the_tracked_catalogue(inputs, his
     assert f"{working:,} working satellites tracked now" in text
     assert f"{left:,} inactive satellites, rocket bodies and debris tracked now" in text
     assert "explore-stage-ever" not in text_html and "explore-stage-down" not in text_html
-    rows = re.findall(r'id="explore-view-([a-z]+)"', text_html)
-    assert rows == ["launches", "countries", "missions", "orbits", "constellations", "systems", "junk", "reentries"]
+    got, rows = stated(inputs, history)   # the In orbit page: the tracked catalogue's counts, and no row for the chart
+    assert (got["in_orbit"], got["working"], got["history"]) == (len(inputs[0]), working, False)
+    low = sum(1 for o in inputs[0] if o["operational_status"] == "Active" and o["object_type"] == "PAYLOAD" and o["orbit_class"] == "LEO")
+    assert list(rows) == ["junk", "countries", "missions", "constellations", "systems", "orbits"]
+    assert rows["junk"] == f"{left:,} pieces up" and rows["orbits"] == f"{low:,} working in low orbit"
     assert "Open the data" not in text and "None" not in text
 
 
@@ -228,7 +221,8 @@ def test_with_only_the_summary_there_is_no_chart_and_no_mixed_counts(inputs, sum
     assert "explore-lifecycle" not in text_html
     assert f"{ever:,} put in orbit since 1957" in text and f"{down:,} came back down" in text
     assert f"{working:,} working satellites tracked now" in text
-    assert f"{down:,} of {ever:,} objects have come down" in text
+    got, rows = stated(inputs, {"history_summary": doc("history_summary")})
+    assert got["history"] is False and "growth" not in rows and got["in_orbit"] == len(inputs[0])
 
 
 def test_with_only_the_yearly_counts_everything_entered_orbit(inputs, yearly):
@@ -242,65 +236,22 @@ def test_a_fault_in_the_history_leaves_the_landing_drawn(inputs, capsys):
     bad = doc("history_yearly")
     bad = {**bad, "records": [{k: v for k, v in r.items() if k != "object_count"} for r in bad["records"][:5]]}
     text_html = draw(inputs, {"history_yearly": bad})
-    assert "explore-lifecycle" not in text_html and 'id="explore-view-junk"' in text_html
+    assert "explore-lifecycle" not in text_html and 'id="explore-stage-working"' in text_html
     assert "Explore landing without the history (KeyError" in capsys.readouterr().out
-
-
-def test_names_from_the_data_are_escaped():
-    from app.core.explore_landing import figures, render
-    hostile = '<img src=x onerror=alert(1)>'
-    records = [
-        {"measure": "in_orbit_end_of_year", "breakdown": "all", "group_name": "all", "object_kind": "payload_working",
-         "year": 2026, "object_count": 5},
-        {"measure": "entered_orbit", "breakdown": "all", "group_name": "all", "object_kind": "payload", "year": 2026,
-         "object_count": 5},
-        {"measure": "in_orbit_end_of_year", "breakdown": "purpose_group", "group_name": hostile,
-         "object_kind": "payload_working", "year": 2026, "object_count": 5},
-        {"measure": "entered_orbit", "breakdown": "purpose_group", "group_name": hostile, "object_kind": "payload",
-         "year": 2026, "object_count": 5}]
-    hist = figures({"dataset": "history_yearly", "attribution": ["GCAT"], "records": records}, None)
-    agg = {"totals": {"w": 1, "i": 1, "r": 1, "d": 1}, "tracked": 4, "countries": [], "operator_count": 1, "missions": [],
-           "orbits": [], "constellations": [], "systems": [], "sites": []}
-    out = render(agg, hist)
-    assert hostile not in out and html.escape(hostile) in out
 
 
 # ---- served by the app --------------------------------------------------------------------------------------------
 
-def test_the_app_serves_the_landing_from_the_published_history(client, expected):
-    text = client.get("/explore/fragment/summary").get_data(as_text=True)
+def test_the_app_serves_growth_from_the_published_history(client, expected):
+    text = client.get("/explore/fragment/growth").get_data(as_text=True)
     assert 'id="explore-lifecycle"' in text and "<script" not in text.lower()
     assert f"{expected['ever']:,} put in orbit since 1957" in visible(text)
     assert '<h1 class="x-ptitle">Everything put in orbit since 1957, and what became of it</h1>' in text
+    assert '<a href="/in-orbit">In orbit</a> <span>/</span> Growth since 1957' in text
+    assert "explore-view-" not in text and "x-lrow" not in text   # the other pages' rows are on /in-orbit
 
 
-# ---- the Space junk row (owner, 22 Dec 2026: it must not read as junk shrinking) ----------------------------------
-
-def test_the_junk_row_compares_with_its_peak_and_says_why_its_share_fell(page, expected):
-    j = expected["junk"]
-    # the sample's figures (history_yearly, junk = inactive + rocket stages + debris + components): 17,229 now; the peak
-    # is 20,309 in 2021 (2020 had 18,259); working satellites 4,503 in 2021 -> 17,099
-    assert (j["latest"], j["peak"], j["peak_year"], j["working_peak"], j["working_latest"]) == (17229, 20309, 2021, 4503, 17099)
-    assert j["latest"] < 0.9 * j["peak"] and 0.5 < j["share"] <= 0.55 and 3.05 < j["working_latest"] / j["working_peak"] < 4
-    assert ("Space junk 17,229 pieces of junk are still up, down from the 2021 peak of 20,309; they're just over half of "
-            "what's in orbit only because working satellites grew more than 3-fold since 2021") in plain(page)
-
-
-@pytest.mark.parametrize("jk, words", [
-    ({"latest": 800, "peak": 1000, "peak_year": 1999, "share": 0.61, "working_peak": 100, "working_latest": 150},
-     "800 pieces of junk are still up, down from the 1999 peak of 1,000; they're 61% of what's in orbit"),
-    ({"latest": 950, "peak": 1000, "peak_year": 2010, "share": 0.34, "working_peak": 100, "working_latest": 300},
-     "950 pieces of junk are still up, close to the 2010 peak of 1,000; they're a third of what's in orbit only because "
-     "working satellites grew 3-fold since 2010"),
-    ({"latest": 1200, "peak": 1200, "peak_year": 2026, "share": 0.74, "working_peak": 50, "working_latest": 50},
-     "1,200 pieces of junk are still up, the most ever; they're three quarters of what's in orbit"),
-])
-def test_the_junk_row_wording_adapts_to_the_figures(jk, words):
-    from app.core.explore_landing import junk_fact
-    out = plain(junk_fact(jk))
-    assert out == words
-    assert "only because" not in out or jk["working_latest"] >= 2 * jk["working_peak"]
-
+# ---- those with no public orbit --------------------------------------------------------------------------------------
 
 def no_orbit(summary_records):
     """(all-owner count without a public orbit, {owner: count without}), read here from the dataset."""
