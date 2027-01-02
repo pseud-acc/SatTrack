@@ -3253,3 +3253,9 @@ FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the
 `/in-orbit` is written by the server: the front page's live globe with every object coloured by kind and a key beside it, a tile per live tool, a row with one
 figure per page of totals. The chart since 1957 is `/in-orbit/growth`. One definition of the two groups feeds the page and In orbit's list, which holds all
 of them in two columns, an exception to D-147's six. On a phone a tab with several pages opens its list, the tab's own page in it. Supersedes those parts of D-147 and D-148.
+
+## D-155 Measured sea ice on every globe: one picture over Natural Earth
+**Date:** 2027-01-02 · **Status:** Accepted (owner: March, and the picture kept in the repository, an exception for this one file)
+**Component:** `static/ice/`, `static/viewer/story_globe.js`, `static/viewer/globe_look.js`, `app/core/viewer.py`. Record: [D-155](decisions/D-155-sea-ice-on-every-globe.md).
+Natural Earth II has no sea ice, so the Arctic Ocean was blue on every globe. One 46 KB picture with transparency, a typical March at both Poles measured from
+space (NASA AMSR2, 2013 to 2024), is blended by the site's own globe and added as a second layer on the Cesium globes. Builds on D-022.

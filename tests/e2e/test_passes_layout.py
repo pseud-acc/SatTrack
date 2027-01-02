@@ -80,7 +80,8 @@ def test_every_screen_fits_a_phone_and_works_by_touch(visit, width, height):
     swipe(page, box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.8, box["y"] + box["height"] * 0.8 - 160)
     assert page.evaluate("window.scrollY") > top + 40 and v.state("[S.pending.lat, S.pending.lon]") == before
     page.locator("#p-zoom-in").tap()
-    expect(page.locator("#p-map img")).to_have_count(8)
+    expect(page.locator("#p-map img:not(.p-map-ice)")).to_have_count(8)
+    expect(page.locator("#p-map .p-map-ice")).to_have_count(1)
     assert v.state("S.zoom") == 2
     check("map zoomed")
     page.locator("#p-tile-dials").tap()

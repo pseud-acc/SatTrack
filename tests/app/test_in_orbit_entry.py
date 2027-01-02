@@ -98,7 +98,7 @@ def test_it_draws_the_front_pages_globe_and_asks_for_it_early(client):
     script = re.search(r'<script type="module" src="(/static/viewer/in_orbit\.js\?v=[0-9a-f]{12})"', page)[1]
     assert client.get(script).status_code == 200
     asked = answer.headers["Link"]
-    assert script in asked and config["data"] in asked and "x-is-off" not in page
+    assert script in asked and config["data"] in asked and config["ice"] in asked and "x-is-off" not in page
     source = (REPO_ROOT / "static/viewer/in_orbit.js").read_text(encoding="utf-8")
     assert "scroll" not in re.sub(r"//.*", "", source)   # owner: a globe never moves because the page scrolls
 

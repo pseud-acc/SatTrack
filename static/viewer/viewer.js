@@ -31,7 +31,7 @@
 // - window.sattrackViewer exposes state and timings for the browser tests (parity and the D-027 budget).
 
 import { EARTH_LOOK, NIGHT_SHADE, narrowScreen, SOFTWARE_RESOLUTION_SCALE, softwareRenderer, webglRenderer,
-         makeSkyBox, addCityLights, addMoon, addRim } from "./globe_look.js";
+         makeSkyBox, addSeaIce, addCityLights, addMoon, addRim } from "./globe_look.js";
 
 const TYPES = ["PAYLOAD", "ROCKET BODY", "DEBRIS", "UNKNOWN"];
 const TYPE_LABEL = { "PAYLOAD": "Payload", "ROCKET BODY": "Rocket body", "DEBRIS": "Debris" };
@@ -479,6 +479,10 @@ class Viewer {
     } catch (e) { scene.skyBox = undefined; S.skyError = String(e); }
     S.skyShown = scene.skyBox ? "nasa" : "off";
     S.skyFolder = scene.skyBox ? this.skyFolder : null;
+    // Sea ice: one picture over the Earth's own
+    if (pictures) try {
+      if (!this.iceLayer) this.iceLayer = addSeaIce(Cesium, scene, () => { S.iceReady = true; }, (e) => { S.iceError = String(e); });
+    } catch (e) { S.iceError = String(e); }
     // City lights: a layer seen on the night side only
     if (pictures) try {
       if (!this.lightsLayer) {

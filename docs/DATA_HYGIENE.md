@@ -30,6 +30,7 @@ exception needs the owner's yes first. The fleets' facts were once kept in the r
   2. Open a pull request that changes `version` and `sha256` in the pin, and list every changed fact with its source in the description.
   3. Once it is approved, the admin uploads the file to its new address, then merges. Never overwrite an uploaded version.
 - Small samples for the tests may stay in the repository.
+- One exception, agreed by the owner on 2 Jan 2027: the finished sea-ice picture, `static/ice/sea-ice-march.png` (D-155). Not its source downloads.
 
 ## What a program may write, and what it may not
 

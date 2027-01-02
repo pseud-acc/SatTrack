@@ -26,6 +26,7 @@ from sgp4.api import Satrec, jday
 
 from alone import until
 from _support import APP_DATA_DIR
+from app.core.viewer import SEA_ICE
 
 TIMEOUT = 60_000
 PHONE = {"width": 390, "height": 844}
@@ -83,7 +84,7 @@ def test_the_globe_draws_every_object_from_one_download_where_sgp4_puts_it(page,
     drawn = df[df["object_type"].isin(["PAYLOAD", "ROCKET BODY", "DEBRIS"])]
     assert page.evaluate("window.sattrackHomeGlobe.count") == len(drawn)
     assert len([u for u in asked if "/data/home_globe.json?v=" in u]) == 1 and not [u for u in asked if "objects.json" in u]
-    for picture in ("earth.jpg", "black-marble-2016-home.png"):
+    for picture in ("earth.jpg", SEA_ICE, "black-marble-2016-home.png"):
         assert len([u for u in asked if picture in u]) == 1, picture
     # parity: Python's sgp4, turned to the Earth's frame by the IAU 1982 sidereal time, at the page's own moment
     page.wait_for_timeout(5000)   # between two refreshes, where the page turns each satellite on along its path itself

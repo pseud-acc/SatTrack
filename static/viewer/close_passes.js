@@ -25,7 +25,7 @@
 
 // The Earth's look (imagery dimming, day and night, sky, Sun, city lights, software drawing) is the tracker's, shared
 import { EARTH_LOOK, NIGHT_SHADE, nightLevel, SKY_URL, LIGHTS_URL, narrowScreen, SOFTWARE_RESOLUTION_SCALE, softwareRenderer,
-         webglRenderer, makeSkyBox, addCityLights, addMoon, addRim } from "./globe_look.js";
+         webglRenderer, makeSkyBox, ICE_URL, addSeaIce, addCityLights, addMoon, addRim } from "./globe_look.js";
 const RE = 6371, RAD = Math.PI / 180, TAU = Math.PI * 2;
 const MU = 398600.4418, OMEGA = 7.292115e-5;
 const SPAN = 120;                                  // seconds either side of the closest moment held for the replay
@@ -65,16 +65,18 @@ function webglLevel() {
 }
 
 // Natural Earth II (bundled with Cesium: level 2 is 8 x 4 tiles of 256 px, the southern row first) joined into one
-// equirectangular picture, for the close-up's Earth and its small globe. Loaded once per page.
+// equirectangular picture, with the sea ice over it, for the close-up's Earth and its small globe. Loaded once per page.
 let earthTexP = null;
 function earthTexture(base) {
   if (!earthTexP) earthTexP = new Promise((ok, no) => {
     if (!base) { no(new Error("no Cesium address")); return; }
     const cv = document.createElement("canvas"); cv.width = 2048; cv.height = 1024;
-    const g = cv.getContext("2d", { willReadFrequently: true }); let left = 32, failed = false;
+    const g = cv.getContext("2d", { willReadFrequently: true }); let left = 33, failed = false;
+    const ice = new Image(), part = () => { if (--left) return; if (ice.naturalWidth) g.drawImage(ice, 0, 0, 2048, 1024); ok({ w: 2048, h: 1024, d: g.getImageData(0, 0, 2048, 1024).data }); };
+    ice.onload = ice.onerror = part; ice.src = ICE_URL;   // without it, open sea
     for (let x = 0; x < 8; x++) for (let y = 0; y < 4; y++) {
       const im = new Image();
-      im.onload = () => { g.drawImage(im, x * 256, (3 - y) * 256); if (--left === 0) ok({ w: 2048, h: 1024, d: g.getImageData(0, 0, 2048, 1024).data }); };
+      im.onload = () => { g.drawImage(im, x * 256, (3 - y) * 256); part(); };
       im.onerror = () => { if (!failed) { failed = true; no(new Error(`Earth picture tile ${x}/${y} did not load`)); } };
       im.src = `${base}Assets/Textures/NaturalEarthII/2/${x}/${y}.jpg`;
     }
@@ -1112,6 +1114,7 @@ export async function mount(root) {
     try { scene.sun = new C.Sun(); scene.sun.show = true; S0.sunShown = true; } catch (e) { S0.sunShown = false; /* the globe works without it */ }
     try { scene.skyBox = makeSkyBox(C, narrowScreen() ? "nasa-1k" : "nasa-2k"); scene.skyBox.show = true; S0.skyShown = true; }
     catch (e) { scene.skyBox = undefined; S0.skyShown = false; S0.skyError = String(e); }
+    try { addSeaIce(C, scene, () => { S0.iceReady = true; }, (e) => { S0.iceError = String(e); }); } catch (e) { S0.iceError = String(e); }
     try { S0.lightsFile = addCityLights(C, scene, () => { S0.lightsReady = true; }, (e) => { S0.lightsError = String(e); }).file; }
     catch (e) { S0.lightsError = String(e); }
     // the tracker's Moon (three times its true size) and its soft blue rim of air (owner, 17 Dec 2026)
