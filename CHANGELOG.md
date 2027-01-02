@@ -55,6 +55,12 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.59.2] - 2027-01-02
+
+### Fixed
+- **Re-entered objects: choosing a big object shows the whole of its card.** When the card's photo loaded while the page was still moving, the page could stop
+  with the top of the card behind the menu bar.
+
 ## [2.59.1] - 2027-01-02
 
 ### Fixed

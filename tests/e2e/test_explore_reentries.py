@@ -423,6 +423,33 @@ def test_an_objects_weight_and_size_fit_at_every_width(browser, base_url):
     pg.close()
 
 
+@pytest.mark.parametrize("width", [1366, 390])
+def test_a_big_objects_photo_moves_nothing_when_it_arrives(page, base_url, width):
+    """The card keeps its photo's place. One that grew as the photo came, with the page still scrolling to it, ended behind the top bar."""
+    page.set_viewport_size({"width": width, "height": 844})
+    held = []
+    page.route("**/static/reentries/16609.jpg", lambda route: held.append(route))
+    open_events(page, base_url)
+    page.locator("#fx-big").scroll_into_view_if_needed()
+    page.locator("#fx-big-find").fill("mir")
+    page.locator('#fx-big-list button[data-big="16609"]').click()
+    photo = page.locator("#fx-big-card img")
+    expect(photo).to_have_attribute("src", "/static/reentries/16609.jpg")
+    assert in_sight(page, "#fx-big-card h3")
+    for _ in range(40):   # the browser asks for it once the card is near the screen
+        if held:
+            break
+        page.wait_for_timeout(250)
+    assert held and not photo.evaluate("e => e.complete && e.naturalWidth > 0")
+    boxes = """() => ['#fx-big-card', '#fx-big-card h3', '#fx-big-card img'].map((q) => { const r = document.querySelector(q).getBoundingClientRect();
+        return [r.top, r.width, r.height].map(Math.round); })"""
+    before = page.evaluate(boxes)
+    assert before[2][2] > 150   # the photo's place, before the photo
+    held[0].continue_()
+    page.wait_for_function("() => document.querySelector('#fx-big-card img').naturalWidth > 0", timeout=TIMEOUT)
+    assert page.evaluate(boxes) == before
+
+
 def test_the_biggest_objects_have_a_map_a_card_a_search_and_a_list(page, base_url):
     open_events(page, base_url)
     page.locator("#fx-big").scroll_into_view_if_needed()
