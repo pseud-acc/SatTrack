@@ -55,6 +55,12 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.59.1] - 2027-01-02
+
+### Fixed
+- **Filters in the satellite list stay as you set them.** If you typed in, cleared or changed a column's filter soon after another one, the list could go
+  back to how it was before.
+
 ## [2.59.0] - 2027-01-01
 
 ### Added

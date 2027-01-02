@@ -277,7 +277,7 @@
         chips.append(el("span", { class: "st-lg-chip" }, [c[0], el("button", { type: "button", "aria-label": "Remove " + c[0], on: { click: c[1] } }, [svg("x")])]));
       });
       if (list.length > 1) chips.append(el("button", { type: "button", class: "clear", text: "Clear all",
-        on: { click: function () { api.setFilterModel(null); setSearch(""); } } }));
+        on: { click: function () { S.setFilterModel(null); setSearch(""); } } }));
     }
     var sheet = $("list-sheet"); if (sheet && !sheet.hidden) fillSheet();
   }
@@ -468,6 +468,11 @@
   function setup(api) {
     if (S.api === api) return;
     S.api = api;
+    // Only the visitor changes the filters. dash-ag-grid reports every filter change to Dash as its filterModel property,
+    // gets it back a moment later and sets it on the grid again; a filter typed or cleared in between was put back to how
+    // it stood before. So its calls do nothing, and Clear all uses the grid's own function, kept here.
+    S.setFilterModel = api.setFilterModel.bind(api);
+    api.setFilterModel = function () {};
     var count = function () { var n = 0; api.forEachNode(function () { n++; }); S.total = n; };
     api.addEventListener("rowDataUpdated", function () { count(); refresh(); });
     api.addEventListener("filterChanged", refresh);
