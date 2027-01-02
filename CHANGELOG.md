@@ -69,6 +69,12 @@ version is deployed.
   - **Constellations:** the chart of how they have grown had gone, and is back. **Satellite systems:** "JPSS added -2 working satellites", now BeiDou's 34 more.
 - **Launches** gave 2026's 311 launches as "so far this year". It now says "in 2026" until the first launch of 2027 is listed.
 
+## [2.61.1] - 2027-01-02
+
+### Fixed
+- **Re-entry pages: choosing an object always brings its card into view.** If the move to the card is cut short, the page now finishes it, unless you have
+  started to scroll, touch or type yourself.
+
 ## [2.61.0] - 2027-01-02
 
 ### Added

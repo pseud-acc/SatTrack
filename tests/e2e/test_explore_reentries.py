@@ -19,6 +19,7 @@ from playwright.sync_api import expect
 
 from alone import until
 from _support import APP_DATA_DIR
+from sight import arrived, in_sight
 
 TIMEOUT = 20_000
 GLOBE_TIMEOUT = 60_000
@@ -109,20 +110,6 @@ def open_events(pg, base_url, tail=""):
     pg.goto(base_url + "/re-entries/past" + tail, wait_until="domcontentloaded")
     pg.wait_for_function("() => window.sattrackReentryGlobe && window.sattrackReentryGlobe.ready", timeout=GLOBE_TIMEOUT)
     expect(pg.locator("#rx-card h3")).to_be_visible(timeout=TIMEOUT)
-
-
-def in_sight(page, selector):
-    page.wait_for_timeout(700)
-    last = None
-    for _ in range(40):   # then until the smooth scroll has stopped: a slow runner can still be moving after 0.7 s
-        now = page.evaluate("scrollY")
-        if now == last:
-            break
-        last = now
-        page.wait_for_timeout(250)
-    return page.evaluate("""(s) => { const r = document.querySelector(s).getBoundingClientRect(), top = document.querySelector('.st-topbar').getBoundingClientRect().bottom,
-        low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st-tabs-h')) || 0);
-        return r.top >= top - 1 && r.bottom <= low + 1; }""", selector)
 
 
 def matching(page):
@@ -441,13 +428,36 @@ def test_a_big_objects_photo_moves_nothing_when_it_arrives(page, base_url, width
             break
         page.wait_for_timeout(250)
     assert held and not photo.evaluate("e => e.complete && e.naturalWidth > 0")
-    boxes = """() => ['#fx-big-card', '#fx-big-card h3', '#fx-big-card img'].map((q) => { const r = document.querySelector(q).getBoundingClientRect();
-        return [r.top, r.width, r.height].map(Math.round); })"""
+    # places on the page, not on the screen: a scroll's last pixel is not the photo's doing
+    boxes = """() => [...['#fx-big-card', '#fx-big-card h3', '#fx-big-card img', '#fx-big-find'].map((q) => { const r = document.querySelector(q).getBoundingClientRect();
+        return [r.top + scrollY, r.width, r.height]; }), [document.documentElement.scrollHeight]].flat()"""
     before = page.evaluate(boxes)
-    assert before[2][2] > 150   # the photo's place, before the photo
+    assert before[8] > 150   # the photo's place, before the photo
     held[0].continue_()
     page.wait_for_function("() => document.querySelector('#fx-big-card img').naturalWidth > 0", timeout=TIMEOUT)
-    assert page.evaluate(boxes) == before
+    assert page.evaluate(boxes) == pytest.approx(before, abs=0.6)
+
+
+@pytest.mark.parametrize("visitor", [False, True])
+def test_a_scroll_cut_short_still_ends_at_the_card_unless_the_visitor_took_over(page, base_url, visitor):
+    """The browser stops the smooth scroll after its first step: the page goes on to the card, but never against the visitor."""
+    open_events(page, base_url)
+    page.locator("#fx-big").scroll_into_view_if_needed()
+    page.locator("#fx-big-find").fill("mir")
+    row = page.locator('#fx-big-list button[data-big="16609"]')
+    row.scroll_into_view_if_needed()
+    page.evaluate("""(visitor) => { const by = window.scrollBy; window.scrollBy = function (o) { window.scrollBy = by; by.call(this, o);
+        requestAnimationFrame(() => { scrollTo({ top: scrollY, behavior: 'instant' }); window.__cut = scrollY; if (visitor) dispatchEvent(new WheelEvent('wheel')); }); }; }""", visitor)
+    row.click()
+    expect(page.locator("#fx-big-card h3")).to_have_text("Mir")
+    page.wait_for_function("() => window.__cut !== undefined")
+    arrived(page)
+    if visitor:
+        page.wait_for_timeout(1000)
+        assert abs(page.evaluate("scrollY - window.__cut")) <= 1
+    else:
+        assert abs(page.evaluate("scrollY - window.__cut")) > 50   # it had been cut short
+        assert in_sight(page, "#fx-big-card h3")
 
 
 def test_the_biggest_objects_have_a_map_a_card_a_search_and_a_list(page, base_url):
