@@ -1,6 +1,6 @@
 # D-154 Tracker opens a page of what to watch; its list has two steps, filled from the data; the tracker keeps its address
 
-**Status:** Proposed: the owner chose each part from the mock-ups on 2 Jan 2027; awaiting their look at the preview
+**Status:** Accepted (owner, 2 Jan 2027, on the preview; they chose each part from the mock-ups first)
 **Date:** 2027-01-02 · **PRs:** this branch (`feature/tracker-entry`)
 **Component:** `app/core/tracker_entry.py` (the page, and the rules that fill the list), `static/viewer/tracker_entry.js`, `assets/08_tracker_entry.css`,
 `app/layouts/layout_navbar.py`, `assets/13_topsearch.js`, `assets/04_shell.css` · **Tier:** hard to reverse (a public address; what the first label in the bar does)

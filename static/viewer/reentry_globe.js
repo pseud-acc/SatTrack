@@ -7,6 +7,7 @@
 // - static/viewer/reentries.js owns everything else: the filters, the key, the card under the globe and the list.
 // Every data string is written with textContent or as a canvas label.
 import { placeNow, grantedPlace } from "./home_place.js";
+import { addSeaIce } from "./globe_look.js";
 
 const EARTH_LOOK = { brightness: 0.55, contrast: 1.2, saturation: 0.8, gamma: 1.1 };
 const NIGHT_SHADE = 0.9;
@@ -115,6 +116,7 @@ export function createGlobe(box, { base, colour, alpha, onSelect }) {
     scene.globe.enableLighting = true;
     scene.globe.lightingFadeOutDistance = -NIGHT_SHADE * 1e13;
     scene.globe.lightingFadeInDistance = (1 - NIGHT_SHADE) * 1e13;
+    try { addSeaIce(C, scene, () => { S0.iceReady = true; }, (e) => { S0.iceError = String(e); }); } catch (e) { S0.iceError = String(e); }
     try {
       const small = Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
       const face = (f) => `${SKY_URL}${small ? "nasa-1k" : "nasa-2k"}/${f}.jpg`;

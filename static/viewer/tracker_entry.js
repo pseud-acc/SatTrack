@@ -131,7 +131,7 @@ function begin() {
   if (mine) { const o = new Option("Your place", mine); o.dataset.said = "your place"; select.prepend(o); o.selected = true; }
   placed(); select.closest("label").hidden = false;
   select.addEventListener("change", () => { placed(); draw(); talk(); });
-  globe = status.globe = new StoryGlobe(one(".wd-gl"), one(".wd-ov"), { earth: config.earth, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily, touch: true,
+  globe = status.globe = new StoryGlobe(one(".wd-gl"), one(".wd-ov"), { earth: config.earth, ice: config.ice, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily, touch: true,
     frame: (W, H) => ({ x: W / 2, y: H / 2, r: Math.min(W * 0.39, H * 0.415), grow: 1, small: phone.matches ? 0.85 : 1 }) });
   one(".wd-gl").addEventListener("pointermove", (e) => { if (globe.held) dragged = true; });
   fetch(chosen.lands).then((r) => (r.ok ? r.json() : [])).then((rows) => {

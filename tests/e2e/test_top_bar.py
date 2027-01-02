@@ -287,6 +287,8 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
         # the Data menu's entries (data_links): each opens its page, with the Data label lit
         for key, url, mark in (("datasets", r"/data$", "#page-data"), ("dictionary", r"/data/dictionary(/[a-z_]+)?$", "#page-data-dictionary"),
                                ("sources", r"/sources$", "#page-sources")):
+            expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run on the page before
+            pg.mouse.move(5, pg.viewport_size["height"] - 5)
             pg.locator("#nav-data").hover()
             pg.locator(f"#nav-data-pv-{key}").click()
             expect(pg).to_have_url(re.compile(url), timeout=TIMEOUT)

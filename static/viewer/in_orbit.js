@@ -11,8 +11,8 @@ const colour = (k) => getComputedStyle(root.querySelector(`[data-kind="${k}"]`))
 
 function begin() {
   const url = (u) => new URL(u, location.href).href;
-  const globe = status.globe = new StoryGlobe(root.querySelector(".x-io-gl"), root.querySelector(".x-io-ov"), {
-    earth: config.earth, lights: config.lights, font: getComputedStyle(root).fontFamily,
+  const globe = status.globe = new StoryGlobe(root.querySelector(".x-io-gl"), root.querySelector(".x-io-ov"), { earth: config.earth, ice: config.ice, lights: config.lights,
+    font: getComputedStyle(root).fontFamily,
     frame: (W, H) => ({ x: W / 2, y: H / 2, r: Math.min(W, H) * (W < 340 ? 0.4 : 0.36), grow: 1, small: W < 300 ? 0.8 : 1 }) });
   status.kinds = ["w", "i", "r", "d"].map(colour);
   let first; const dots = new Promise((r) => { first = r; });

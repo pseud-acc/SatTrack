@@ -86,7 +86,7 @@ export function mount(root, config) {
     setInterval(() => { if (!document.hidden && status.ready) worker.postMessage({ type: "compute", when: Date.now() }); }, REFRESH_MS);
     json(config.members).then((m) => { for (const k in m) { let n = 0; m[k] = m[k].map((d) => (n += d)); } members = m; arrived(); }).catch(off);
     box.hidden = false;
-    globe = new StoryGlobe(a, b, { earth: config.globe.earth, lights: config.globe.lights, sky: config.globe.sky, starsAfter: satellitesIn, font: getComputedStyle(root).fontFamily,
+    globe = new StoryGlobe(a, b, { earth: config.globe.earth, ice: config.globe.ice, lights: config.globe.lights, sky: config.globe.sky, starsAfter: satellitesIn, font: getComputedStyle(root).fontFamily,
       frame: (W, H) => ({ x: W / 2, y: H / 2, r: Math.min(W, H) * radius(), grow: .5, small: .85 }) });
     globe.spin = false; globe.pictures.catch(off); status.globe = globe;
     globe.wake();

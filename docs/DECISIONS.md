@@ -3255,8 +3255,14 @@ figure per page of totals. The chart since 1957 is `/in-orbit/growth`. One defin
 of them in two columns, an exception to D-147's six. On a phone a tab with several pages opens its list, the tab's own page in it. Supersedes those parts of D-147 and D-148.
 
 ## D-154 Tracker opens a page of what to watch; its list has two steps, filled from the data; the tracker keeps its address
-**Date:** 2027-01-02 · **Status:** Proposed (the owner chose each part from the mock-ups; awaiting their look at the preview)
+**Date:** 2027-01-02 · **Status:** Accepted (owner, on the preview)
 **Component:** `app/core/tracker_entry.py`, `static/viewer/tracker_entry.js`, `app/layouts/layout_navbar.py`. Record: [D-154](decisions/D-154-tracker-entry-page-and-menu.md).
 The bar's Tracker label opens `/tracker`: six well-known spacecraft and six groups beside the front page's live globe, and one main button to the full tracker, which stays at
 `/sat_visualisation`. Tracker's list has two steps: eight things satellites are for, then the fleets and satellites the tracker can show of each, chosen and counted by rule
 from `fleet_profiles`, GCAT's purposes and `satellite_uses`. Supersedes the parts of D-147 and D-153 that gave Tracker no list.
+
+## D-155 Measured sea ice on every globe: one picture over Natural Earth
+**Date:** 2027-01-02 · **Status:** Accepted (owner: March, and the picture kept in the repository, an exception for this one file)
+**Component:** `static/ice/`, `static/viewer/story_globe.js`, `static/viewer/globe_look.js`, `app/core/viewer.py`. Record: [D-155](decisions/D-155-sea-ice-on-every-globe.md).
+Natural Earth II has no sea ice, so the Arctic Ocean was blue on every globe. One 46 KB picture with transparency, a typical March at both Poles measured from
+space (NASA AMSR2, 2013 to 2024), is blended by the site's own globe and added as a second layer on the Cesium globes. Builds on D-022.

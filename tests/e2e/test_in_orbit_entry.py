@@ -124,6 +124,27 @@ def test_without_webgl_the_page_reads_in_full_with_no_empty_box(browser, base_ur
         context.close()
 
 
+def test_with_scripts_off_the_page_is_all_there_and_leads_on(browser, base_url):
+    """What test_page_intro.py asks of the pages Dash draws, of the real page: the server writes this one in full."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, java_script_enabled=False)
+    try:
+        pg = context.new_page()
+        assert pg.goto(base_url + "/in-orbit").status == 200
+        expect(pg.locator("h1")).to_have_count(1)
+        expect(pg.locator("h1")).to_be_visible()
+        main = pg.locator("#page-in-orbit")
+        assert len(main.inner_text().split()) >= 40
+        expect(pg.locator(".x-io-sky")).to_be_hidden()   # no empty box where the globe would be
+        for part in ("#io-say", "#io-key", "#io-track", "#io-fleets", "#io-growth", "#io-sources", "#app-footer"):
+            expect(pg.locator(part)).to_be_visible()
+        box = main.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= 390
+        pg.locator("#io-growth").click()
+        expect(pg).to_have_url(base_url + "/in-orbit/growth")
+    finally:
+        context.close()
+
+
 def test_the_way_to_the_tracker_shows_every_kind(page, base_url):
     page.goto(base_url + "/in-orbit", wait_until="load")
     page.locator("#io-track").click()

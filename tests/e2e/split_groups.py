@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]  # the repo root, pytest's rootdir (i
 
 # key: (the name shown in the pull request's checks, the test files without "test_" and ".py")
 GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "tracker-globe": ("Tracker: globe and time bar", ("viewer", "timebar", "offline", "request_recorder")),
+    "tracker-globe": ("Tracker: globe and time bar", ("viewer", "timebar", "offline", "request_recorder", "sea_ice")),
     "tracker-finding": ("Tracker: search, filters and satellite details", (
         "selection", "panel_tabs", "filter_spec_browser", "list_grid", "satellite_page", "satellite_uses")),
     "layout": ("Tracker layout and the menu bar", (
