@@ -378,7 +378,8 @@ def test_a_tap_on_the_map_sets_the_place(visit):
     # zooming keeps the pin in view and sharpens the picture; nothing is drawn over the map
     page.locator("#p-zoom-in").click()
     page.locator("#p-zoom-in").click()
-    expect(page.locator("#p-map img")).to_have_count(32)
+    expect(page.locator("#p-map img:not(.p-map-ice)")).to_have_count(32)
+    expect(page.locator("#p-map .p-map-ice")).to_have_count(1)   # one sea ice picture over the closer tiles too
     pin, box = rect(page, ".p-map-pin"), rect(page, "#p-map")
     assert box["x"] <= pin["x"] + pin["width"] / 2 <= box["x"] + box["width"]
     assert box["y"] <= pin["y"] + pin["height"] <= box["y"] + box["height"] + 1
