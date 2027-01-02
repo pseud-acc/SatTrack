@@ -8,6 +8,7 @@ current operator) with the count by operator at launch beside it, the change sin
 league table, the credits, 404s, caching (one render per page, a 304 for a page the browser has), the sitemap, the
 shared page shell (D-062's Shell, moved to app/core/page_shell.py) and escaping of hostile names.
 """
+import functools
 import gzip
 import html
 import json
@@ -157,7 +158,11 @@ def test_each_page_has_its_tabs_and_panes_and_no_dead_control(client, expected):
         data = next(a for a in p.links if a.get("id") == "fleet-all-data")
         assert data["href"] == "/sources" and p.by_id["fleet-all-data"] == "All SatTrack data \u203a"
         # buttons that need the script are hidden until it loads (static/pages/fleets.js shows them)
+        row = re.search(r'<div [^>]*id="fleet-sats-show"[^>]*>', response.get_data(as_text=True))
+        assert row is None or row.group(0).endswith(" hidden>")   # the choice above the list: its whole row is hidden
         for b in p.buttons:   # the top bar's Tools and preview buttons work from the bar's own script (13_topsearch.js)
+            if row and b.get("id", "").startswith("fleet-sats-show-"):
+                continue
             assert "hidden" in b or b.get("id") in ("nav-tools", "nav-etc") or b.get("id", "").endswith("-more"), (slug, b)
         globe = next(a for a in p.links if a.get("id") == "fleet-open-globe")
         field = "constellation" if e["kind"] == "constellation" else "system"
@@ -542,7 +547,7 @@ def test_every_operator_has_a_page_by_todays_operator(client):
         else:
             assert globe == [], slug
         tabs = [a["id"] for a in p.links if a.get("role") == "tab"]
-        assert tabs == ["tab-fleet-now", "tab-fleet-over"] + (["tab-fleet-sats"] if launched else [])
+        assert tabs == ["tab-fleet-now", "tab-fleet-over"] + (["tab-fleet-sats"] if launched or past_of("operator", name) else [])
         assert "by current operator" in p.by_id["fleet-citation"]
         assert [a["href"] for a in p.links if a.get("id") == "fleet-crumb-kind"] == ["/fleets/operator"]
         text = response.get_data(as_text=True)
@@ -991,18 +996,51 @@ def members_of(kind, name):
     return out
 
 
+@functools.cache
+def unheld():
+    """Full history's payloads that the tracker doesn't hold."""
+    held = {r["satcat_id"] for r in read("objects.json.gz")["records"]}
+    return [x for x in read("satellite_lifecycle.json.gz")["records"] if x["sat_type_class"] == "P" and x["satcat_id"] not in held
+            and not (x["satcat_id"] is None and int(x["jcat"][1:]) in held)]
+
+
+def past_of(kind, name):
+    """Those of one fleet (D-156), by the fields fleet_yearly counts with."""
+    field = {"constellation": "satellite_program_display_name", "system": "lifecycle_satellite_system_name",
+             "operator": "current_operator_group_name", "launch": "operator_group_name"}[kind]
+    return [x for x in unheld() if x[field] == name
+            and (kind != "constellation" or (x["satellite_program_display_name_source"] or "").startswith("celestrak"))]
+
+
+def tracked(rows):
+    return [r for r in rows if r[9] == 1]
+
+
+def check_past(rows, kind, name):
+    """The rows the tracker doesn't hold are Full history's, with what became of each."""
+    want = past_of(kind, name)
+    got = [r for r in rows if r[9] != 1]
+    assert sorted((r[1], r[3]) for r in got) == sorted((x["gcat_name"], (x["gcat_launch_date"] or "")[:10]) for x in want), name
+    down = [r for r in got if r[2] == "Came down"]
+    assert len(down) == sum(x["orbit_end_kind"] == "came_down_to_earth" for x in want) and all(r[8] for r in down)
+    return want
+
+
 def test_every_fleet_lists_its_satellites(client, expected):
     detail = {r["satcat_id"]: r for r in read("object_detail.json.gz")["records"]}
     for slug, e in expected.items():
         members = members_of(e["kind"], e["name"])
         _, p = page(client, f"/fleets/{slug}")
-        assert p.by_id["fleet-sats-count"].startswith(f"{len(members):,} payloads"), slug
+        past = past_of(e["kind"], e["name"])
+        assert re.match(rf"{len(members) + len(past):,} payloads?\b", p.by_id["fleet-sats-count"]), slug
         doc = client.get(f"/fleets/{slug}/satellites.json")
         assert doc.status_code == 200 and doc.mimetype == "application/json"
         rows = doc.get_json()["rows"]
-        assert sorted(r[0] for r in rows) == sorted(m["satcat_id"] for m in members)
+        check_past(rows, e["kind"], e["name"])
+        assert sorted(r[0] for r in tracked(rows)) == sorted(m["satcat_id"] for m in members)
         by_id = {m["satcat_id"]: m for m in members}
-        for sid, name, status, launch, orbit, alt, operator, launch_operator in rows:
+        for sid, name, status, launch, orbit, alt, operator, launch_operator, ended, _ in tracked(rows):
+            assert ended == ""
             m = by_id[sid]
             assert name == m["object_name"] and orbit == (m["orbit_class"] or "")
             assert status == ("Working" if m["operational_status"] == "Active" else "Not working")
@@ -1011,9 +1049,9 @@ def test_every_fleet_lists_its_satellites(client, expected):
             # GCAT's launch day, or blank where GCAT gives no day (app/core/list_view.py's rule, D-105)
             assert launch in ("", (detail.get(sid, {}).get("launch_datetime") or "")[:10])
         # newest launch first, then the highest catalogue number; the server writes the first 100 rows
-        assert [(r[3], r[0]) for r in rows] == sorted(((r[3], r[0]) for r in rows), reverse=True)
+        assert [(r[3], r[0] or 0) for r in rows] == sorted(((r[3], r[0] or 0) for r in rows), reverse=True)
         shown = [int(a["href"].rsplit("/", 1)[1]) for a in p.links if (a.get("id") or "").startswith("fleet-sat-")]
-        assert shown == [r[0] for r in rows[:100]]
+        assert shown == [r[0] for r in rows[:100] if r[9]]
         csv = client.get(f"/fleets/{slug}/satellites.csv")
         assert csv.headers["Content-Disposition"] == f'attachment; filename="sattrack-{slug}-satellites.csv"'
         lines = csv.get_data(as_text=True).splitlines()
@@ -1024,8 +1062,8 @@ def test_every_fleet_lists_its_satellites(client, expected):
         assert any("USSPACECOM via Space-Track.org" in ln for ln in comments) and any("GCAT" in ln for ln in comments)
         import csv as csv_mod
         body = list(csv_mod.reader([ln for ln in lines if not ln.startswith("#")]))
-        assert body[0][0] == "satcat_id" and [int(r[0]) for r in body[1:]] == [r[0] for r in rows]
-        assert body[0][-2:] == ["operator", "launch_operator"] and [r[-2:] for r in body[1:]] == [r[-2:] for r in rows]
+        assert body[0][0] == "satcat_id" and [int(r[0]) if r[0] else None for r in body[1:]] == [r[0] for r in rows]
+        assert body[0][-3:] == ["operator", "launch_operator", "ended_date"] and [r[-3:] for r in body[1:]] == [r[6:9] for r in rows]
 
 
 def test_operator_satellites_are_those_it_runs_today(client):
@@ -1038,9 +1076,10 @@ def test_operator_satellites_are_those_it_runs_today(client):
         if slug is None:
             continue
         rows = client.get(f"/fleets/operator/{slug}/satellites.json").get_json()["rows"]
-        assert sorted(r[0] for r in rows) == sorted(r["satcat_id"] for r in runs), name
+        assert sorted(r[0] for r in tracked(rows)) == sorted(r["satcat_id"] for r in runs), name
+        past = check_past(rows, "operator", name)
         _, p = page(client, f"/fleets/operator/{slug}")
-        assert "payloads it runs today in the tracker" in p.by_id["fleet-sats-count"]
+        assert ("payloads it runs today in the tracker" in p.by_id["fleet-sats-count"]) == (not past)
         text = page(client, f"/fleets/operator/{slug}")[0].get_data(as_text=True)
         for r in rows[:100]:
             if r[7] and r[7] != r[6]:
@@ -1119,7 +1158,8 @@ def test_launch_only_operators_have_pages_that_say_so(client):
         launched = launched_by().get(name, [])
         if launched:
             got = client.get(f"/fleets/operator/{slug}/satellites.json").get_json()["rows"]
-            assert sorted(r[0] for r in got) == sorted(r["satcat_id"] for r in launched)
+            assert sorted(r[0] for r in tracked(got)) == sorted(r["satcat_id"] for r in launched)
+            check_past(got, "launch", name)
             assert "it launched, all now run by others or no longer working" in p.by_id["fleet-sats-count"]
         table = re.search(r'id="fleet-yearly">(.*?)</table>', text, re.S).group(1)
         cells = [[int(v.replace(",", "")) for v in re.findall(r"<td class=fl-n>([\d,]+)</td>", r)]
@@ -1200,3 +1240,80 @@ def test_a_former_names_satellites_list_redirects_over_http(client, monkeypatch)
         r = client.get(f"/fleets/navstar-gps/satellites.{ext}")
         assert r.status_code == 301 and r.headers["Location"].endswith(f"/fleets/{gps.slug}/satellites.{ext}")
         assert client.get(r.headers["Location"]).status_code == 200
+
+
+# ---- the satellites no longer in orbit (owner, 2 Jan 2027; D-156) ---------------------------------------------------------
+
+def life(number, name="Copia", **more):
+    return {"jcat": f"S{number}", "satcat_id": number, "gcat_name": name, "sat_type_class": "P", "gcat_launch_date": "2022-05-02",
+            "operational_status": "Inactive", "flag_earth_orbit": 0, "orbit_end_kind": "came_down_to_earth", "descent_date": "2025-01-22T00:00:00",
+            "descent_date_precision": "day", "operator_group_name": "Gone Co", "current_operator_group_name": "Gone Co", "owner_state_name": "New Zealand",
+            "current_owner_state_name": "New Zealand", "purpose_group": "Technology", "satellite_program_display_name": None,
+            "satellite_program_display_name_source": None, "lifecycle_satellite_system_name": None, **more}
+
+
+def store_with_past(objects, lives, rows, fallen=()):
+    import pandas as pd
+    from app.core.fleet_pages import FleetStore, yearly_index
+    from app.core.fleet_past import Past
+    objects = [{"current_operator_group_name": r["operator_group_name"], "object_name": f"SAT {r['satcat_id']}", "launch_date": "2020-01-01", **r} for r in objects]
+    store = FleetStore(objects, None, None, "2026-12-23T15:00:00", "2026-12-23 15:00", yearly_index(yearly_doc(rows)), pd.DataFrame(objects), True)
+    past = Past(r["satcat_id"] for r in objects)
+    for x in lives:
+        past.add(x)
+    store.take_past(past.done(), fallen)
+    return store
+
+
+GONE_ROWS = [("current_operator", "Gone Co", 2022, 1, 0, 1, 0), ("current_operator", "Gone Co", 2025, 0, 1, 0, 0),
+             ("current_operator", "Op A", 2026, 2, 0, 1, 1)]
+
+
+def test_an_operator_with_nothing_working_shows_what_it_flew_first():
+    store = store_with_past([payload(1)], [life(52426)], GONE_ROWS, {52426})
+    gone = store.get("operator/gone-co")
+    text = store.render(gone)
+    now = text[text.index('id="pane-fleet-now"'):text.index('id="pane-fleet-over"')]
+    assert "The satellite it flew" in now and '<a id="fleet-flown-52426" href="/re-entries/52426">Copia</a>' in now and "Came down 2025-01-22" in now
+    assert "New Zealand" in now and "Technology" in now and 'id="tab-fleet-sats"' in text
+    assert 'id="fleet-sats-show"' not in text   # one kind: nothing to choose between
+    assert "/satellite/52426" not in text        # the tracker has no page for it
+
+
+def test_a_name_is_a_link_only_where_there_is_a_page():
+    store = store_with_past([payload(1)], [life(52426), life(7, name="No number", satcat_id=None)], GONE_ROWS)
+    text = store.render(store.get("operator/gone-co"))
+    assert "Copia" in text and "No number" in text and "/re-entries/" not in text and "/satellite/" not in text
+
+
+def test_a_working_fleet_says_how_many_are_gone_and_lists_them_all():
+    lives = [life(2, operator_group_name="Op A", current_operator_group_name="Op A"),
+             life(3, name="Secret", operator_group_name="Op A", current_operator_group_name="Op A", orbit_end_kind="in_orbit", flag_earth_orbit=1,
+                  operational_status="Active", descent_date=None, descent_date_precision=None),
+             life(4, name="Probe", operator_group_name="Op A", current_operator_group_name="Op A", orbit_end_kind="other_end",
+                  descent_date="1966-03-01T06:56:00", descent_date_precision="month?")]
+    store = store_with_past([payload(1)], lives, GONE_ROWS)
+    op = store.get("operator/op-a")
+    text = store.render(op)
+    assert "2 more are no longer in orbit." in text and 'id="fleet-flown"' not in text
+    assert [(r[1], r[2], r[4], r[8]) for r in sorted(store.sats(op), key=lambda r: r[0])] == [
+        ("SAT 1", "Working", "LEO", ""), ("Copia", "Came down", "", "2025-01-22"), ("Secret", "Working", "No public orbit", ""), ("Probe", "Left Earth orbit", "", "1966-03")]
+    assert re.findall(r'data-show="(\w+)"[^>]*>([^<]+)', text) == [("all", "All 4"), ("working", "Working 2"), ("gone", "No longer in orbit 2")]
+
+
+def test_a_satellite_is_never_listed_twice():
+    """GCAT hasn't matched some new satellites to their number, but its own number is the tracker's."""
+    store = store_with_past([payload(1)], [life(1), life(1, satcat_id=None)], GONE_ROWS)
+    assert not store.past.rows
+
+
+def test_past_satellites_are_escaped_and_stages_and_debris_left_out():
+    store = store_with_past([payload(1)], [life(5, name="<b>x</b>"), life(6, sat_type_class="R"), life(8, sat_type_class="D")], GONE_ROWS)
+    text = store.render(store.get("operator/gone-co"))
+    assert "&lt;b&gt;x" in text and "<b>x</b>" not in text and len(store.past.rows) == 1
+
+
+def test_without_the_full_history_the_lists_are_the_trackers():
+    store = store_with_past([payload(1)], [], GONE_ROWS)
+    store.take_past(None)
+    assert not store.has_list(store.get("operator/gone-co")) and "in the tracker's catalogue" in store.render(store.get("operator/op-a"))

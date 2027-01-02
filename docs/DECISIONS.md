@@ -3252,3 +3252,9 @@ FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the
 **Component:** `static/ice/`, `static/viewer/story_globe.js`, `static/viewer/globe_look.js`, `app/core/viewer.py`. Record: [D-155](decisions/D-155-sea-ice-on-every-globe.md).
 Natural Earth II has no sea ice, so the Arctic Ocean was blue on every globe. One 46 KB picture with transparency, a typical March at both Poles measured from
 space (NASA AMSR2, 2013 to 2024), is blended by the site's own globe and added as a second layer on the Cesium globes. Builds on D-022.
+
+## D-156 Fleets list the satellites no longer in orbit
+**Date:** 2027-01-02 · **Status:** Proposed (the owner asked for it; awaiting their look at the build)
+**Component:** `app/core/fleet_past.py`, `app/core/fleet_pages.py`, `static/pages/fleets.js`. Record: [D-156](decisions/D-156-fleets-list-past-satellites.md).
+Nearly half of all operators have nothing working today, and their pages showed no satellite at all. Every fleet's list now has the satellites GCAT records that the tracker
+doesn't hold, read from Full history in the pass the launch pages already make. Extends D-120.

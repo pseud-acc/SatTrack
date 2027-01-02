@@ -55,6 +55,13 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.61.0] - 2027-01-02
+
+### Added
+- **Fleets and operators list every satellite they have ever had**, not only those in orbit today. The Satellites tab now has the ones that came down, with
+  the date, and those still up whose orbit isn't public. Choose All, Working, Not working or No longer in orbit. The download has them too.
+- **An operator with nothing working shows what it flew**, on the first tab of its page: each satellite, when it was launched and what became of it.
+
 ## [2.60.0] - 2027-01-02
 
 ### Added
