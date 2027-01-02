@@ -41,6 +41,8 @@ CONTROLS = {
     r"fleet-sats-(prev|next)": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"fleet-sat-\d+": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"fleet-sats-csv(-more)?": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
+    r"fleet-sats-show-(all|working|idle|joined|beyond|gone|broke)": "test_past_satellites_are_listed_and_can_be_chosen",
+    r"fleet-flown-(\d+|all)|fleet-gone-list": "test_past_satellites_are_listed_and_can_be_chosen",
     r"fleet-sats-src-info": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"tab-fleet-(constellations|systems|operators)": "test_the_tabs_show_one_pane_and_follow_the_address",
     r"fleet-table-(constellation|system|operator)-sort-(name|working|change|inactive)": "test_the_league_table_sorts",
@@ -758,6 +760,30 @@ def sat_rows(page):
     return page.evaluate("""() => [...document.querySelectorAll('#fleet-sats tbody tr')].map(r => ({
         id: Number(r.cells[1].textContent), name: r.cells[0].textContent, status: r.cells[2].textContent,
         launch: r.cells[3].textContent, href: r.querySelector('a').getAttribute('href')}))""")
+
+
+def test_past_satellites_are_listed_and_can_be_chosen(page, base_url):
+    """Owner, 2 Jan 2027: fleets show "the historic satellites (inactive) ones too" (D-157). A fleet with any no longer in
+    orbit has a choice above its list; a press keeps the order and marks the choice."""
+    import json as json_mod
+    path = "/fleets/operator/spacex"   # 16 of the sample's have come down
+    page.goto(f"{base_url}{path}#pane-fleet-sats", wait_until="load")
+    wait_until(page, "() => !!window.sattrackPage.sats")
+    full = json_mod.loads(page.evaluate(f"fetch('{path}/satellites.json').then(r => r.text())"))["rows"]
+    groups = {key: [r for r in full if r[10] == key] for key in ("working", "idle", "joined", "beyond", "gone", "broke")} | {"all": full}
+    assert groups["gone"]
+    for key in groups:
+        button = page.locator(f"#fleet-sats-show-{key}")
+        if not groups[key]:
+            expect(button).to_have_count(0)
+            continue
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        assert page.locator('#fleet-sats-show [aria-pressed="true"]').count() == 1
+        st = page.evaluate("window.sattrackPage.sats")
+        assert (st["show"], st["count"], st["key"], st["at"]) == (key, len(groups[key]), "launch", 0)
+        assert page.locator("#fleet-sats tbody tr").count() == min(100, len(groups[key]))
+    assert page.errors == []
 
 
 def test_the_satellites_tab_sorts_pages_and_opens_satellites(page, base_url):

@@ -417,9 +417,13 @@ def initialise_app_data(raw=None, source=None, origin=None):
     # the pages leave out what became of each satellite, and without launches_past there are none
     from app.core import launch_history as every_launch
     launch_history = None
+    from app.core import fleet_past
+    # the satellites the tracker doesn't hold, for the Fleets pages (D-157), read in the same pass
+    past_satellites = fleet_past.Past(objects_doc["records"]) if fleet_pages is not None else None
     try:
         gz = {name: (datasets.get(name) or {}).get("gzip", {}).get("body") for name in ("launches_past", "satellite_lifecycle")}
-        launch_history = every_launch.load(gz["launches_past"], gz["satellite_lifecycle"], objects_doc.get("generated_at"))
+        launch_history = every_launch.load(gz["launches_past"], gz["satellite_lifecycle"], objects_doc.get("generated_at"),
+                                           also=past_satellites.add if past_satellites is not None else None)
         if launch_history is not None:
             for name, encoded in launch_history.files.items():
                 datasets[name] = _dataset_entry(name, encoded)
@@ -429,6 +433,17 @@ def initialise_app_data(raw=None, source=None, origin=None):
     except (KeyError, TypeError, ValueError, IndexError, zlib.error) as error:
         print(f" - Every launch not shown ({type(error).__name__}: {error})")
         launch_history = None
+    if fleet_pages is not None:
+        try:
+            if launch_history is None:   # its pass didn't happen, or stopped part of the way
+                body = (datasets.get("satellite_lifecycle") or {}).get("gzip", {}).get("body")
+                past_satellites = fleet_past.load(body, objects_doc["records"]) if body else None
+            past_satellites = past_satellites.done() if past_satellites is not None and past_satellites.rows else None
+            fleet_pages.take_past(past_satellites, reentry_records)
+            if past_satellites is not None:
+                print(f" - Fleets: {len(past_satellites.rows):,} more satellites that came down or have no public orbit")
+        except (KeyError, TypeError, ValueError, zlib.error) as error:
+            print(f" - Fleets list only what the tracker holds ({type(error).__name__}: {error})")
     if reentry_records is not None:   # served at /data/reentry_list.json and reentry_big.json, each with ?v=
         for name, encoded in reentry_records.files.items():
             datasets[name] = _dataset_entry(name, encoded)

@@ -527,7 +527,7 @@
   if (satTable) {
     var PAGE = 100, COL = { id: 0, name: 1, status: 2, launch: 3, orbit: 5, operator: 6 };
     var DESC_FIRST = { id: true, launch: true };
-    var all = null, sortKey = "launch", desc = true, at = 0, loading = false;
+    var all = null, rowsOn = null, showing = "all", sortKey = "launch", desc = true, at = 0, loading = false;
     var pager = document.getElementById("fleet-sats-pager"), prev = document.getElementById("fleet-sats-prev"),
         next = document.getElementById("fleet-sats-next"), range = document.getElementById("fleet-sats-range");
     var satHeads = Array.prototype.slice.call(satTable.querySelectorAll("th[data-key]"));
@@ -537,7 +537,7 @@
       var blank = function (v) { return v === null || v === ""; };
       if (blank(x) !== blank(y)) return blank(x) ? 1 : -1;   // blanks last, either way
       var c = (typeof x === "number" && typeof y === "number") ? x - y : String(x).localeCompare(String(y));
-      return (desc ? -c : c) || (b[0] - a[0]);
+      return (desc ? -c : c) || ((b[0] || 0) - (a[0] || 0));
     };
     var cell = function (tr, text, cls) {
       var td = document.createElement("td");
@@ -547,18 +547,26 @@
       return td;
     };
     var render = function () {
-      var body = satTable.tBodies[0], rows = all.slice(at, at + PAGE);
+      var body = satTable.tBodies[0], rows = rowsOn.slice(at, at + PAGE);
       body.textContent = "";
       rows.forEach(function (r) {
         var tr = document.createElement("tr"), name = document.createElement("td"), a = document.createElement("a");
         name.className = "fl-name";
-        a.id = "fleet-sat-" + r[0];
-        a.href = "/satellite/" + r[0];
-        a.textContent = r[1] || String(r[0]);
-        name.appendChild(a);
+        if (r[9]) {   // its own page, or its re-entry's once it is down
+          a.id = "fleet-sat-" + r[0];
+          a.href = (r[9] === 1 ? "/satellite/" : "/re-entries/") + r[0];
+          a.textContent = r[1] || String(r[0]);
+          name.appendChild(a);
+        } else name.textContent = r[1] || (r[0] ? String(r[0]) : "Unnamed");
         tr.appendChild(name);
-        cell(tr, String(r[0]), "fl-n");
-        cell(tr, r[2]);
+        cell(tr, r[0] === null ? "–" : String(r[0]), "fl-n");
+        var now = cell(tr, r[2]);
+        if (r[8]) {
+          var when = document.createElement("small");
+          when.className = "fl-from fl-ended";
+          when.textContent = r[8];
+          now.appendChild(when);
+        }
         cell(tr, r[3] || "–", "fl-d");
         cell(tr, r[4] + (r[5] !== null ? ", " + fmt(r[5]) + " km" : ""), "fl-wide");
         var op = cell(tr, r[6], "fl-wide");
@@ -570,18 +578,24 @@
         }
         body.appendChild(tr);
       });
-      var paged = all.length > PAGE;
+      var paged = rowsOn.length > PAGE;
       pager.hidden = !paged;
       prev.hidden = at === 0;
-      next.hidden = at + PAGE >= all.length;
-      range.textContent = paged ? fmt(at + 1) + "–" + fmt(Math.min(at + PAGE, all.length)) + " of " + fmt(all.length) : "";
-      state.sats = { key: sortKey, desc: desc, at: at, count: all.length, ids: rows.map(function (r) { return r[0]; }) };
+      next.hidden = at + PAGE >= rowsOn.length;
+      range.textContent = paged ? fmt(at + 1) + "–" + fmt(Math.min(at + PAGE, rowsOn.length)) + " of " + fmt(rowsOn.length) : "";
+      state.sats = { key: sortKey, desc: desc, at: at, count: rowsOn.length, show: showing, ids: rows.map(function (r) { return r[0]; }) };
     };
+    // which to list: a press keeps the order and the other choices where they are
+    var pick = function () {
+      rowsOn = showing === "all" ? all : all.filter(function (r) { return r[10] === showing; });
+    };
+    var choose = document.getElementById("fleet-sats-show");
     var sortBy = function (key) {
       desc = key === sortKey ? !desc : !!DESC_FIRST[key];
       sortKey = key;
       at = 0;
       all.sort(compare);
+      pick();
       satHeads.forEach(function (th) {
         var b = th.querySelector("button");
         b.setAttribute("aria-pressed", String(th.getAttribute("data-key") === key));
@@ -608,8 +622,21 @@
             button.addEventListener("click", function () { sortBy(key); });
           });
           prev.addEventListener("click", function () { at = Math.max(0, at - PAGE); render(); satTable.scrollIntoView({ block: "nearest" }); });
-          next.addEventListener("click", function () { at = Math.min(all.length - 1, at + PAGE); render(); satTable.scrollIntoView({ block: "nearest" }); });
+          next.addEventListener("click", function () { at = Math.min(rowsOn.length - 1, at + PAGE); render(); satTable.scrollIntoView({ block: "nearest" }); });
+          if (choose) {
+            choose.hidden = false;
+            choose.addEventListener("click", function (e) {
+              var b = e.target.closest("button");
+              if (!b) return;
+              showing = b.getAttribute("data-show");
+              at = 0;
+              choose.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+              pick();
+              render();
+            });
+          }
           all.sort(compare);
+          pick();
           render();
         })
         .catch(function (e) { state.satsError = String(e); })   // the server's first rows and the CSV stay

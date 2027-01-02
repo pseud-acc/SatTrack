@@ -201,11 +201,13 @@ class History:
         return sum(len(b) for b in self.blocks) + len(self._slugs)
 
 
-def _objects(lifecycle_gzip, launches, elsewhere):
+def _objects(lifecycle_gzip, launches, elsewhere, also=None):
     """{launch tag: ([an object's page fields, as text], debris catalogued, debris still up, purposes, [satellites' names], satellites up)}."""
     from app.core.data_api import iter_records
     out = defaultdict(lambda: [[], 0, 0, Counter(), [], 0])
     for x in iter_records(lifecycle_gzip):
+        if also is not None:
+            also(x)
         tag = elsewhere.get(x["jcat"]) or launch_of(x["cospar_id"])
         if tag not in launches:
             continue
@@ -226,8 +228,9 @@ def _objects(lifecycle_gzip, launches, elsewhere):
     return out
 
 
-def load(past_gzip, lifecycle_gzip, generated_at, quality=5):
-    """History, or None without launches_past. Both are the datasets' gzip bytes; satellite_lifecycle may be None."""
+def load(past_gzip, lifecycle_gzip, generated_at, quality=5, also=None):
+    """History, or None without launches_past. Both are the datasets' gzip bytes; satellite_lifecycle may be None. also is
+    called with each of its records, so that another reader (app/core/fleet_past.py) needs no pass of its own."""
     if past_gzip is None:
         return None
     from app.core.data_api import iter_records
@@ -239,7 +242,7 @@ def load(past_gzip, lifecycle_gzip, generated_at, quality=5):
         return None
     rows.sort(key=lambda x: x[:2])
     out = History(generated_at)
-    found = _objects(lifecycle_gzip, {t for _, t, _ in rows}, elsewhere) if lifecycle_gzip is not None else {}
+    found = _objects(lifecycle_gzip, {t for _, t, _ in rows}, elsewhere, also) if lifecycle_gzip is not None else {}
     out.has_objects = bool(found)
     table, names, packed, counted, chain, last = _Table(), {}, [], Counter(), {}, None
     for i, (_, tag, raw) in enumerate(rows):
