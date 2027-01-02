@@ -54,15 +54,15 @@ def _last_failure(rec):
     return next((f for f in reversed(rec.failures) if f["ended"] != "pad" and f["payload_count"]), None)
 
 
-def _tabs(rec, launches, coming):
+def _tabs(rec, launches, coming, at):
     """[(key, title, paragraphs, buttons)]: each tab's own words, all from the data."""
     out = []
     if rec:
         year, (n, _) = rec.newest.year, rec.years[rec.newest.year]
         maker, flown, share = rec.busiest()
-        before = rec.years.get(year - 5)
+        before, when = rec.years.get(year - 5), "so far this year" if year == at.year else f"in {year}"   # early January: last year's
         why = ("Satellite navigation, weather forecasts and internet from space all start with a launch. There "
-               + (f"were **{before[0]:,}** in {year - 5} and **{n:,}** so far this year." if before else f"have been **{n:,}** so far this year.")
+               + (f"were **{before[0]:,}** in {year - 5} and **{n:,}** {when}." if before else f"{'have been' if year == at.year else 'were'} **{n:,}** {when}.")
                + (f" {maker} flew **{flown:,}** of those, {'more than half' if share > .5 else 'close to half' if share > .4 else f'{share:.0%}'}, so a problem "
                   "with one company’s rocket would hold up satellites for many others." if share > .3 else ""))
         last, lines, go = _last_failure(rec), [why], []
@@ -113,7 +113,7 @@ def _intro(rec, launches, coming, at):
             said.append(f"The record is **{top[1]:,}**, set in {top[0]}." if n <= top[1] else f"That’s a record: the most before was **{top[1]:,}**, in {top[0]}.")
     if coming and L.day_set(coming[0]):
         said.append(f"Next up is {L.headline_words(coming[0], at)}.")
-    tabs = _tabs(rec, launches, coming)
+    tabs = _tabs(rec, launches, coming, at)
     card = html.Section([
         html.Div([html.Button(title, type="button", role="tab", id=f"launch-tab-{k}", tabIndex=-1 if i else 0,
                               **{"aria-controls": f"launch-pane-{k}", "aria-selected": "false" if i else "true"})

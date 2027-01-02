@@ -91,7 +91,10 @@ def index(doc) -> dict | None:
         cells.setdefault((r["measure"], r["breakdown"], r["group_name"], r["object_kind"]), {})[int(r["year"])] = int(r["object_count"])
     if not cells:
         return None
-    last = max(y for got in cells.values() for y in got)
+    # Year ends stop at the year of the latest launch; an object that comes down in a newer year gives that year a row, with
+    # no year end beside it (January 2027: every line fell to 0). Such a year isn't one of the charts' years yet.
+    last = max((y for (measure, *_), got in cells.items() if measure == "in_orbit_end_of_year" for y in got),
+               default=max(y for got in cells.values() for y in got))
     as_of = None
     try:
         as_of = dt.datetime.fromisoformat(str(doc.get("generated_at"))[:19]).date()

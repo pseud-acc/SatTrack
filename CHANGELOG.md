@@ -58,10 +58,16 @@ version is deployed.
 ## [2.61.2] - 2027-01-02
 
 ### Fixed
-- **Fleet and operator pages no longer say that nothing works.** From 1 January, most of them showed 0 working satellites and a fall of every satellite "this year",
-  SpaceX and the National Reconnaissance Office among them. None had stopped: the first satellite to come down in 2027 opened the new year in our figures before
-  the year's first launch did, and the pages read the missing counts as zero. The list of operators, the charts by year and the downloads were wrong the same way.
-- **The chart of how constellations have grown is back** on the In orbit pages. It had gone for the same reason.
+- **Pages with yearly figures no longer drop to 0 in the first days of a year.** On 1 January a satellite came down before anything had been launched in 2027, which
+  opened the new year in our figures with no counts in it, and the pages read that as zero. Nothing had really changed. What was wrong, and what it says now:
+  - **Fleets and operators:** SpaceX had 0 working satellites, now 11,087; the National Reconnaissance Office had 0, and 343 fewer "this year", now 343 and no change.
+  - **Every operator:** 0 operators with a working satellite, now 747. The table of the largest operators is back in order, and the yearly charts and downloads are right.
+  - **Countries:** the United States had 0 satellites in orbit "now", now 14,279.
+  - **Operators and missions:** communications satellites had 0 in orbit "now", now 16,187.
+  - **Orbits:** low Earth orbit had "gained -14,733 objects since 2019"; it gained 14,416.
+  - **Junk:** "Junk grew to 0 objects", now 17,255.
+  - **Constellations:** the chart of how they have grown had gone, and is back. **Satellite systems:** "JPSS added -2 working satellites", now BeiDou's 34 more.
+- **Launches** gave 2026's 311 launches as "so far this year". It now says "in 2026" until the first launch of 2027 is listed.
 
 ## [2.61.0] - 2027-01-02
 
