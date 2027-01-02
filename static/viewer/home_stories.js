@@ -135,7 +135,7 @@ export function mount(root, config, body) {
     const msg = one(".st-gs-msg"); if (msg) msg.hidden = false;
   }
   try {
-    globe = new StoryGlobe(one(".st-gs-globe"), one(".st-gs-over"), { earth: config.earth, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily,
+    globe = new StoryGlobe(one(".st-gs-globe"), one(".st-gs-over"), { earth: config.earth, ice: config.ice, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily,
       frame: (W, H) => (wide.matches ? { x: W * 0.71, y: (H - one(".st-gs-row").offsetHeight - 16) * 0.5, r: Math.min(W * 0.2, H * 0.345), grow: 1, clear: [W * 0.53, 10, W, H - one(".st-gs-row").offsetHeight - 16] }
         : { x: W / 2, y: H * 0.5, r: Math.min(W * 0.36, H * 0.41), grow: 0.36, small: 0.9 }) });
     status.globe = globe;

@@ -109,6 +109,11 @@ def viewer_config(manifest):
 HOME_LIGHTS = "/static/lights/black-marble-2016-home.png"   # 2048 x 1024, made by vendor/night_lights.py
 
 
+# Measured sea ice for a typical March, clear elsewhere (vendor/sea_ice.py, D-154). Every globe and map draws this one
+# picture over Natural Earth, which has none. Its address is written once, in static/viewer/globe_look.js, and read from there
+SEA_ICE = re.search(r'ICE_URL = "([^"]+)"', (VIEWER_DIR / "globe_look.js").read_text(encoding="utf-8")).group(1)
+
+
 def home_globe_data_url():
     """The home globe's dataset on its versioned URL (app/core/home_globe_data.py): the version moves with each run's
     data, so the URL can be cached for good. None when the app holds no version (no objects dataset)."""
@@ -127,7 +132,7 @@ def home_globe_config(manifest):
 
     return {"module": own("home_stories.js"), "worker": own("home_worker.js"),
             "satellite": f"{VENDOR_URL}{dest['satellite.js']}/", "data": home_globe_data_url(),
-            "earth": "/static/home/earth.jpg", "lights": HOME_LIGHTS, "sky": "/static/sky/"}
+            "earth": "/static/home/earth.jpg", "ice": SEA_ICE, "lights": HOME_LIGHTS, "sky": "/static/sky/"}
 
 
 def launches_module_url():
@@ -153,7 +158,7 @@ def launch_history_config(every):
     the Every launch page the list and the names, each on a URL that moves with its content."""
     from app.core.state import get_app_data
     versions, state = get_app_data()["data"].get("dataset_versions", {}), viewer_state()
-    globe = {k: v for k, v in home_globe_config(state["manifest"]).items() if k in ("earth", "lights")} if state["available"] else None
+    globe = {k: v for k, v in home_globe_config(state["manifest"]).items() if k in ("earth", "ice", "lights")} if state["available"] else None
     files = {k: f"/data/{name}.json?v={versions[name]}" for k, name in (("list", "launch_list"), ("names", "launch_names")) if name in versions} if every else {}
     return {"globe": globe, **files}
 
@@ -276,8 +281,8 @@ def _globe_preloads(manifest):
 
 
 def home_picture_preload_urls(manifest):
-    """The pictures the globe's first frame needs: the Earth and the city lights."""
-    return ["/static/home/earth.jpg", HOME_LIGHTS]
+    """The pictures the globe's first frame needs: the Earth, the sea ice and the city lights."""
+    return ["/static/home/earth.jpg", SEA_ICE, HOME_LIGHTS]
 
 
 def register_home_preload(server):
@@ -340,7 +345,7 @@ def passes_config(manifest, options=None, datasets=()):
             "data": "/data/objects.json",      # the same orbit data the tracker loads
             "search": "/data/search.json",     # the tracker's browsable satellite list (D-052)
             # the world map for "On the map": Cesium's Natural Earth II tiles (D-022), already self-hosted
-            "earth": f"{VENDOR_URL}{dest['cesium']}/Assets/Textures/NaturalEarthII/",
+            "earth": f"{VENDOR_URL}{dest['cesium']}/Assets/Textures/NaturalEarthII/", "ice": SEA_ICE,
             # Look now (D-083): the compass view, and NOAA's World Magnetic Model for true north. Without the model
             # the view still loads and treats the compass's north as true north.
             "look": own("look.js"), "wmmModule": own("wmm.js"), "wmm": reference("wmm"),

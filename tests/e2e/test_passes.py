@@ -20,6 +20,7 @@ import pytest
 from playwright.sync_api import expect
 
 import _passes_reference as reference
+from app.core.viewer import SEA_ICE
 from _passes_support import (DAWN_MS, DAY, LOCAL_ONLY, LONDON, NOW_MS, TIMEOUT, Visit, big_cities, clock,
                              expected, firm, low_orbit_ids, nearest_place_name, place_list, records, star, stations,
                              which, without_brightness)
@@ -362,10 +363,13 @@ def test_a_tap_on_the_map_sets_the_place(visit):
     v.wait("document.querySelector('#p-map') && document.querySelector('#p-map').getBoundingClientRect().width > 0")
     box = rect(page, "#p-map")
     assert abs(box["width"] / box["height"] - 2) < 0.02
-    tiles = page.locator("#p-map img").evaluate_all("els => els.map(e => new URL(e.src).pathname)")
+    assert page.locator("#p-map .p-map-ice").get_attribute("src") == SEA_ICE   # laid over the whole map (D-154)
+    ice, whole = rect(page, "#p-map .p-map-ice"), rect(page, "#p-map .p-map-inner")
+    assert all(abs(ice[k] - whole[k]) < 1 for k in ("x", "y", "width", "height"))
+    tiles = page.locator("#p-map img:not(.p-map-ice)").evaluate_all("els => els.map(e => new URL(e.src).pathname)")
     assert len(tiles) == 8
     assert all(re.fullmatch(r"/static/vendor/cesium-[\d.]+/Assets/Textures/NaturalEarthII/1/[0-3]/[01]\.jpg", t) for t in tiles)
-    v.wait("[...document.querySelectorAll('#p-map img')].every(e => e.complete && e.naturalWidth === 256)")
+    v.wait("[...document.querySelectorAll('#p-map img:not(.p-map-ice)')].every(e => e.complete && e.naturalWidth === 256)")
     # Nairobi is at 1.29 S, 36.82 E: tap there
     page.mouse.click(box["x"] + box["width"] * (36.82 + 180) / 360, box["y"] + box["height"] * (90 + 1.29) / 180)
     lat, lon = v.state("[S.pending.lat, S.pending.lon]")

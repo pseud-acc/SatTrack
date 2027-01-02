@@ -247,7 +247,7 @@ def test_about_names_the_creator_links_the_repo_and_leaves_the_credits_to_source
     credits = text(by_id(tree, "about-credits"))
     for credit in ("USSPACECOM via Space-Track.org", "GCAT (J. McDowell, planet4589.org), CC BY 4.0",
                    "CelesTrak (Dr T.S. Kelso)", "NASA/Goddard Space Flight Center Scientific Visualization Studio",
-                   "NASA Earth Observatory, Black Marble 2016"):
+                   "NASA Earth Observatory, Black Marble 2016", "Sea ice: NASA AMSR2, a typical March"):
         assert credit in credits, credit
     assert not [n for n in walk(tree) if n.get("type") == "Img"]
 

@@ -3246,3 +3246,9 @@ margin, no countdown; Coming down soon moves to `/re-entries/soon`, its old addr
 A fixed rule says whether a filing is about a fleet or a single satellite and which part of it says so; a filing that doesn't say is left unknown and counted as
 such. The list at `/data/fcc_filings` is searched and narrowed by the server, its downloads hold the rows shown, and an outcome is given only where the
 FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the FCC withdrew and reissued gives way to the new one by rule. Amends D-146's "No fleet flag".
+
+## D-154 Measured sea ice on every globe: one picture over Natural Earth
+**Date:** 2027-01-02 · **Status:** Accepted (owner: March, and the picture kept in the repository, an exception for this one file)
+**Component:** `static/ice/`, `static/viewer/story_globe.js`, `static/viewer/globe_look.js`, `app/core/viewer.py`. Record: [D-154](decisions/D-154-sea-ice-on-every-globe.md).
+Natural Earth II has no sea ice, so the Arctic Ocean was blue on every globe. One 46 KB picture with transparency, a typical March at both Poles measured from
+space (NASA AMSR2, 2013 to 2024), is blended by the site's own globe and added as a second layer on the Cesium globes. Builds on D-022.

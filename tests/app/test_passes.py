@@ -32,7 +32,7 @@ def config(host):
 
 
 def test_the_page_is_a_host_element_with_same_origin_addresses_only(host, config):
-    assert set(config) == {"module", "core", "worker", "css", "satellite", "data", "search", "earth", "zones", "places",
+    assert set(config) == {"module", "core", "worker", "css", "satellite", "data", "search", "earth", "ice", "zones", "places",
                            "look", "wmmModule", "wmm", "filters", "filterSpec", "specRules"}
     # the reference datasets the pipeline publishes (D-082, amended 8 Dec 2026), served like objects.json
     assert config["wmm"] == "/data/wmm.json"         # NOAA's magnetic model, for Look now (D-083)

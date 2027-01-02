@@ -874,7 +874,7 @@ function mapPanel() {
   }
   const p = S.pending;
   const inner = h("div", { class: "p-map-inner", style: `grid-template-columns: repeat(${cols}, 1fr); transform: translate(${S.pan[0]}px, ${S.pan[1]}px) scale(${S.zoom});` },
-                  tiles, h("span", { class: "p-map-pin", style: `left: ${(p.lon + 180) / 3.6}%; top: ${(90 - p.lat) / 1.8}%; transform: translate(-50%, -100%) scale(${1 / S.zoom});` }));
+                  tiles, S.cfg.ice ? h("img", { src: S.cfg.ice, alt: "", draggable: "false", class: "p-map-tile p-map-ice" }) : null, h("span", { class: "p-map-pin", style: `left: ${(p.lon + 180) / 3.6}%; top: ${(90 - p.lat) / 1.8}%; transform: translate(-50%, -100%) scale(${1 / S.zoom});` }));
   const box = h("div", { class: "p-map" + (S.zoom > 1 ? " is-zoomed" : ""), id: "p-map", "data-k": "p-map", tabindex: "0", role: "application",
                          "aria-label": "World map. Tap where you'll be watching from. With a keyboard, the arrow keys move the pin and plus and minus zoom." }, inner);
   const clampPan = () => {
