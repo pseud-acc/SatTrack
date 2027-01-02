@@ -10,6 +10,7 @@ import json
 import re
 
 from app.core.explore_ui import share_of
+from app.core.fleet_filings import script_tag as filings_script
 from app.core.fleet_profile_pages import facts, title
 from app.core.fleet_profile_text import OPERATOR_TITLES, OPERATORS, esc, num
 from app.core.viewer import entry_script_url, profile_globe_config
@@ -49,6 +50,7 @@ class Entry:
 
     def __init__(self, store, info):
         self.store, self.info = store, info
+        self.filings = store.filings()      # the US filings on these pages (D-151), or None
         by_size = lambda f: (-store.figures(f)[0], title(f.name).lower(), f.name)
         self.rows = {"constellation": sorted(store.of_kind("constellation"), key=by_size), "system": sorted(store.of_kind("system"), key=by_size),
                      "operator": store.index_operators()}
@@ -109,6 +111,7 @@ class Entry:
         return (f'<li><a id="fleet-row-{f.key}" href="/fleets/{esc(f.slug)}" data-fleet="{esc(f.slug)}" data-use="{use or ""}" data-find="{esc(find)}">'
                 f'<b>{esc(title(f.name))}</b><span class="fe-n">{num(self.store.figures(f)[0])}</span>'
                 + (f"<span>{esc(why)}</span>" if why else "") + (f"<small>{esc(who)}</small>" if who else "")
+                + (self.filings.row_line(f) if self.filings else "")
                 + '<span class="fe-go" aria-hidden="true">›</span></a></li>')
 
     # ---- the top ----
@@ -194,9 +197,10 @@ class Entry:
         uses = ("" if len(have) < 2 else f'<div class="fe-tabs fe-uses fe-js" role="group" aria-label="Narrow it down">' + "".join(
             f'<button type="button" id="fleet-use-{k}-{u or "all"}" data-use="{u}" aria-pressed="{"false" if u else "true"}">{labels.get(u, "All")}</button>' for u in ["", *have]) + "</div>")
         plural = store.plural(k)
+        planned = self.filings.new_companies(k, rows) if self.filings and k != "system" else ""
         return (f'<div class="x-tabpane fl-pane fe-kind" id="pane-fleet-{k}s" data-kind="{k}" role="tabpanel" aria-labelledby="tab-fleet-{k}s">'
                 f'<p class="fl-what" id="{ident}"><b>{lead}</b> {rest} {source}</p>{store.heading(k, len(rows))}{uses}'
-                f'<div class="fe-two"><div class="fe-slot"></div><div><ul class="fe-list">{"".join(map(self.row, rows))}</ul>{more}</div></div>'
+                f'<div class="fe-two"><div class="fe-slot"></div><div><ul class="fe-list">{"".join(map(self.row, rows))}</ul>{more}{planned}</div></div>'
                 f'<details class="fe-table" id="fleet-compare-{k}s"><summary>{plural} in a table: growth this year, how many have stopped working, and the trend</summary>'
                 f'<p class="x-cap">{esc(notes)}</p>{store.league(k, rows)}</details></div>')
 
@@ -210,10 +214,11 @@ class Entry:
                 f'<p class="fe-say" id="fleet-finding">{say}</p></div>{stations}</div>{self.context()}'
                 f'<div class="fe-pick"><div class="fl-tabs fe-switch" role="tablist" aria-label="Kinds of fleet">{tabs}</div>'
                 '<input class="fe-find fe-js" id="fleet-find" type="search" autocomplete="off" placeholder="Find any fleet or operator" aria-label="Find any fleet or operator"></div>'
+                + (self.filings.way_in() if self.filings else "") +
                 '<div class="fe-kind" id="fleet-found" hidden><p class="fl-what" role="status" id="fleet-found-count"></p><div class="fe-two"><div class="fe-slot"></div><div id="fleet-found-rows"></div></div></div>'
                 + "".join(self.pane(k, more if k == "operator" else "", notes[k]) for k in self.kinds)
                 + '<div class="fe-globe fe-js" id="fleet-globe" hidden><p id="fleet-caption" role="status"></p><div class="fe-sky" aria-hidden="true"><canvas></canvas><canvas></canvas></div></div>'
-                f'{foot}</main></div><script type="module" src="{entry_script_url()}"></script>')
+                f'{foot}</main></div><script type="module" src="{entry_script_url()}"></script>' + (filings_script() if self.filings else ""))
 
     def members(self):
         """{address: the working satellites with a public orbit, each number less the one before}, for the globe."""

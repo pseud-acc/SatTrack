@@ -11,7 +11,8 @@
 --   4. named_as_constellation: the words say constellation or non-geostationary system or, when the filing system gives a
 --      non-geostationary orbit, the words or the satellite's name say satellite system or network, or name two craft.
 --   5. geostationary_words: the words name a geostationary orbit or a longitude, and nothing non-geostationary.
---   6. one_craft_named: a request for something new asks for one craft, and its words never name more.
+--   6. one_craft_named: a request for something new asks for one craft ("to launch a satellite", "authority for its X83
+--      satellite"), and its words never name more.
 --   7. same_call_sign: the filings under the same call sign that rules 1 to 6 decide all have one answer.
 -- The words are the FCC's sentences in its notices and the applicant's description in the filing system.
 with cte_int__fcc__application_request as (
@@ -121,6 +122,7 @@ with cte_int__fcc__application_request as (
             and (
                 regexp_matches(request_sentence, '(?i)\b(?:a|an|one|single|the)\b[^.;]{0,90}?\b(?:satellite|spacecraft|space station|vehicle|lander|capsule|mission)\b')
                 or regexp_matches(description, '(?i)\b(?:operate|launch|deploy)\s+(?:and (?:operate|deploy)\s+)?(?:a|an|one|its|single)\s+(?:[\w.-]+\s+){0,6}?(?:satellite|spacecraft|space station|lander|capsule)\b')
+                or regexp_matches(description, '(?i)\b(?:authority|authorization|permission|licen[cs]e)\s+for\s+(?:a|an|one|its|single)\s+(?:[\w.()-]+\s+){0,6}?(?:satellite|spacecraft|space station|lander|capsule)\b')
             ) as is_one_craft_named
     from cte_words
 )

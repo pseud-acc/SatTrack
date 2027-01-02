@@ -1,4 +1,4 @@
-"""The satellites of a fleet the tracker doesn't hold, for the Fleets section (D-156): those that came down, were lost or
+"""The satellites of a fleet the tracker doesn't hold, for the Fleets section (D-157): those that came down, were lost or
 left Earth orbit, and those still up without a public orbit. From the satellite_lifecycle dataset (GCAT's whole catalogue
 since 1957), by the rules fleet_yearly counts with (pipeline/transform/analyses/app_export/app__fleet_yearly.sql), so a
 fleet's list and its yearly figures cover the same satellites.

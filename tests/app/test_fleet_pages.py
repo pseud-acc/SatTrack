@@ -414,7 +414,7 @@ def test_the_headline_follows_the_count_rule():
     assert (alpha.working, alpha.inactive, alpha.change, alpha.working_now) == (9, 4, 4, 2)   # GCAT's, not the tracker's
     assert alpha.years == [2025, 2026] and alpha.series["w"] == [5, 9] and alpha.series["add"] == [5, 4]
     assert (beta.has_history, beta.working, beta.inactive, beta.change) == (False, 1, 1, None)   # the tracker's
-    assert store.total_working == 100 and store.paths() == ["/fleets", "/fleets/alpha", "/fleets/beta"]
+    assert store.total_working == 100 and store.paths() == ["/fleets", "/fleets/planned", "/fleets/alpha", "/fleets/beta"]
     assert store.get("gone") is None
 
 
@@ -1005,7 +1005,7 @@ def unheld():
 
 
 def past_of(kind, name):
-    """Those of one fleet (D-156), by the fields fleet_yearly counts with."""
+    """Those of one fleet (D-157), by the fields fleet_yearly counts with."""
     field = {"constellation": "satellite_program_display_name", "system": "lifecycle_satellite_system_name",
              "operator": "current_operator_group_name", "launch": "operator_group_name"}[kind]
     return [x for x in unheld() if x[field] == name
@@ -1242,7 +1242,7 @@ def test_a_former_names_satellites_list_redirects_over_http(client, monkeypatch)
         assert client.get(r.headers["Location"]).status_code == 200
 
 
-# ---- the satellites no longer in orbit (owner, 2 Jan 2027; D-156) ---------------------------------------------------------
+# ---- the satellites no longer in orbit (owner, 2 Jan 2027; D-157) ---------------------------------------------------------
 
 def life(number, name="Copia", **more):
     return {"jcat": f"S{number}", "satcat_id": number, "gcat_name": name, "sat_type_class": "P", "gcat_launch_date": "2022-05-02",

@@ -351,7 +351,7 @@ from a replaced document. Files written before then lack the new fields.
 Rules for anything that shows it:
 
 - Put the FCC's sentence beside every figure. `fcc_satellite_count` is filled only when a notice's sentence states one
-  total for a new system in figures (`fcc_satellite_count_source`); when it is null, show the sentence and no number.
+  total for a new system, in figures or in millions (`fcc_satellite_count_source`); when it is null, show the sentence and no number.
   **ICFS holds no satellite count, height or tilt**, so a filing without a notice has none: never work one out.
 - Add up requests only where `flag_new_system_request` is 1. Amendments, modifications, temporary authority and transfers
   have file numbers of their own and are changes, not new fleets. Whether a filing is for

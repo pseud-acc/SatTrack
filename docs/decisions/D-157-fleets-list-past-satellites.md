@@ -1,7 +1,7 @@
-# D-156 Fleets list the satellites no longer in orbit
+# D-157 Fleets list the satellites no longer in orbit
 
 **Status:** Proposed (the owner asked for it on 2 January 2027; awaiting their look at the build)
-**Date:** 2027-01-02 · **PRs:** v2.61.0 (`feature/fleet-past-satellites`)
+**Date:** 2027-01-02 · **PRs:** v2.62.0 (`feature/fleet-past-satellites`)
 **Component:** `app/core/fleet_past.py`, `app/core/fleet_pages.py`, `app/core/launch_history.py`, `app/core/state.py`, `static/pages/fleets.js` · **Tier:** light
 
 Extends D-120 (the Fleets section). Uses D-086's Full history dataset.

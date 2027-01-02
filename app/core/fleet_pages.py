@@ -31,7 +31,7 @@ The data, all already published (no new dataset):
 - Satellites (owner, 24 Dec 2026): a tab on every fleet and operator page listing its payloads from the list view's
   rows, the first SATS_PAGE written here, the rest from /fleets/<slug>/satellites.json, and a CSV with definitions.
   With satellite_lifecycle published the list also has the satellites that came down, were lost or have no public orbit
-  (owner, 2 Jan 2027: "show the historic satellites (inactive) ones too"; D-156, app/core/fleet_past.py), and a fleet
+  (owner, 2 Jan 2027: "show the historic satellites (inactive) ones too"; D-157, app/core/fleet_past.py), and a fleet
   with nothing working shows what it flew on its first tab.
 - Renamed groups (owner, 23 Dec 2026: "keep old addresses and redirect"): the fleet_names dataset, which the pipeline
   fills run after run with every name each fleet has had (D-120 decision 11, as built), gives the old slugs, and
@@ -66,12 +66,14 @@ from urllib.parse import quote
 from flask import redirect, request
 
 from app.core.fleet_past import AWAY, DOWN, LOST
-from app.core.fleet_profile_pages import (decisions_of, fcc_documents, organisation, Page as ProfilePage, Profiles, land_json,
+from app.core.fleet_profile_pages import (decisions_of, facts, fcc_documents, organisation, Page as ProfilePage, Profiles, land_json,
                                           title as profile_title)
 from app.core import explore_over_time, fleet_redirects
 from app.core.explore_data import kind
 from app.core.explore_ui import and_list, owner_label, share_of
+from app.core import fcc_filings
 from app.core.fleet_entry import Entry
+from app.core.fleet_filings import FleetFilings, ROUTE as PLANNED, document_of, script_tag as filings_script
 from app.core.fleet_menu import fleet_slug, hosted_systems, slugify
 from app.core.page_shell import SITE, TRACKER, Shell, html_response
 from app.core.state import get_app_data
@@ -555,7 +557,7 @@ class FleetStore:
 
     def paths(self):
         """The section's addresses, for the sitemap."""
-        return ([ROUTE] + ([f"{ROUTE}/{OPERATOR_LIST}"] if self.current else [])
+        return ([ROUTE] + ([f"{ROUTE}/{OPERATOR_LIST}"] if self.current else []) + ([PLANNED] if self.filings() and self.filings().rows else [])
                 + [f"{ROUTE}/{f.slug}" for f in self.fleets + self.operators])
 
     def size(self):
@@ -764,7 +766,7 @@ class FleetStore:
         return f'<a id="{ident}-{sid}" href="{SAT_ROUTE if page == 1 else FALL_ROUTE}{sid}">{name}</a>' if page else name
 
     def flown(self, f):
-        """The first tab of a fleet with nothing working: what it flew (D-156). '' without the full history."""
+        """The first tab of a fleet with nothing working: what it flew (D-157). '' without the full history."""
         if f.working or not self.has_past(f):
             return ""
         rows = self.sats(f)
@@ -1367,6 +1369,25 @@ class FleetStore:
     def entry(self):
         return Entry(self, info)
 
+    def filings(self):
+        """The US satellite filings matched to these fleets (D-151; app/core/fleet_filings.py), or None without them.
+        Worked out once for each copy of the filings."""
+        ix = fcc_filings.index()
+        if ix is None or not ix.count:
+            return None
+        if getattr(self, "_filings", (None, None))[0] != ix.sha:
+            self._filings = (ix.sha, FleetFilings(self, ix, info, facts()["fleets"]))
+        return self._filings[1]
+
+    def tower(self, f):
+        """What a fleet may fly and has asked for, with its script, on its page; "" when no filing or licence says."""
+        got = self.filings()
+        html_ = got.tower(f) if got else ""
+        return html_ + filings_script() if html_ else ""
+
+    def planned_page(self, shell):
+        return self._fixed_page("planned", lambda: document_of(shell, self.filings(), SCRIPT).encode("utf-8"))
+
     def render_index(self):
         notes = {
             "constellation": "Groups from CelesTrak, completed from GCAT.",
@@ -1444,6 +1465,8 @@ def fleet_response(store, shell, slug, if_none_match=None):
         return html_response(store._fixed_page("index.json", lambda: store.entry().members()), if_none_match, mimetype="application/json")
     if slug == "land.json":
         return html_response(land_json(), if_none_match, mimetype="application/json")
+    if slug.rstrip("/") == PLANNED.rpartition("/")[2]:      # the planned fleets (D-151)
+        return html_response(store.planned_page(shell), if_none_match)
     if slug in (OPERATOR_LIST, OPERATOR_LIST + "/") and store.current:
         return html_response(store.operator_list_page(shell), if_none_match)
     m = re.fullmatch(r"(.+)/satellites\.(json|csv)", slug)

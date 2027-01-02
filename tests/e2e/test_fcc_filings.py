@@ -79,3 +79,50 @@ def test_on_a_phone_the_lists_fold_and_the_card_is_a_sheet(page, base_url, width
     box = page.locator("#fv-drawer").bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= width + 1 and box["y"] + box["height"] <= 721
     assert overflow(page) <= 0 and page.errors == []
+
+
+# ---- the Fleets pages ----
+
+def test_the_switch_hides_the_filings_on_every_fleets_page(page, fleets_url):
+    page.goto(fleets_url + "/fleets")
+    line, sw = page.locator("#fleet-row-starlink .ff-line"), page.locator("#ff-switch")
+    expect(line).to_be_visible()
+    expect(sw).to_have_attribute("aria-checked", "true")
+    sw.press("Space")
+    expect(line).to_be_hidden()
+    page.goto(fleets_url + "/fleets/starlink")
+    expect(page.locator("#fleet-asked .ff-hid")).to_be_visible()
+    expect(page.locator("#ff-tower")).to_be_hidden()
+    page.locator("#fleet-asked [data-ff-show]").click()
+    expect(page.locator("#ff-tower")).to_be_visible()
+    assert page.evaluate("[document.activeElement.id, localStorage.getItem('sattrack-fleet-filings')]") == ["ff-switch", None]
+    page.goto(fleets_url + "/fleets")
+    expect(line).to_be_visible()
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("width", [320, 390, 768, 1023, 1024, 1366])
+def test_the_planned_fleets_and_the_tower_fit(page, fleets_url, width):
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(fleets_url + "/fleets/planned")
+    rows = page.locator("details.ff-row")
+    wide = width >= 1024
+    expect(page.locator("details.ff-row[open]")).to_have_count(1 if wide else 0)     # beside the bars, or under the one pressed
+    rows.nth(1).locator("summary").click()
+    expect(page.locator("details.ff-row[open]")).to_have_count(1)
+    bar, details = (rows.nth(1).locator(s).bounding_box() for s in ("summary", ".ff-det"))
+    assert details["x"] >= bar["x"] + bar["width"] if wide else details["y"] >= bar["y"] + bar["height"] - 1
+    second = rows.nth(1).locator(".ff-bar")
+    before = second.bounding_box()["width"]
+    page.click(".ff-scale button[data-scale='10']")
+    expect(page.locator("#ff-note")).to_contain_text("a tenth of the whole")
+    assert second.bounding_box()["width"] == pytest.approx(10 * before, rel=.05) and overflow(page) <= 0
+    page.goto(fleets_url + "/fleets/starlink")
+    page.wait_for_function("window.sattrackFleetFilings && window.sattrackFleetFilings.ready")
+    # each label starts level with its floor and ends before the next, and the floors are to one scale
+    page.wait_for_function("""() => { const f = [...document.querySelectorAll('#ff-tower .ff-floor[data-n]')].map(e => ({n: +e.dataset.n, h: e.querySelector('.ff-f').offsetHeight,
+        lab: e.querySelector('.ff-lab').offsetHeight, row: e.offsetHeight, up: e.querySelector('.ff-lab').offsetTop - e.querySelector('.ff-f').offsetTop}));
+        return f.length === 3 && f.every(x => Math.abs(x.h / x.n - f[0].h / f[0].n) * x.n < 2 && x.lab <= x.row && x.up === 0); }""")
+    assert overflow(page) <= 0
+    page.goto(fleets_url + "/fleets")
+    assert overflow(page) <= 0 and page.errors == []

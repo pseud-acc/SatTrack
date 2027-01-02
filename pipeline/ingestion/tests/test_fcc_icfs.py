@@ -677,6 +677,9 @@ CASES = [
     (dict(orbit="NGSO", description="Will relay to a craft at 129.0 W.L."), None, None),
     # one craft named by a request for something new; not when it also names more, nor for a change
     (dict(new=1, sentence="Seeks authority to deploy and operate one NGSO satellite, Chimera-1."), "single_satellite", "one_craft_named"),
+    (dict(new=1, orbit="NGSO", description="ICEYE seeks authority for its X83 (Tranche 4) synthetic aperture radar satellite."), "single_satellite", "one_craft_named"),
+    (dict(new=1, orbit="NGSO", description="Seeks authority for its X83 and X84 satellites."), None, None),
+    (dict(new=0, orbit="NGSO", description="Seeks 60-day authority for its X83 satellite."), None, None),
     (dict(new=1, sentence="Seeks authority to operate a satellite, the first of its satellites."), None, None),
     (dict(new=0, sentence="Seeks to operate a satellite at a lower power."), None, None),
     (dict(), None, None),
@@ -718,6 +721,14 @@ def test_an_undecided_filing_takes_the_answer_its_call_sign_agrees_on():
                         dict(call_sign="S2"), dict(call_sign="S3")])
     assert got[1] == ("fleet", "same_call_sign")
     assert got[4] == (None, None) and got[5] == (None, None)      # the others disagree; there are no others
+
+
+def test_a_request_for_one_satellite_stays_so_when_a_later_filing_adds_more():
+    """ICEYE's, filed on 26 Jun 2026: its own words decide before its call sign does, and the filings that say nothing are then unknown."""
+    got = sort_filings([dict(new=1, orbit="NGSO", call_sign="S00894", description="ICEYE seeks authority for its X83 (Tranche 4) synthetic aperture radar satellite."),
+                        dict(orbit="NGSO", call_sign="S00894", name="ICEYE System (X89, X104)", description="Adds the X89 and X104 satellites."),
+                        dict(call_sign="S00894", description="See narrative.")])
+    assert got[0] == ("single_satellite", "one_craft_named") and got[1][0] == "fleet" and got[2] == (None, None)
 
 
 def test_the_dataset_carries_the_answer_and_no_contact_details(env, monkeypatch):

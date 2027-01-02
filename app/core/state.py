@@ -418,7 +418,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     from app.core import launch_history as every_launch
     launch_history = None
     from app.core import fleet_past
-    # the satellites the tracker doesn't hold, for the Fleets pages (D-156), read in the same pass
+    # the satellites the tracker doesn't hold, for the Fleets pages (D-157), read in the same pass
     past_satellites = fleet_past.Past(r["satcat_id"] for r in objects_doc["records"]) if fleet_pages is not None else None
     try:
         gz = {name: (datasets.get(name) or {}).get("gzip", {}).get("body") for name in ("launches_past", "satellite_lifecycle")}
