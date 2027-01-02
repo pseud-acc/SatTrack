@@ -10,6 +10,7 @@ import re
 
 import pytest
 from playwright.sync_api import expect
+from alone import until
 
 TIMEOUT = 60_000
 WIDTHS = [(320, 700), (360, 780), (390, 844), (768, 1024), (1024, 768), (1366, 900), (1920, 1000)]
@@ -204,8 +205,11 @@ def test_a_search_looks_across_every_year_and_what_was_carried(launches):
     this_year = pg.evaluate("new Date().getUTCFullYear()") == last
     assert ("so far" in pg.locator("#lv-panel h2").inner_text()) == this_year
     pg.locator("#lv-find").fill("vanguard")
-    pg.wait_for_timeout(1500)
-    got = shown(pg)
+    for _ in range(150):   # what launches carried is fetched on the first search: wait for it, however long a busy machine takes
+        got = shown(pg)
+        if got["names"] and got["years"] is None:
+            break
+        pg.wait_for_timeout(100)
     assert got["years"] is None and got["listed"] >= 5 and got["names"]
     assert "q=vanguard" in pg.url
     # by the name of something it carried, which the launch's own name doesn't hold
@@ -213,7 +217,10 @@ def test_a_search_looks_across_every_year_and_what_was_carried(launches):
         const at = l.fields.indexOf('name'), tag = l.fields.indexOf('tag'), other = l.fields.indexOf('other_name'), fleet = l.fields.indexOf('fleet'), own = new Map(l.records.map((r) => [r[tag], [r[at], r[other], l.lists.fleet[r[fleet]]].join(' ')]));
         for (const [t, s] of Object.entries(n.names)) for (const x of s.split('|')) if (/^[A-Za-z]{6,}$/.test(x) && !own.get(t).toLowerCase().includes(x.toLowerCase())) return x; }""")
     pg.locator("#lv-find").fill(name)
-    pg.wait_for_timeout(1500)
+    for _ in range(150):   # until the list is this search's own
+        if shown(pg)["q"] == name and f"q={name}" in pg.url:
+            break
+        pg.wait_for_timeout(100)
     for i in range(1, pg.locator("[id^=lv-set-]").count()):   # every year found, not only the newest
         pg.locator(f"#lv-set-{i}").click()
     expect(pg.locator("#lv-rows")).to_contain_text(f"Carried {name}", timeout=TIMEOUT)
@@ -322,6 +329,7 @@ def test_a_launch_in_the_list_opens_its_page(launches):
     expect(pg.locator("#lv-find")).to_have_value("vanguard")
     pg.locator("#lv-find").fill("vanguard tv3bu")
     pg.wait_for_timeout(1500)
+    until(pg, lambda: 1 <= pg.locator(".st-lv-kc a").count() <= 4)
     key = pg.locator(".st-lv-kc a")   # few enough to name beside the globe
     assert 1 <= key.count() <= 4
     key.first.click()

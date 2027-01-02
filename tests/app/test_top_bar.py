@@ -20,7 +20,7 @@ DOCS = "https://pseud-acc.github.io/SatTrack/"
 CHANGELOG = "https://github.com/pseud-acc/SatTrack/blob/main/CHANGELOG.md"
 ISSUES = "https://github.com/pseud-acc/SatTrack/issues"
 MENU = ["/sat_visualisation", "/what-satellites-do", "/fleets", "/in-orbit/constellations", "/in-orbit/systems",
-        "/re-entries", "/re-entries/past", "/in-orbit/close-passes", "/launches", "/launches/upcoming", "/passes", "/radio",
+        "/re-entries", "/re-entries/soon", "/re-entries/past", "/in-orbit/close-passes", "/launches", "/launches/upcoming", "/passes", "/radio",
         "/in-orbit",
         "/in-orbit/countries", "/in-orbit/missions", "/in-orbit/orbits", "/launches/left-in-orbit", "/in-orbit/junk",
         "/re-entries/numbers", "/data", "/sources", "/about", "/faq", "/privacy", DOCS, CHANGELOG, ISSUES]
@@ -28,7 +28,7 @@ MENU = ["/sat_visualisation", "/what-satellites-do", "/fleets", "/in-orbit/const
 PAGE = {"/sat_visualisation": "tracker", "/passes": "passes", "/launches/upcoming": "events",
         "/sources": "sources",
         "/about": "about", "/faq": "faq", "/privacy": "privacy"}
-SERVER = ("/fleets", "/what-satellites-do", "/radio", "/data", "/launches")   # written by the server, not the router
+SERVER = ("/fleets", "/what-satellites-do", "/radio", "/data", "/launches", "/re-entries")   # written by the server, not the router
 
 
 def hrefs_in(tree):
@@ -69,8 +69,8 @@ def test_each_list_is_a_link_a_chevron_and_a_list_on_both_kinds_of_page(client):
         for item in model[i]["items"]:
             assert f'id="{item["id"]}"' in text and f'"id": "{item["id"]}"' in dash, item
         assert f'"data-st-menu": "{i}-menu"' in dash, i
-    # Launches and In orbit end with an "All ..." entry, set apart, that opens the label's own page: the other lists are the whole of their label
-    assert re.findall(r'class="st-nav-pop-item st-nav-pop-all" id="([a-z-]+)"', text) == ["nav-launches-pv-all", "nav-orbit-pv-all", "nav-data-pv-sources"]
+    # Launches, In orbit and Re-entries end with an "All ..." entry, set apart, that opens the label's own page: the other lists are the whole of their label
+    assert re.findall(r'class="st-nav-pop-item st-nav-pop-all" id="([a-z-]+)"', text) == ["nav-launches-pv-all", "nav-orbit-pv-all", "nav-reentries-pv-all", "nav-data-pv-sources"]
 
 
 def test_every_entry_of_every_list_answers(client):

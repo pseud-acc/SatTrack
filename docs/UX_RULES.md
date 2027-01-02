@@ -94,6 +94,11 @@ Pickers show a browsable list; never require knowing a name or number. Place eac
 - *Check:* A visitor who knows no satellite names can still find something.
 - *Owner:* “too much cognitive load on the user knowing the satellite ahead of time” — 24 Nov · repeated 12 Dec (intent)
 
+### N8 · An area with several pages has a short page of its own
+The bar's label opens it in one press; it never opens one of the tabs. The server writes the page in full, so it reads with scripts off and a search engine gets all of it: a title, description and heading that say what is there, one focal thing, then one row per page with one figure the app already holds. No tab row, no chart, no control. Build it with `app/core/entry_page.py`; the focal thing must not claim more than the data supports (a re-entry forecast gets its margin, not a countdown).
+- *Check:* With scripts off, the label's page names every page of its area, each with a figure and a link.
+- *Owner:* “launches should have a relatively lean entry page rather than requiring a user to force select a tab” · “This should be the structure for any area that's multi-tabbed. Entry page for easier user navigation and SEO” — 31 Dec
+
 
 ## Layout & spacing
 

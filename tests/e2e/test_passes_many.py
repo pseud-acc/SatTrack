@@ -468,15 +468,16 @@ def test_the_published_sample_has_brightness_and_worth_looking_up_uses_it(visit)
 
 def test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first(visit):
     """With brightness estimates in the data (D-084; schema 5's field, added here to the sample in the browser):
-    "Worth looking up" is the space stations (always: their estimate is far too faint) plus every pass at least
+    "Worth looking up" is the space stations (every pass: their estimate is far too faint), but not a small satellite
+    of the same group that could never be seen (DUPLEX and KNACKSAT-2, found live 31 Dec 2026), plus every pass at least
     magnitude 4.0 at its highest visible point; "Brightest" puts the stations first, then the brightest. The
     estimate is never shown (owner, 7 Dec 2026: rank only, for now)."""
     bright, faint = star(), next(i for i in low_orbit_ids() if i != star() and i not in stations())
 
     def mags(doc):
         for r in doc["records"]:
-            r["estimated_standard_magnitude"] = {bright: -3.0, faint: 12.0}.get(r["satcat_id"], 9.0 if r["satcat_id"] in stations() else None)
-    v = visit(width=1366, height=900, flag=stations(), edit=mags)
+            r["estimated_standard_magnitude"] = {bright: -3.0, faint: 12.0}.get(r["satcat_id"], 5.0 if r["satcat_id"] in stations() else None)
+    v = visit(width=1366, height=900, flag=(*stations(), faint), edit=mags)   # `faint` is in the group too
     page = v.open()
     v.use_time_zone()
     expect(page.locator("#p-title")).to_have_text("Worth looking up tonight")

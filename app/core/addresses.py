@@ -13,6 +13,7 @@ import re
 IN_ORBIT, LAUNCHES, REENTRIES = "/in-orbit", "/launches", "/re-entries"
 UPCOMING = LAUNCHES + "/upcoming"   # Coming up; /launches itself is the subject's way in (app/core/launches_entry.py)
 LEFT_IN_ORBIT = LAUNCHES + "/left-in-orbit"
+COMING_DOWN = REENTRIES + "/soon"   # Coming down soon; /re-entries itself is the subject's way in (app/core/reentries_entry.py)
 BY_COUNTRY = LAUNCHES + "/every?view=countries"   # who launched the most: a view of Every launch (D-143)
 VIEWS = ("constellations", "systems", "countries", "missions", "orbits", "junk")   # the In orbit pages that kept their names
 
@@ -23,7 +24,7 @@ MOVED = {
     "/events/launches/every": LAUNCHES + "/every",
     "/events/launches/rockets": LAUNCHES + "/rockets",
     "/explore/launches": LEFT_IN_ORBIT,
-    "/events/reentries/soon": REENTRIES,
+    "/events/reentries/soon": COMING_DOWN,
     "/events/reentries/history": REENTRIES + "/past",
     "/explore/reentries": REENTRIES + "/numbers",
     "/events/close-passes": IN_ORBIT + "/close-passes",
@@ -35,7 +36,7 @@ MOVED = {
 # addresses that redirected before 2.55 (D-108, D-114, D-123): each straight to where its page is today
 LEGACY = {
     "/events/reentries": REENTRIES + "/numbers",
-    "/explore/reentries/soon": REENTRIES,
+    "/explore/reentries/soon": COMING_DOWN,
     "/explore/reentries/history": REENTRIES + "/past",
     "/explore/close-passes": IN_ORBIT + "/close-passes",
     "/explore/operators": IN_ORBIT + "/missions",

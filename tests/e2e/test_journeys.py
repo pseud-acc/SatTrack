@@ -158,6 +158,8 @@ def test_fleets_re_entries_and_passes_lead_where_the_old_menus_did(page, base_ur
     page.wait_for_load_state("networkidle")   # the tracker's data in, before the labels move on
     page.locator("#nav-reentries").click()
     expect(page).to_have_url(re.compile(r"/re-entries$"), timeout=TIMEOUT)
+    expect(page.locator(".x-ptitle")).to_have_text("Re-entries from orbit", timeout=TIMEOUT)   # the subject's own page (D-148), then its first row
+    page.locator("#le-row-soon").click()
     expect(page.locator(".x-ptitle")).to_contain_text("Next to fall", timeout=TIMEOUT)
     for href, heading in (("/re-entries/past", re.compile("come down|Re-entered objects")), ("/re-entries/numbers", "Re-entries in numbers")):
         page.locator(f'.st-topics a[href="{href}"]').first.click()   # the subject's tabs (D-143)
