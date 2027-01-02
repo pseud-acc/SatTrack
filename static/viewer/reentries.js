@@ -31,13 +31,35 @@ const did = () => window.sattrackDid && window.sattrackDid("reentry_opened");   
 /* the parts of the screen the top bar and, on phones, the bottom tabs leave */
 const topEdge = () => Math.round((document.querySelector(".st-topbar")?.getBoundingClientRect().bottom || 0) + 6);
 const bottomEdge = () => innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--st-tabs-h")) || 0) - 10;
+/* Scroll, then make sure of it: `go(behavior)` starts the scroll and `there()` says whether the page is where it should be. A busy
+   computer can hold a smooth scroll for a second, or end it early, so time alone proves nothing: once the page has stood still
+   for 10 drawn frames and 150 ms it looks, and goes again if it fell short. The visitor's own wheel, touch, press or key ends it at once.
+   S0.moving is true until then. */
+let trip = 0;
+["wheel", "touchstart", "pointerdown", "keydown"].forEach((k) => addEventListener(k, () => { trip++; S0.moving = false; }, { capture: true, passive: true }));
+function travel(go, there) {
+  const mine = ++trip, smooth = reduced() ? "auto" : "smooth"; let at = NaN, still = 0, since = 0, tries = 1;
+  const look = () => {
+    if (mine !== trip) return;
+    if (scrollY === at) still++; else { still = 0; at = scrollY; since = performance.now(); }
+    if (still >= 10 && performance.now() - since >= 150) { if (there() || tries > 3) { S0.moving = false; return; } still = 0; go(tries++ < 3 ? smooth : "instant"); }
+    requestAnimationFrame(look);
+  };
+  S0.moving = true; go(smooth); requestAnimationFrame(look);
+}
 /* scroll just enough that `from` down to `to` is in sight; when both can't fit, `to` wins (a press must show its result) */
 function bring(from, to) {
-  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), hi = topEdge(), lo = bottomEdge();
-  if (a.top >= hi && b.bottom <= lo) return;
-  scrollBy({ top: b.bottom - a.top <= lo - hi ? a.top - hi : b.bottom - lo, behavior: reduced() ? "auto" : "smooth" });
+  const short = () => {
+    if (!from.isConnected || !to.isConnected) return 0;   // drawn again since: nothing left to show
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), hi = topEdge(), lo = bottomEdge();
+    return a.top >= hi && b.bottom <= lo ? 0 : b.bottom - a.top <= lo - hi ? a.top - hi : b.bottom - lo;
+  };
+  travel((behavior) => scrollBy({ top: short(), behavior }), () => Math.abs(short()) <= 1);
 }
-const toRow = (el) => { if (!el) return; el.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }); el.focus({ preventScroll: true }); };
+const toRow = (el) => {
+  if (!el) return; el.focus({ preventScroll: true });
+  travel((behavior) => el.scrollIntoView({ block: "center", behavior }), () => { const r = el.getBoundingClientRect(); return !el.isConnected || (r.top >= topEdge() && r.bottom <= bottomEdge()); });
+};
 
 // ---------------------------------------------------------------- shared by every page: the ⓘ notes and the context tabs
 function common(root) {

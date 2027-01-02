@@ -9,6 +9,8 @@ import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
+from sight import in_sight
+
 TIMEOUT = 20_000
 TABS = [("Coming down soon", "/re-entries/soon"), ("Re-entered objects", "/re-entries/past"), ("In numbers", "/re-entries/numbers")]
 
@@ -36,21 +38,6 @@ def still(page):
         page.wait_for_timeout(50)
         at = page.evaluate("scrollY")
         last, same = at, same + 1 if at == last else 0
-
-
-def in_sight(page, selector):
-    """The whole of it lies between the top bar and, on a phone, the bottom tabs."""
-    page.wait_for_timeout(700)
-    last = None
-    for _ in range(40):   # then until the smooth scroll has stopped: a slow runner can still be moving after 0.7 s
-        now = page.evaluate("scrollY")
-        if now == last:
-            break
-        last = now
-        page.wait_for_timeout(250)
-    return page.evaluate("""(s) => { const r = document.querySelector(s).getBoundingClientRect(), top = document.querySelector('.st-topbar').getBoundingClientRect().bottom,
-        low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st-tabs-h')) || 0);
-        return r.top >= top - 1 && r.bottom <= low + 1; }""", selector)
 
 
 def test_the_tabs_lead_to_each_page_from_every_page(page, base_url):
