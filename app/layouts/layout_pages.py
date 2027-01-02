@@ -278,6 +278,7 @@ KEPT_IN_BROWSER = (
      "device\". Untick it on the Passes page and they are removed."),
     (("sattrack-time-zone",), "Clock", "whether the tracker shows your local time or UTC."),
     (("sattrack-open-sections",), "Satellite details", "which sections you left open in the tracker."),
+    (("sattrack-fleet-filings",), "Fleets", "that you turned the US filings off. Turn them on again and it is removed."),
     (("st-oc-groupby", "st-oc-open-"), "Orbit changes", "how you grouped the list and which panels you left open."),
 )
 

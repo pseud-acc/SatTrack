@@ -55,7 +55,7 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
-## [2.62.0] - 2027-01-02
+## [2.63.0] - 2027-01-02
 
 ### Added
 
@@ -66,7 +66,7 @@ version is deployed.
 
 - Tracker in the top bar opens the new page. The full tracker is the first entry in its list and the main button on the page; its own address, and every link to it, works as before.
 
-## [2.61.0] - 2027-01-02
+## [2.62.0] - 2027-01-02
 
 ### Added
 - **In orbit opens on a live globe**: everything circling Earth, where it is right now, coloured by what it is: working satellites, inactive ones, rocket
@@ -76,6 +76,15 @@ version is deployed.
 ### Changed
 - **On a phone, tapping Passes, Launches, In orbit or Re-entries opens a list of everything there**, so each page is two taps away. The tab's own page is in the list.
 - In orbit's list in the menu now has every page under it, in two groups: Explore and The numbers.
+
+## [2.61.0] - 2027-01-02
+
+### Added
+- **Planned fleets, a new page under Fleets**: the satellite fleets companies have put before the US regulator, one bar each on one ruler, with everything
+  working today marked on it. Press a fleet for the regulator's or the company's own words, and where the request stands.
+- **On a fleet's page**, a picture to scale of what flies now, what it is allowed to launch and what it has asked for, where its US filings say: Starlink, Amazon Leo and Globalstar, for example.
+- **On the Fleets page**, US filings on each fleet's row, and the companies that have asked for a fleet but have none flying. A switch hides them, on every Fleets
+  page alike.
 
 ## [2.60.0] - 2027-01-02
 

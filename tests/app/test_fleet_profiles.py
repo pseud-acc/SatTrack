@@ -370,5 +370,5 @@ def test_the_fleets_index_says_pages_hold_fcc_decisions_only_while_one_does(clie
     fpp.use_facts(None)                                   # no facts published: no decisions on any page, so none promised
     monkeypatch.setitem(state.get_app_data()["data"], "fleet_pages", stores(sample))
     page = client.get("/fleets").get_data(as_text=True)
-    assert "FCC" not in title_and_about(page)[1] and "Federal Communications Commission" not in text_of(page)
+    assert "FCC" not in title_and_about(page)[1] and "each decision by the FCC" not in text_of(page)
     assert "Plans and rulings appear where a regulator or the operator has published them." in text_of(page)

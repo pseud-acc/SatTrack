@@ -14,13 +14,14 @@ from datetime import date
 
 from app.core import data_pages as dp
 from app.core import fcc_filings as fcc
+from app.core.fcc_filings import notice_name
 from app.core.page_shell import SITE
 
 esc = dp.esc
 PATH = f"{dp.ROUTE}/{fcc.NAME}"
 SCRIPT = "fcc_filings.js"
 STEP, MOST = 30, 300        # rows shown at first and per "Show more"; the most one page holds
-BACK = {"fleets": (("Fleets", "/fleets"),)}
+BACK = {"planned": (("Planned fleets", "/fleets/planned"), ("Fleets", "/fleets")), "fleets": (("Fleets", "/fleets"),)}
 FCC_NAME = "US Federal Communications Commission (FCC)"
 HOW = ("Worked out by SatTrack from the filing and the FCC’s own words, by fixed rules, the first that applies. <b>Fleet:</b> a "
        "count of two or more satellites, or the words constellation or non-geostationary system. <b>Single satellite:</b> a "
@@ -40,12 +41,6 @@ def day(iso):
 
 def count_words(n, one, many):
     return f"{dp.n(n)} {one if n == 1 else many}"
-
-
-def notice_name(ident):
-    """'DOC-425160' as it is, 'DA-26-1273' as the FCC prints it: DA 26-1273."""
-    head, _, rest = ident.partition("-")
-    return f"{head} {rest}" if head in ("DA", "FCC") else ident
 
 
 def intro(ix):

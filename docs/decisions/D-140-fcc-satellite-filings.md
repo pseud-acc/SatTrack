@@ -28,7 +28,7 @@ satellite count is unclear, only the FCC's own sentence is kept and shown, never
 2. **What is kept.** The text of a weekly satellite list, and of any document naming a satellite file number in its first 2,500
    characters. Any other document keeps its number only.
 3. **Rules, not judgement.** Fixed patterns read file number, company, call sign, dates, type and outcome from the two layouts the lists
-   use. The sentence is the FCC's. A count is filled only when a request for a **new system** states one total in figures.
+   use. The sentence is the FCC's. A count is filled only when a request for a **new system** states one total in figures (D-151 adds: or in millions, as in "one million").
 4. **Changes are never new fleets.** An amendment, modification, temporary authority or transfer has a file number of its own;
    `flag_new_system_request` is 0 and it never carries a count.
 5. **Rulings give a sentence and a link, no outcome.** They word outcomes too freely ("grant-in-part and defer-in-part"), and one can

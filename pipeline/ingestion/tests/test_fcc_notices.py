@@ -302,7 +302,10 @@ def request(number: str, sentence: str) -> str:
 @pytest.mark.parametrize("number, sentence, count", [
     ("LOA-20261101-00001", "Example requests authority to operate a constellation of 1,200 satellites in low\nEarth orbit.", 1200),
     ("PDR-20261101-00002", "Example will comprise 528 satellites, with 22 satellites in each of 24 orbital planes.", 528),
-    ("LOA-20261101-00003", "Example seeks approval for a new system of up to one million satellites.", None),       # in words
+    ("LOA-20261101-00003", "Example seeks approval for a new system of up to one million satellites.", 1_000_000),
+    ("LOA-20261101-00009", "Example seeks approval for a system of 2 million satellites.", 2_000_000),
+    ("LOA-20261101-00010", "Example seeks approval for a system of one million satellites, in addition to 40 satellites already licensed.", None),
+    ("LOA-20261101-00011", "Example would invest one million dollars in a system of 12 satellites.", 12),
     ("LOA-20261101-00004", "Example requests a constellation of 300 satellites, in addition to 40 satellites already licensed.", None),
     ("LOA-20261101-00005", "Example requests authority to operate one satellite at 550 km.", None),
     ("MOD-20261101-00006", "Example seeks modification of its constellation of 4,000 satellites.", None),           # a change
@@ -312,6 +315,8 @@ def test_a_count_is_never_guessed_and_never_taken_from_a_change(env, short, numb
     con = build(env, short, {"DOC-428286": one_list(request(number, sentence))})
     row = con.execute("select fcc_satellite_count, fcc_request_sentence, flag_new_system_request from fct__fcc_application").fetchone()
     assert row == (count, sentence.replace("\n", " "), int(number[:3] in ("LOA", "PDR")))
+    at_most = con.execute("select flag_satellite_count_is_maximum from fct__fcc_application").fetchone()[0]
+    assert at_most == (None if count is None else int("up to" in sentence))      # a ceiling is never passed on as a plain number
 
 
 def test_a_name_over_two_lines_a_period_of_authority_and_a_part_grant(env, short):

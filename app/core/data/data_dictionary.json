@@ -3198,7 +3198,7 @@
     },
     {
      "field": "fcc_satellite_count",
-     "definition": "How many satellites a request for a new system asks for, only when the FCC's sentence states one total in figures. NULL otherwise, and always for changes to licences. E.g. 51,600 for Project Sunrise; NULL for SpaceX's \"up to one million satellites\".",
+     "definition": "How many satellites a request for a new system asks for, only when the FCC's sentence states one total, in figures or in millions. NULL otherwise, and always for changes to licences. E.g. 51,600 for Project Sunrise; 1,000,000 for SpaceX's \"up to one million satellites\".",
      "source": {
       "derived": true,
       "publishers": [
