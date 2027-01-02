@@ -331,6 +331,8 @@
     var link = e.target.closest && e.target.closest(".st-nav-pop a");
     if (link) {
       closeMenus();
+      // the Full tracker, pressed on the tracker: start afresh, with none of the filters it was opened with
+      if (link.getAttribute("href") === "/sat_visualisation" && location.pathname === "/sat_visualisation" && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) location.assign("/sat_visualisation");
       // one satellite: on the tracker itself it is chosen in place, as from the search box
       var one = (link.getAttribute("href") || "").match(/^\/sat_visualisation#v=1&sat=(\d+)$/);
       if (one && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) { e.preventDefault(); show(one[1]); }

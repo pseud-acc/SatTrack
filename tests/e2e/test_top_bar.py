@@ -20,13 +20,12 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from test_journeys import wait_for_globe
 
 TIMEOUT = 20_000
 # one px each side of every width the bar's styles change at, 320 px (the narrowest phone) and a laptop
 WIDTHS = [1366, 1200, 1199, 1100, 1099, 1024, 1023, 900, 899, 768, 767, 360, 359, 340, 339, 320]
 LANDSCAPE = [(740, 360), (660, 360), (659, 360)]   # a phone on its side: the labels stay in the bar, no tabs (too short a screen for them)
-LABELS = [("nav-viz", "Tracker", "/sat_visualisation"), ("nav-passes", "Passes", "/passes"), ("nav-launches", "Launches", "/launches"),
+LABELS = [("nav-viz", "Tracker", "/tracker"), ("nav-passes", "Passes", "/passes"), ("nav-launches", "Launches", "/launches"),
           ("nav-orbit", "In orbit", "/in-orbit"), ("nav-reentries", "Re-entries", "/re-entries"),
           ("nav-why", "What satellites do", "/what-satellites-do"), ("nav-data", "Data", "/data")]
 BAR = [name for _, name, _ in LABELS]                    # from 1024 px: all seven
@@ -132,8 +131,6 @@ def test_each_label_opens_its_page_lit_with_aria_current(page, base_url):
         expect(link).to_have_class(re.compile(r"\bactive\b"), timeout=TIMEOUT)
         expect(link).to_have_attribute("aria-current", "page")
         expect(page.locator(".st-topbar .nav-link[aria-current=page]")).to_have_count(1)
-        if ident == "nav-viz":   # the globe's data in before leaving (its objects request would be cut short)
-            wait_for_globe(page)
         page.wait_for_load_state("networkidle")   # each page's own data in before the next label is clicked
     page.locator("#nav-home").click()
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
@@ -411,8 +408,6 @@ def test_on_a_phone_a_tab_opens_its_list_and_the_list_opens_the_page(browser, ba
         pg.locator("#nav-orbit").tap()
         pg.locator("#nav-orbit-pv-all").tap()
         expect(pg.locator("#page-in-orbit h1")).to_have_text("In orbit", timeout=TIMEOUT)
-        pg.locator("#nav-viz").tap()   # a tab with no list is still a link
-        expect(pg).to_have_url(re.compile("/sat_visualisation"), timeout=TIMEOUT)
         assert errors == []
     finally:
         context.close()

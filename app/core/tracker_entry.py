@@ -215,15 +215,16 @@ def _choice(kind, x, first):
 def render(d, config):
     from app.core.reentry_pages import CITIES   # noqa: F401 (place_select reads it)
     craft, groups = d["craft"], d["groups"]
+    first = (craft or groups or [None])[0]   # chosen when the page opens: a group, on a day the data holds none of the six
     lists = "".join(f'<div role="group" aria-labelledby="te-{kind}"><h2 id="te-{kind}">{heading}</h2><div class="te-rows">'
-                    + "".join(_choice(kind, x, kind == "craft" and i == 0) for i, x in enumerate(found)) + "</div></div>"
+                    + "".join(_choice(kind, x, x is first) for x in found) + "</div></div>"
                     for kind, heading, found in (("craft", "Follow one spacecraft", craft), ("group", "Light up a whole group", groups)) if found)
-    first = craft[0] if craft else None
+    go = (one(first["id"]), f"Follow {_called(first)} in the tracker") if craft else (first["href"], "Open these in the tracker") if first else None
     chosen = {"craft": [{**c, "href": one(c["id"])} for c in craft], "groups": groups, "lands": LANDS}
     attr = lambda value: esc(json.dumps(value, separators=(",", ":"), ensure_ascii=False, sort_keys=True))   # noqa: E731
-    card = (f'<div class="te-words" id="te-words" aria-live="polite"><h2 id="te-name">{esc(first["full"])}</h2><p id="te-say">{esc(first["say"])}</p></div>'
+    card = (f'<div class="te-words" id="te-words" aria-live="polite"><h2 id="te-name">{esc(first.get("full") or first["name"])}</h2><p id="te-say">{esc(first["say"])}</p></div>'
             '<dl class="te-facts" id="te-facts" hidden></dl>'
-            f'<div class="te-act"><a class="wd-link" id="te-follow" href="{esc(one(first["id"]))}">Follow {esc(_called(first))} in the tracker</a>{place_select("")}</div>') if first else ""
+            f'<div class="te-act"><a class="wd-link" id="te-follow" href="{esc(go[0])}">{esc(go[1])}</a>{place_select("")}</div>') if first else ""
     return (f'<main class="te-page{"" if config else " is-off"}" id="page-tracker" data-config="{attr(config or {})}" data-chosen="{attr(chosen)}">'
             '<header class="te-top"><div><h1>Follow a satellite, live</h1><p>Every dot is a real satellite, where it is right now. Pick one, or light up a whole group.</p></div>'
             f'<a class="wd-go te-go" id="te-open" href="{TRACKER}">Open the full tracker</a></header>'

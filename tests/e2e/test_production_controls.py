@@ -693,6 +693,8 @@ BAR_CONTROLS = {
 PREVIEW_TESTS = ("tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_mouse_and_keyboard",
                  "tests/e2e/test_top_bar.py::test_the_preview_menus_open_by_touch_on_a_tablet",
                  "tests/e2e/test_top_bar.py::test_on_a_phone_a_tab_opens_its_list_and_the_list_opens_the_page")
+STEP_TEST = "tests/e2e/test_tracker_entry.py::test_the_two_steps_by_mouse_and_keyboard"   # Tracker's list has two steps (D-154)
+STEP_ID = re.compile(r"^nav-viz-(more|(pv|step|back)-[a-z0-9-]+)$")
 PREVIEW_ID = re.compile(r"^nav-(passes|launches|orbit|reentries|why|data)-(more|pv-[a-z0-9-]+)$")
 
 
@@ -700,6 +702,8 @@ def bar_check(ident):
     """The test that checks a bar or footer control, or None."""
     if ident in BAR_CONTROLS:
         return BAR_CONTROLS[ident]
+    if STEP_ID.match(ident):
+        return STEP_TEST
     return PREVIEW_TESTS[0] if PREVIEW_ID.match(ident) else None
 
 
@@ -715,7 +719,7 @@ def test_every_bar_and_footer_control_has_an_effect_check(browser, orbit_url, wi
     on (SATTRACK_ORBIT_CHANGES=1), so In orbit's list names it."""
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
-    for where in set(BAR_CONTROLS.values()) | set(PREVIEW_TESTS):
+    for where in set(BAR_CONTROLS.values()) | set(PREVIEW_TESTS) | {STEP_TEST}:
         path, _, name = where.partition("::")
         text = (root / path).read_text(encoding="utf-8")
         assert not name or f"def {name}(" in text, where

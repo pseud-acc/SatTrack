@@ -140,4 +140,6 @@ def test_the_page_opens_on_data_with_none_of_it():
     from app.core.tracker_entry import build, render
     d = build([_sat(1, "Communications")], [], None, {})
     assert d["craft"] == [] and [g["key"] for g in d["groups"]] == ["everything"]
-    assert "Open the full tracker" in render(d, None)
+    text = render(d, None)
+    assert "Open the full tracker" in text and re.search(r'id="te-follow" href="/sat_visualisation\?status=All&amp;types=all">Open these in the tracker<', text)
+    assert "Open the full tracker" in render({"menu": [], "craft": [], "groups": [], "working": 0}, None)

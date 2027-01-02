@@ -412,7 +412,7 @@ def _steps_html(s):
     esc, m, own = html_escape, s["steps"], s["id"]
     steps = "".join(f'<button type="button" class="st-nav-pop-item st-nav-step" id="{own}-step-{key}" aria-expanded="false" aria-controls="{own}-sub-{key}">{esc(name)}</button>'
                     for key, name, _ in m["groups"])
-    subs = "".join(f'<div class="st-nav-sub" id="{own}-sub-{key}" role="group" aria-label="{esc(name)}" hidden><button type="button" class="st-nav-pop-item st-nav-back">'
+    subs = "".join(f'<div class="st-nav-sub" id="{own}-sub-{key}" role="group" aria-label="{esc(name)}" hidden><button type="button" class="st-nav-pop-item st-nav-back" id="{own}-back-{key}">'
                    f'<span aria-hidden="true">&larr;&nbsp;</span>All groups</button><p aria-hidden="true">{esc(name)}</p>{"".join(map(_item_html, found))}</div>' for key, name, found in m["groups"])
     return (f'<div class="st-nav-pop st-nav-pop-pv st-nav-pop-two" id="{esc(s["preview"])}" hidden>{_item_html(m["first"])}'
             + (f'<div class="st-nav-two"><div class="st-nav-steps">{steps}</div><div class="st-nav-subs">{subs}</div></div>' if steps else "")
@@ -501,7 +501,7 @@ def _dash_item(i, all_=False):
     cls = "st-nav-pop-item" + (" st-nav-pop-all" if all_ else "") + (" st-nav-pop-phone" if i.get("phone") else "")
     if i.get("external"):
         return html.A(text, href=i["href"], id=i["id"], className=cls, target="_blank", rel="noopener")
-    if i["id"].startswith("nav-viz-") or "?" in i["href"] or i["href"] in SERVER_PAGE or any(i["href"].startswith(p) for p in SERVER_PAGES):
+    if "#" in i["href"] or "?" in i["href"] or i["href"] in SERVER_PAGE or any(i["href"].startswith(p) for p in SERVER_PAGES):
         return html.A(text, href=i["href"], id=i["id"], className=cls)
     return dcc.Link(text, href=i["href"], id=i["id"], className=cls)
 
@@ -520,7 +520,7 @@ def _dash_link(s):
         kind, m = " st-nav-pop-two", s["steps"]
         steps = [html.Button(name, type="button", id=f"{s['id']}-step-{key}", className="st-nav-pop-item st-nav-step",
                              **{"aria-expanded": "false", "aria-controls": f"{s['id']}-sub-{key}"}) for key, name, _ in m["groups"]]
-        subs = [html.Div([html.Button([html.Span("\u2190\u00a0", **{"aria-hidden": "true"}), "All groups"], type="button", className="st-nav-pop-item st-nav-back"),
+        subs = [html.Div([html.Button([html.Span("\u2190\u00a0", **{"aria-hidden": "true"}), "All groups"], type="button", id=f"{s['id']}-back-{key}", className="st-nav-pop-item st-nav-back"),
                           html.P(name, **{"aria-hidden": "true"}), *map(_dash_item, found)],
                          id=f"{s['id']}-sub-{key}", className="st-nav-sub", role="group", hidden=True, **{"aria-label": name}) for key, name, found in m["groups"]]
         cols = [_dash_item(m["first"])] + ([html.Div([html.Div(steps, className="st-nav-steps"), html.Div(subs, className="st-nav-subs")], className="st-nav-two")] if steps else [])

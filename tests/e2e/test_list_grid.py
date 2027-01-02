@@ -434,7 +434,8 @@ def test_the_grid_loads_only_when_the_list_opens(page, base_url):
         page.goto(base_url + path, wait_until="networkidle")
         assert page.evaluate(GRID_REQUESTS) == 0 and page.evaluate("typeof window.dash_ag_grid") == "undefined"
         assert page.locator("meta[name='st-grid-script']").count() == 1
-    page.locator("#nav-viz").click()                           # to the tracker without a reload
+    page.locator("#nav-viz-more").click()                      # to the tracker without a reload
+    page.locator("#nav-viz-pv-full").click()
     page.wait_for_function("() => window.sattrackViewer && window.sattrackViewer.ready", timeout=TIMEOUT)
     assert page.evaluate(GRID_REQUESTS) == 0                   # the globe: still no grid
     open_list(page)
@@ -443,7 +444,8 @@ def test_the_grid_loads_only_when_the_list_opens(page, base_url):
     first = page.locator(COUNT).inner_text()
     page.locator("#nav-home").click()                          # away and back, still without a reload
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
-    page.locator("#nav-viz").click()
+    page.locator("#nav-viz-more").click()
+    page.locator("#nav-viz-pv-full").click()
     page.wait_for_function("() => window.sattrackViewer && window.sattrackViewer.ready", timeout=TIMEOUT)
     open_list(page)
     expect(page.locator(COUNT)).to_have_text(first)
