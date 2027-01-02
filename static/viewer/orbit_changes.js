@@ -24,7 +24,7 @@
 // Every data string is written with textContent.
 
 import { EARTH_LOOK, NIGHT_SHADE, narrowScreen, SOFTWARE_RESOLUTION_SCALE, softwareRenderer, webglRenderer, makeSkyBox,
-         addCityLights, addMoon, addRim } from "./globe_look.js";
+         addSeaIce, addCityLights, addMoon, addRim } from "./globe_look.js";
 
 const RE = 6378.135, MU = 398600.4418, DAY = 86400000;
 const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
@@ -871,6 +871,7 @@ async function startCesium(root, gl, gwait, api, level, opt) {
   else widget.useBrowserRecommendedResolution = false;   // the screen's own pixels, so thin trails aren't jagged (owner, 18 Dec 2026)
   try { scene.sun = new C.Sun(); scene.sun.show = true; } catch (e) { /* works without it */ }
   try { scene.skyBox = makeSkyBox(C, narrowScreen() ? "nasa-1k" : "nasa-2k"); scene.skyBox.show = true; S0.skyShown = true; } catch (e) { scene.skyBox = undefined; S0.skyShown = false; }
+  try { addSeaIce(C, scene, () => { S0.iceReady = true; }, (e) => { S0.iceError = String(e); }); } catch (e) { S0.iceError = String(e); }
   try { addCityLights(C, scene, () => { S0.lightsReady = true; }, (e) => { S0.lightsError = String(e); }); } catch (e) { S0.lightsError = String(e); }
   try { addMoon(C, scene, (e) => { S0.moonError = String(e); }); } catch (e) { S0.moonError = String(e); }
   try { addRim(C, scene); } catch (e) { /* works without it */ }

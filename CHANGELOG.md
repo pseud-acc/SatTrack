@@ -64,6 +64,12 @@ version is deployed.
 - **On the Fleets page**, US filings on each fleet's row, and the companies that have asked for a fleet but have none flying. A switch hides them, on every Fleets
   page alike.
 
+## [2.60.0] - 2027-01-02
+
+### Added
+- The Arctic has its ice. Every globe, and the maps on the Tracker and Passes, now show sea ice round both Poles, where there was only blue water. It is a
+  typical March, measured from space by NASA's record for 2013 to 2024, not today's ice. In the Arctic winter it looks grey, because the Sun isn't up there.
+
 ## [2.59.2] - 2027-01-02
 
 ### Fixed

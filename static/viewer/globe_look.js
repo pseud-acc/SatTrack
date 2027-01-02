@@ -13,6 +13,9 @@ export const nightLevel = (shade) => 1 - 0.7 * shade;   // the night side's brig
 // builds them), a set of 2048 px faces and, for screens under 768 px wide, a 1024 px set (a quarter of the download).
 export const SKY_URL = "/static/sky/";
 export const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
+// Sea ice, which Natural Earth II leaves out: a typical March from 2013 to 2024, clear where there
+// is none (vendor/sea_ice.py, D-155). The one place its address is written: app/core/viewer.py reads this line.
+export const ICE_URL = "/static/ice/sea-ice-march.png";
 // City lights on the night side (owner, 13 Dec 2026: on, with no switch): NASA's Black Marble 2016 with everything but
 // the lights made clear (vendor/night_lights.py), drawn only where the globe is in night. The globe's night shading darkens
 // every layer, this one included, so it is brightened by as much as the night side is dimmed.
@@ -49,6 +52,17 @@ export function makeSkyBox(Cesium, folder) {
   return new Cesium.SkyBox({ sources: {
     positiveX: face("px"), negativeX: face("mx"), positiveY: face("py"), negativeY: face("my"),
     positiveZ: face("pz"), negativeZ: face("mz") } });
+}
+
+// The sea ice, just above the Earth's own picture and under the city lights, dimmed like the rest of the Earth. Without
+// the file the sea is drawn open, as before. Returns the layer.
+export function addSeaIce(Cesium, scene, onReady, onError) {
+  const layer = Cesium.ImageryLayer.fromProviderAsync(
+    Cesium.SingleTileImageryProvider.fromUrl(ICE_URL, { rectangle: Cesium.Rectangle.MAX_VALUE }));
+  layer.errorEvent.addEventListener((e) => { if (onError) onError(e); });
+  layer.readyEvent.addEventListener(() => { if (onReady) onReady(); scene.requestRender(); });
+  scene.imageryLayers.add(layer, 1);
+  return Object.assign(layer, EARTH_LOOK);
 }
 
 // The city lights layer, added to the scene's imagery (seen on the night side only). Returns { layer, file }.

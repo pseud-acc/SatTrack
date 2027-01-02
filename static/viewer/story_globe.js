@@ -1,5 +1,5 @@
 // A light globe that shows one thing at a time (front page round 7, 27 Dec 2026). WebGL only, no library: the Earth
-// (Natural Earth, day and night with NASA's city lights), every object in orbit as a dot, and lines and labels over it.
+// (Natural Earth with measured sea ice, day and night with NASA's city lights), every object in orbit as a dot, and lines and labels over it.
 // The page tells it what to show (show({...})); it turns there by itself.
 //
 // One rule holds the picture together: dots, paths and the Earth all go through the same projection, and a satellite's
@@ -26,7 +26,7 @@ gl_Position=hid?vec4(9,9,9,1):vec4(o.x/sz.x*2.-1.,1.-o.y/sz.y*2.,0,1);}`;
 const DOT_FS = `precision mediump float;varying vec4 col;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;
 gl_FragColor=vec4(col.rgb*col.a,col.a)*smoothstep(.5,.3,d);}`;
 const EARTH_VS = `attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
-const EARTH_FS = `precision highp float;uniform vec3 r,u,c,sun;uniform vec2 ctr,sz;uniform float R,dp,lit,F,g,stars,moonIn;uniform sampler2D day,night,face;
+const EARTH_FS = `precision highp float;uniform vec3 r,u,c,sun;uniform vec2 ctr,sz;uniform float R,dp,lit,F,g,stars,moonIn;uniform sampler2D day,night,face,ice;uniform float iced;
 uniform samplerCube sky;uniform vec3 moon;
 // What lies behind the Earth along the direction d (Earth-fixed): the stars, the Moon at three times its size with the
 // Sun's light on it, and the Sun
@@ -40,7 +40,7 @@ void main(){vec2 s=(vec2(gl_FragCoord.x,sz.y*dp-gl_FragCoord.y)/dp-ctr)/R;s.y=-s
 float A=dot(D,D),B=dot(E,D),Q=B*B-A*(${EYE * EYE - 1}.),b=length(E-B/A*D);
 if(Q<0.){vec2 v=s*R/F;gl_FragColor=vec4(behind(normalize(r*v.x+u*v.y-c))+vec3(.25,.55,.95)*exp(-(b-1.)*26.)*.55,1.);return;}
 vec3 h=E+D*(-B-sqrt(Q))/A,e=h.x*r+h.y*u+h.z*c;vec2 t=vec2(atan(e.y,e.x)/6.2831853+.5,.5-asin(clamp(e.z,-1.,1.))/3.14159265);
-vec3 q=pow(texture2D(day,t).rgb,vec3(1.1));float l=smoothstep(-.15,.35,dot(e,sun));q*=mix(.3,.78,l);
+vec4 w=texture2D(ice,t);vec3 q=pow(mix(texture2D(day,t).rgb,w.rgb,w.a*iced),vec3(1.1));float l=smoothstep(-.15,.35,dot(e,sun));q*=mix(.3,.78,l);
 q+=texture2D(night,t).rgb*vec3(1.,.82,.55)*(1.-l)*.38*lit;
 q+=vec3(.2,.45,.85)*pow(1.-max(0.,dot(h,normalize(E-h))),3.)*.6;gl_FragColor=vec4(q,1.);}`;
 
@@ -85,8 +85,9 @@ const LAND_VIEWS = [{ lon: 15, lat: 20 }, { lon: 100, lat: 25 }, { lon: -80, lat
 
 export class StoryGlobe {
   // canvas: the globe; over: lines and labels; frame(): {x, y, r} in px, where the Earth sits and its radius
+  // ice: the sea ice, clear where there is none (vendor/sea_ice.py); without it the sea is drawn open
   // starsAfter: a promise the stars and the Moon (3 MB) wait for, where the satellites should come first
-  constructor(canvas, over, { earth, lights, sky, frame, font, starsAfter }) {
+  constructor(canvas, over, { earth, ice, lights, sky, frame, font, starsAfter }) {
     this.canvas = canvas; this.over = over; this.frame = frame; this.font = font;
     const gl = this.gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "low-power" });
     if (!gl) throw new Error("no WebGL");
@@ -95,7 +96,7 @@ export class StoryGlobe {
     this.scene = { mode: 0 }; this.since = performance.now(); this.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.data = null; this.frames = 0; this.live = true; this.seen = true; this.last = 0;
     this.build();
-    this.pictures = Promise.all([this.picture(earth, "day"), this.picture(lights, "night").catch(() => null),
+    this.pictures = Promise.all([this.picture(earth, "day"), ice && this.picture(ice, "ice").catch(() => null), this.picture(lights, "night").catch(() => null),
       Promise.resolve(starsAfter).then(() => this.live && sky && this.stars(sky)).catch(() => null), Promise.resolve(starsAfter).then(() => this.live && sky && this.picture(`${sky}moon.jpg`, "moon")).catch(() => null)]);
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => { this.build(); this.upload(); });
@@ -143,7 +144,8 @@ export class StoryGlobe {
   texture(name, img) {
     const gl = this.gl, t = this.tex[name] = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+    const as = name === "ice" ? gl.RGBA : gl.RGB;
+    gl.texImage2D(gl.TEXTURE_2D, 0, as, as, gl.UNSIGNED_BYTE, img);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
@@ -295,6 +297,7 @@ export class StoryGlobe {
       gl.uniform1f(p.u("F"), Math.max(W, H) / 2 / Math.tan(this.wide / 2 * RAD));
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.tex.moon || this.tex.day); gl.uniform1i(p.u("face"), 2); gl.uniform1f(p.u("moonIn"), this.tex.moon ? 1 : 0);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.sky || null); gl.uniform1i(p.u("sky"), 3); gl.uniform1f(p.u("stars"), this.sky ? 1 : 0); gl.activeTexture(gl.TEXTURE0);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tex.ice || this.tex.day); gl.uniform1i(p.u("ice"), 4); gl.uniform1f(p.u("iced"), this.tex.ice ? 1 : 0); gl.activeTexture(gl.TEXTURE0);
       const a = gl.getAttribLocation(p, "a");
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(a);

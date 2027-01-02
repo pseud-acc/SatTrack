@@ -390,7 +390,7 @@ def test_the_globe_is_handed_its_own_dataset_the_sky_and_every_storys_scene(call
     version = app_data()["dataset_versions"]["home_globe"]
     assert re.fullmatch(r"[0-9a-f]{16}", version) and config["data"] == f"/data/home_globe.json?v={version}"
     assert "objects.json" not in json.dumps(config) and "cesium" not in config
-    for key in ("module", "worker", "satellite", "earth", "lights", "sky"):
+    for key in ("module", "worker", "satellite", "earth", "ice", "lights", "sky"):
         assert config[key].startswith("/static/"), key
     assert list(config["stories"]) == sorted(shown(home))
     canvas = next(n for n in walk(home) if "st-gs-globe" in cls(n))
@@ -426,8 +426,8 @@ def test_the_home_page_hints_the_globes_files_and_no_other_page_does(client, cal
     satellite = config["satellite"]
     fetches = [config["data"], config["worker"]] + [f"{satellite}dist/{m}.js" for m in ("io", "propagation")]
     assert others == ([(u, ";as=fetch;crossorigin=anonymous;fetchpriority=low") for u in fetches]
-                      + [(u, ";as=image;fetchpriority=low") for u in (config["earth"], config["lights"])])
-    for url in [config["module"], config["data"], config["worker"], config["earth"], config["lights"], satellite + "dist/io.js",
+                      + [(u, ";as=image;fetchpriority=low") for u in (config["earth"], config["ice"], config["lights"])])
+    for url in [config["module"], config["data"], config["worker"], config["earth"], config["ice"], config["lights"], satellite + "dist/io.js",
                 *(f"{config['sky']}{s}/{f}.jpg" for s in ("nasa-1k", "nasa-2k") for f in ("px", "mx", "py", "my", "pz", "mz")),
                 config["sky"] + "moon.jpg"]:
         assert client.get(url).status_code == 200, url

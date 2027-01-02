@@ -252,6 +252,7 @@ def create_about_layout():
                     "(J. McDowell, planet4589.org), CC BY 4.0. Constellation groups: CelesTrak (Dr T.S. Kelso). "
                     "Sky: NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020. "
                     "City lights: NASA Earth Observatory, Black Marble 2016. "
+                    "Sea ice: NASA AMSR2, a typical March. "
                     "Full credits, licences and how to cite are on ",
                     dcc.Link("Sources", href="/sources", className="st-home-link", id="about-sources"), "."],
                    id="about-credits"),

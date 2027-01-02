@@ -32,6 +32,13 @@ SATCHECKER_ACKNOWLEDGEMENT = (
 # D-140: the FCC's credit, as the fcc_filings dataset carries it (pipeline/scripts/export_app_csvs.py FCC_ATTRIBUTION)
 FCC_CREDIT = "Satellite filings: US Federal Communications Commission (FCC)"
 
+# D-155: the sea ice's citation (the publisher's condition of use) and the acknowledgement NASA's picture service asks for, word for word
+SEA_ICE_CITATION = ("Meier, W., Markus, T. and Comiso, J. (2018), AMSR-E/AMSR2 Unified L3 Daily 12.5 km Brightness Temperatures, Sea Ice "
+                    "Concentration, Motion & Snow Depth Polar Grids, Version 1. NASA National Snow and Ice Data Center Distributed "
+                    "Active Archive Center, doi:10.5067/RA1MIJOYPK3P")
+GIBS_ACKNOWLEDGEMENT = ("We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of "
+                        "NASA's Earth Science Data and Information System (ESDIS).")
+
 
 def _source(id, group, title, who, href, text, hosts=(), licence=None, more=None):
     return {"id": id, "group": group, "title": title, "who": who, "href": href, "text": text, "hosts": tuple(hosts), "licence": licence,
@@ -93,6 +100,11 @@ REGISTER = [
     _source("sources-globe", "pictures", "The tracker's globe", "CesiumJS", "https://cesium.com/platform/cesiumjs/",
             "Draws the globes in the tracker, re-entries and close passes (Apache-2.0). Those on the front page and "
             "Upcoming launches are SatTrack's own."),
+    # D-155 (vendor/sea_ice.py)
+    _source("sources-sea-ice", "pictures", "Sea ice", "NASA National Snow and Ice Data Center", "https://doi.org/10.5067/RA1MIJOYPK3P",
+            "The white over the polar seas is a typical March, not today's ice: the sea ice measured by the AMSR2 instrument on Japan's "
+            "GCOM-W satellite, averaged over 36 March days from 2013 to 2024 and recoloured.",
+            more=("How it is cited", f"{SEA_ICE_CITATION}. {GIBS_ACKNOWLEDGEMENT}")),
     # look refresh (owner, 13 Dec 2026): the pictures behind and on the globe; NASA's own pages
     # (vendor/sky_faces.py, vendor/night_lights.py)
     _source("sources-sky", "pictures", "Sky", "NASA/Goddard Space Flight Center Scientific Visualization Studio", "https://svs.gsfc.nasa.gov/4851",
