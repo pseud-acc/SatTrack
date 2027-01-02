@@ -1200,3 +1200,62 @@ def test_a_former_names_satellites_list_redirects_over_http(client, monkeypatch)
         r = client.get(f"/fleets/navstar-gps/satellites.{ext}")
         assert r.status_code == 301 and r.headers["Location"].endswith(f"/fleets/{gps.slug}/satellites.{ext}")
         assert client.get(r.headers["Location"]).status_code == 200
+
+
+# ---- the first days of a year (owner, 2 Jan 2027, of "0 working satellites, −343 this year": "Is this not misleading") ----
+
+def new_year_docs(day, came_down=False, launched=False):
+    """fleet_yearly and fleet_daily as published in January 2027. The yearly file's year ends stop at the year of the latest
+    launch, so until one is listed a satellite that comes down gives 2027 a row with no year end in it, for its fleet only."""
+    both = lambda name, rows: [(kind, name, *r) for kind in ("current_operator", "launch_operator") for r in rows]
+    rows = (both("Op A", [(2025, 2, 0, 2, 2), (2026, 3, 0, 5, 4)] + ([(2027, 1, 0, 6, 5)] if launched else []))
+            + both("Op B", [(2026, 2, 0, 2, 2)] + ([(2027, 0, 1, int(launched), int(launched))] if came_down else []))
+            + both("Gone Co", [(2022, 1, 0, 1, 1), (2023, 0, 1, 0, 0)])
+            + [("constellation", "Con", 2025, 60, 0, 60, 60), ("constellation", "Con", 2026, 9, 0, 69, 69)]
+            + ([("constellation", "Con", 2027, 0, 1, 68 * launched, 68 * launched)] if came_down else []))
+    steps = {"Op A": [("2025-03-01", 2, 0, 2, 2), ("2026-12-11", 5, 0, 5, 4)] + ([("2027-01-03", 6, 0, 6, 5)] if launched else []),
+             "Op B": [("2026-05-01", 2, 0, 2, 2)] + ([("2027-01-01", 2, 1, 1, 1)] if came_down else []),
+             "Gone Co": [("2022-05-02", 1, 0, 1, 1), ("2023-01-22", 1, 1, 0, 0)],
+             "Con": [("2025-05-01", 60, 0, 60, 60), ("2026-05-01", 69, 0, 69, 69)] + ([("2027-01-01", 69, 1, 68, 68)] if came_down else [])}
+    yearly = {**yearly_doc(rows), "generated_at": f"{day}T03:27:57+00:00"}
+    daily = {"dataset": "fleet_daily", "generated_at": yearly["generated_at"], "records": [
+        {"fleet_kind": kind, "fleet_name": name, "date": date, "launched_total": a, "came_down_total": b, "in_orbit": c, "working": d}
+        for name, got in steps.items() for kind in (("constellation",) if name == "Con" else ("current_operator", "launch_operator"))
+        for date, a, b, c, d in got]}
+    return yearly, daily
+
+
+@pytest.mark.parametrize("day, came_down, launched", [
+    ("2027-01-01", False, False),   # nothing has happened yet
+    ("2027-01-02", True, False),    # one came down: what 756 pages read as nothing working
+    ("2027-01-04", True, True)])    # the year's first launch is listed
+def test_the_first_days_of_a_year_never_read_as_nothing_working(day, came_down, launched):
+    import pandas as pd
+    from app.core import explore_panels
+    from app.core.fleet_pages import FleetStore, daily_index, yearly_index
+    yearly, daily = new_year_docs(day, came_down, launched)
+    records = [payload(1, constellation="Con")]
+    build = lambda daily_doc: FleetStore(records, None, None, f"{day}T03:00:00", f"{day} 03:00", yearly_index(yearly), pd.DataFrame(records), True,
+                                         daily=daily_index(daily_doc))
+    store = build(daily)
+    a, b, gone = (store.get(f"operator/{s}") for s in ("op-a", "op-b", "gone-co"))
+    # the count, and a true change since New Year
+    assert [(f.years[-1], f.working, f.change, f.inactive) for f in (a, b, gone)] == [
+        (2027, 4 + launched, int(launched), 1), (2027, 2 - came_down, -int(came_down), 0), (2027, 0, 0, 0)]
+    assert f'id="fleet-working">{4 + launched}<' in store.render(a) and 'id="fleet-working">0<' in store.render(gone)
+    # the yearly chart and its download
+    assert [list(a.series[k])[-2:] for k in ("w", "i", "add", "down")] == [[4, 4 + launched], [1, 1], [3, int(launched)], [0, 0]]
+    last = store.csv(b).decode().strip().splitlines()[-1].split(",")
+    assert last[:5] == ["2027", str(2 - came_down), "0", "0", str(int(came_down))]
+    # the rankings: the front of /fleets, and every operator
+    assert [f.name for f in store.index_operators()] == ["Op A", "Op B", "Gone Co"]
+    assert store.figures(store.get("con")) == (69 - came_down, -int(came_down))
+    assert "2 of them have at least one working" in re.sub("<[^>]+>", "", store.render_operator_list())
+    assert "−4" not in store.render_index() and "−69" not in store.render_index()
+    # In orbit's constellation chart reads the same file, without the daily one
+    drawn = explore_panels.draw_constellations({"fleet_yearly": yearly_index(yearly), "constellations": [{"name": "Con"}]})
+    assert 'id="constellations-ot"' in drawn
+    # without the daily figures a page stops at the last year end the file has, and says that year
+    a = build(None).get("operator/op-a")
+    assert (a.years[-1], a.working) == ((2027, 5) if launched else (2026, 4))
+    assert ("(to 2 Jan)" in build(None).render(a)) is False

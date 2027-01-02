@@ -46,6 +46,7 @@ Every string from the data goes through html.escape.
 """
 from __future__ import annotations
 
+import bisect
 import csv as csv_mod
 import datetime as dt
 import functools
@@ -314,13 +315,35 @@ def yearly_index(doc):
             int(r["entered_orbit"]), int(r["came_down"]), int(r["in_orbit_end_of_year"]), int(r["working_end_of_year"]))
     if not cells:
         return None
-    last = max(y for got in cells.values() for y in got)
+    # The file's year ends stop at the year of the latest launch, but a satellite that comes down in a newer year gives
+    # that year a row: on 1 January 2027 one Starlink did, and every other fleet read as having none (owner, 2 Jan 2027).
+    # A year in which no fleet has a satellite in orbit has no year end in the file, so it isn't one of its years.
+    last = max((y for got in cells.values() for y, v in got.items() if v[2]), default=None)
+    if last is None:
+        last = max(y for got in cells.values() for y in got)
+    cells = {key: {y: v for y, v in got.items() if y <= last} for key, got in cells.items()}
     as_of = None
     try:
         as_of = explore_over_time.dt.datetime.fromisoformat(str(doc.get("generated_at"))[:19]).date()
     except ValueError:
         pass
     return {"cells": cells, "years": list(range(explore_over_time.FIRST_YEAR, last + 1)), "as_of": as_of}
+
+
+def with_this_year(yearly, daily):
+    """yearly with the year its figures were published in, when the file's year ends stop before it (early January, until
+    a launch): each fleet's totals now and its changes since New Year, from fleet_daily, which counts by the same rules."""
+    year = yearly["as_of"].year if yearly and yearly["as_of"] else None
+    if not daily or year != yearly["years"][-1] + 1:
+        return yearly
+    new_year, cells = dt.date(year, 1, 1).toordinal(), {key: dict(got) for key, got in yearly["cells"].items()}
+    for key, d in daily["cells"].items():
+        before = bisect.bisect_left(d["day"], new_year) - 1   # the last day of the old year with a change; -1: none
+        launched, down = (d[k][-1] - (d[k][before] if before >= 0 else 0) for k in ("launched", "down"))
+        row = (launched, down, d["orbit"][-1], d["w"][-1])
+        if any(row):
+            cells.setdefault(key, {})[year] = row
+    return {**yearly, "cells": cells, "years": [*yearly["years"], year]}
 
 
 def daily_index(doc):
@@ -365,6 +388,7 @@ class FleetStore:
                  list_rows=None, today=None, fleet_names=None, daily=None, profiles=None):
         self.profiles = profiles   # fleet_profile_pages.Profiles or None: the fleets with a full page (D-134)
         self.history = history     # explore_over_time.index(...) or None; only its fleet series are kept below
+        yearly = with_this_year(yearly, daily)
         self.yearly = yearly       # yearly_index(fleet_yearly) or None; the same
         self.daily = daily         # daily_index(fleet_daily) or None; the same
         self.daily_to = daily["as_of"] if daily else None   # the last day of the daily charts

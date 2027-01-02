@@ -55,6 +55,14 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.61.2] - 2027-01-02
+
+### Fixed
+- **Fleet and operator pages no longer say that nothing works.** From 1 January, most of them showed 0 working satellites and a fall of every satellite "this year",
+  SpaceX and the National Reconnaissance Office among them. None had stopped: the first satellite to come down in 2027 opened the new year in our figures before
+  the year's first launch did, and the pages read the missing counts as zero. The list of operators, the charts by year and the downloads were wrong the same way.
+- **The chart of how constellations have grown is back** on the In orbit pages. It had gone for the same reason.
+
 ## [2.61.0] - 2027-01-02
 
 ### Added
