@@ -57,8 +57,10 @@ def tidy(name):
 
 
 def undecided(f):
-    """Still asking: no decision in the FCC's lists, and the filing system, if it holds the filing, says pending."""
-    return not f.said and (f.outcome == "waiting" or not f.state)
+    """Still asking: no decision in the FCC's lists, and the filing system says pending and has no grant date for it, or doesn't
+    hold the filing yet and an FCC notice announces the request. A filing granted in part keeps "Pending Review" there for the
+    rest, and one known only from a later notice ("has satisfied the milestone ... this grant") may be decided long ago (D-151)."""
+    return not f.said and not f.granted and (f.outcome == "waiting" or bool(not f.state and f.announced))
 
 
 def about(text):
@@ -347,12 +349,12 @@ class FleetFilings:
                 + '</div></div>')
         none = self.unnumbered[:SOME]
         listed = "".join(f'<li><b>{esc(tidy(f.company)) or "Company not given"}</b><p><q>{esc(f.text) or "No description given."}</q></p><p class="ff-fine">{self.asked_on(f)}. '
-                         f'File {esc(f.file)}.</p></li>' for f in none)
+                         f'How many satellites: see the filing. File {esc(f.file)}.</p></li>' for f in none)
         rest = ""
         if none:
             more = len(self.unnumbered) - len(none)
-            rest = (f'<h2 class="ff-h2">{"Fleets" if len(none) > 1 else "A fleet"} with no number given</h2><p class="ff-fine">Requests for more than one satellite whose '
-                    f'number we don’t hold as a figure. Some give it in their own words.{f" The newest {len(none)} of {num(more + len(none))}." if more else ""}</p><ul class="ff-log">{listed}</ul>')
+            rest = (f'<h2 class="ff-h2">{"Fleets" if len(none) > 1 else "A fleet"} with no number from the FCC yet</h2><p class="ff-fine">Requests for more than one satellite. No FCC '
+                    f'document we hold says how many. Some companies give a number in their own words, as quoted here.{f" The newest {len(none)} of {num(more + len(none))}." if more else ""}</p><ul class="ff-log">{listed}</ul>')
         size, single = fcc.SIZE_FIELD, self.ix.sizes["single_satellite"]
         fleets = self.ix.sizes["fleet"]
         also = (f'<div class="ff-also"><div><h2 class="ff-h2">Every US satellite filing</h2><p>This page is the planned fleets only. The full list has all {num(self.ix.count)} filings, '

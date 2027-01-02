@@ -577,7 +577,7 @@ Source: SatTrack-derived: see `int__fcc__application_request`. Inputs: FCC https
 {% enddocs %}
 
 {% docs col__fcc_satellite_count %}
-How many satellites a request for a new system asks for, only when the FCC's sentence states one total in figures. NULL otherwise, and always for changes to licences. E.g. 51,600 for Project Sunrise; NULL for SpaceX's "up to one million satellites".
+How many satellites a request for a new system asks for, only when the FCC's sentence states one total, in figures or in millions. NULL otherwise, and always for changes to licences. E.g. 51,600 for Project Sunrise; 1,000,000 for SpaceX's "up to one million satellites".
 
 Source: SatTrack-derived: see `int__fcc__notice_entry`. Inputs: FCC https://docs.fcc.gov/public/attachments/DOC-428286A1.txt (Batch 37).
 {% enddocs %}

@@ -71,6 +71,8 @@ class Filing(NamedTuple):
     ruling: str         # with no outcome: the newest ruling that names the filing, whose text alone says what was decided
     ruling_url: str
     ruled: str          # the day it was adopted
+    granted: int        # 1: a request for a new system for which the FCC's system holds a grant date, on or after the day it was asked
+    announced: int      # 1: an FCC notice puts the request itself to the public
 
 
 def only_points_to_a_document(text):
@@ -103,7 +105,8 @@ def _filing(r):
                   r.get("icfs_call_sign") or r.get("fcc_call_sign") or "", decision or "",
                   next((x["fcc_notice_url"] for x in notices if x["fcc_notice_id"] == decision), ""),
                   r.get("fcc_latest_reissued_date") or "", replaced,
-                  ruling.get("fcc_notice_id", ""), ruling.get("fcc_notice_url", ""), ruling.get("fcc_adopted_date", ""))
+                  ruling.get("fcc_notice_id", ""), ruling.get("fcc_notice_url", ""), ruling.get("fcc_adopted_date", ""),
+                  int(kind == "new" and bool(asked) and (r.get("icfs_grant_date") or "")[:10] >= asked), int(of_request))
 
 
 class Index:

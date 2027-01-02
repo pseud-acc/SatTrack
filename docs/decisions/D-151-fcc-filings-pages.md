@@ -23,7 +23,7 @@ on the Sources page. The picks exported from round 5 on 31 Dec 2026:
 ### The field
 1. `fcc_fleet_or_single_satellite` is `fleet`, `single_satellite` or null, with `fcc_fleet_or_single_satellite_basis` naming the rule that answered. The first
    rule that applies wins: a count of two or more satellites, or of one, read by D-140; a geostationary orbit in the filing's own orbit field; a count in the words;
-   the word constellation or non-geostationary system; a geostationary position in the words; a new request that names one craft.
+   the word constellation or non-geostationary system; a geostationary position in the words; a new request that names one craft ("to launch a satellite", or "authority for its X83 satellite").
 2. **47 CFR 25.114 is why no single field answers it.** One application may cover one satellite or a whole constellation, so the filing kind does not say.
    A geostationary satellite is filed for one position, which is why that orbit means a single satellite.
 3. A filing that says nothing takes the answer of the other filings under the same FCC call sign, only when they all agree.
@@ -69,12 +69,27 @@ outcome given" for SpaceX's one million satellites while the Fleets pages said i
 16. **Allowed** comes from `fleet_facts`: the US licence steps count as one network, by the largest; another approval is added when it has a number of satellites and every
     date to fly them by is ahead, or names a request for a new system. Sharing a date with a licence step means it is already inside it.
 17. **Asked for** is a request for a new fleet, with a number, that neither the FCC's lists, a ruling's grant stamp, the filing system nor `fleet_facts` says is decided.
+    **The filing system's grant date counts as decided, for a request for a new system only** and when it is on or after the day it was asked. A request granted in
+    part stays "Pending Review" there, so the state alone is not enough. The date itself is never shown, as D-146 says: for other kinds it can be an older licence's.
+    Measured on 928 filings on 2 Jan 2027: all 33 new requests the FCC's documents say were granted (one since withdrawn) have such a date; none of the 57 still
+    pending or closed without a grant has one. A filing the system hasn't given us yet counts as waiting only when an FCC notice announces the request itself.
 18. **An order the FCC replaced** is cited by the one in force: where `fleet_facts` cites a document the filings say was replaced, the page says "reissued" with the day and
     links the new one, and the words quoted are given as the first version's. A test holds the list and the Fleets pages to the same answer on every decided filing.
 
 What the mock-ups showed that is left out, because it was typed in by hand and no source we read gives it as data: the 14,988 Starlink satellites whose decision was
 put off (it is only in the words of DA 26-36), project names, heights asked for, and the lines from the FCC's "approved space stations" list, which is a file someone has to
 download. Kuiper's tower is one allowed floor of 7,736, with both dates, in place of two floors.
+
+## Changed on 2 Jan 2027, on the first look at live data
+Three rows under "Fleets with no number given" were wrong.
+- **SpaceX's "up to one million satellites"** (SAT-LOA-20260108-00016) had no number, because D-140 read counts in figures only. A count may now also be in
+  millions ("one million", "2 million"), and "up to" still marks it as a ceiling. This amends one line of D-140. The same request was also still listed as
+  undecided, although its approval is drawn above: the order (DA 26-1273) had not been read yet. The grant date rule (17) settles that.
+- **ICEYE's request for one satellite** (SAT-LOA-20260626-00261) took "fleet" from a later filing under the same call sign, which adds two satellites. Its own words
+  ask for one, so the rule for one craft now reads "authority for its ... satellite" too. Of 928 live filings this changes five answers: three become a single
+  satellite, and two with nothing of their own to say become unknown, because their call sign no longer agrees.
+- **Loft Orbital's request of 2023** (SAT-LOA-20230824-00211) was listed as undecided, because all we hold of it is a later notice about "this grant" (17 settles it).
+- The heading now says the FCC has given no number yet, each row says to see the filing, and a company's own number stays in its quoted words, never in a figure.
 
 ## Options not taken
 | Option | Why not |

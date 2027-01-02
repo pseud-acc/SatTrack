@@ -78,6 +78,51 @@ def test_a_decided_request_is_not_still_asked_for(store, monkeypatch):
     assert "SAT-LOA-20260310-00118" in asked and not {"SAT-LOA-20260630-00264", "SAT-LOA-20260202-00073"} & asked
 
 
+def test_a_request_with_a_grant_date_is_not_still_asked_for_or_listed_without_a_number(store, get, monkeypatch):
+    """SpaceX's million and ICEYE's one satellite (D-151, 2 Jan 2027): the filing system says "Pending Review" for both, with a grant date,
+    before the FCC's own order is read."""
+    records = copy.deepcopy(RECORDS)
+    big = next(r for r in records if r["fcc_file_number"] == "SAT-LOA-20260108-00016")
+    big.update(fcc_latest_outcome_group=None, fcc_latest_outcome=None, fcc_latest_outcome_notice_id=None, fcc_latest_decided_date=None, icfs_state="Pending Review",
+               icfs_date_filed="2026-01-08", icfs_grant_date="2026-11-25", fcc_satellite_count=1_000_000, flag_satellite_count_is_maximum=1,
+               notices=[n for n in big["notices"] if n["fcc_notice_id"] == "DA-26-113"])
+    use(monkeypatch, records)
+    got = store.filings()
+    assert big["fcc_file_number"] not in {f.file for f in got.asked + got.unnumbered}
+    text = get("/fleets/planned")
+    assert text.count('data-n="1000000"') == 1 and big["fcc_file_number"] not in text      # one bar, as approved
+    # without a grant date, or with one older than the request (another licence's), it is still asked for, and says "up to"
+    for date in (None, "2024-06-26"):
+        big["icfs_grant_date"] = date
+        use(monkeypatch, records)
+        assert next(f for f in store.filings().asked if f.file == big["fcc_file_number"]).at_most == 1
+
+
+def test_a_filing_known_only_from_a_later_notice_is_not_called_undecided(store, monkeypatch):
+    records = copy.deepcopy(RECORDS)
+    row = next(r for r in records if r["fcc_file_number"] == "SAT-LOA-20260630-00264")
+    late = {**row["notices"][0], "fcc_outcome": None, "fcc_outcome_group": None,
+            "fcc_sentence": "Example has satisfied the milestone requirement associated with this grant and accordingly may release its surety bond."}
+    row.update(icfs_state=None, icfs_grant_date=None, fcc_request_sentence=None, notices=[late])
+    use(monkeypatch, records)
+    assert row["fcc_file_number"] not in {f.file for f in store.filings().asked + store.filings().unnumbered}
+    row["fcc_request_sentence"] = "Example requests a constellation."       # announced, and not in the filing system yet
+    use(monkeypatch, records)
+    assert row["fcc_file_number"] in {f.file for f in store.filings().asked + store.filings().unnumbered}
+
+
+def test_a_fleet_the_fcc_gives_no_number_for_shows_none_of_ours(store, get, monkeypatch):
+    records = copy.deepcopy(RECORDS)
+    row = next(r for r in records if r["fcc_file_number"] == "SAT-LOA-20260630-00264")
+    row.update(fcc_satellite_count=None, flag_satellite_count_is_maximum=None, fcc_request_sentence=None, notices=[], icfs_state="Pending Review")
+    use(monkeypatch, records)
+    assert row["fcc_file_number"] in {f.file for f in store.filings().unnumbered}
+    text = get("/fleets/planned")
+    item = next(x for x in re.findall(r"<li><b>.*?</li>", text, re.S) if row["fcc_file_number"] in x)
+    outside = words(re.sub(r"<q>.*?</q>", "", item, flags=re.S))
+    assert "100,000" not in outside and "How many satellites: see the filing" in outside and "no number from the FCC yet" in text
+
+
 def test_the_fleets_page_has_the_way_in_the_lines_and_the_new_companies(get):
     text = get("/fleets")
     way = words(re.search(r'<section class="ff ff-way".*?</section>', text, re.S)[0])
