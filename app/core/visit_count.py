@@ -52,6 +52,7 @@ EVENTS = {
     "passes_found": "Found passes for a place", "radio_passes_found": "Got radio pass times",
     **{f"filter_{kind}": f"Used a filter: {kind}" for kind in ("type", "status", "orbit", "owner", "launch", "purpose", "fleet")},
     "close_pass_opened": "Opened a close pass", "reentry_opened": "Opened a re-entry", "launch_opened": "Opened a launch",
+    "cloud_shown": "Showed the cloud forecast",
     "link_copied": "Copied a link", "data_taken": "Downloaded or copied data", "search_empty": "Search found nothing"}
 EVENT_ROUTE = "/_did"
 NOT_PAGES = ("/_", "/static/", "/assets/", "/explore/fragment/", "/download/")

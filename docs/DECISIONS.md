@@ -3240,6 +3240,13 @@ The rule (UX rule N8): an area with several pages has a short, server-written pa
 thing and a row per page with one figure. One builder writes them all. Re-entries' is `/re-entries`: the next object to fall with its
 margin, no countdown; Coming down soon moves to `/re-entries/soon`, its old addresses redirecting in one hop. Builds on D-147.
 
+## D-150 Tonight's sky, brightness in words, and a cloud forecast the browser asks for
+**Date:** 2026-12-31 · **Status:** Proposed (the owner approved the preview on 2 Jan 2027)
+**Component:** `static/passes/`, `app/core/viewer.py`. Record: [D-150](decisions/D-150-tonights-sky-brightness-and-cloud.md).
+Passes stays one page, `/passes`: an opened pass has the whole sky, with tonight's others as dots. Words beside the stars say how bright a pass looks (replaces
+D-085's "never shown"), and a faint satellite loses stars for it, one of unknown brightness having three at most (supersedes D-081's stars in part). A press gets the cloud forecast: the visitor's browser asks Open-Meteo and sends the place to 0.1 degrees; SatTrack never
+receives it. The host is allowed in one worker's own policy and on no page. Open-Meteo is free only while SatTrack has no adverts or subscriptions.
+
 ## D-151 US satellite filings on the site: a page in Data, and what each fleet has asked for
 **Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
 **Component:** `int__fcc__fleet_or_single_satellite`, dataset `fcc_filings`, `app/core/fcc_filings_page.py`. Record: [D-151](decisions/D-151-fcc-filings-pages.md).

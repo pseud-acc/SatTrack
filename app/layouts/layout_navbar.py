@@ -91,11 +91,11 @@ SERVER_PAGE = ("/launches", "/re-entries")   # ... and one whose own pages (/lau
 FOLDED = {"why": "tablet", "data": "phone"}   # section: the widest kind of screen on which More stands in for its label
 MORE_MENU = {"id": "nav-etc", "label": "More", "section": "etc", "menu": "nav-etc-menu", "phone": True}
 
-PASSES = (("passes", "Passes over me", "/passes"),)
+PASSES = (("passes", "Passes over me", "/passes"),)   # the whole tool: satellites, time, place and filters
 
 
 def pass_links():
-    """(key, label, href) under Passes: Passes over me, then Radio satellites while the data has signals (D-128)."""
+    """(key, label, href) under Passes: Passes over me (D-150), then Radio satellites while the data has signals (D-128)."""
     from app.core.radio import links
     try:
         return PASSES + tuple(links())
@@ -286,7 +286,7 @@ def _page_entries():
     pages += [(title, href, words) for title, href, words, key in (
         ("Every launch since 1957", "/launches/every", "launches rockets history past find a launch who launched the most", "launch_history"),
         ("Rockets and failures", "/launches/rockets", "launches most reliable rocket failed exploded", "launch_records")) if held.get(key) is not None]
-    pages.append(("Passes over me", "/passes", "tools passes over you when can i see the iss tonight sky"))
+    pages.append(("Passes over me", "/passes", "tools passes over you when can i see the iss tonight’s tonight's sky what can i see stargazing visible satellites space station cloud weather forecast clear"))
     pages += [(title, href, "tools amateur ham radio frequencies doppler transponder repeater scanner")
               for _, title, href in pass_links()[len(PASSES):]]
     pages += [("In orbit" if key == "summary" else "What launches left in orbit" if key == "launches" else f"In orbit: {title}", href, "explore history summary catalogue in orbit")

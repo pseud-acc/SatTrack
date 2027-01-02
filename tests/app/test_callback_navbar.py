@@ -15,7 +15,7 @@ LABELS = ("home", "viz", "passes", "launches", "orbit", "reentries", "data")
     ("/in-orbit", "orbit"), ("/in-orbit/constellations", "orbit"), ("/in-orbit/", "orbit"), ("/in-orbit/close-passes", "orbit"),
     ("/re-entries/numbers", "reentries"), ("/re-entries/past", "reentries"), ("/re-entries/", "reentries"),
     ("/launches", "launches"), ("/launches/left-in-orbit", "launches"), ("/sources", "data"), ("/faq", None), ("/about", None),
-    ("/in-orbiter", "home"), ("/passes", "passes"), ("/passes/", "passes"), ("/passes/x", "home"),
+    ("/in-orbiter", "home"), ("/passes", "passes"), ("/passes/", "passes"), ("/passes/tonight", "home"), ("/passes/x", "home"),
     ("/events", "home"), ("/explore", "home")])   # gone: the server redirects them before the router is asked
 def test_active_link(callbacks, path, lit):
     status, out = callbacks.call("nav-home", "url.pathname", **{"url.pathname": path})

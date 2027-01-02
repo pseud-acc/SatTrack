@@ -49,9 +49,12 @@ const S = window.sattrackPasses = {
   filter: "visible", span: "5", minAngle: 10, view: "cards", sort: { key: "time", dir: 1 }, open: null,
   screen: "main", mode: null, pending: null, step: 1, zoom: 1, pan: [0, 0], geo: null,
   result: null, tonight: null, teaser: null, busy: false, req: 0, zones: null, places: null, tz: null, timer: null,
-  names: {},       // SATCAT number -> name, from the worker
+  names: {},       // SATCAT number -> the catalogue's name, from the worker
+  plain: {},       // SATCAT number -> what the page calls it
+  apart: new Map(),   // what tells objects of one name apart in the list shown (core.apart)
   which: "best",   // with no single satellite: "best" (Worth looking up), "all", "chosen" (several) or "filter"
   chosen: [], filterSpec: null, draft: null, draftCount: null, order: "soon", limit: PAGE, pickMode: "replace",
+  cloud: { on: false, state: "off", key: null, at: 0, data: null, w: null },   // the cloud forecast (D-150), off until pressed
   pool: [], queue: [], tracks: {}, selCount: null, selFor: null, redraw: null, trackAsked: null,
   stats: { redraws: 0, redrawMs: 0 },   // how much of the page's time a long search's redraws took (for the tests)
   downloads: [],   // what the page last offered as a file (name and text), for the browser tests
@@ -129,18 +132,24 @@ function loadSaved() {
     const tidy = (p) => { const c = p && core.cleanPlace(p.lat, p.lon); return c ? { ...c, name: typeof p.name === "string" ? p.name.slice(0, 80) : null } : null; };
     S.remember = true;
     S.place = tidy(doc.place);
+    if (doc.cloud === true) S.cloud.on = true;   // pressed on an earlier visit, and never turned off
     S.recent = (Array.isArray(doc.recent) ? doc.recent : []).map(tidy).filter(Boolean).slice(0, 5);
   } catch (e) { /* no storage, or not ours: start without a place */ }
 }
 function save() {
   try {
-    if (S.remember && S.place) window.localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, place: S.place, recent: S.recent }));
+    if (S.remember && S.place) window.localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, place: S.place, recent: S.recent, ...(S.cloud.on ? { cloud: true } : {}) }));
     else window.localStorage.removeItem(STORE_KEY);
   } catch (e) { /* storage is off: the place lasts for this visit */ }
 }
 function placeName(lat, lon, fallback) {
   const near = S.places ? core.nearestPlace(S.places, lat, lon) : null;
   return near ? `near ${near.name}` : (fallback || null);
+}
+function nameLate() {   // a place set before the names had arrived gets its name now
+  if (!S.place || S.place.name) return;
+  S.place.name = placeName(S.place.lat, S.place.lon);
+  if (S.place.name) save();
 }
 const placeLabel = (p) => p.name || core.formatPlace(p.lat, p.lon);
 
@@ -172,7 +181,7 @@ function loadReference() {
   }
   if (S.cfg.places && S.places === null) {
     S.places = false;
-    get(S.cfg.places).then((doc) => { S.places = Array.isArray(doc.records) ? doc.records : []; render(); })
+    get(S.cfg.places).then((doc) => { S.places = Array.isArray(doc.records) ? doc.records : []; nameLate(); render(); })
       .catch(() => { S.places = null; });
   }
 }
@@ -211,7 +220,7 @@ function startWorker() {
   w.onmessage = ({ data: msg }) => {
     for (const heard of workerListeners) heard(msg);
     if (msg.type === "ready") { S.ready = true; S.meta = msg; S.order = orderFor(S.which); askName(); compute(); teaser(); render(); }
-    else if (msg.type === "sat") { S.names[msg.satcatId] = msg.sat ? msg.sat.name : null; render(); }
+    else if (msg.type === "sat") { S.names[msg.satcatId] = msg.sat ? msg.sat.catalogue : null; S.plain[msg.satcatId] = msg.sat ? msg.sat.name : null; render(); }
     else if (msg.type === "passes" && msg.id === S.req) { S.busy = false; S.result = { ...msg, nowMs: S.asked.fromMs, asked: S.asked }; render(); }
     else if (msg.type === "selected") selected(msg);
     else if (msg.type === "scanned") scanned(S.pool[0], msg);
@@ -245,6 +254,7 @@ function compute() {
   if (!S.ready || !S.place) return;
   if (window.sattrackDidOnce) window.sattrackDidOnce("passes_found");   // that it was done, never the place
   const fromMs = Date.now(), id = ++S.req;
+  askCloud();
   S.busy = true; S.error = null; S.limit = PAGE; S.queue = []; S.tracks = {}; S.trackAsked = null;
   S.asked = { fromMs, sat: S.sat, key: selKey(), span: S.span, minAngle: S.minAngle, lat: S.place.lat, lon: S.place.lon };
   if (S.sat) {
@@ -391,6 +401,7 @@ function address() {
   if (inSub()) S.pendingUrl = url;   // picked on the picker: the address changes once its history entry is gone
   else { try { window.history.replaceState(null, "", url); } catch (e) { /* the address stays */ } }
 }
+const twin = (p) => S.apart.get(p.satcat_id) || null;   // what tells it from another of its name in the list shown
 // Which satellites: "best", "all" or "filter" (the chosen ones go through setSat/setChosen)
 function setWhich(which) {
   S.sat = null; S.which = which; S.open = null; S.screen = S.place ? "main" : "place"; S.filter = "visible";
@@ -422,10 +433,10 @@ function openPicker(mode) { S.pickMode = mode; S.screen = "picker"; render(); }
 
 function listed() {
   const src = S.sat ? S.result : S.tonight;
-  if (!src) return { all: [], shown: [], hidden: 0 };
+  if (!src) return { all: [], shown: [], hidden: 0, clouded: [] };
   const all = src.passes;
   const shown = S.filter === "all" && !visibleOnly() ? all : all.filter((p) => p.visible);
-  return { all, shown: ordered(shown), hidden: all.length - shown.length };
+  return { all, hidden: all.length - shown.length, ...ordered(shown) };
 }
 // A long search lists visible passes only (D-085)
 const visibleByMode = (which) => which === "best" || which === "all";
@@ -439,12 +450,15 @@ const orderFor = (which) => (visibleByMode(which) && hasBrightness() ? "best" : 
 // "Best" order: the space stations first (their brightness estimate is far too faint, D-084), then the brightest
 // when the data has brightness estimates, then the most stars, then the soonest
 const when = (p) => core.moments(p).first.t;
+// {shown, clouded: the passes cloud is likely to hide, when they have been put last, first: the pass that leads before cloud counts}
 function ordered(list) {
-  if (S.sat) return list;
-  if (S.order === "soon" || !hasBrightness()) return list.slice().sort((a, b) => when(a) - when(b) || a.satcat_id - b.satcat_id);   // (a merge can shift a start by seconds)
+  if (S.sat) return { shown: list, clouded: [] };
+  if (S.order === "soon" || !hasBrightness()) return { shown: list.slice().sort((a, b) => when(a) - when(b) || a.satcat_id - b.satcat_id), clouded: [] };   // (a merge can shift a start by seconds)
   const mag = (p) => (p.mag === null || p.mag === undefined ? 99 : p.mag);
-  return list.slice().sort((a, b) => (b.station || 0) - (a.station || 0) || (S.meta && S.meta.magnitudes ? mag(a) - mag(b) : 0)
+  const ranked = list.slice().sort((a, b) => core.rank(b) - core.rank(a) || (S.meta && S.meta.magnitudes ? mag(a) - mag(b) : 0)
                                      || b.stars - a.stars || when(a) - when(b));
+  const [clear, clouded] = core.byCloud(ranked, cloudOf);   // without a forecast nothing is hidden, so nothing moves
+  return { shown: [...clear, ...clouded], clouded, first: ranked[0] };
 }
 function nextVisible(now) {
   const src = S.sat ? S.result : S.tonight;
@@ -453,10 +467,11 @@ function nextVisible(now) {
 const spanText = () => (S.span === "tonight" ? "tonight" : `in the next ${S.span} days`);
 const GROUP_TITLE = { best: "Worth looking up", all: "All satellites", filter: "Filtered satellites", chosen: "Your satellites" };
 const GROUP_CSV = { best: "the space stations and other bright satellites", all: "all satellites", filter: "the filtered satellites", chosen: "the chosen satellites" };
-const nameOf = (id) => S.names[id] || `SATCAT ${id}`;
+const nameOf = (id) =>   // as the search the visitor chose it from has it
+  S.names[id] || `SATCAT ${id}`;
 function satName() {
   if (S.result && S.result.sat && S.result.sat.satcat_id === S.sat) return S.result.sat.name;
-  return S.sat ? (S.names[S.sat] || `SATCAT ${S.sat}`) : null;
+  return S.sat ? (S.plain[S.sat] || `SATCAT ${S.sat}`) : null;
 }
 
 // ---- pieces of the page -------------------------------------------------------------------------------------------
@@ -509,7 +524,7 @@ function remind(p) {
 function downloadCsv() {
   const src = S.sat ? S.result : S.tonight, a = src.asked;
   const text = core.csvFor(sorted(listed().shown), {
-    satName: S.sat ? satName() : null, satcatId: S.sat, lat: a.lat, lon: a.lon, placeName: S.place.name,
+    satName: S.sat ? (S.names[S.sat] || satName()) : null, satcatId: S.sat, lat: a.lat, lon: a.lon, placeName: S.place.name,
     group: S.sat ? null : S.which === "best" && !(S.meta && S.meta.magnitudes) ? "the space stations" : GROUP_CSV[S.which],
     onlyVisible: S.filter === "visible" || visibleOnly(), minAngle: a.minAngle, fromMs: a.fromMs,
     toMs: a.span !== "tonight" ? a.fromMs + Number(a.span) * 86400000 : src.window.end,
@@ -530,7 +545,8 @@ function actions(p, where) {
 }
 
 function detail(p, where) {
-  return [numbers(p), h("p", { class: "p-words" }, sentence(p)),
+  return [numbers(p), h("p", { class: "p-words" }, sentence(p)), p.visible ? expect(p) : null,
+          p.rocket ? h("p", { class: "p-small p-catalogued" }, core.catalogued(p)) : null,
           p.together && p.together.length
             ? h("p", { class: "p-small" }, `Flying with it: ${p.together.join(", ")}.`) : null,
           actions(p, where)];
@@ -540,40 +556,36 @@ function card(p, now, picked) {
   const key = passKey(p), m = core.moments(p), open = S.open === key;
   const route = `${core.dir16(m.first.az)} → ${core.dir16(m.last.az)}`;
   const facts = `${lasts(p.seconds)} · up to ${Math.round(m.high.el)}°`;
-  const spoken = `${dayLabel(m.first.t, now)} ${hm(m.first.t)}${S.sat ? "" : `, ${p.name}`}, `
+  const spoken = `${dayLabel(m.first.t, now)} ${hm(m.first.t)}${S.sat ? "" : `, ${p.name}${twin(p) ? `, ${twin(p)}` : ""}`}, `
     + (p.visible ? `look ${core.word16(m.first.az)} to ${core.word16(m.last.az)}` : NOT_VISIBLE[p.reason].toLowerCase())
     + `, ${lasts(p.seconds).replace(" min", " minutes").replace(/ s$/, " seconds")}, up to ${Math.round(m.high.el)} degrees`
-    + (p.visible ? `, ${p.stars} of 5 stars` : ", not visible");
+    + (p.visible ? `, ${p.stars} of 5 stars${hasBrightness() ? `, ${core.brightness(p).short}` : ""}${cloudOf(p) !== null ? `, ${core.cloudWord(cloudOf(p)).toLowerCase()}` : ""}` : ", not visible");
   const what = S.sat
     ? [h("span", { class: "p-what-1" }, p.visible ? `Look ${route}` : NOT_VISIBLE[p.reason]), h("span", { class: "p-what-2" }, facts)]
     : [h("span", { class: "p-what-1 is-name" }, p.name, p.together && p.together.length ? h("span", { class: "p-plus" }, ` +${p.together.length}`) : null),
-       h("span", { class: "p-what-2" }, `${route} · ${facts}`)];
+       h("span", { class: "p-what-2" }, [route, facts, twin(p)].filter(Boolean).join(" · "))];
   return h("article", { class: "p-pass" + (p.visible ? " is-vis" : "") + (open ? " is-open" : "") + (picked === p ? " is-picked" : ""), "data-pass": key },
            h("button", { type: "button", class: "p-pass-head", "data-k": `p-pass-${key}`, "aria-expanded": String(open), "aria-label": spoken,
                          onclick: () => { S.open = open ? null : key; render(); } },
              h("span", { class: "p-when" }, h("span", { class: "p-time" }, hm(m.first.t)), h("span", { class: "p-day" }, dayLabel(m.first.t, now))),
-             h("span", { class: "p-what" }, what),
-             h("span", { class: "p-rate" }, starsEl(p.visible ? p.stars : 0))),
-           open ? h("div", { class: "p-pass-more" }, detail(p, "card")) : null);
+             h("span", { class: "p-what" }, what, p.visible ? cloudLine(p) : null),
+             h("span", { class: "p-rate" }, starsEl(p.visible ? p.stars : 0), p.visible ? brightEl(p) : null)),
+           open ? h("div", { class: "p-pass-more" }, h("div", { class: "p-card-sky" }, skyOf(p, "card")), h("div", { class: "p-card-facts" }, detail(p, "card"))) : null);   // a laptop has both in the panel beside the list
 }
 
 // The whole sky seen from above the visitor: the horizon is the rim, straight up is the centre, north at the top
-function dome(p) {
+function dome(p, others, where) {
   const track = p.track.length ? p.track : S.tracks[passKey(p)];
-  if (!track) { wantTrack(p); return h("p", { class: "p-small", id: "p-dome-wait" }, "Drawing the sky chart…"); }
-  const C = 120, R = 100, pt = (az, el) => { const r = R * (90 - Math.max(0, el)) / 90, a = az * Math.PI / 180; return [C + r * Math.sin(a), C - r * Math.cos(a)]; };
-  const g = s("svg", { viewBox: "0 0 240 240", class: "p-dome", role: "img",
-                       "aria-label": `Sky chart of the pass: ${sentence(p)}` });
-  g.append(s("circle", { cx: C, cy: C, r: R, class: "p-dome-sky" }));
-  for (const e of [30, 60]) g.append(s("circle", { cx: C, cy: C, r: R * (90 - e) / 90, class: "p-dome-ring" }), s("text", { x: C + 3, y: C - R * (90 - e) / 90 + 11, class: "p-dome-tick" }, `${e}°`));
-  g.append(s("line", { x1: C, y1: C - R, x2: C, y2: C + R, class: "p-dome-ring" }), s("line", { x1: C - R, y1: C, x2: C + R, y2: C, class: "p-dome-ring" }));
-  for (const [l, a] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) { const [x, y] = pt(a, -11); g.append(s("text", { x, y: y + 4, "text-anchor": "middle", class: "p-dome-nesw" }, l)); }
-  const line = (pts, cls) => pts.length > 1 && g.append(s("polyline", { points: pts.map((q) => pt(q[1], q[2]).map((v) => v.toFixed(1)).join(",")).join(" "), class: cls }));
-  line(track, "p-dome-path is-dim");
-  const vis = track.filter((q) => q[4]);
-  line(vis, "p-dome-path");
+  if (!track) { wantTrack(p); return h("p", { class: "p-small", id: `p-dome-wait-${where}` }, "Drawing the sky chart…"); }
+  const g = sky(`Sky chart of the pass: ${sentence(p)}`), pt = skyPoint;
+  for (const q of others) {
+    const [x, y] = pt(q.vis.peak.az, q.vis.peak.el), to = () => openFrom(q, where);
+    g.append(s("circle", { cx: x, cy: y, r: 2.6, class: "p-peak" }), s("circle", { cx: x, cy: y, r: 7, class: "p-hit", "data-dot": passKey(q), onclick: to }, s("title", null, `${hm(q.vis.start.t)} ${callIt(q)}${twin(q) ? `, ${twin(q)}` : ""}`)));
+  }
+  path(g, track);
   const m = core.moments(p), mark = (q, cls, label, dy) => {
-    const [x, y] = pt(q.az, q.el);
+    const [x, y] = pt(q.az, q.el), by = y + dy;
+    if (dy > 0 ? y > 196 || (Math.abs(x - C) > 74 && Math.abs(by - C) < 14) : Math.abs(x - C) < 26 && Math.abs(by - 98) < 12) dy = dy > 0 ? -10 : 18;   // clear of the S, W and E, and of the 60° mark
     g.append(s("circle", { cx: x, cy: y, r: 4.5, class: cls }), s("text", { x: Math.min(214, Math.max(26, x)), y: y + dy, "text-anchor": "middle", class: "p-dome-label" }, label));
   };
   mark(m.first, "p-dome-dot", hm(m.first.t), 16);
@@ -581,16 +593,145 @@ function dome(p) {
   mark(m.last, "p-dome-dot is-end", hm(m.last.t), 16);
   return g;
 }
+// A dot on the sky opens its pass: in the panel beside the list, or its own card on a smaller screen, brought into view
+function openFrom(q, where) {
+  S.open = passKey(q);
+  if (where === "card") S.limit = Math.max(S.limit, listed().shown.indexOf(q) + 1);
+  render();
+  const head = where === "card" && S.el.querySelector(`[data-k="p-pass-${passKey(q)}"]`);
+  if (head) { head.focus({ preventScroll: true }); head.scrollIntoView({ block: "start", behavior: "instant" }); }
+}
+// The sky for an open pass, with tonight's other good passes as dots
+function skyOf(p, where) {
+  const others = alsoTonight(p);
+  return [dome(p, others, where), h("p", { class: "p-small" }, others.length ? "Your whole sky: the rim is the horizon. Each dot is another good pass tonight, at its highest point. Choose one to see its path."
+    : "The whole sky: the rim is the horizon, the centre is straight up.")];
+}
+const C = 120, R = 100, skyPoint = (az, el) => { const r = R * (90 - Math.max(0, el)) / 90, a = az * Math.PI / 180; return [C + r * Math.sin(a), C - r * Math.cos(a)]; };
+function path(g, track) {   // a pass across the sky, the part you can see in gold
+  const line = (pts, cls) => pts.length > 1 && g.append(s("polyline", { points: pts.map((q) => skyPoint(q[1], q[2]).map((v) => v.toFixed(1)).join(",")).join(" "), class: cls }));
+  line(track, "p-dome-path is-dim");
+  line(track.filter((q) => q[4]), "p-dome-path");
+}
+function sky(label) {   // the empty chart
+  const g = s("svg", { viewBox: "0 0 240 240", class: "p-dome", role: "img", "aria-label": label });
+  g.append(s("circle", { cx: C, cy: C, r: R, class: "p-dome-sky" }));
+  for (const e of [30, 60]) g.append(s("circle", { cx: C, cy: C, r: R * (90 - e) / 90, class: "p-dome-ring" }), s("text", { x: C + 3, y: C - R * (90 - e) / 90 + 11, class: "p-dome-tick" }, `${e}°`));
+  g.append(s("line", { x1: C, y1: C - R, x2: C, y2: C + R, class: "p-dome-ring" }), s("line", { x1: C - R, y1: C, x2: C + R, y2: C, class: "p-dome-ring" }));
+  for (const [l, a] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) { const [x, y] = skyPoint(a, -11); g.append(s("text", { x, y: y + 4, "text-anchor": "middle", class: "p-dome-nesw" }, l)); }
+  return g;
+}
 
+// ---- how bright, and whether you will see it (D-150) -----------------------------------------------------------------
+
+const NASA_ISS = "https://www.nasa.gov/spot-the-station/";
+const away = (href, text, id) => h("a", { href, id, class: "p-link", target: "_blank", rel: "noopener" }, text);
+const brightEl = (p) => (hasBrightness() ? h("span", { class: "p-bright" }, core.brightness(p).short) : null);
+// The parts of the answer to "will I see it", under an open pass
+function expect(p) {
+  const c = S.cloud.on && S.cloud.state === "shown" ? cloudOf(p) : null, [verdict, why] = core.chance(p, c);
+  const row = (k, v) => h("tr", null, h("th", { scope: "row" }, k), h("td", null, v));
+  const bright = p.satcat_id === core.ISS ? ["Very bright. ", away(NASA_ISS, "NASA", "p-nasa-link"), " calls it the third brightest object in the sky. SatTrack has no measured figure for it yet."] : core.brightness(p).full;
+  return h("div", { class: "p-expect" }, h("p", { class: "p-chance" }, h("b", null, verdict), `: ${why}.`),
+           h("table", { class: "p-why" }, h("tbody", null, hasBrightness() ? row("Bright", bright) : null, row("High", `${Math.round(p.vis.peak.el)}° up, ${howHigh(p.vis.peak.el)}`),
+             row("In view", lasts(p.seconds)), row("Dark", p.sun <= -12 ? "Yes, fully dark" : "Not quite: twilight"),
+             S.cloud.on && S.cloud.state === "shown" ? row("Cloud", c === null ? "No forecast yet. One comes 7 days before." : `${core.cloudWord(c)}, ${c}% covered`) : null)));
+}
+
+// ---- the cloud forecast (D-150) ----------------------------------------------------------------------------------------
+// Nothing is asked for until the visitor presses the button that says what is sent. It is then asked for by this browser,
+// for the place to 0.1 degrees, at most once an hour, and stays on until they turn it off.
+
+const OPEN_METEO = "https://open-meteo.com/";
+function askCloud(again) {
+  const c = S.cloud;
+  if (!c.on || !S.place || !S.cfg.cloud) return;
+  const url = core.forecastUrl(S.cfg.weather, S.place);
+  if (!again && c.key === url && Date.now() - c.at < (c.state === "down" ? 300000 : 3600000)) return;
+  if (c.w) c.w.terminate();
+  if (c.key !== url) c.data = null;
+  c.key = url; c.at = Date.now(); if (!c.data) c.state = "asking";
+  const w = c.w = new Worker(S.cfg.cloud, { type: "module" }), done = (doc) => {
+    if (c.w !== w) return;
+    w.terminate(); c.w = null;
+    const got = core.readForecast(doc);   // an older forecast for this place stays when a newer one can't be had
+    if (got) c.data = got;
+    c.state = c.data ? "shown" : "down";
+    if (S.screen === "main") render();
+  };
+  w.onmessage = ({ data }) => done(data);
+  w.onerror = () => done(null);
+  w.postMessage(url);
+}
+function setCloud(on) {
+  const c = S.cloud;
+  if (c.w) { c.w.terminate(); c.w = null; }
+  c.on = on; c.state = "off"; c.key = null; c.data = null;
+  save();
+  if (on) { askCloud(); if (window.sattrackDid) window.sattrackDid("cloud_shown"); }
+  render();
+}
+const cloudOf = (p) => (S.cloud.data && S.cloud.on ? core.cloudAt(S.cloud.data, core.moments(p).high.t) : null);
+// how grey an hour is drawn: a nearly clear hour looks clear
+const shade = (c) => `--c:${Math.round(100 * (c / 100) ** 1.7)}%`;
+function cloudLine(p) {   // a pass's own cloud, in the list
+  if (!S.cloud.on || S.cloud.state !== "shown") return null;
+  const c = cloudOf(p);
+  return h("span", { class: "p-what-2" }, c === null ? "No cloud forecast yet" : [h("span", { class: "p-sky", style: shade(c), "aria-hidden": "true" }), ` ${core.cloudWord(c)} · ${c}% cloud`]);
+}
+const overHere = () => (S.place.name ? core.overWords(S.place.name) : "over you");
+const cloudCredit = () => ["For your place, asked for by your browser. ", away(OPEN_METEO, "Weather data by Open-Meteo.com", "p-cloud-credit"), ". ",
+                           button("p-cloud-off", "Turn off", () => setCloud(false), { class: "p-textbtn" })];
+const WHAT_IS_SENT = "Your browser asks Open-Meteo, a weather service, and sends it your place to about 10 km.";
+const cloudOn = () => button("p-cloud-on", "Show the cloud forecast", () => setCloud(true), { class: "p-btn" });
+const CLOUD_DOWN = "The cloud forecast can’t be reached right now. The pass times below are not affected.";
+function nightCard(night, passes, now) {
+  const c = S.cloud, card = (title, ...kids) => h("section", { class: "p-night", id: "p-night", "aria-labelledby": "p-night-h" }, h("h2", { class: "p-h2", id: "p-night-h" }, title), kids);
+  if (!S.cfg.cloud) return null;
+  if (!c.on) return card("Will it be clear tonight?", h("p", null, `See the cloud hour by hour, and for every pass below. ${WHAT_IS_SENT}`), cloudOn());
+  if (c.state === "asking") return card(`Sky ${overHere()} tonight`, h("p", { role: "status" }, "Asking for the cloud forecast…"));
+  const hours = c.data && night ? core.nightHours(c.data, night, now) : [];
+  if (c.state === "down" || (night && hours.length < 2)) {
+    return card(`Sky ${overHere()} tonight`, h("p", { role: "status" }, CLOUD_DOWN),
+                h("div", { class: "p-night-down" }, button("p-cloud-again", "Try again", () => { askCloud(true); c.state = "asking"; render(); }, { class: "p-btn is-small" }), button("p-cloud-off", "Turn off", () => setCloud(false), { class: "p-textbtn" })));
+  }
+  if (!night) return card(`Sky ${overHere()} tonight`, h("p", { role: "status" }, "Working out when it gets dark…"));
+  const from = hours[0].t, span = hours.length * 3600000;
+  const good = passes.filter((p) => p.visible && p.stars >= 4 && (p.satcat_id === core.ISS || (core.brightness(p).mag ?? 99) <= 2.6) && p.vis.peak.t >= Math.max(now, from) && p.vis.peak.t < from + span);
+  const label = (t) => { const d = new Date(t); return d.getMinutes() ? hm(t) : pad(d.getHours()); };
+  return card(night.kind === "no-dark" ? `Cloud ${overHere()}, hour by hour` : core.nightWords(hours, overHere(), (t) => (hm(t) === "00:00" ? "midnight" : hm(t))),
+              h("div", { class: "p-tl", role: "img", "aria-label": `Cloud hour by hour: ${hours.map((x) => `${hm(x.t)} ${x.cloud}%`).join(", ")}` },
+                h("div", { class: "p-tl-dots" }, good.map((p) => h("i", { class: p.satcat_id === core.ISS ? "is-iss" : null, style: `left:${((p.vis.peak.t - from) / span * 100).toFixed(1)}%` }))),
+                h("div", { class: "p-strip" }, hours.map((x) => h("span", { class: "p-cell", style: shade(x.cloud) }))),
+                h("div", { class: "p-hrs" }, hours.map((x, i) => h("span", null, i % 3 === 0 ? label(x.t) : "")))),
+              h("p", { class: "p-key", "aria-hidden": "true" }, good.length ? h("span", null, h("i", { class: "p-dot" }), "a bright pass") : null,
+                h("span", null, h("i", { class: "p-cell", style: shade(5) }), "clear"), h("span", null, h("i", { class: "p-cell", style: shade(97) }), "cloudy")),
+              h("p", { class: "p-small" }, cloudCredit()));
+}
+
+const callIt = (p) => (p.satcat_id === core.ISS ? "Space station" : p.name);
+// Tonight's other passes worth a look, as dots at their highest points on the chosen one's sky (D-150): the most stars first
+const DOTS = 25;
+function alsoTonight(p) {
+  if (S.sat || S.span !== "tonight" || !p.visible) return [];
+  return listed().shown.filter((q) => q !== p && q.visible && q.stars >= 3).sort((a, b) => b.stars - a.stars).slice(0, DOTS - 1);
+}
 function chosen(p, now) {
   const m = core.moments(p);
   return h("aside", { class: "p-detail", id: "p-detail", "aria-label": "The chosen pass" },
            h("div", { class: "p-detail-head" },
              h("h2", { class: "p-h2" }, `${S.sat ? "" : `${p.name} · `}${dayLabel(m.first.t, now)} ${hm(m.first.t)} to ${hm(m.last.t)}`),
              p.visible ? h("span", { class: "p-badge" }, "VISIBLE") : h("span", { class: "p-badge is-grey" }, "NOT VISIBLE")),
-           dome(p),
-           h("p", { class: "p-small" }, "The whole sky: the rim is the horizon, the centre is straight up."),
-           detail(p, "side"));
+           h("div", { class: "p-detail-body", id: "p-detail-body", "data-k": "p-detail-body", "data-of": passKey(p), tabindex: "0", role: "region", "aria-label": "Details of the chosen pass", onscroll: moreBelow },
+           skyOf(p, "side"),
+           detail(p, "side")),
+           h("button", { type: "button", class: "p-detail-more", id: "p-detail-more", tabindex: "-1", "aria-hidden": "true", hidden: true,
+                         onclick: () => { const b = document.getElementById("p-detail-body"); b.scrollBy({ top: b.clientHeight * 0.8, behavior: "smooth" }); } }, "More below ↓"));
+}
+// The panel scrolls by itself, and says so while there is more under its edge. The keyboard scrolls the panel itself
+function moreBelow() {
+  const b = document.getElementById("p-detail-body"), more = document.getElementById("p-detail-more");
+  if (b && more) more.hidden = b.scrollHeight - b.clientHeight - b.scrollTop < 8;
 }
 
 function countdown(p, now) {
@@ -614,22 +755,26 @@ function table(passes, now) {
              button(`p-sort-${key}`, [text, h("span", { class: "p-sort-mark", "aria-hidden": "true" }, on ? (S.sort.dir > 0 ? " ▲" : " ▼") : "")],
                     () => { S.sort = { key, dir: on ? -S.sort.dir : (key === "time" ? 1 : -1) }; render(); }, { class: "p-sort" }));
   };
-  const two = (a, b) => h("td", null, h("span", { class: "p-t1" }, a), h("span", { class: "p-t2" }, b));
+  const bright = hasBrightness(), clouds = S.cloud.on && S.cloud.state === "shown";
+  // in a narrow list how bright and the cloud go under the name instead of in columns of their own
+  const aside = (p) => (p.visible ? [bright ? core.brightness(p).short : null, clouds && cloudOf(p) !== null ? `${cloudOf(p)}% cloud` : null].filter(Boolean).join(", ") : "");
+  const two = (a, b, c) => h("td", null, h("span", { class: "p-t1" }, a), h("span", { class: "p-t2" }, b), c ? h("span", { class: "p-t3" }, c) : null);
   const rows = sorted(passes).slice(0, shownLimit()).map((p) => {
     const m = core.moments(p);
     return h("tr", { class: p.visible ? "is-vis" : "is-not", "data-pass": passKey(p) },
-             two(S.sat ? shortDate(m.first.t) : p.name, S.sat ? dayLabel(m.first.t, now) : shortDate(m.first.t)),
+             two(S.sat ? shortDate(m.first.t) : p.name, S.sat ? dayLabel(m.first.t, now) : [shortDate(m.first.t), twin(p)].filter(Boolean).join(" · "), aside(p)),
              two(hms(m.first.t), `${core.dir16(m.first.az)} ${Math.round(m.first.az)}°`),
              two(hms(m.high.t), `${Math.round(m.high.el)}° ${core.dir16(m.high.az)}`),
              two(hms(m.last.t), `${core.dir16(m.last.az)} ${Math.round(m.last.az)}°${m.last.why === "shadow" ? " shadow" : ""}`),
              h("td", null, lasts(p.seconds)),
+             clouds ? h("td", { class: "p-t-wide" }, !p.visible ? "" : cloudOf(p) === null ? "–" : `${cloudOf(p)}%`) : null, bright ? h("td", { class: "p-t-wide" }, p.visible ? core.brightness(p).short : "") : null,
              h("td", null, p.visible ? h("span", { class: "p-stars", role: "img", "aria-label": `${p.stars} of 5 stars` }, `${p.stars}★`) : h("span", { class: "p-t2" }, { daylight: "day", shadow: "shadow", brief: "brief" }[p.reason])));
   });
   return h("div", { class: "p-table-wrap" },
            h("table", { class: "p-table", id: "p-table" },
              h("caption", { class: "p-sr" }, "Passes: when each starts, is highest and ends, with the angle above the horizon and the compass direction"),
              h("thead", null, h("tr", null, head("time", "When"), h("th", { scope: "col" }, "Starts"), head("angle", "Highest"),
-                                 h("th", { scope: "col" }, "Ends"), head("lasts", "Lasts"), head("stars", "Stars"))),
+                                 h("th", { scope: "col" }, "Ends"), head("lasts", "Lasts"), clouds ? h("th", { scope: "col", class: "p-t-wide" }, "Cloud") : null, bright ? h("th", { scope: "col", class: "p-t-wide" }, "How bright") : null, head("stars", "Stars"))),
              h("tbody", null, rows)),
            h("p", { class: "p-small" }, "Angle: degrees above the horizon. Direction: compass point and bearing. The CSV has every figure in UTC."));
 }
@@ -652,7 +797,7 @@ const WHICH = [["best", "★ Worth looking up", "p-which-best"], ["all", "All sa
                ["chosen", "Choose", "p-which-one"], ["filter", "Filter", "p-which-filter"]];
 function whichLine(mode) {
   if (mode === "best") return "The space stations" + (S.meta && S.meta.magnitudes ? " and the brightest objects" : "") + ": easy to see with just your eyes.";
-  if (mode === "all") return `Every object SatTrack tracks${S.meta ? ` (${S.meta.count.toLocaleString("en-GB")})` : ""}. Only passes you can see, the best first.`;
+  if (mode === "all") return `Every object SatTrack tracks${S.meta ? ` (${S.meta.count.toLocaleString("en-GB")})` : ""}. Only passes you can see, the ${hasBrightness() ? "brightest" : "best"} first.`;
   if (mode === "chosen") return "One or more satellites, picked from the list.";
   return "Satellites matching your filters, e.g. payloads launched this year.";
 }
@@ -780,17 +925,21 @@ function emptyText(src) {
 
 function mainScreen(now) {
   const src = S.sat ? S.result : S.tonight, L = listed();
+  S.apart = core.apart(L.shown);
   // a list is shown only for what is asked for now: a change of satellite, place, span or angle shows "Working out"
   const a = src && src.asked;
   const current = !!a && a.sat === S.sat && a.key === selKey() && a.lat === S.place.lat && a.lon === S.place.lon
     && a.minAngle === S.minAngle && a.span === S.span;
   const next = current ? nextVisible(now) : null;
   const picked = current ? (L.shown.find((p) => passKey(p) === S.open) || L.shown[0] || null) : null;
+  // what cloud did to this order: the cards only, as the table has an order of its own
+  const some = L.clouded.length && L.clouded.length < L.shown.length, cutAt = some ? L.clouded[0] : null, cards = S.view === "cards" && current;
+  const led = cards && some && L.clouded.includes(L.first) ? L.first : null;
   let body;
   if (S.error) body = h("p", { class: "p-empty", role: "alert" }, S.error);
   else if (!current || (S.busy && !L.shown.length)) body = h("p", { class: "p-empty", role: "status" }, S.ready ? "Working out the passes…" : "Loading the orbit data…");
   else if (!L.shown.length) body = h("p", { class: "p-empty", id: "p-empty", role: "status" }, emptyText(src));
-  else body = S.view === "table" ? table(L.shown, now) : h("div", { class: "p-cards", id: "p-cards" }, L.shown.slice(0, shownLimit()).map((p) => card(p, now, picked)));
+  else body = S.view === "table" ? table(L.shown, now) : h("div", { class: "p-cards", id: "p-cards" }, L.shown.slice(0, shownLimit()).map((p) => [p === cutAt ? h("h2", { class: "p-h2 p-cut", id: "p-cut" }, `Likely hidden by cloud (${L.clouded.length.toLocaleString("en-GB")})`) : null, card(p, now, picked)]));
   const left = current && !S.error ? L.shown.length - shownLimit() : 0;
   const epoch = S.sat && current && src.sat && src.sat.epoch ? Date.parse(src.sat.epoch + "Z") : null;
   const zone = zoneShort();
@@ -798,6 +947,7 @@ function mainScreen(now) {
            side(now),
            h("div", { class: "p-mid" },
              h("h1", { class: "p-title", id: "p-title" }, S.sat ? `Passes of ${satName()}` : `${GROUP_TITLE[S.which]} ${spanText()}`),
+             S.error ? null : nightCard(current ? src.window : null, current ? L.all : [], now),
              h("div", { class: "p-tools" },
                h("span", { class: "p-summary", id: "p-summary", role: "status" }, current ? summaryLine(L, src) : ""),
                h("span", { class: "p-seg", role: "group", "aria-label": "Show as" },
@@ -807,6 +957,9 @@ function mainScreen(now) {
              !S.sat && current && hasBrightness() ? orderChips() : null,
              !S.sat && current && S.busy && src.total ? progressBar(src) : null,
              next ? countdown(next, now) : null,
+             hasBrightness() && current && L.shown.some((p) => p.visible) ? h("p", { class: "p-small p-rowkey", id: "p-starkey" }, "More stars: higher, longer and brighter. A faint satellite loses two or more. One of unknown brightness has three at most. Cloud isn’t counted.") : null,
+             cards && L.clouded.length ? h("p", { class: "p-small p-rowkey", id: "p-cloud-last" }, some ? "Passes that cloud is likely to hide are listed last, whatever their stars." : "Cloud is likely to hide every one of these.") : null,
+             led ? h("p", { class: "p-small p-rowkey", id: "p-moved" }, `${led.name}, ${dayLabel(when(led), now).replace(/^To/, "to")} at ${hm(when(led))}, would come first, but cloud is likely to hide it (${cloudOf(led)}%).`) : null,
              body,
              left > 0 ? button("p-more", `Show ${Math.min(PAGE, left)} more (${left.toLocaleString("en-GB")} not shown yet)`, () => { S.limit += PAGE; render(); }, { class: "p-btn is-wide p-more" }) : null,
              h("p", { class: "p-small", id: "p-age" },
@@ -1025,7 +1178,8 @@ function placeScreen() {
                               h("div", { class: "p-chips", id: "p-recent", role: "group", "aria-labelledby": "p-recent-lbl" },
                                 S.recent.map((r, i) => chip(`p-recent-${i}`, placeLabel(r), false, () => setPlace(r.lat, r.lon, r.name))))] : null,
            rememberBox(),
-           h("p", { class: "p-small", id: "p-privacy" }, "Your place stays in this browser, rounded to about 1 km. It is never sent to SatTrack, and it is saved on this device only if you tick Remember.")];
+           h("p", { class: "p-small", id: "p-privacy" }, "Your place stays in this browser, rounded to about 1 km. It is never sent to SatTrack, and it is saved on this device only if you tick Remember.",
+             S.cloud.on ? " The cloud forecast is on, so your browser also sends it, to about 10 km, to Open-Meteo." : null)];
   const pick = !S.sat ? button("p-pick-link", "Or pick a specific satellite →", () => { S.screen = "picker"; render(); }, { class: "p-linkbtn is-big" }) : null;
   const teaser = !S.sat && !S.place ? teaserList() : null;
   if (wide) {
@@ -1272,9 +1426,13 @@ function render() {
     if (el.querySelector(`[data-screen="${S.screen}"]`)) return;   // such a screen redraws itself (Look now, 10 times a second)
     screen = screens[S.screen](now);
   } else screen = (S.screen === "place" || !S.place) ? placeScreen() : mainScreen(now);
+  const was = el.querySelector("#p-detail-body"), at = was ? [was.dataset.of, was.scrollTop] : null;
   el.replaceChildren(h("div", { class: "p-wrap" }, screen));
+  const body = el.querySelector("#p-detail-body");
+  if (body && at && body.dataset.of === at[0]) body.scrollTop = at[1];   // the same pass drawn again stays where it was; another starts at its top
+  moreBelow();
   if (focus) { const again = el.querySelector(`[data-k="${CSS.escape(focus)}"]`); if (again) again.focus({ preventScroll: true }); }
-  window.scrollTo(0, scroll);
+  if (window.scrollY !== scroll) window.scrollTo({ top: scroll, behavior: "instant" });   // the same place, at once
 }
 const screens = {};   // further screens by name: static/passes/look.js adds "look"
 const closers = {};   // how to leave such a screen (look.js: stop the sensors and the clock)
@@ -1318,6 +1476,7 @@ function tick() {
 function stop() {
   if (S.timer) { clearInterval(S.timer); S.timer = null; }
   if (S.worker) { S.worker.terminate(); S.worker = null; S.ready = false; }
+  if (S.cloud.w) { S.cloud.w.terminate(); S.cloud.w = null; S.cloud.key = null; }
   for (const slot of S.pool) if (slot.w) slot.w.terminate();
   S.pool = []; S.queue = [];
 }
@@ -1326,7 +1485,7 @@ export async function mount(el, cfg) {
   stop();
   S.el = el; S.cfg = cfg; S.shown = null; S.pendingUrl = null;
   if (!S.popListening) {
-    S.popListening = true; window.addEventListener("popstate", onPop);
+    S.popListening = true; window.addEventListener("popstate", onPop); window.addEventListener("resize", moreBelow);
     // the location screen changes between one and two columns as the window crosses a laptop's width
     try { window.matchMedia("(min-width: 1024px)").addEventListener("change", () => { if (S.screen === "place" || !S.place) { S.mode = null; render(); } }); } catch (e) { /* old browsers: on the next redraw */ }
   }

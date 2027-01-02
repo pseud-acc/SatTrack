@@ -93,6 +93,10 @@ REGISTER = [
             "The Passes page suggests a starting place from your device's time zone. Public domain.", ("data.iana.org", "www.iana.org")),
     _source("sources-compass", "data", "Compass", "NOAA, World Magnetic Model", "https://www.ncei.noaa.gov/products/world-magnetic-model",
             "Look now turns a phone compass's magnetic north into true north. Public domain.", ("www.ncei.noaa.gov",)),
+    # D-150: asked for by the visitor's browser once they press, never by SatTrack
+    _source("sources-weather", "data", "Cloud forecast", "Weather data by Open-Meteo.com", "https://open-meteo.com/",
+            "Cloud for the next 7 days on the Passes pages, from national weather services' models. Your browser asks for it, and only if "
+            "you press for it.", licence=("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")),
     _source("sources-positions", "data", "Positions", "satellite.js", "https://github.com/shashwatak/satellite-js",
             "Works out positions and pass times in your browser from the element sets, with the SGP4 model. MIT."),
     _source("sources-earth", "pictures", "The Earth", "Natural Earth", "https://www.naturalearthdata.com",

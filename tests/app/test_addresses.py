@@ -14,7 +14,7 @@ MOVES = addresses.examples()
 
 def test_the_list_holds_every_page_that_moved():
     assert len(addresses.MOVED) == 18 and len(MOVES) == len(addresses.MOVED) + len(addresses.LEGACY) + len(addresses.UNDER) + 1
-    assert all(old.startswith(("/events", "/explore")) for old, _ in MOVES)
+    assert all(old.startswith(("/events", "/explore", "/passes/tonight")) for old, _ in MOVES)
     assert not any(new.startswith(("/events", "/explore")) for _, new in MOVES)
 
 

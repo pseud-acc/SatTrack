@@ -12,34 +12,11 @@ import pytest
 from playwright.sync_api import expect
 
 import test_look_now
+import test_tonights_sky
 import test_passes
 import test_passes_many
-from _passes_support import TIMEOUT, Visit, records, star, stations, which
+from _passes_support import LAYOUT, TIMEOUT, Visit, records, star, stations, which
 from test_passes import visit  # noqa: F401 - the fixture
-
-LAYOUT = """() => {
-  const out = [], d = document.documentElement, W = window.innerWidth;
-  if (d.scrollWidth > W + 1) out.push(`sideways scroll: ${d.scrollWidth} > ${W}`);
-  const seen = [];
-  for (const e of document.querySelectorAll('#page-passes button, #page-passes a, #page-passes input, #page-passes summary')) {
-    const r = e.getBoundingClientRect();
-    if (!r.width || !r.height || !e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) continue;   // e.g. inside a closed <details>
-    const name = e.id || e.textContent.trim().slice(0, 24);
-    if (r.left < -1 || r.right > W + 1) out.push(`off the screen: ${name}`);
-    if (W < 600 && r.height < 39.5 && e.type !== 'checkbox' && !e.closest('#p-credits')) out.push(`touch target ${Math.round(r.height)} px: ${name}`);
-    for (const [other, o] of seen) {
-      if (e.contains(other) || other.contains(e)) continue;
-      const w = Math.min(r.right, o.right) - Math.max(r.left, o.left), h = Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top);
-      if (w > 1 && h > 1) out.push(`overlap: ${name} and ${other.id || other.textContent.trim().slice(0, 24)}`);
-    }
-    seen.push([e, r]);
-  }
-  for (const e of document.querySelectorAll('#page-passes .p-pass-head, #page-passes .p-count, #page-passes .p-num, #page-passes .p-table, #page-passes .p-tz, #page-passes .p-satpick, #page-passes .p-locline')) {
-    if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${e.className}`);
-  }
-  return out;
-}"""
-
 
 def swipe(page, x, y0, y1, steps=6):
     """A real touch drag through the browser's input pipeline (CDP), not a scripted scroll. The finger rests before
@@ -208,6 +185,11 @@ def test_keyboard_focus_stays_on_a_control_after_it_is_used(visit):
 HERE = "test_passes_layout"
 # Every control the page can show, by the stem of its id, and the test that checks what it does
 CONTROLS = {
+    # D-150: tests/e2e/test_tonights_sky.py
+    "p-detail-more": "test_the_details_panel_scrolls_by_itself",
+    "p-cloud-on": "test_no_forecast_until_pressed_then_the_night_and_every_pass_have_it",
+    "p-cloud-off": "test_no_forecast_until_pressed_then_the_night_and_every_pass_have_it",
+    "p-cloud-again": "test_a_forecast_that_cant_be_reached_says_so_and_the_passes_stay",
     "p-tz-use": "test_the_time_zone_gives_a_rough_guess_in_one_tap",
     "p-tile-geo": "test_my_location_is_asked_for_on_a_tap_and_rounded_to_about_1_km",
     "p-tile-map": "test_a_tap_on_the_map_sets_the_place",
@@ -298,6 +280,9 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
             page.keyboard.press("Escape")
             page.locator("#p-remember").check()
             v.use_time_zone(); collect()
+            page.locator("#p-cloud-on").click()   # Visit lets no request leave this computer, so there is no forecast
+            expect(page.locator("#p-cloud-again")).to_be_visible(); collect()
+            page.locator("#p-cloud-off").click()
             page.locator(".p-pass-head").first.click(); collect()
             page.locator("#p-view-table").click(); collect()
             page.locator("#p-pick-link").click()
@@ -347,7 +332,8 @@ def test_every_control_the_page_shows_has_an_effect_check(browser, base_url):
     assert not unseen, f"listed controls the tour never saw: {unseen}"
     for name in set(CONTROLS.values()) - {HERE}:
         assert callable(getattr(test_passes, name, None) or getattr(test_look_now, name, None)
-                        or getattr(test_passes_many, name, None)), name
+                        or getattr(test_passes_many, name, None)
+                        or getattr(test_tonights_sky, name, None)), name
 
 
 @pytest.mark.parametrize("width", [1366, 1440])

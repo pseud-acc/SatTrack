@@ -55,6 +55,29 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.61.0] - 2027-01-02
+
+### Added
+
+- **How bright a pass looks**, in words beside its stars, such as "Like the North Star". Open a pass to read whether you should see it, and why.
+- **Your sky in every opened pass**, on phones and tablets too, with tonight's other good passes as dots. Press a dot to open its pass.
+- **Cloud for tonight and for every pass**, if you ask for it. Your browser then gets the forecast from Open-Meteo and sends it your place to about
+  10 km. SatTrack never receives it. It stays off until you press the button, and you can turn it off again. In Brightest order, passes that cloud is
+  likely to hide go last under their own heading, and the page names the pass that would have come first.
+
+### Changed
+
+- **Rocket stages have plain names** wherever a pass is named: "CZ-6A rocket stage", not "CZ-6A R/B". Two of one name are told apart by their launch
+  year. Open the pass for the catalogue's own name and number; search and the CSV keep those.
+- **The stars on a pass count brightness too.** A faint satellite loses two or more, so five stars never sit beside "Faint". If a satellite's
+  brightness isn't known, its passes have three stars at most. Space stations keep theirs.
+- On a laptop, the details beside the list of passes scroll by themselves.
+- The table of passes fits a tablet's screen.
+
+### Fixed
+
+- A place you set before the page had finished loading is named after the nearest town, as any other is.
+
 ## [2.60.0] - 2027-01-02
 
 ### Added

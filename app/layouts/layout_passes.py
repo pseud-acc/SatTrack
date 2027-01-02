@@ -30,8 +30,7 @@ def create_passes_layout():
                         id=PAGE_ID, className="st-passes")
     return html.Div(html.P("Loading the pass predictor…", className="st-passes-wait", role="status"),
                     id=PAGE_ID, className="st-passes",
-                    **{"data-config": json.dumps(passes_config(state["manifest"], _filter_options(), loaded_datasets()),
-                                                    sort_keys=True)})
+                    **{"data-config": json.dumps(passes_config(state["manifest"], _filter_options(), loaded_datasets()), sort_keys=True)})
 
 
 def _filter_options():

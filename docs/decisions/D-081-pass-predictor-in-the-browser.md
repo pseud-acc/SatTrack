@@ -2,6 +2,7 @@
 
 **Status:** Accepted for what the owner decided on 6 and 7 Dec 2026 (quoted below); the points under "Open for the
 owner" are proposed · **Date:** 2026-12-07 · **PRs:** (this PR; Look now follows in D-083)
+**Superseded in part by D-150** (2 Jan 2027): the stars, choice 5 below, now count brightness too. A faint satellite loses two or more.
 **Component:** the Passes page (`/passes`, `static/passes/`, `app/layouts/layout_passes.py`), the tracker card's
 "Passes over me" link, the top bar · **Tier:** full (a new page, a privacy promise that is hard to take back)
 

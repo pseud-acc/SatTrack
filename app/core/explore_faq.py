@@ -22,6 +22,7 @@ NASA_ORBITS = ("NASA Earth Observatory, Catalog of Earth Satellite Orbits",
                "https://science.nasa.gov/earth/earth-observatory/catalog-of-earth-satellite-orbits")
 NASA_GPS = ("NASA Space Place, How Does GPS Work?", "https://spaceplace.nasa.gov/gps/en/")
 NASA_ISS = ("NASA, Spot the Station", "https://www.nasa.gov/spot-the-station/")
+OPEN_METEO = ("Weather data by Open-Meteo.com", "https://open-meteo.com/")
 NASA_1957 = ("NASA History, Chronology of Sputnik/Vanguard/Explorer Events 1957-58",
              "https://www.nasa.gov/history/sputnik/chronology.html")
 GPS_GOV = ("GPS.gov, Space Segment", "https://www.gps.gov/space-segment")
@@ -296,7 +297,7 @@ def topics(A):
 
     # The pass predictor (roadmap 7.1, D-081). The answers state SatTrack's own rules (static/passes/passes_core.js);
     # the one outside statement, when the station can be seen, is from NASA's Spot the Station page, read 7 Dec 2026.
-    # Worth looking up's brightness is D-084's estimate (GCAT's size, NASA ODPO's method); the number is not shown.
+    # Worth looking up's brightness is D-084's estimate (GCAT's size, NASA ODPO's method), shown in words since D-150.
     passes = [
         q("How does SatTrack predict passes?",
           ["Your browser works out where the satellite will be every few seconds for the coming days, from the "
@@ -320,8 +321,21 @@ def topics(A):
            "How bright a satellite looks is estimated from its size in GCAT, Jonathan McDowell's catalogue, with "
            "the method NASA's Orbital Debris Program Office uses to turn brightness into size (Hostetler and "
            "Cowardin, 2019), run the other way. Big satellites and rocket stages come out bright, small ones faint. "
-           "It is approximate, so SatTrack uses it only to choose and order passes and doesn't show the number."],
+           "It is approximate, so SatTrack says it in words, beside the stars you can compare it with. Open a pass to see "
+           "the number, called the magnitude: the smaller it is, the brighter the satellite."],
           None, [GCAT, NASA_ODPO_SIZE]),
+        q("How bright will a pass be?",
+          ["The words on a pass say how bright the satellite looks, by comparing it with something in the sky, such as the "
+           "North Star. They also count in the stars beside them: a faint satellite loses two or more.",
+           "\"Brightness not known\" means the catalogue has no size for the satellite. Such a pass has three stars at most.",
+           "The space stations have no estimate, because the size on record is of one part only. NASA calls the "
+           "International Space Station the third brightest object in the sky."],
+          None, [GCAT, NASA_ISS]),
+        q("Where does the cloud forecast come from?",
+          ["From Open-Meteo, a weather service, and only if you press \"Show the cloud forecast\". Your browser then asks it "
+           "directly and sends your place, rounded to about 10 km. SatTrack never sees it.",
+           "It covers the next 7 days, hour by hour. Turn it off at any time beside the forecast."],
+          ("Tonight's passes, and the cloud for each.", "Open Passes", "/passes"), [OPEN_METEO]),
         q("What does \"All satellites\" show?",
           ["Every object SatTrack tracks, not only the bright ones, with only the passes you could see: the sky "
            "dark enough and the satellite lit by the Sun. With so many satellites, it covers tonight or the next "
@@ -339,13 +353,18 @@ def topics(A):
           ["No. The place you choose stays in your browser. It is rounded to 0.01 degrees, about 1 km, before it is "
            "used, and it is never sent to SatTrack's server or put in a link. It is saved on your device only if "
            "you tick \"Remember on this device\"; untick it and it is removed.",
+           "The one exception is the cloud forecast, if you ask for it: your browser sends your place, to about 10 km, to "
+           "Open-Meteo, a weather service.",
            "\"My location\" asks your browser, which asks you first. A shared Passes link carries the satellite, "
            "never the place."]),
         q("What do the stars on a pass mean?",
           ["Every visible pass gets one star. It gets one more for each of these: its highest point is at least "
            "20 degrees above the horizon; at least 40 degrees; at least 60 degrees; it is visible for at least "
            "3 minutes. Five stars is a long pass that goes nearly overhead.",
-           "The stars use the highest angle and the visible time only. They say nothing about brightness."]),
+           "A faint satellite then loses stars: two if it needs a dark sky, three if it is too faint for a town sky. One that needs "
+           "binoculars or a telescope always has one star. If its brightness isn't known, it has three stars at most. Space stations keep "
+           "the stars they earn.",
+           "Cloud isn't counted: it has its own line on each pass if you ask for the forecast."]),
         q("Where does the \"rough guess from your time zone\" come from?",
           ["Your browser reports your device's time zone, such as Europe/London, without asking for any "
            "permission. The public IANA Time Zone Database lists a principal place with coordinates for each zone, "

@@ -8,8 +8,8 @@
 //   visitor's horizon (DARK_SUN_ANGLE: the end of civil twilight), and the satellite is in sunlight, not in the
 //   Earth's shadow (satellite.js shadowFraction: less than half of the Sun's disc hidden by the Earth). A stretch
 //   shorter than MIN_VISIBLE_SECONDS doesn't count: nobody finds a satellite in a few seconds.
-// - The star rating uses the highest angle and the visible time only (stars(), below). Brightness comes in a later
-//   PR with its own data source.
+// - The star rating uses the highest angle and the visible time (stars(), below), and a faint satellite loses stars
+//   (rated(), D-150), so the stars never say more than the words for its brightness.
 //
 // Positions: SGP4 through satellite.js (the same library and element sets as the tracker), the Sun from satellite.js
 // sunPos (Vallado's low-precision almanac formula, 0.01 degrees). Angles are degrees, times are milliseconds since
@@ -63,7 +63,7 @@ export function nearestPlace(places, lat, lon, withinKm = 100) {
 }
 
 // Stars, 1 to 5 (the FAQ gives the same rule): one for any visible pass, one more for each of: highest angle at least
-// 20, 40 and 60 degrees; visible for at least 3 minutes.
+// 20, 40 and 60 degrees; visible for at least 3 minutes. rated() then takes some from a faint satellite, and lets one of unknown brightness have three at most.
 export function stars(highestAngle, visibleSeconds) {
   return 1 + (highestAngle >= 20) + (highestAngle >= 40) + (highestAngle >= 60) + (visibleSeconds >= 180);
 }
@@ -214,6 +214,7 @@ export function engine(sat) {
                    end: { ...point(rec, obs, t1), why: why1 } };
       pass.seconds = Math.round((t1 - t0) / 1000);
       pass.stars = stars(pass.vis.peak.el, pass.seconds);
+      pass.sun = Math.round(sunAngle(obs, tHigh) * 10) / 10;   // how dark the sky is then
     } else {
       pass.visible = false;
       pass.reason = run ? "brief" : (drk.some(Boolean) ? "shadow" : "daylight");
@@ -437,7 +438,7 @@ export function engine(sat) {
 
 // "Worth looking up": every pass of the space stations group (GCAT's size for a station is one module, so its estimate
 // is far too faint: D-084) except its small satellites, too faint even on their best pass; and any pass whose estimated brightness at its highest visible point is this bright or
-// brighter (smaller is brighter). Owner, 7 Dec 2026: 4.0. The estimate is used to choose and to rank, never shown.
+// brighter (smaller is brighter). Owner, 7 Dec 2026: 4.0. Since D-150 the estimate is also shown, in words (brightness()).
 export const WORTH_LOOKING_UP_MAGNITUDE = 4.0;
 // The brightest an object with this standard magnitude can look from the ground: no nearer than its perigee height
 // (at least 150 km) and the best possible phase. Objects that can't reach the threshold aren't searched.
@@ -465,11 +466,138 @@ export function mergeFlyingTogether(passes) {
     }
     if (!same) { out.push({ ...p, together: [] }); continue; }
     if (p.satcat_id < same.satcat_id) {
-      const together = [same.name, ...same.together];
+      const together = [same.catalogue || same.name, ...same.together];
       Object.assign(same, p, { together });
-    } else same.together.push(p.name);
+    } else same.together.push(p.catalogue || p.name);
   }
   return out;
+}
+
+// ---- what a pass is called (D-150) -----------------------------------------------------------------------------------
+
+// What a person would call the object. The catalogue names a spent rocket "LVM3 CUS R/B" or "SL-8 R/B": by the catalogue's
+// own type for it, it is called by its rocket's name (launch_vehicle_brand) and "rocket stage". The model is added where
+// the catalogue writes it straight after that name or its initials ("ARIANE 5 R/B", and "CZ-6A R/B" for Chang Zheng).
+export const isRocket = (r) => r.object_type === "ROCKET BODY";
+export function plainName(r, catalogue) {
+  if (!isRocket(r)) return catalogue;
+  const brand = (r.launch_vehicle_brand || "").trim();
+  if (!brand) return "Rocket stage";
+  const words = brand.split(/\s+/), short = words.length > 1 ? words.map((w) => w[0]).join("").toUpperCase() : null;
+  for (const [lead, before] of [[brand, `${brand} `], [short, `${short}-`]]) {
+    if (!lead || !catalogue.toUpperCase().startsWith(lead.toUpperCase())) continue;
+    const model = /^[- ]([A-Z0-9-]*\d[A-Z0-9-]*)(?=[ +(*]|$)/.exec(catalogue.toUpperCase().slice(lead.length));
+    if (model) return `${before}${model[1]} rocket stage`;
+  }
+  return `${brand} rocket stage`;
+}
+// The facts that name a pass's object, from its record: the plain name, and what the catalogue has
+export const naming = (r, catalogue) => ({ name: plainName(r, catalogue), catalogue, rocket: isRocket(r), launched: r.launch_year || null });
+// What the catalogue calls a rocket stage, for its open pass and its calendar entry; "" for anything else
+export const catalogued = (p) => (p.rocket ? `In the catalogue as ${p.catalogue}, number ${p.satcat_id}${p.launched ? `, launched in ${p.launched}` : ""}.` : "");
+// Two objects of one name in a list are told apart by the year of launch, then by catalogue number: number -> words
+export function apart(passes) {
+  const out = new Map(), names = new Map();
+  for (const p of passes) names.set(p.name, (names.get(p.name) || new Map()).set(p.satcat_id, p));
+  for (const same of names.values()) {
+    if (same.size < 2) continue;
+    const years = new Map();
+    for (const p of same.values()) years.set(p.launched, (years.get(p.launched) || 0) + 1);
+    for (const p of same.values()) out.set(p.satcat_id, [p.launched ? `launched ${p.launched}` : null, years.get(p.launched) > 1 || !p.launched ? `no. ${p.satcat_id}` : null].filter(Boolean).join(", "));
+  }
+  return out;
+}
+
+// ---- how bright, and whether you will see it (D-150) ------------------------------------------------------------------
+
+export const ISS = 25544, TIANGONG = 48274;
+// The estimate in words, brightest first: up to this magnitude, in full and for a list; then how many stars a pass
+// loses for it (owner, 2 Jan 2027: five stars beside "Faint: needs a dark sky" contradict each other)
+const BRIGHTNESS = [
+  [-3.8, "As bright as Venus", "Bright as Venus"], [-2, "As bright as Jupiter", "Bright as Jupiter"],
+  [-0.8, "As bright as Sirius, the brightest star", "Bright as Sirius"], [0.8, "Like the brightest stars", "Like the brightest stars"],
+  [2.6, "Like the North Star", "Like the North Star"], [4, "A faint star: needs a clear, dark sky", "Faint: needs a dark sky", 2],
+  [6, "Too faint for a town sky", "Too faint for towns", 3], [9.5, "Too faint to see without binoculars", "Needs binoculars", 4],
+  [Infinity, "Too faint to see without a telescope", "Needs a telescope", 4]];
+// {short, full, mag} for a pass. A space station's estimate is wrong (it uses the size of one module, D-084), so no figure
+// is given for one: mag is null, as it is when the satellite's size isn't on record.
+export function brightness(p) {
+  if (p.satcat_id === ISS) return { short: "Very bright", full: "Very bright.", mag: null };
+  if (p.station) return { short: "Brightness unknown", full: "Not measured yet, so SatTrack can’t say.", mag: null };
+  if (p.mag === null || p.mag === undefined) return { short: "Brightness not known", full: "Not known: its size isn’t on record.", mag: null };
+  const [, full, short] = BRIGHTNESS.find(([m]) => p.mag <= m);
+  return { short, mag: p.mag, full: `${full}. Estimated from its size (magnitude ${p.mag < 0 ? "−" : ""}${Math.abs(p.mag).toFixed(1)}), so it could look a step brighter or fainter.` };
+}
+// How many stars a pass loses for its brightness: none where that isn't known, so a space station keeps what its height and time earn
+export function starsLost(p) {
+  const { mag } = brightness(p);
+  return mag === null ? 0 : BRIGHTNESS.find(([m]) => mag <= m)[3] || 0;
+}
+// The most stars a pass can have when nothing says how bright its satellite is. A space station keeps what it earns
+export const MOST_UNKNOWN = 3;
+// A pass once its brightness is known or known to be missing (mag, station), with its stars less what its brightness costs, never
+// below one. So "Faint" and "Brightness not known" have three at most. Every list, the table, the sky and the CSV take their
+// stars from here; cloud is never in them: the stars are about the pass, cloud about tonight
+export function rated(p) {
+  if (!p.visible) return p;
+  const unknown = brightness(p).mag === null && !p.station && p.satcat_id !== ISS;
+  return { ...p, stars: unknown ? Math.min(MOST_UNKNOWN, p.stars) : Math.max(1, p.stars - starsLost(p)) };
+}
+// [verdict, why] for a visible pass: the weakest parts decide. cloud: per cent, or null without a forecast
+export function chance(p, cloud = null) {
+  const { mag } = brightness(p), high = p.vis.peak.el, doubts = [];
+  if (mag !== null && mag > 6) return ["You won’t see this with your eyes alone", "it is too faint"];
+  if (cloud !== null && cloud >= CLOUDY) doubts.push("cloud is likely to hide it");
+  if (high < 20) doubts.push("it stays low, where buildings may hide it");
+  if (p.sun > -12) doubts.push("the sky is still light");
+  if (mag !== null && mag > 2.6) doubts.push("it is faint");
+  if (mag === null && p.satcat_id !== ISS) doubts.push("SatTrack doesn’t know how bright it is");
+  if (doubts.length) return ["You may see it", doubts.slice(0, 2).join(", and ")];
+  const how = [p.satcat_id === ISS ? "bright" : "", high >= 60 ? "high in the sky" : "well above the rooftops"].filter(Boolean).join(" and ");
+  return ["You should see it", cloud === null ? `it is ${how}` : `it is ${how}, ${cloud < SOME_CLOUD ? "and the sky is clear" : "with some cloud about"}`];
+}
+// A list split by its forecast, each part in the order it came: [the passes worth going out for, those cloud is likely to hide]
+export function byCloud(passes, cloudOf) {
+  const hidden = (p) => (cloudOf(p) ?? 0) >= CLOUDY;
+  return [passes.filter((p) => !hidden(p)), passes.filter(hidden)];
+}
+// The space stations before other satellites: the International Space Station, then Tiangong, then any other
+export const rank = (p) => (p.satcat_id === ISS ? 3 : p.satcat_id === TIANGONG ? 2 : p.station ? 1 : 0);
+
+// ---- cloud (D-150): Open-Meteo's forecast, asked for by the visitor's browser once they press ------------------------------
+// The place goes out rounded to 0.1 degrees (about 10 km): the forecast's own squares are 2 to 25 km wide. Times come as
+// seconds since 1970, from midnight UTC today (eight days, so that seven are always ahead), so no time zone or clock change can shift them.
+export const forecastUrl = (host, place) => `${host}/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}`
+  + "&hourly=cloud_cover&timeformat=unixtime&forecast_days=8";
+const HOUR = 3600000, SOME_CLOUD = 25, CLOUDY = 60;
+// The answer as {from, hours: [per cent or null]}, one an hour; null when it isn't a forecast
+export function readForecast(doc) {
+  const { time, cloud_cover: cover } = (doc && doc.hourly) || {};
+  if (!Array.isArray(time) || !Array.isArray(cover) || !time.length || time.length !== cover.length) return null;
+  if (time.some((t, i) => t !== time[0] + 3600 * i)) return null;
+  const hours = cover.map((c) => (Number.isFinite(c) && c >= 0 && c <= 100 ? Math.round(c) : null));
+  return hours.some((c) => c !== null) ? { from: time[0] * 1000, hours } : null;
+}
+// The cloud at a moment, from the nearest hour: per cent, or null where the forecast doesn't reach
+export function cloudAt(forecast, ms) {
+  const c = forecast.hours[Math.round((ms - forecast.from) / HOUR)];
+  return c === undefined ? null : c;
+}
+export const cloudWord = (c) => (c < SOME_CLOUD ? "Clear sky" : c < CLOUDY ? "Some cloud" : "Cloudy");
+// The hours a night card shows: from this hour, or in daytime from the hour before dark, to daybreak; at most 16
+export function nightHours(forecast, night, nowMs) {
+  const start = Math.floor(Math.max(nowMs, night.dusk ? night.dusk - HOUR : nowMs) / HOUR) * HOUR, out = [];
+  for (let t = start; (t < night.end || out.length < 2) && out.length < 16; t += HOUR) out.push({ t, cloud: cloudAt(forecast, t) });
+  return out.filter((x) => x.cloud !== null);
+}
+// The night in a line. `where`: "over London"; `clock`: the time of day in the visitor's own words
+export function nightWords(hours, where, clock) {
+  const c = hours.map((x) => x.cloud), least = Math.min(...c), most = Math.max(...c), cloudy = (x) => x >= 40;
+  if (!c.some(cloudy)) return `${most < SOME_CLOUD ? "Clear" : "Mostly clear"} all night ${where}`;
+  if (c.every(cloudy)) return `${least >= CLOUDY ? "Cloudy" : "Some cloud"} all night ${where}`;
+  const at = c.findIndex((x) => cloudy(x) !== cloudy(c[0])), turn = hours[at];
+  if (c.slice(at).some((x) => cloudy(x) === cloudy(c[0]))) return `Cloud comes and goes ${where}, clearest about ${clock(hours[c.indexOf(least)].t)}`;   // it turns back: "until" would promise the rest of the night
+  return cloudy(c[0]) ? `Cloudy ${where} until about ${clock(turn.t)}` : `Clear ${where} until about ${clock(turn.t)}`;
 }
 
 // ---- text files the page offers: a calendar reminder and the table as CSV ---------------------------------------
@@ -489,6 +617,8 @@ export function moments(p) {
   if (p.visible) return { first: p.vis.start, high: p.vis.peak, last: p.vis.end };
   return { first: { ...p.rise, why: "rise" }, high: p.peak, last: { ...p.set, why: "set" } };
 }
+
+export const overWords = (placeName) => (!placeName ? "over" : placeName.startsWith("near ") ? placeName : `over ${placeName}`);
 
 // One calendar event (RFC 5545) for a pass, with a reminder 10 minutes before. The text names the place only if the
 // visitor's place has a name; coordinates are never written.
@@ -517,8 +647,8 @@ export function icsFor(pass, sat, placeName, nowMs) {
     `UID:sattrack-pass-${sat.satcat_id}-${utcStamp(m.first.t)}@sattrackapp.com`,
     `DTSTAMP:${utcStamp(nowMs)}`, `DTSTART:${utcStamp(m.first.t)}`, `DTEND:${utcStamp(Math.max(m.last.t, m.first.t + 60000))}`,
     // "passes over Leeds" for a city's own place, "passes near Leeds" for a place named after the nearest town
-    `SUMMARY:${esc(`${sat.name} passes ${!placeName ? "over" : placeName.startsWith("near ") ? placeName : `over ${placeName}`}`)}`,
-    `DESCRIPTION:${esc(`${what}\nTimes can shift by a few minutes as the orbit changes: check SatTrack on the day. `
+    `SUMMARY:${esc(`${sat.name} passes ${overWords(placeName)}`)}`,
+    `DESCRIPTION:${esc(`${what}${pass.rocket ? `\n${catalogued(pass)}` : ""}\nTimes can shift by a few minutes as the orbit changes: check SatTrack on the day. `
                        + `${SOURCE_LINE}`)}`,
     "URL:https://www.sattrackapp.com/passes?sat=" + sat.satcat_id,
     "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(`${sat.name} passes over in 10 minutes`)}`, "TRIGGER:-PT10M",
@@ -552,7 +682,7 @@ export function csvFor(passes, ctx) {
     "Lines beginning with # are notes. In pandas: read_csv(path, comment='#')"];
   const rows = passes.map((p) => {
     const m = moments(p), r1 = (x) => Math.round(x * 10) / 10;
-    return [p.satcat_id, p.name, p.visible ? 1 : 0, p.visible ? p.stars : "",
+    return [p.satcat_id, p.catalogue || p.name, p.visible ? 1 : 0, p.visible ? p.stars : "",
             isoSeconds(m.first.t), r1(m.first.el), r1(m.first.az), dir16(m.first.az), why[m.first.why],
             isoSeconds(m.high.t), r1(m.high.el), r1(m.high.az), dir16(m.high.az),
             isoSeconds(m.last.t), r1(m.last.el), r1(m.last.az), dir16(m.last.az), why[m.last.why],

@@ -471,7 +471,7 @@ def test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first(visit
     "Worth looking up" is the space stations (every pass: their estimate is far too faint), but not a small satellite
     of the same group that could never be seen (DUPLEX and KNACKSAT-2, found live 31 Dec 2026), plus every pass at least
     magnitude 4.0 at its highest visible point; "Brightest" puts the stations first, then the brightest. The
-    estimate is never shown (owner, 7 Dec 2026: rank only, for now)."""
+    estimate shows in words, with its figure in an open pass; a station has neither (D-150)."""
     bright, faint = star(), next(i for i in low_orbit_ids() if i != star() and i not in stations())
 
     def mags(doc):
@@ -502,8 +502,12 @@ def test_worth_looking_up_adds_bright_objects_and_ranks_the_stations_first(visit
     station_names = {records()[i]["object_name"] for i in stations()}
     first_other = next((k for k, name in enumerate(order) if name not in station_names), len(order))
     assert all(name in station_names for name in order[:first_other]) and all(name not in station_names for name in order[first_other:])
-    assert "magnitude" not in page.locator("#page-passes").inner_text().lower()
-    assert not re.search(r"\bmag\b", page.locator("#page-passes").inner_text().lower())
+    for card in page.locator(".p-pass").all():
+        said = card.locator(".p-bright").inner_text()
+        assert (said == "Brightness unknown") == (card.locator(".p-what-1").inner_text().split(" +")[0] in station_names), said
+    assert page.locator(".p-why:visible").inner_text().startswith("Bright\tNot measured yet, so SatTrack can’t say.")
+    page.locator(".p-pass", has_text=records()[bright]["object_name"]).first.locator(".p-pass-head").click()
+    assert re.search(r"Estimated from its size \(magnitude −?\d+\.\d\)", page.locator(".p-why:visible").inner_text())
     assert v.errors == []
 
 

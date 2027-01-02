@@ -30,6 +30,7 @@ SOURCE_HOSTS = {"www.esa.int", "sdup.esoc.esa.int", "orbitaldebris.jsc.nasa.gov"
                 "www.iana.org",   # the time zone database behind the Passes page's rough guess (D-082)
                 "www.ncei.noaa.gov",   # NOAA's World Magnetic Model, for Look now's true north (D-083)
                 "www.naturalearthdata.com",   # the Passes page's place names (D-082, amended)
+                "open-meteo.com",   # the cloud forecast, asked for by the visitor's browser (D-150)
                 "ntrs.nasa.gov"}   # NASA's technical reports: ODPO's size-brightness method behind the estimate (D-084)
 
 

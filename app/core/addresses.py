@@ -33,13 +33,15 @@ MOVED = {
     "/explore": IN_ORBIT,
     **{f"/explore/{view}": f"{IN_ORBIT}/{view}" for view in VIEWS},
 }
-# addresses that redirected before 2.55 (D-108, D-114, D-123): each straight to where its page is today
+# addresses that redirected before 2.55 (D-108, D-114, D-123), each straight to where its page is today; and the page of
+# tonight's passes, which only ever had a preview (D-150)
 LEGACY = {
     "/events/reentries": REENTRIES + "/numbers",
     "/explore/reentries/soon": COMING_DOWN,
     "/explore/reentries/history": REENTRIES + "/past",
     "/explore/close-passes": IN_ORBIT + "/close-passes",
     "/explore/operators": IN_ORBIT + "/missions",
+    "/passes/tonight": "/passes",
 }
 # one item's page: (old address up to the item, new address up to the item). The item is one part of the address (a launch
 # number or its calendar file, a catalogue number), kept as it is. The first that fits is used.

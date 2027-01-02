@@ -134,8 +134,8 @@ def test_the_first_words_group_the_links_under_the_bars_labels(client):
     from app.layouts.layout_navbar import bar_model
     assert [label for label, _, _ in menu()][:-1] == [s["label"] for s in bar_model() if not s.get("phone")] == [
         "Tracker", "Passes", "Launches", "In orbit", "Re-entries", "What satellites do", "Data"]
-    page = client.get("/passes").get_data(as_text=True)
-    assert "<span>Passes</span>" in page and ("Passes over me", "/passes") not in first_links(client, "/passes")   # not to itself
+    assert "<span>Passes</span>" in client.get("/passes").get_data(as_text=True)   # no link to the page it is on
+    assert "/passes" not in [h for _, h in first_links(client, "/passes")]   # not to itself
 
 
 def test_llms_txt_follows_the_menus(client):

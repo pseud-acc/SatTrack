@@ -124,6 +124,30 @@ def big_cities(country, n=6):
     return [p["name"] for p in ranked[:n]]
 
 
+LAYOUT = """() => {
+  const out = [], d = document.documentElement, W = window.innerWidth;
+  if (d.scrollWidth > W + 1) out.push(`sideways scroll: ${d.scrollWidth} > ${W}`);
+  const seen = [];
+  for (const e of document.querySelectorAll('#page-passes button, #page-passes a, #page-passes input, #page-passes summary')) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || !e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) continue;   // e.g. inside a closed <details>
+    const name = e.id || e.textContent.trim().slice(0, 24);
+    if (r.left < -1 || r.right > W + 1) out.push(`off the screen: ${name}`);
+    if (W < 600 && r.height < 39.5 && e.type !== 'checkbox' && !e.closest('#p-credits')) out.push(`touch target ${Math.round(r.height)} px: ${name}`);
+    for (const [other, o] of seen) {
+      if (e.contains(other) || other.contains(e)) continue;
+      const w = Math.min(r.right, o.right) - Math.max(r.left, o.left), h = Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top);
+      if (w > 1 && h > 1) out.push(`overlap: ${name} and ${other.id || other.textContent.trim().slice(0, 24)}`);
+    }
+    seen.push([e, r]);
+  }
+  for (const e of document.querySelectorAll('#page-passes .p-pass-head, #page-passes .p-count, #page-passes .p-num, #page-passes .p-table, #page-passes .p-tz, #page-passes .p-satpick, #page-passes .p-locline')) {
+    if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${e.className}`);
+  }
+  return out;
+}"""
+
+
 def clock(ms):
     """A time as the page shows it in London in November (GMT), to the minute."""
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%H:%M")
@@ -195,5 +219,11 @@ class Visit:
     def state(self, expression):
         return self.page.evaluate(f"(() => {{ const S = window.sattrackPasses; return {expression}; }})()")
 
+    def show_all(self):
+        """Every row: the list shows 50 at a time."""
+        while self.page.locator("#p-more").count():
+            self.page.locator("#p-more").click()
+
     def close(self):
+        self.context.unroute_all(behavior="ignoreErrors")   # a file still on its way would raise in the next test
         self.context.close()

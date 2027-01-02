@@ -75,8 +75,8 @@ GUIDES = {
         "name": "Skywatchers", "title": "When does the space station pass over me?", "heading": "See the space station go over",
         "what": "Knowing when to look up, and where.", "gets": ("passes", "orbits", "falls", "launches"),
         "description": "Find when the space station or any satellite passes over you, where to look, and what is about to fall back. Free, with no account, and your place stays with you.",
-        "start": (("/passes", "Find the next passes over you"), ("/sat_visualisation?stations=1", "See where the stations are now"), ("/re-entries/soon", "See what is about to fall back")),
-        "good": "Your place stays in your browser, rounded to about 1 km. It is never sent to SatTrack. The times do not say how bright a pass will be, and there are no alerts yet."},
+        "start": (("/passes", "See what is worth going outside for tonight"), ("/sat_visualisation?stations=1", "See where the stations are now"), ("/re-entries/soon", "See what is about to fall back")),
+        "good": "Your place stays in your browser, rounded to about 1 km. It is never sent to SatTrack; only the cloud forecast, if you ask for it, sends it anywhere. How bright a pass looks is estimated from the satellite’s size, so it can be a step out."},
     "teachers": {
         "name": "Teachers and students", "title": "Satellites for the classroom: live and free", "heading": "Real satellites, live, in a lesson",
         "what": "Showing a class what is up there, with nothing to install.", "gets": ("orbits", "uses", "launches", "fleets", "falls"),

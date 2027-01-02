@@ -32,6 +32,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 VENDOR_DIR_ENV = "SATTRACK_VENDOR_DIR"   # tests and local experiments only; production uses static/vendor
 LOCK_PATH = REPO_ROOT / "vendor" / "cesium.lock"
 VIEWER_DIR = REPO_ROOT / "static" / "viewer"
+PASSES_URL = "/static/passes/"
+# The cloud forecast (D-150). One worker's file may reach Open-Meteo; the pages themselves may not (register_security_headers)
+WEATHER_HOST, WEATHER_FILE = "https://api.open-meteo.com", "cloud_worker.js"
 PASSES_DIR = REPO_ROOT / "static" / "passes"   # the pass predictor's page (roadmap 7.1, D-081)
 VENDOR_URL = "/static/vendor/"
 SUFFIX = {"br": ".br", "gzip": ".gz"}
@@ -334,13 +337,14 @@ def passes_config(manifest, options=None, datasets=()):
     dest = {p["name"]: p["dest"] for p in manifest["packages"]}
 
     def own(name):
-        return f"/static/passes/{name}?v={_sha256(PASSES_DIR / name)[:12]}"
+        return f"{PASSES_URL}{name}?v={_sha256(PASSES_DIR / name)[:12]}"
 
     def reference(name):
         return f"/data/{name}.json" if name in datasets else None
 
     return {"module": own("passes.js"), "core": own("passes_core.js"), "worker": own("passes_worker.js"),
             "css": own("passes.css"),
+            "cloud": own(WEATHER_FILE), "weather": WEATHER_HOST,   # the cloud forecast (D-150), asked for once a visitor presses
             "satellite": f"{VENDOR_URL}{dest['satellite.js']}/",
             "data": "/data/objects.json",      # the same orbit data the tracker loads
             "search": "/data/search.json",     # the tracker's browsable satellite list (D-052)
@@ -437,7 +441,7 @@ def inline_script_hashes(app):
     return sorted(hashes)
 
 
-def content_security_policy(app):
+def content_security_policy(app, reach=()):
     """The enforced policy (D-041, roadmap 3.6): same origin for everything the viewer uses ('self', worker-src 'self'), plus
     'wasm-unsafe-eval' for the small WebAssembly modules Cesium compiles at load (and satellite.js's WASM engine in
     roadmap 3.11), and no 'unsafe-eval' (vendor/cesium.lock patches Cesium's one eval). The only
@@ -445,7 +449,7 @@ def content_security_policy(app):
     went (D-080). Styles allow 'unsafe-inline' because Dash components write style attributes and <style> elements
     (React's style prop and dcc components' own CSS); scripts never do: inline scripts are allowed by hash only.
     There is no report endpoint (D-041): a blocked resource shows in the browser console, and the browser tests fail
-    on any violation."""
+    on any violation. reach: further hosts scripts may ask, for the one file that needs it (D-150)."""
     directives = {
         "default-src": ["'self'"],
         "script-src": ["'self'", "'wasm-unsafe-eval'", "'report-sample'"] + inline_script_hashes(app)
@@ -453,7 +457,7 @@ def content_security_policy(app):
         "style-src": ["'self'", "'unsafe-inline'"],
         "img-src": ["'self'", "data:", "blob:"] + ANALYTICS_HOSTS["img-src"],
         "font-src": ["'self'", "data:"],
-        "connect-src": ["'self'"] + ANALYTICS_HOSTS["connect-src"],
+        "connect-src": ["'self'", *reach] + ANALYTICS_HOSTS["connect-src"],
         "worker-src": ["'self'"],
         "object-src": ["'none'"],
         "base-uri": ["'self'"],
@@ -464,12 +468,13 @@ def content_security_policy(app):
 
 
 def register_security_headers(app):
-    """Content-Security-Policy (enforced, D-041) and HSTS on every response (proposed D-038)."""
-    policy = content_security_policy(app)
+    """Content-Security-Policy (enforced, D-041) and HSTS on every response (proposed D-038). A worker follows the policy
+    sent with its own file, so the cloud forecast's host is allowed there and on no page (D-150)."""
+    policy, weather = content_security_policy(app), content_security_policy(app, [WEATHER_HOST])
 
     @app.server.after_request
     def add_security_headers(response):
-        response.headers.setdefault("Content-Security-Policy", policy)
+        response.headers.setdefault("Content-Security-Policy", weather if request.path == PASSES_URL + WEATHER_FILE else policy)
         response.headers.setdefault("Strict-Transport-Security", HSTS)
         return response
 

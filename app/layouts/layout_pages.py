@@ -266,14 +266,14 @@ def create_about_layout():
         page_id="page-about")
 
 
-PRIVACY_CHECKED = "30 December 2026"   # the day the page's statements were last checked; change it with the words
+PRIVACY_CHECKED = "31 December 2026"   # the day the page's statements were last checked; change it with the words
 
 # Everything the site's scripts keep in the browser: (localStorage keys, what, when). tests/app/test_privacy.py checks
 # that every key the scripts use is here; tests/e2e/test_privacy.py that using the site leaves no other.
 KEPT_IN_BROWSER = (
     (("sattrack-analytics",), "Google Analytics", "whether you said yes or no."),
     (("sattrack.passes.v1",), "Your place", "the one you chose and up to five recent ones, rounded to about 1 km. Kept only if you tick \"Remember on this "
-     "device\". Untick it on the Passes page and they are removed."),
+     "device\", with a note that you turned the cloud forecast on, if you did. Untick it where you set your place and they are removed."),
     (("sattrack-time-zone",), "Clock", "whether the tracker shows your local time or UTC."),
     (("sattrack-open-sections",), "Satellite details", "which sections you left open in the tracker."),
     (("st-oc-groupby", "st-oc-open-"), "Orbit changes", "how you grouped the list and which panels you left open."),
@@ -333,6 +333,15 @@ def create_privacy_layout(counting=None):
                 html.P("Passes and radio times are worked out in your browser, so your place is never sent to SatTrack. \"My location\" "
                        "asks your browser for it, and your browser asks you first. How your browser finds it is up to its maker."),
                 id="privacy-location"),
+        section("The cloud forecast",
+                html.P("The Passes pages can show tonight's cloud. Nothing is asked for until you press \"Show the cloud forecast\". "
+                       "Your browser then asks Open-Meteo, a weather service in Switzerland, and sends it your place rounded to 0.1 degrees, about "
+                       "10 km. As with any website, it also sees your IP address, your browser's details and that the request came from SatTrack. "
+                       "SatTrack receives none of this."),
+                html.P(["Open-Meteo says it keeps logs that may hold such places for up to 90 days, to fix faults, and shares them with nobody: ",
+                        link("its terms and privacy notice", "https://open-meteo.com/en/terms", "privacy-weather-terms"), "."]),
+                html.P("The forecast then stays on, and is asked for again when you come back to Passes, until you press \"Turn off\" beside it. If your place "
+                       "isn't remembered on this device, it is off again the next time you open the site."), id="privacy-weather"),
         section("What the server handles",
                 html.P("To send you a page, SatTrack's server receives your IP address, your browser's details and the address of the "
                        "page, as every website does. It also receives the filters you set in the tracker and any list you download, to work out the "
@@ -345,7 +354,7 @@ def create_privacy_layout(counting=None):
                         "."]), id="privacy-server"),
         section("Other companies",
                 html.P("The maps, globes, pictures and fonts all come from SatTrack's own server. Apart from Heroku's reports, and Google "
-                       "Analytics if you allow it, opening a page contacts nobody else. Links to other sites follow those sites' own rules once you open them."),
+                       "Analytics or the cloud forecast if you turn them on, opening a page contacts nobody else. Links to other sites follow those sites' own rules once you open them."),
                 id="privacy-others"),
         section("Ask a question",
                 html.P([link("Open an issue on GitHub", f"{REPO}/issues", "privacy-ask"),

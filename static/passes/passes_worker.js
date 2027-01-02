@@ -60,9 +60,16 @@ function satrec(r) {
   return satrecs.get(r.satcat_id);
 }
 
-const summary = (r) => ({ satcat_id: r.satcat_id, name: displayName(r), object_id: r.object_id || null,
+const summary = (r) => ({ satcat_id: r.satcat_id, ...core.naming(r, displayName(r)), object_id: r.object_id || null,
                           object_type: r.object_type, epoch: r.epoch || null, orbital_period: r.orbital_period || null,
                           flag_space_station: r.flag_space_station === 1 ? 1 : 0 });
+
+const magOf = (r) => (Number.isFinite(r[MAG]) ? r[MAG] : null);
+// The estimate at a visible pass's highest point (D-084), to one decimal; null when it isn't visible or has no estimate
+function magnitude(rec, obs, p, standard) {
+  const m = p.visible && standard !== null ? eng.apparentMagnitude(rec, obs, p.vis.peak.t, standard) : null;
+  return m === null ? null : Math.round(m * 10) / 10;
+}
 
 async function init({ data, satellite, core: coreUrl, filterSpec, rules }) {
   const [io, prop, tf, sun, shadow, coreModule, response] = await Promise.all([
@@ -117,7 +124,7 @@ function passesFor(msg) {
   const toMs = msg.days ? msg.fromMs + msg.days * 86400000 : window.end;
   const found = eng.findPasses(rec, obs, msg.fromMs, toMs, msg.minAngle, r.orbital_period);
   const now = eng.look(rec, obs, msg.fromMs);
-  return { sat, passes: found.passes.map((p) => ({ ...p, satcat_id: sat.satcat_id, name: sat.name })),
+  return { sat, passes: found.passes.map((p) => core.rated({ ...p, satcat_id: sat.satcat_id, ...core.naming(r, displayName(r)), mag: magnitude(rec, obs, p, magOf(r)), station: sat.flag_space_station })),
            always: found.always, look: now ? { az: now.az, el: now.el } : null, window };
 }
 
@@ -132,7 +139,7 @@ function tonight(msg) {
     if (!rec) continue;
     const sat = summary(r);
     for (const p of eng.findPasses(rec, obs, msg.nowMs, toMs, msg.minAngle, r.orbital_period).passes) {
-      all.push({ ...p, satcat_id: sat.satcat_id, name: sat.name });
+      all.push({ ...p, satcat_id: sat.satcat_id, ...core.naming(r, displayName(r)) });
     }
   }
   return { window, passes: core.mergeFlyingTogether(all), stations: group.length };
@@ -146,8 +153,8 @@ function tonight(msg) {
 // The place is in the messages and nowhere else, as for every other message.
 
 // What a scan needs of an object, and its brightness estimate when the dataset has one (D-084)
-const item = (r) => ({ ...toOmm(r), satcat_id: r.satcat_id, name: displayName(r), orbital_period: r.orbital_period || null,
-                       flag_space_station: r.flag_space_station === 1 ? 1 : 0, mag: Number.isFinite(r[MAG]) ? r[MAG] : null });
+const item = (r) => ({ ...toOmm(r), satcat_id: r.satcat_id, ...core.naming(r, displayName(r)), orbital_period: r.orbital_period || null,
+                       flag_space_station: r.flag_space_station === 1 ? 1 : 0, mag: magOf(r) });
 
 function matches(sel) {
   if (sel.which === "chosen") { const ids = new Set((sel.ids || []).map(Number)); return (r) => ids.has(r.satcat_id); }
@@ -202,11 +209,9 @@ function scan(msg) {
       ? eng.findVisiblePasses(rec, obs, msg.fromMs, msg.toMs, msg.minAngle, it.orbital_period, tab, false)
       : eng.findPasses(rec, obs, msg.fromMs, msg.toMs, msg.minAngle, it.orbital_period).passes;
     for (const p of found) {
-      // brightness at the highest visible point (D-084), to one decimal
-      const m = p.visible && it.mag !== null ? eng.apparentMagnitude(rec, obs, p.vis.peak.t, it.mag) : null;
-      const mag = m === null ? null : Math.round(m * 10) / 10;
+      const mag = magnitude(rec, obs, p, it.mag);
       if (msg.best && !it.flag_space_station && !(mag !== null && mag <= core.WORTH_LOOKING_UP_MAGNITUDE)) continue;
-      passes.push({ ...p, satcat_id: it.satcat_id, name: it.name, mag, station: it.flag_space_station });
+      passes.push(core.rated({ ...p, satcat_id: it.satcat_id, name: it.name, catalogue: it.catalogue, rocket: it.rocket, launched: it.launched, mag, station: it.flag_space_station }));
     }
   }
   return { passes, count: msg.items.length };
@@ -217,7 +222,7 @@ function passAgain(msg) {
   const r = records.get(Number(msg.satcatId)), rec = r ? satrec(r) : null;
   if (!rec) return null;
   const p = eng.describe(rec, eng.observer(msg.lat, msg.lon), msg.rise, msg.set, true);
-  return { ...p, satcat_id: r.satcat_id, name: displayName(r) };
+  return { ...p, satcat_id: r.satcat_id, ...core.naming(r, displayName(r)) };
 }
 
 self.onmessage = async ({ data: msg }) => {

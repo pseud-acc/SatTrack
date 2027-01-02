@@ -33,10 +33,11 @@ def config(host):
 
 def test_the_page_is_a_host_element_with_same_origin_addresses_only(host, config):
     assert set(config) == {"module", "core", "worker", "css", "satellite", "data", "search", "earth", "ice", "zones", "places",
-                           "look", "wmmModule", "wmm", "filters", "filterSpec", "specRules"}
+                           "look", "wmmModule", "wmm", "filters", "filterSpec", "specRules", "cloud", "weather"}
+    assert config["weather"] == "https://api.open-meteo.com"   # the one other site, asked only once the visitor presses (D-150)
     # the reference datasets the pipeline publishes (D-082, amended 8 Dec 2026), served like objects.json
     assert config["wmm"] == "/data/wmm.json"         # NOAA's magnetic model, for Look now (D-083)
-    for key, value in ((k, v) for k, v in config.items() if k not in ("filters", "specRules")):
+    for key, value in ((k, v) for k, v in config.items() if k not in ("filters", "specRules", "weather")):
         assert value is None or (value.startswith("/") and not value.startswith("//")), (key, value)
     assert config["data"] == "/data/objects.json"      # the same orbit data the tracker loads
     assert config["search"] == "/data/search.json"     # the tracker's browsable list (D-052)
@@ -45,10 +46,10 @@ def test_the_page_is_a_host_element_with_same_origin_addresses_only(host, config
     assert [n for n in walk(host) if n.get("type") in ("Input", "Store", "Location", "Dropdown")] == []
 
 
-@pytest.mark.parametrize("name", ["passes.js", "passes_core.js", "passes_worker.js", "passes.css", "look.js", "wmm.js"])
+@pytest.mark.parametrize("name", ["passes.js", "passes_core.js", "passes_worker.js", "passes.css", "look.js", "wmm.js", "cloud_worker.js"])
 def test_the_pages_files_are_served_with_a_content_hash_in_their_address(client, config, name):
     key = {"passes.js": "module", "passes_core.js": "core", "passes_worker.js": "worker", "passes.css": "css",
-           "look.js": "look", "wmm.js": "wmmModule"}[name]
+           "look.js": "look", "wmm.js": "wmmModule", "cloud_worker.js": "cloud"}[name]
     assert re.fullmatch(rf"/static/passes/{re.escape(name)}\?v=[0-9a-f]{{12}}", config[key])
     resp = client.get(config[key])
     assert resp.status_code == 200 and resp.data.replace(b"\r\n", b"\n") == (PASSES / name).read_bytes().replace(b"\r\n", b"\n")
@@ -142,6 +143,29 @@ def test_the_scripts_only_requests_are_the_apps_own_files():
     assert re.findall(r"(?<![.\w])get\(([^)]*)\)", source("passes.js")) == ["S.cfg.zones", "S.cfg.places"]
 
 
+def test_the_cloud_forecast_is_asked_for_in_one_place_and_only_when_it_is_on():
+    """D-150: the only thing that carries the place anywhere. One worker makes the request, for an address built from the
+    place to 0.1 degrees, and one function starts it, which does nothing until the visitor has turned it on."""
+    code = source("passes.js")
+    assert re.findall(r"fetch\(([^)]*)\)", source("cloud_worker.js")) == ['url, { credentials: "omit", signal: AbortSignal.timeout(12000']
+    assert code.count("S.cfg.cloud, {") == 1 and code.count("S.cfg.weather") == 1 and code.count("forecastUrl(") == 1
+    asks = code[code.index("function askCloud("):code.index("function setCloud(")]
+    assert "S.cfg.weather" in asks and re.search(r"if \(!c\.on \|\| ", asks) and asks.index("!c.on ||") < asks.index("forecastUrl(")
+    # turned on by the button, or by the choice kept with a remembered place; nowhere else
+    assert re.findall(r"cloud\.on = ([^;]+);|\bc\.on = ([^;]+);", code) == [("true", ""), ("", "on")]
+    assert "if (doc.cloud === true) S.cloud.on = true;" in code and code.count("setCloud(true)") == 1
+    core = source("passes_core.js")
+    url = core[core.index("export const forecastUrl"):core.index(";", core.index("export const forecastUrl"))]
+    assert re.findall(r"place\.\w+[^}]*", url) == ["place.lat.toFixed(1)", "place.lon.toFixed(1)"]
+
+
+def test_only_the_cloud_forecasts_file_may_reach_the_weather_service(client, config):
+    policy = lambda path: client.get(path).headers["Content-Security-Policy"]   # noqa: E731
+    page = policy("/passes")
+    assert "open-meteo" not in page and policy(config["module"]) == policy(config["worker"]) == page
+    assert policy(config["cloud"]) == page.replace("connect-src 'self'", "connect-src 'self' https://api.open-meteo.com")
+
+
 def test_the_address_carries_the_satellite_and_never_the_place():
     """The address is written in three ways only: addressFor() (the choice by mode, D-085: the satellites, a filter as
     the tracker's link parameters, or the mode), and the Back-button entries (D-081 amendment, 7 Dec 2026), which keep
@@ -176,16 +200,16 @@ def faq(client):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))
 
 
-def test_faq_answers_the_nine_pass_questions(faq):
+def test_faq_answers_the_pass_questions(faq):
     for question in ("How does SatTrack predict passes?", "Why can I only see some passes?",
                      "How does \"Worth looking up\" choose satellites?", "What does \"All satellites\" show?",
                      "How accurate are the pass times?", "Does SatTrack know where I am?",
                      "What do the stars on a pass mean?", "Where does the \"rough guess from your time zone\" come from?",
-                     "How does Look now know which way I'm facing?"):
+                     "How does Look now know which way I'm facing?", "How bright will a pass be?", "Where does the cloud forecast come from?"):
         assert question in faq, question
-    # Worth looking up (D-084, D-085): stations always, first; brightness estimated from GCAT's size, not shown
+    # Worth looking up (D-084, D-085): stations always, first; brightness estimated from GCAT's size
     assert "always included and listed first" in faq and "estimated from its size in GCAT" in faq
-    assert "Hostetler and Cowardin, 2019" in faq and "doesn't show the number" in faq
+    assert "Hostetler and Cowardin, 2019" in faq and "Open a pass to see the number" in faq
     assert "Experimentally-Derived Phase Function Approximations in Support of the Orbital Debris Program Office" in faq
     assert "General Catalog of Artificial Space Objects (GCAT)" in faq   # the cited sources' titles
     # All satellites (D-085): every object, visible passes only, tonight or 3 days

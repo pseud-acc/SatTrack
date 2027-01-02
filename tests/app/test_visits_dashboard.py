@@ -37,9 +37,14 @@ def test_the_dashboard_reads_the_totals_the_app_saves():
     assert (got["low"], got["high"]) == ([2], [2])
 
 
+# pages whose name still has to be added to infra/state/visits_page.py, where it needs the owner's yes: the report shows their
+# address until then. Take each out once it is named
+UNNAMED = ()
+
+
 def test_every_page_of_the_site_has_a_name_people_read():
     from app.core.visit_count import page_group
     # by the group each page is saved under: a page that moved (D-147) keeps the group it had, so the report's names hold
-    assert [p for p in list(page_intro.PAGES) + ["/re-entries/25544", "/launches/1958-bet"] if visits.page_name(page_group(p)).startswith("/")] == []
+    assert [p for p in list(page_intro.PAGES) + ["/re-entries/25544", "/launches/1958-bet"] if visits.page_name(page_group(p)).startswith("/")] == list(UNNAMED)
     others = ("/what-satellites-do", "/what-satellites-do/weather", "/for", "/for/journalists")   # drawn by their own modules
     assert [p for p in others if visits.page_name(page_group(p)).startswith("/")] == []

@@ -241,7 +241,7 @@ def test_the_table_sorts_and_downloads_a_csv_of_what_it_shows(visit):
     page.locator("#p-view-table").click()
     expect(page.locator("#p-table tbody tr")).to_have_count(len(want))
     assert [t.strip() for t in page.locator("#p-table thead th").all_inner_texts()] == [
-        "When ▲", "Starts", "Highest", "Ends", "Lasts", "Stars"]
+        "When ▲", "Starts", "Highest", "Ends", "Lasts", "How bright", "Stars"]
     highest = lambda: [r.locator("td").nth(2).locator(".p-t2").inner_text() for r in page.locator("#p-table tbody tr").all()]
     by_time = highest()
     page.locator("#p-sort-angle").click()   # highest first
@@ -250,7 +250,7 @@ def test_the_table_sorts_and_downloads_a_csv_of_what_it_shows(visit):
     page.locator("#p-sort-angle").click()
     assert [int(re.match(r"(\d+)°", t)[1]) for t in highest()] == sorted(angles)
     page.locator("#p-sort-stars").click()
-    stars = [int(t[0]) if t[0].isdigit() else 0 for t in (r.locator("td").nth(5).inner_text() for r in page.locator("#p-table tbody tr").all())]
+    stars = [int(t[0]) if t[0].isdigit() else 0 for t in (r.locator("td").last.inner_text() for r in page.locator("#p-table tbody tr").all())]
     assert stars == sorted(stars, reverse=True)
     page.locator("#p-sort-lasts").click()
     page.locator("#p-sort-time").click()
@@ -334,6 +334,18 @@ def test_my_location_is_asked_for_on_a_tap_and_rounded_to_about_1_km(visit):
     assert v.state("[S.place.lat, S.place.lon]") == [48.37, 10.9]
     assert nearest_place_name(48.37, 10.9) == "Augsburg"
     expect(page.locator("#p-place-name")).to_have_text("near Augsburg")
+
+
+def test_a_place_set_before_the_names_arrive_is_named_when_they_do(visit):
+    v = visit(geolocation={"latitude": 48.37123, "longitude": 10.89876})
+    held = []
+    v.page.route("**/data/places.json", lambda route: held.append(route))
+    page = v.open(f"/passes?sat={star()}")
+    page.locator("#p-tile-geo").click()
+    expect(page.locator("#p-place-name")).to_have_text("48.37° N, 10.90° E", timeout=TIMEOUT)
+    for route in held:
+        route.continue_()
+    expect(page.locator("#p-place-name")).to_have_text("near Augsburg", timeout=TIMEOUT)
 
 
 def test_my_location_refused_says_what_to_do_instead(browser, base_url):
@@ -822,7 +834,7 @@ def test_the_faq_page_opens_the_pass_questions(visit):
     expect(head).to_be_visible(timeout=TIMEOUT)
     head.tap()
     topic = page.locator(".x-topic", has=page.locator(".x-thead", has_text="Seeing satellites pass"))
-    expect(topic.locator("summary")).to_have_count(9)   # 7, then 9 with Worth looking up and All satellites (D-084)
+    expect(topic.locator("summary")).to_have_count(11)   # brightness and the cloud forecast were the last two (D-150)
     topic.locator("summary", has_text="Does SatTrack know where I am?").tap()
     expect(topic.locator("details[open] .x-ans")).to_contain_text("never sent to SatTrack's server")
     assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1

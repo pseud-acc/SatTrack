@@ -116,13 +116,14 @@ def tracker(d):
 
 def passes(d):
     return ("When will a satellite pass over me? Times and directions · SatTrack",
-            "Find when the space station and other satellites pass over your place, where to look and for how long. On a phone, Look now guides you to it.",
+            "See which satellites to look for tonight and when the space station passes over you: where to look, how bright and for how long, with the cloud if you ask.",
             "Passes over me",
             ["Find out when the International Space Station, or any other satellite in the catalogue, next passes over you: when to go outside, "
              "which way to face, how high to look and how long you have.",
              "Say where you are with your device’s location, a tap on a map, coordinates or a big city. Open a pass for a chart of its path across your sky, from where it rises to where it sets.",
              "Most satellites are easiest to see just after dusk or before dawn, when you are in the dark and they are still in sunlight. "
-             "SatTrack works out that lighting for each pass, so it can tell you which ones you should be able to see.",
+             "SatTrack works out that lighting for each pass, and how bright the satellite looks, so it can tell you which ones you should be able to see tonight. "
+             "If you ask for it, your browser can add the cloud forecast from Open-Meteo.",
              "On a phone, Look now uses the compass to show which way to turn and how far to look up. Times are worked out in your browser, "
              "and your location isn’t sent to SatTrack."])
 
@@ -346,7 +347,7 @@ def privacy(d):
             "Google Analytics runs only if you allow it. No adverts, no account. See what stays in your browser and what the server has to handle.",
             "Privacy",
             ["SatTrack uses Google Analytics only if you allow it, shows no adverts and needs no account.",
-             "Your place, if you give one, stays in your browser: passes are worked out there. The maps, globes and pictures come from "
+             "Your place, if you give one, stays in your browser: passes are worked out there. If you ask for the cloud forecast, your browser sends it to a weather service, to about 10 km. The maps, globes and pictures come from "
              "SatTrack’s own server, not from another company.",
              "This page says what else stays in your browser, what the server has to handle to send you a page, and how to ask a question."])
 
