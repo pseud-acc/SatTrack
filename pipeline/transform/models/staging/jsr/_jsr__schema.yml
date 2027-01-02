@@ -305,3 +305,148 @@ models:
         description: '{{ doc("col___loaded_at") }}'
       - name: _run_id
         description: '{{ doc("col___run_id") }}'
+  - name: stg__jsr__auxcat
+    description: "GCAT auxcat, same columns as stg__jsr__satcat: objects with no US catalogue number, such as the pieces of a space station."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__auxcat__pk_unique
+          arguments: {check: pk_unique, columns: [jcat]}
+      - model_health:
+          name: mh__stg__jsr__auxcat__pk_not_null
+          arguments: {check: pk_not_null, columns: [jcat]}
+      - model_health:
+          name: mh__stg__jsr__auxcat__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'auxcat')", relationship: equal}
+    columns:
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+  - name: stg__jsr__rides
+    description: "GCAT human spaceflight rides, renamed and cast: one row per person and flight."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__rides__pk_unique
+          arguments: {check: pk_unique, columns: [ride_role_code, person_id]}
+      - model_health:
+          name: mh__stg__jsr__rides__pk_not_null
+          arguments: {check: pk_not_null, columns: [ride_role_code, person_id]}
+      - model_health:
+          name: mh__stg__jsr__rides__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'rides')", relationship: equal}
+    columns:
+      - name: gcat_ride_number
+        description: '{{ doc("col__gcat_ride_number") }}'
+      - name: ride_role_code
+        description: '{{ doc("col__ride_role_code") }}'
+      - name: launch_ship_name
+        description: '{{ doc("col__launch_ship_name") }}'
+      - name: human_mission_id
+        description: '{{ doc("col__human_mission_id") }}'
+      - name: crew_role
+        description: '{{ doc("col__crew_role") }}'
+      - name: person_id
+        description: '{{ doc("col__person_id") }}'
+      - name: launch_date_raw
+        description: '{{ doc("col__launch_date_raw") }}'
+      - name: ride_segment_codes
+        description: '{{ doc("col__ride_segment_codes") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
+  - name: stg__jsr__segments
+    description: "GCAT human spaceflight ride segments, renamed and cast: one row per part of a person’s flight."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__segments__pk_unique
+          arguments: {check: pk_unique, columns: [ride_role_code, ride_segment_number, person_id]}
+      - model_health:
+          name: mh__stg__jsr__segments__pk_not_null
+          arguments: {check: pk_not_null, columns: [ride_role_code, ride_segment_number, person_id]}
+      - model_health:
+          name: mh__stg__jsr__segments__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'segments')", relationship: equal}
+    columns:
+      - name: ride_role_code
+        description: '{{ doc("col__ride_role_code") }}'
+      - name: ride_segment_number
+        description: '{{ doc("col__ride_segment_number") }}'
+      - name: segment_role_code
+        description: '{{ doc("col__segment_role_code") }}'
+      - name: person_id
+        description: '{{ doc("col__person_id") }}'
+      - name: segment_start_date_raw
+        description: '{{ doc("col__segment_start_date_raw") }}'
+      - name: segment_start_event
+        description: '{{ doc("col__segment_start_event") }}'
+      - name: segment_end_date_raw
+        description: '{{ doc("col__segment_end_date_raw") }}'
+      - name: segment_end_event
+        description: '{{ doc("col__segment_end_event") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
+  - name: stg__jsr__astro
+    description: "GCAT space travellers, renamed and cast: one row per person. Only the columns the site uses."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__astro__pk_unique
+          arguments: {check: pk_unique, columns: [person_id]}
+      - model_health:
+          name: mh__stg__jsr__astro__pk_not_null
+          arguments: {check: pk_not_null, columns: [person_id]}
+      - model_health:
+          name: mh__stg__jsr__astro__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'astro')", relationship: equal}
+    columns:
+      - name: person_id
+        description: '{{ doc("col__person_id") }}'
+      - name: gcat_person_name
+        description: '{{ doc("col__gcat_person_name") }}'
+      - name: citizen_country_code
+        description: '{{ doc("col__citizen_country_code") }}'
+      - name: person_mission_roles
+        description: '{{ doc("col__person_mission_roles") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'
+  - name: stg__jsr__missions
+    description: "GCAT human spaceflight missions, renamed and cast: one row per mission."
+    data_tests:
+      - model_health:
+          name: mh__stg__jsr__missions__pk_unique
+          arguments: {check: pk_unique, columns: [human_mission_id]}
+      - model_health:
+          name: mh__stg__jsr__missions__pk_not_null
+          arguments: {check: pk_not_null, columns: [human_mission_id]}
+      - model_health:
+          name: mh__stg__jsr__missions__row_count_match
+          arguments: {check: row_count_match, compare_to: "source('jsr', 'missions')", relationship: equal}
+    columns:
+      - name: human_mission_id
+        description: '{{ doc("col__human_mission_id") }}'
+      - name: human_mission_tag
+        description: '{{ doc("col__human_mission_tag") }}'
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+      - name: ship_name
+        description: '{{ doc("col__ship_name") }}'
+      - name: launch_date_raw
+        description: '{{ doc("col__launch_date_raw") }}'
+      - name: mission_end_date_raw
+        description: '{{ doc("col__mission_end_date_raw") }}'
+      - name: station_ref
+        description: '{{ doc("col__station_ref") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: _loaded_at
+        description: '{{ doc("col___loaded_at") }}'
+      - name: _run_id
+        description: '{{ doc("col___run_id") }}'

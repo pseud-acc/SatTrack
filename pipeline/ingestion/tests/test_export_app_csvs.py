@@ -571,6 +571,27 @@ def add_radio_marts(con, radio: dict[str, list[dict]]) -> None:
         con.executemany(f"insert into marts.{mart} values ({', '.join('?' * len(kind))})", [list(r.values()) for r in rows])
 
 
+# Space stations (D-156): one stay that has ended, one still going on, one at a station with no number yet; and two pieces.
+STAY_TYPES = {"station_satcat_id": "integer", "station_name": "varchar", "person_id": "varchar", "given_name": "varchar", "family_name": "varchar",
+              "flag_family_name_first": "integer", "citizen_country_code": "varchar", "launch_ship_name": "varchar", "launch_datetime": "timestamp",
+              "landing_datetime": "timestamp", "landing_ship_name": "varchar", "flag_aboard": "integer", "_source_updated_at": "timestamp"}
+PIECE_TYPES = {"jcat": "varchar", "satcat_id": "integer", "component_name": "varchar", "joined_datetime": "timestamp", "mass_kg": "double",
+               "total_mass_kg": "double", "length_m": "double", "diameter_m": "double", "_source_updated_at": "timestamp"}
+ISSUED = datetime(2026, 12, 25, 11, 14)
+STAYS = [(25544, "International Space Station", "AS-00900", "Test", "Person", 0, "US", "Soyuz MS-99", datetime(2026, 12, 1, 8), None, None, 1, ISSUED),
+         (16609, "Mir", "AS-00214", "Valeriy", "Polyakov", 0, "RU", "Soyuz TM-18", datetime(1994, 1, 8, 10, 5, 34), datetime(1995, 3, 22, 4, 4, 5),
+          "Soyuz TM-20", 0, ISSUED),
+         (None, "New Station", "AS-00901", "Other", "Person", 0, "US", "Dragon", datetime(2026, 12, 2), None, None, 1, ISSUED)]
+PIECES = [("S26400", 26400, "Zvezda", datetime(2000, 7, 26, 0, 44), 20295.0, 20295.0, 13.1, 4.2, ISSUED),
+          ("A01234", None, "Z1", datetime(2000, 10, 14), 8755.0, 8755.0, 4.9, 4.2, ISSUED)]
+
+
+def add_station_marts(con, stays=STAYS, pieces=PIECES) -> None:
+    for mart, types, rows in (("fct__station_crew_stay", STAY_TYPES, stays), ("fct__station_component", PIECE_TYPES, pieces)):
+        con.execute(f"create table marts.{mart} (" + ", ".join(f"{c} {t}" for c, t in types.items()) + ")")
+        con.executemany(f"insert into marts.{mart} values ({', '.join('?' * len(types))})", [list(r) for r in rows])
+
+
 def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dict] | None = None,
              predictions: list[dict] | None = (), groupings: list[dict] | None = GROUPINGS,
              lifecycle: list[dict] | None = LIFECYCLE, launches: list[dict] | None = LAUNCHES,
@@ -635,6 +656,7 @@ def build_db(path: Path, master: list[dict], gp: list[dict], reentries: list[dic
     if fleet_names is not None:
         add_fleet_name_mart(con, list(fleet_names))
     add_radio_marts(con, radio)
+    add_station_marts(con)
     con.close()
     return path
 
@@ -733,6 +755,8 @@ def test_manifest_reports_tracking_and_details_runs(run_export):
                                                           "transmitters.json.br": 1, "transmitters.json.gz": 1,
                                                           "amateur_reports.json.br": 1, "amateur_reports.json.gz": 1,
                                                           "amateur_names.json.br": 1, "amateur_names.json.gz": 1,
+                                                          "station_crews.json.br": 2, "station_crews.json.gz": 2,   # D-156
+                                                          "station_components.json.br": 2, "station_components.json.gz": 2,
                                                           # no break-up of 50 debris pieces: an empty file
                                                           "debris_breakups.json.br": 0, "debris_breakups.json.gz": 0}
 
@@ -819,7 +843,7 @@ def test_analyses_follow_the_export_rules():
                                                     "history_summary", "history_yearly", "satellite_lifecycle",
                                                     "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names",
                                                     "fcc_filings", "debris_breakups", "transmitters", "amateur_reports",
-                                                    "amateur_names"}
+                                                    "amateur_names", "station_crews", "station_components"}
 
 
 def read_dataset(files, name="objects"):
@@ -1020,7 +1044,7 @@ def test_a_contract_violation_keeps_the_last_good_files(run_export, tmp_path):
 @pytest.mark.parametrize("name", ["objects", "object_detail", "reentries_recent", "reentry_summary",
                                   "reentry_launch_cohorts", "reentry_predictions", "groupings", "history_summary",
                                   "history_yearly", "satellite_lifecycle", "fleet_yearly", "fleet_daily", "fleet_names",
-                                  "transmitters", "amateur_reports", "amateur_names"])
+                                  "transmitters", "amateur_reports", "amateur_names", "station_crews", "station_components"])
 def test_dataset_schema_matches_the_analysis_columns(name):
     """The contract and the query can't drift: the schema requires exactly the columns the analysis selects, in the
     same names (the marts' own)."""
@@ -1217,6 +1241,8 @@ def test_without_the_reentry_marts_the_tracker_files_are_still_published(run_exp
                           "transmitters.json.br", "transmitters.json.gz",             # nor these (D-126)
                           "amateur_reports.json.br", "amateur_reports.json.gz",
                           "amateur_names.json.br", "amateur_names.json.gz",
+                          "station_crews.json.br", "station_crews.json.gz",           # nor these (D-156)
+                          "station_components.json.br", "station_components.json.gz",
                           "debris_breakups.json.br", "debris_breakups.json.gz"}       # nor these (D-125)
     manifest = json.loads(files["manifest.json"].read_text(encoding="utf-8"))
     assert [(s["dataset"], s["reason"]) for s in manifest["skipped_datasets"]] == [
@@ -1286,7 +1312,7 @@ def test_a_core_dataset_is_never_optional():
     assert {n for n, spec in export_app_csvs.DATASETS.items() if spec.get("optional")} == {
         *REENTRY_DATASETS, "reentry_predictions", "reentries_past", "reentry_messages", "reentry_objects", "groupings", "history_summary", "history_yearly",
         "satellite_lifecycle", "fleet_yearly", "fleet_daily", "launches_upcoming", "launches_past", "fleet_names", "debris_breakups",
-        "transmitters", "amateur_reports", "amateur_names", "fcc_filings"}
+        "transmitters", "amateur_reports", "amateur_names", "fcc_filings", "station_crews", "station_components"}
 
 
 def test_an_aggregate_key_must_be_unique_sorted_and_complete(tmp_path, monkeypatch):
@@ -2631,3 +2657,32 @@ def test_debris_breakups_envelope_and_key(run_export):
 def test_the_debris_breakups_floor_is_set():
     """87 break-ups of 50 or more pieces on the 27 Nov 2026 GCAT files: fewer than 20 is a break."""
     assert export_app_csvs.DATASETS["debris_breakups"]["min_records"] == 20
+
+
+# ---- space stations (D-156)
+
+def test_the_stations_crews_and_pieces_are_published_with_their_date(run_export):
+    """Who went to each station and its pieces: a stay still going on has no landing, a station without a number is left out, and
+    each record says when GCAT issued the tables. GCAT's auxiliary numbers stay out of the file: they can change."""
+    files = run_export(*ISS)
+    crews, pieces = read_dataset(files, "station_crews"), read_dataset(files, "station_components")
+    assert [(r["station_satcat_id"], r["family_name"], r["launch_datetime"], r["landing_datetime"], r["flag_aboard"]) for r in crews["records"]] == [
+        (16609, "Polyakov", "1994-01-08T10:05:34", "1995-03-22T04:04:05", 0), (25544, "Person", "2026-12-01T08:00:00", None, 1)]
+    assert {r["people_updated_at"] for r in crews["records"]} == {"2026-12-25T11:14:00"}
+    assert [(r["component_name"], r["satcat_id"], r["joined_datetime"]) for r in pieces["records"]] == [
+        ("Z1", None, "2000-10-14T00:00:00"), ("Zvezda", 26400, "2000-07-26T00:44:00")]
+    assert crews["attribution"] == ["People in space: GCAT (J. McDowell, planet4589.org), CC BY 4.0"] and crews["caution"] is None
+    assert "A01234" not in json.dumps(pieces)
+
+
+def test_the_stories_are_published_from_the_stored_file(tmp_path, monkeypatch):
+    data = ref_files.satellite_stories_file()
+    pin = ref_files.own_pin("satellite_stories", data)
+    monkeypatch.setattr(reference_data, "REFERENCE_DIR", tmp_path)
+    reference_data.own_path(pin).write_bytes(data)
+    with duckdb.connect() as con:
+        reference_data.ingest_reference_data(con, None, RunContext("run_ref", "x"), pins=[pin])
+        body, count, source = export_app_csvs.build_reference(con, "satellite_stories", "2027-01-02T08:00:00+00:00")
+    doc = json.loads(body)
+    assert [r["story_key"] for r in doc["records"]] == ["people-names", "test-craft"] and count == 2
+    assert doc["key"] == "story_key" and source["url"].startswith("warehouse/reference/satellite_stories/")

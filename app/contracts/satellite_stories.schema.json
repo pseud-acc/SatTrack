@@ -1,0 +1,1506 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/satellite_stories.schema.json",
+  "title": "SatTrack satellite_stories dataset",
+  "description": "What SatTrack tells of satellites and space stations in words: each story’s text, its photos and their rights, and the page behind every statement, one record per story (docs/app-data-contract.md, decisions D-136 and D-156). Written by hand. Figures the data can give are not in it: the words hold a name in braces and the site puts the figure in. The file is pinned in pipeline/reference/files.json and checked against this schema before it is stored and again before publishing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "source",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "satellite_stories"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that checked and stored the file."
+    },
+    "key": {
+      "const": "story_key",
+      "description": "The field that identifies a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "The publisher's credit, shown wherever the data is used."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No caution: the dataset holds no Space-Track data."
+    },
+    "source": {
+      "$ref": "#/$defs/source_file",
+      "description": "The stored file the records come from, as pinned in pipeline/reference/files.json and verified by its SHA-256. Each story names its own source."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/story"
+      },
+      "description": "One per story, card, comparison or list of names, sorted by kind and display_order."
+    }
+  },
+  "$defs": {
+    "source_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The publisher's file the records come from, as pinned in pipeline/ingestion/sattrack_ingest/config.py (REFERENCE_FILES) and verified by its SHA-256.",
+      "required": [
+        "publisher",
+        "title",
+        "version",
+        "url",
+        "sha256",
+        "licence",
+        "homepage"
+      ],
+      "properties": {
+        "publisher": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The publisher's version, also named in url."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^warehouse/reference/satellite_stories/",
+          "description": "Where the file is kept in SatTrack's private storage; it is not a public address."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the downloaded file."
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "homepage": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The publisher's page for the data (the credit's link)."
+        }
+      }
+    },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "url",
+            "quote"
+          ],
+          "description": "A page on the web.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 90,
+              "description": "The publisher and what the page is, e.g. \"NASA, Mir history\"."
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https://",
+              "description": "Its address."
+            },
+            "quote": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "The page’s own words that a plan rests on, which may change: the weekly watch on sources reports when the page no longer holds them. null elsewhere."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "data"
+          ],
+          "description": "A dataset SatTrack holds.",
+          "properties": {
+            "data": {
+              "enum": [
+                "gcat",
+                "gcat_people",
+                "orbits"
+              ],
+              "description": "gcat: GCAT’s catalogues; gcat_people: GCAT’s people tables; orbits: daily heights from public orbits."
+            }
+          }
+        }
+      ],
+      "description": "One source."
+    },
+    "photo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "caption",
+        "focus",
+        "credit",
+        "work",
+        "original_url",
+        "licence",
+        "licence_url",
+        "changes",
+        "note",
+        "caption_while_aboard"
+      ],
+      "description": "One photo and its rights. The file is static/stories/<file>.jpg, with <file>-720.jpg for small slots.",
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "File name without its ending."
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "What it shows, in words that also serve a visitor who can’t see it."
+        },
+        "focus": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "CSS object-position: the part to keep when the page trims the edges, e.g. \"50% 30%\"."
+        },
+        "credit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Whom to credit, as its source asks."
+        },
+        "work": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The work it is taken from, for a picture from a paper or a book."
+        },
+        "original_url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The page that holds the original and its credit line."
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Its licence or terms, in words."
+        },
+        "licence_url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The licence’s or terms’ own page."
+        },
+        "changes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "What was changed: cropped, resized."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Anything a visitor should know about it."
+        },
+        "caption_while_aboard": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "person_id",
+            "text"
+          ],
+          "description": "The caption until a person it shows comes home.",
+          "properties": {
+            "person_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "GCAT’s number for the person."
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "description": "The caption."
+            }
+          }
+        }
+      }
+    },
+    "words": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "sources"
+      ],
+      "description": "Words with their sources.",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 420,
+          "description": "Plain text; **two stars** make words bold and {braces} take a figure worked out from the data."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+        }
+      }
+    },
+    "person_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "words",
+        "person_id",
+        "launched_date"
+      ],
+      "description": "A person or a crew in the list beside the photo.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "As people write it."
+        },
+        "words": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "What to say about them; {days} is the length of that stay."
+        },
+        "person_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "GCAT’s number for the person whose stay {days} measures."
+        },
+        "launched_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day that stay’s launch."
+        }
+      }
+    },
+    "stay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "person_id",
+        "person",
+        "launched_date",
+        "title",
+        "text",
+        "sources",
+        "show_people",
+        "days",
+        "got_in",
+        "only_while_aboard"
+      ],
+      "description": "One crew worth knowing.",
+      "properties": {
+        "person_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT’s number for a person in the crew."
+        },
+        "person": {
+          "type": "string",
+          "minLength": 1,
+          "description": "That person’s name, for a reader of this file."
+        },
+        "launched_date": {
+          "type": "string",
+          "format": "date",
+          "description": "The day the crew was launched; with person_id it finds the stay in station_crews."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "A few words for the button."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320,
+          "description": "What happened."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+        },
+        "show_people": {
+          "type": "boolean",
+          "description": "Name the crew on the chart, rather than its ship."
+        },
+        "days": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The published length in days, where the whole days between launch and landing would round differently."
+        },
+        "got_in": {
+          "type": "boolean",
+          "description": "False for a crew that docked and never went aboard."
+        },
+        "only_while_aboard": {
+          "type": "boolean",
+          "description": "Shown only until that crew comes home."
+        }
+      }
+    },
+    "named_height": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "words",
+        "sources"
+      ],
+      "description": "A moment named on the height line.",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "When."
+        },
+        "words": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 70,
+          "description": "{rise}, {low} and {high} take the figures from the heights."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_name",
+        "joined_date",
+        "weight"
+      ],
+      "description": "The record in station_components that gives the piece’s weight.",
+      "properties": {
+        "component_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name in GCAT."
+        },
+        "joined_date": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it joined."
+        },
+        "weight": {
+          "enum": [
+            "own",
+            "total"
+          ],
+          "description": "The piece alone, or with what was launched inside it."
+        }
+      }
+    },
+    "shape": {
+      "type": "array",
+      "items": {
+        "type": [
+          "string",
+          "number",
+          "null"
+        ]
+      },
+      "description": "A shape’s kind, then its measures in metres (app/core/station_drawings.py lists them).",
+      "minItems": 2
+    },
+    "piece": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "piece_key",
+        "name",
+        "joined_date",
+        "flag_date_is_launch",
+        "text",
+        "gcat_components",
+        "label",
+        "shapes",
+        "early_shapes",
+        "early_until"
+      ],
+      "description": "One piece of a station.",
+      "properties": {
+        "piece_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "description": "Short key, unique in the station."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Its name."
+        },
+        "joined_date": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it joined, or was launched."
+        },
+        "flag_date_is_launch": {
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when joined_date is the day of launch."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "What it was for."
+        },
+        "gcat_components": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/component"
+          },
+          "description": "Its weight in the data; empty when no weight is shown."
+        },
+        "label": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "side"
+          ],
+          "description": "Where its name goes on the drawing.",
+          "properties": {
+            "x": {
+              "type": "number",
+              "description": "Metres."
+            },
+            "y": {
+              "type": "number",
+              "description": "Metres."
+            },
+            "side": {
+              "enum": [
+                "l",
+                "r",
+                "t",
+                "b"
+              ],
+              "description": "Left, right, top or bottom of the point."
+            }
+          }
+        },
+        "shapes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape"
+          },
+          "description": "Its drawing.",
+          "minItems": 1
+        },
+        "early_shapes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/shape"
+          },
+          "description": "Its drawing before it was moved."
+        },
+        "early_until": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day it was moved."
+        }
+      }
+    },
+    "moment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "title",
+        "text",
+        "sources"
+      ],
+      "description": "A moment in the story, in date order.",
+      "properties": {
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "When; the month’s first day where only the month is known. null: today, as the last moment."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "What happened."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "One or two sentences."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+        }
+      }
+    },
+    "comparison_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "satcat_id",
+        "words",
+        "sources"
+      ],
+      "description": "A satellite in a comparison.",
+      "properties": {
+        "satcat_id": {
+          "type": "integer",
+          "description": "Its catalogue number.",
+          "minimum": 1
+        },
+        "words": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 90,
+          "description": "What to say of it; null gives its kind."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+        }
+      }
+    },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "story_key",
+        "kind",
+        "display_order",
+        "satcat_id",
+        "flag_circles_earth",
+        "name",
+        "short_name",
+        "name_in_link",
+        "kind_words",
+        "flag_now",
+        "launched_date",
+        "status_words",
+        "first_resident_launch_date",
+        "weight_t",
+        "weight_sources",
+        "card",
+        "summary",
+        "photo",
+        "facts",
+        "why",
+        "doing",
+        "people",
+        "stays",
+        "height",
+        "built",
+        "ending",
+        "moments",
+        "comparison",
+        "person_names",
+        "checked_on"
+      ],
+      "description": "One story, one list of comparisons, or the spellings of names.",
+      "properties": {
+        "story_key": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "The story’s address: /satellite-stories/<story_key>."
+        },
+        "kind": {
+          "enum": [
+            "station",
+            "craft",
+            "famous",
+            "comparison",
+            "person_names"
+          ],
+          "description": "station: a space station, with its crews and pieces. craft: any other spacecraft told in full, whether or not it goes round the Earth. famous: a card on the list whose story is made from the record. comparison: a tab of Compare them. person_names: names spelt as people write them."
+        },
+        "display_order": {
+          "type": "integer",
+          "description": "Its place among its kind, from 1.",
+          "minimum": 1
+        },
+        "satcat_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Its catalogue number; null for a spacecraft without one and for a record that isn’t one craft."
+        },
+        "flag_circles_earth": {
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1: it goes or went round the Earth, so its height and a live view may be shown. 0: it is or was elsewhere; the page then asks for neither. null for comparison and person_names."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Its name as the page’s heading."
+        },
+        "short_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Its name where room is short."
+        },
+        "name_in_link": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Its name inside \"Read ...’s story\"."
+        },
+        "kind_words": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "What it is and whose, e.g. \"Space telescope, NASA and ESA\"."
+        },
+        "flag_now": {
+          "enum": [
+            0,
+            1,
+            null
+          ],
+          "description": "1: still at work, or a station with people aboard."
+        },
+        "launched_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day it was launched, for a craft the lifecycle dataset doesn’t hold; otherwise null and read from there."
+        },
+        "status_words": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 90,
+          "description": "Where it is or how it ended, for a craft with no live status, e.g. \"Working, 1.5 million km from Earth\"."
+        },
+        "first_resident_launch_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The launch of the first crew to stay, for a station that had visitors before it."
+        },
+        "weight_t": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The owner’s published weight of a station in tonnes; null adds up its pieces."
+        },
+        "weight_sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+        },
+        "card": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "sources",
+                "photo",
+                "photo_label"
+              ],
+              "description": "Its card on a list.",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150,
+                  "description": "One or two short sentences."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                },
+                "photo": {
+                  "$ref": "#/$defs/photo"
+                },
+                "photo_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 30,
+                  "description": "Words on the photo itself, e.g. \"A model in a museum\"."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its card on a list."
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "text",
+                "sources"
+              ],
+              "description": "The opening words.",
+              "properties": {
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 70,
+                  "description": "A headline, for a craft."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 420,
+                  "description": "Two or three sentences."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The opening words."
+        },
+        "photo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/photo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The photo at the top."
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "words",
+              "sources"
+            ],
+            "description": "A fact in the row under the opening words.",
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24,
+                "description": "What it is, e.g. \"Weight at launch\"."
+              },
+              "words": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The fact."
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/source"
+                },
+                "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+              }
+            }
+          },
+          "description": "Facts the datasets don’t give. Time in orbit, weight and rocket come from the data for a craft that goes round the Earth."
+        },
+        "why": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "paragraphs",
+                "sources",
+                "photo"
+              ],
+              "description": "Why it was built.",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Heading."
+                },
+                "paragraphs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 420,
+                    "description": "One paragraph."
+                  },
+                  "description": "One to three.",
+                  "minItems": 1,
+                  "maxItems": 3
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                },
+                "photo": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/photo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A photo beside it."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it was built and why it mattered."
+        },
+        "doing": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "text",
+                "sources",
+                "cards"
+              ],
+              "description": "What was done there.",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Heading."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 420,
+                  "description": "A short paragraph."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                },
+                "cards": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "title",
+                      "text",
+                      "sources",
+                      "photo"
+                    ],
+                    "description": "A photo and its words.",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "description": "Heading."
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 220,
+                        "description": "One or two sentences."
+                      },
+                      "sources": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/source"
+                        },
+                        "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                      },
+                      "photo": {
+                        "$ref": "#/$defs/photo"
+                      }
+                    }
+                  },
+                  "description": "None, or two to four.",
+                  "maxItems": 4
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it or its people did."
+        },
+        "people": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "lived",
+                "last_title",
+                "last",
+                "sources"
+              ],
+              "description": "Who lived there, for a station that has ended.",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Heading."
+                },
+                "lived": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/person_row"
+                  },
+                  "description": "The ones to name."
+                },
+                "last_title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "The second list’s heading."
+                },
+                "last": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/person_row"
+                  },
+                  "description": "The second list."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who lived there. Null while people are aboard: the list then comes from station_crews."
+        },
+        "stays": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "note",
+                "note_sources",
+                "named"
+              ],
+              "description": "Everyone who was there.",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "Heading."
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "description": "How our count compares with others."
+                },
+                "note_sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                },
+                "named": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/stay"
+                  },
+                  "description": "Crews worth knowing."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The crews chart’s words."
+        },
+        "height": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "sources",
+                "named"
+              ],
+              "description": "The height line’s words.",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 320,
+                  "description": "What the line shows."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                },
+                "named": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/named_height"
+                  },
+                  "description": "Moments named on the line."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The height line’s words; null for a craft that doesn’t go round the Earth or has no heights."
+        },
+        "built": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "text",
+                "sources",
+                "box_m",
+                "steps",
+                "docked_ships",
+                "docked_ships_words",
+                "pieces"
+              ],
+              "description": "How it was put together.",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "Heading."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 320,
+                  "description": "A sentence or two."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                },
+                "box_m": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "The drawing’s left, top, right and bottom in metres.",
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "A day."
+                  },
+                  "description": "Days to draw it on as it grew."
+                },
+                "docked_ships": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/shape"
+                  },
+                  "description": "Visiting ships on the drawing."
+                },
+                "docked_ships_words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "Which ships those are."
+                },
+                "pieces": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/piece"
+                  },
+                  "description": "Its pieces.",
+                  "minItems": 1
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A station’s pieces and their drawing."
+        },
+        "ending": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "text",
+                "sources",
+                "short",
+                "short_sources",
+                "flag_plan_may_change"
+              ],
+              "description": "How it ended or will end.",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "Heading."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 420,
+                  "description": "Two or three sentences."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                },
+                "short": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "The same in a few words, for a card."
+                },
+                "short_sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "description": "Where the words come from, one entry per page or dataset. Empty only where the words state no outside fact."
+                },
+                "flag_plan_may_change": {
+                  "enum": [
+                    0,
+                    1
+                  ],
+                  "description": "1: a plan, so its pages are checked every week."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How it ended, or how it will."
+        },
+        "moments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/moment"
+          },
+          "description": "Its moments, oldest first. Empty for a station.",
+          "maxItems": 12
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "intro",
+                "list",
+                "rows"
+              ],
+              "description": "A tab of Compare them.",
+              "properties": {
+                "intro": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "description": "One or two sentences."
+                },
+                "list": {
+                  "enum": [
+                    "longest_at_work",
+                    "working_over_20_years",
+                    "came_down",
+                    "changed_owner_country",
+                    null
+                  ],
+                  "description": "The full list SatTrack works out under it."
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/comparison_row"
+                  },
+                  "description": "The ones drawn.",
+                  "minItems": 2,
+                  "maxItems": 8
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For comparison only."
+        },
+        "person_names": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "person_id",
+              "name"
+            ],
+            "description": "A spelling.",
+            "properties": {
+              "person_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "GCAT’s number."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "As people write it."
+              }
+            }
+          },
+          "description": "For person_names only."
+        },
+        "checked_on": {
+          "type": "string",
+          "format": "date",
+          "description": "The day a person last checked every fact in the record against its source."
+        }
+      }
+    }
+  }
+}

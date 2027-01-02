@@ -44,6 +44,56 @@ sources:
               config: {severity: error}   # schema drift guard: always error (plan section 15.2)
               arguments:
                 column_list: [JCAT, Satcat, Piece, Type, Name, LDate, DDate, Owner, State, Manufacturer, Mass, OpOrbit]
+      - name: auxcat
+        description: "GCAT auxcat (Auxiliary): objects with no US catalogue number, such as the pieces of a space station. Same header as satcat."
+        config:
+          meta: {natural_key: JCAT, doc_url: "https://planet4589.org/space/gcat/web/cat/cols.html"}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__jsr__auxcat
+              config: {severity: error}   # schema drift guard: always error (plan section 15.2)
+              arguments:
+                column_list: [JCAT, Satcat, Type, Name, SDate, DDate, Status, Mass, TotMass, Length, Diameter]
+      - name: rides
+        description: "GCAT human spaceflight, rides: one line for each flight by each person. From https://planet4589.org/space/astro/tsv/, a folder of its own."
+        config:
+          meta: {natural_key: RoleCode, doc_url: "https://planet4589.org/space/astro/web/ridecols.html"}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__jsr__rides
+              config: {severity: error}   # schema drift guard: always error (plan section 15.2)
+              arguments:
+                column_list: [No, RoleCode, Mission, HSFID, Role, ID, LDate, Segments]
+      - name: segments
+        description: "GCAT human spaceflight, ride segments: one line for each part of a flight by each person."
+        config:
+          meta: {natural_key: "RideRoleCode, SegNo", doc_url: "https://planet4589.org/space/astro/web/segcols.html"}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__jsr__segments
+              config: {severity: error}   # schema drift guard: always error (plan section 15.2)
+              arguments:
+                column_list: [RideRoleCode, SegNo, SegRoleCode, ID, Date1, Event1, Date2, Event2]
+      - name: astro
+        description: "GCAT human spaceflight, space travellers: one line for each person."
+        config:
+          meta: {natural_key: No, doc_url: "https://planet4589.org/space/astro/web/astrolist.html"}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__jsr__astro
+              config: {severity: error}   # schema drift guard: always error (plan section 15.2)
+              arguments:
+                column_list: [No, Name, Citizen, Missions]
+      - name: missions
+        description: "GCAT human spaceflight, missions: one line for each mission."
+        config:
+          meta: {natural_key: HSFID, doc_url: "https://planet4589.org/space/astro/web/missions.html"}
+        data_tests:
+          - dbt_expectations.expect_table_columns_to_contain_set:
+              name: schema_columns__src__jsr__missions
+              config: {severity: error}   # schema drift guard: always error (plan section 15.2)
+              arguments:
+                column_list: [HSFID, HSFTAG, JTAG, Ship, LDate, EDate, Station]
       - name: psatcat
         description: '{{ doc("tbl__jsr__psatcat") }}'
         config:

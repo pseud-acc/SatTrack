@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/station_crews.schema.json",
+  "title": "SatTrack station_crews dataset",
+  "description": "Everyone who has been to a space station, from GCAT’s people tables: one record per person and launch, sorted by station, person and launch. A crew that docked and could not go aboard is included.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "station_crews"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the data."
+    },
+    "key": {
+      "const": [
+        "station_satcat_id",
+        "person_id",
+        "launch_datetime"
+      ],
+      "description": "The fields that together identify a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "The credit, shown wherever the data is used."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No caution: the dataset holds no Space-Track data."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "station_satcat_id",
+        "station_name",
+        "person_id",
+        "given_name",
+        "family_name",
+        "flag_family_name_first",
+        "citizen_country_code",
+        "launch_ship_name",
+        "launch_datetime",
+        "landing_datetime",
+        "landing_ship_name",
+        "flag_aboard",
+        "people_updated_at"
+      ],
+      "description": "One person’s stay.",
+      "properties": {
+        "station_satcat_id": {
+          "type": "integer",
+          "description": "The station’s catalogue number.",
+          "minimum": 1
+        },
+        "station_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The station."
+        },
+        "person_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GCAT’s number for the person."
+        },
+        "given_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Given name as people use it."
+        },
+        "family_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Family name."
+        },
+        "flag_family_name_first": {
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 when the family name is written first, as Chinese names are."
+        },
+        "citizen_country_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "GCAT’s code for the country of citizenship."
+        },
+        "launch_ship_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The ship they went up in."
+        },
+        "launch_datetime": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "Launch, UTC."
+        },
+        "landing_datetime": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "Landing, UTC; null while in space."
+        },
+        "landing_ship_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The ship they came home in."
+        },
+        "flag_aboard": {
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1: in space when GCAT issued the table."
+        },
+        "people_updated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When GCAT issued its people tables, UTC."
+        }
+      }
+    }
+  }
+}

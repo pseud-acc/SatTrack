@@ -277,6 +277,9 @@ def main() -> int:
     with connect(BUILD_DB) as con, audit.ops() as ops:
         for name, fn, units in [("spacetrack", extractors.ingest_spacetrack, ["tracking", "enrichment"]),
                                 ("gcat", extractors.ingest_gcat, ["enrichment"]),
+                                # GCAT's people tables and auxiliary catalogue (D-156) hold no unit: a failure keeps the
+                                # last copy, so the space stations' pages can't hold back anything else
+                                ("gcat_extra", extractors.ingest_gcat_extra, []),
                                 ("pycountry", extractors.ingest_pycountry, ["enrichment"]),
                                 ("geonames", extractors.ingest_geonames, ["enrichment"]),
                                 # CelesTrak groups (D-026) hold no unit: a refusal or failure keeps the last copy

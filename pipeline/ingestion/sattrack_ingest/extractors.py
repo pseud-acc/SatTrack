@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 import requests
 
 from . import audit
-from .config import (GCAT_BASE, GCAT_FILES, SPACETRACK_BASE, SPACETRACK_MAX_CONSECUTIVE_LOGIN_FAILURES,
+from .config import (GCAT_ASTRO_BASE, GCAT_BASE, GCAT_EXTRA_FILES, GCAT_FILES, SPACETRACK_BASE, SPACETRACK_MAX_CONSECUTIVE_LOGIN_FAILURES,
                      RunContext)
 from .credentials import resolve_spacetrack_credentials
 from .gcat_docs import (CODE_LABELS_URL, FAILURE_CODES_URL, PHASE_STATUS_URL,
@@ -241,6 +241,62 @@ def ingest_gcat(con, ops, ctx: RunContext) -> dict:
         out["gcat_launch_failure_codes"] = _ingest_gcat_doc_table(con, ops, ctx, s, "gcat_launch_failure_codes",
                                                                   FAILURE_CODES_URL, parse_launch_failure_codes,
                                                                   keep_last=True)
+    return out
+
+
+def ingest_gcat_extra(con, ops, ctx: RunContext) -> dict:
+    """GCAT's people tables and auxiliary catalogue (config.GCAT_EXTRA_FILES, D-156), on GCAT's 20-hour limit. The four
+    people tables name each other's rows, so they land together or not at all. A download that fails, or a file without a
+    column we read or with too few rows, leaves the last good copy and the stage warns; before the first good copy an empty
+    table stands in, so the models build. Never raises for a file's sake."""
+    out, problems, ready = {}, [], {}
+    for f in GCAT_EXTRA_FILES:
+        ensure_table(con, "raw_jsr", f.table, list(f.columns))
+    with requests.Session() as s:
+        for f in GCAT_EXTRA_FILES:
+            table = f"raw_jsr.{f.table}"
+            if _fresh(con, table, "raw_jsr"):
+                _log_skip(ops, ctx, "jsr", table, f.url)
+                out[f.table] = "skipped_fresh"
+                continue
+            t0, err, rows, retries, status, size = time.time(), None, 0, 0, None, 0
+            try:
+                r, retries = _get(s, f.url)
+                status, size = r.status_code, len(r.content)
+                if status != 200:
+                    err = f"HTTP {status}"
+                else:
+                    text = r.content.decode("utf-8", errors="replace")
+                    header, *lines = text.splitlines()
+                    header, data = header.lstrip("#"), [ln for ln in lines if ln and not ln.startswith("#")]
+                    missing = [c for c in f.columns if c not in header.split("\t")]
+                    if missing:
+                        err = f"no column {', '.join(missing)}"
+                    elif len(data) < f.min_rows:
+                        err = f"only {len(data)} rows"
+                    elif not (updated := _gcat_updated(text)):
+                        err = "no '# Updated' line"      # the pages say how old it is, so it must say so
+                    else:
+                        rows = len(data)
+                        ready[f.table] = (f, "\n".join([header] + data) + "\n", updated)
+            except Exception as exc:  # noqa: BLE001 - recorded; the last good copy stays
+                err = f"{type(exc).__name__}: {exc}"
+            audit.record_call(ops, ctx.run_id, source="jsr", target_table=table, url=f.url,
+                              started_at=datetime.fromtimestamp(t0, timezone.utc), duration_s=time.time() - t0, http_status=status,
+                              bytes=size, rows=rows, retries=retries, flag_skipped_fresh=0, error=audit.scrub(err) if err else None)
+            if err:
+                out[f.table] = "kept_last_copy"
+                problems.append(f"{f.table}: {err}")
+    people = [f.table for f in GCAT_EXTRA_FILES if f.url.startswith(GCAT_ASTRO_BASE)]
+    if any(out.get(t) == "kept_last_copy" for t in people):
+        for t in people:
+            if ready.pop(t, None):
+                out[t] = "kept_last_copy"
+    for table, (f, body, updated) in ready.items():
+        out[table] = land_delimited(con, ctx, "raw_jsr", table, body, delimiter="\t", source_url=f.url, source_updated_at=updated,
+                                    source_file=f.url.rsplit("/", 1)[-1])
+    if problems:
+        out.update(stage_status="warn", reason=audit.scrub("GCAT's people and station files not all updated, last copy kept: " + "; ".join(problems)))
     return out
 
 

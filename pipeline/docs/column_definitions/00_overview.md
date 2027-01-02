@@ -19,6 +19,7 @@ Rules (user, 2026-10-25):
 | `gcat__currentcat.md` | 3 | GCAT current catalog |
 | `gcat__launchlog.md` | 4 | GCAT orbital launch log |
 | `gcat__launch.md` | 33, 34 | GCAT launch list and launch failure codes (D-133) |
+| `gcat__people.md` | 42 | GCAT human spaceflight: people, flights, flight parts and missions (D-156) |
 | `gcat__orgs_sites_lv.md` | 5 | GCAT organisations, launch sites, launch vehicles |
 | `spacetrack__gp.md` | 6, 9b | Space-Track GP (9b: GP values kept beside a resolved value) |
 | `spacetrack__code_tables.md` | 6b | Space-Track boxscore and launch_site classes |

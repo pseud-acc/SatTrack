@@ -84,6 +84,12 @@ A downloaded CelesTrak group's position in SatTrack's config, from 1; an object 
 Source: SatTrack-derived: see `stg__celestrak__group_config`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 11).
 {% enddocs %}
 
+{% docs col__component_name %}
+The piece's name in GCAT. E.g. `Zvezda`; `Unity`. With the day it joined it identifies a piece.
+
+Source: SatTrack-derived: see `int__jsr__station_component`, `fct__station_component`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
+{% enddocs %}
+
 {% docs col__constellation_object_counts %}
 How many of a history_summary record's objects belong to each CelesTrak constellation: a list of `celestrak_constellation_name` and `object_count`, sorted by name, empty when none does. E.g. Starlink 11,190 among payloads in Earth orbit (GCAT, 27 Nov 2026).
 
@@ -300,6 +306,12 @@ Longitude (east positive) and latitude (north positive) in degrees of `descent_l
 Source: SatTrack-derived: see `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
+{% docs col__docked_station_refs %}
+What a person's flight docked with, as GCAT's flight parts name it: stations, and ships too, separated by a vertical bar. NULL when no part says it docked. E.g. `Mir` for Valeriy Polyakov in 1994.
+
+Source: SatTrack-derived: see `int__jsr__human_ride`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
+{% enddocs %}
+
 {% docs col__element_source %}
 Where the object's element set comes from: `spacetrack_gp` for Space-Track's GP set, or `celestrak_supgp:<DATA_SOURCE>` for CelesTrak's SupGP set fitted to that source. E.g. `spacetrack_gp` for the ISS (NORAD 25544); `celestrak_supgp:SpaceX-E` for STARLINK-38128 (NORAD 100001) when precedence is on.
 
@@ -370,6 +382,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_catalogue`, `fct__satellite_m
 The text a CelesTrak group member's name must contain to fit the group: the group's member-name prefix, else the most common leading word of its members' names. E.g. `TDRS` for `tdrss`; `STARLINK` for `starlink`.
 
 Source: SatTrack-derived: see `int__celestrak__satellite_group_membership`. Inputs: CelesTrak https://celestrak.org/NORAD/elements/ (Batch 12).
+{% enddocs %}
+
+{% docs col__family_name %}
+The person's family name, from GCAT's name without a former surname in brackets. E.g. `Polyakov` from `Polyakov, Valeriy Vladimirovich`; `Yang` from `Yang Liwei`.
+
+Source: SatTrack-derived: see `int__jsr__human_ride`, `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
 {% enddocs %}
 
 {% docs col__fcc_accepted_date %}
@@ -612,6 +630,12 @@ Start, end and precision of the GCAT date range of `first_separation_date` (GCAT
 Source: SatTrack-derived: see `int__jsr__satellite_current`, `int__jsr__satellite_reentry`, `fct__satellite_reentry`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 14).
 {% enddocs %}
 
+{% docs col__flag_aboard %}
+1 when the person had not landed when GCAT issued its people tables: the last part of their flight does not end in a landing. E.g. 1 for ten people on 25 December 2026, seven at the ISS and three at Tiangong.
+
+Source: SatTrack-derived: see `int__jsr__human_ride`, `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
+{% enddocs %}
+
 {% docs col__flag_attached %}
 1 when the object came down attached to or inside another object (GCAT externality `External` or `Internal`), 0 when it came down on its own (`Free`). E.g. 1 for AR and AL IN; 0 for R.
 
@@ -670,6 +694,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_lifecycle`, `fct__satellite_l
 1 when GCAT marks the cause of a failure with a `?`, else 0. E.g. 1 for the Simorgh launch of 15 January 2019 (`S2?`).
 
 Source: SatTrack-derived: see `int__jsr__launch_attempts`, `fct__launch`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 35).
+{% enddocs %}
+
+{% docs col__flag_family_name_first %}
+1 when the family name is written first: GCAT gives the name without a comma and the person is a citizen of China, Viet Nam or South Korea. E.g. 1 for `Yang Liwei`; 0 for `Polyakov, Valeriy Vladimirovich`.
+
+Source: SatTrack-derived: see `int__jsr__human_ride`, `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
 {% enddocs %}
 
 {% docs col__flag_fcc_caught_up %}
@@ -1080,6 +1110,12 @@ GCAT's own update time for the catalog file behind this row (its `# Updated` lin
 Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
 {% enddocs %}
 
+{% docs col__given_name %}
+The name the person goes by: the one GCAT marks with a star, else their first. E.g. `Valeriy` from `Polyakov, Valeriy Vladimirovich`; `Gordon` from `Cooper, Leroy *Gordon`.
+
+Source: SatTrack-derived: see `int__jsr__human_ride`, `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
+{% enddocs %}
+
 {% docs col__gp_epoch %}
 The epoch of Space-Track's GP element set for the object, whichever set `element_source` names. E.g. equal to `epoch` for the ISS (NORAD 25544); earlier than `epoch` where a newer SupGP set is used.
 
@@ -1210,6 +1246,24 @@ Source: SatTrack-derived: see `int__xsrc__satellite_grouping_purpose`, `int__xsr
 How SatTrack linked the Space-Track object to its GCAT record: `s_norad` (GCAT ID S + NORAD number), `cospar` (matching international designator) or `none`. E.g. `s_norad` for the ISS (S25544).
 
 Source: SatTrack-derived: see `int__xsrc__satellite_gcat_matched`. Inputs: GCAT https://planet4589.org/space/gcat/; Space-Track https://www.space-track.org/documentation (Batch 8).
+{% enddocs %}
+
+{% docs col__joined_datetime %}
+When the piece joined its station, in UTC: the end of its first phase in GCAT when that ended in docking, berthing or being attached, else its start. E.g. 2000-07-26 00:44 for Zvezda.
+
+Source: SatTrack-derived: see `int__jsr__station_component`, `fct__station_component`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
+{% enddocs %}
+
+{% docs col__landing_datetime %}
+When the person landed, in UTC: the end of the last part of their flight in GCAT, whichever ship they came home in. NULL while they are in space. E.g. 1995-03-22 04:04:05 for Valeriy Polyakov's second flight.
+
+Source: SatTrack-derived: see `int__jsr__human_ride`, `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
+{% enddocs %}
+
+{% docs col__landing_ship_name %}
+The ship the person came home in, from the last event of their flight in GCAT. NULL while they are in space. E.g. `Soyuz TM-20` for Valeriy Polyakov, who was launched in `Soyuz TM-18`.
+
+Source: SatTrack-derived: see `int__jsr__human_ride`, `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
 {% enddocs %}
 
 {% docs col__last_active_date_end %}
@@ -1474,6 +1528,12 @@ Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_mast
 Where the object's mission category and programme come from: `own` (its GCAT payload record), `inherited_parent` (the payload it came from, for stages and debris) or `none`. Set by SatTrack. E.g. `own` for the ISS.
 
 Source: SatTrack-derived: see `int__jsr__satellite_status`, `fct__satellite_master`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 9a).
+{% enddocs %}
+
+{% docs col__mission_docked_station_ref %}
+The mission's own station in GCAT's missions list, kept only when the ship docked by GCAT's catalogue, or the flight has several parts. E.g. `ISS` for the crew of `STS-88`; NULL for `STS-63`, which flew close to Mir.
+
+Source: SatTrack-derived: see `int__jsr__human_ride`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
 {% enddocs %}
 
 {% docs col__name_key %}
@@ -2026,6 +2086,24 @@ Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://
 One GCAT Org Code read as a `State`, with the name SatTrack shows for it: the country's ISO name when it resolves to one, else GCAT's English name for the organisation, never a guessed country (`flag_state_is_org` = 1). E.g. `US` "United States"; `I-ESA` "European Space Agency".
 
 Source: SatTrack-derived: see `int__xsrc__geo_state_name`. Inputs: GCAT https://planet4589.org/space/gcat/; pycountry https://pypi.org/project/pycountry/ (Batch 22).
+{% enddocs %}
+
+{% docs col__station_crew_stay_sk %}
+Made-up key for one person's visit to one station on one flight: a hash of GCAT's ride code, the person's number and the station's name. E.g. one value for Valeriy Polyakov's flight to Mir in 1994.
+
+Source: SatTrack-derived: see `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
+{% enddocs %}
+
+{% docs col__station_name %}
+The space station a person reached, in one spelling where GCAT's people tables use several. E.g. `Salyut 1` for GCAT's `Salyut`, `Salyut-1` and `Salyut 1`.
+
+Source: SatTrack-derived: see `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
+{% enddocs %}
+
+{% docs col__station_satcat_id %}
+The US catalogue number of the space station a person reached, from the station's name in GCAT's people tables. E.g. 25544 for `ISS`; 16609 for `Mir`. NULL when GCAT uses a name the model does not know; a test then warns.
+
+Source: SatTrack-derived: see `int__jsr__station_crew_stay`, `fct__station_crew_stay`. Inputs: GCAT https://planet4589.org/space/gcat/ (Batch 43).
 {% enddocs %}
 
 {% docs col__supgp_epoch %}
