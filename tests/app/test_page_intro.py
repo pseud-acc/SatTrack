@@ -82,7 +82,7 @@ def test_the_words_keep_the_rules(client):
     assert "not a collision warning" in close and "must not be used to assess collision risk" in close
 
 
-@pytest.mark.parametrize("path", ["/nope", "/tracker", "/events/countries", "/in-orbit/nope", "/re-entries/abc", "/wp-login.php"])
+@pytest.mark.parametrize("path", ["/nope", "/trackers", "/events/countries", "/in-orbit/nope", "/re-entries/abc", "/wp-login.php"])
 def test_an_unknown_address_is_a_404_with_a_way_back(client, path):
     response, page = get(client, path)
     assert response.status_code == 404
@@ -122,6 +122,6 @@ def test_llms_txt_lists_real_pages(client):
     response, text = get(client, "/llms.txt")
     assert response.status_code == 200 and response.mimetype == "text/plain" and text.startswith("# SatTrack\n")
     listed = re.findall(rf"\({SITE}(/[^)]*)\)", text)
-    assert {"/sat_visualisation", "/fleets", "/data"} <= set(listed)
+    assert {"/tracker", "/sat_visualisation", "/fleets", "/data"} <= set(listed)
     for path in listed:
         assert client.get(path, follow_redirects=True).status_code == 200, path

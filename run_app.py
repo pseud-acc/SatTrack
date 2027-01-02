@@ -191,6 +191,8 @@ register_launch_routes(server)   # D-130: one launch as a calendar file
 register_launches_entry(app)   # D-147: /launches, the subject's way in
 register_reentries_entry(app)   # D-148: /re-entries, the same
 register_in_orbit_entry(app)   # D-153: /in-orbit, the same, with the live globe
+from app.core.tracker_entry import register_tracker_entry  # noqa: E402
+register_tracker_entry(app)   # D-154: /tracker, what to watch; /sat_visualisation stays the tracker itself
 # The Data section (/data, /data/<dataset>, /data/dictionary, /data/api) and its downloads
 from app.core.data_pages import register_data_pages  # noqa: E402
 register_data_pages(app)

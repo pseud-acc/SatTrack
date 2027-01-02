@@ -3253,3 +3253,10 @@ FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the
 `/in-orbit` is written by the server: the front page's live globe with every object coloured by kind and a key beside it, a tile per live tool, a row with one
 figure per page of totals. The chart since 1957 is `/in-orbit/growth`. One definition of the two groups feeds the page and In orbit's list, which holds all
 of them in two columns, an exception to D-147's six. On a phone a tab with several pages opens its list, the tab's own page in it. Supersedes those parts of D-147 and D-148.
+
+## D-154 Tracker opens a page of what to watch; its list has two steps, filled from the data; the tracker keeps its address
+**Date:** 2027-01-02 · **Status:** Proposed (the owner chose each part from the mock-ups; awaiting their look at the preview)
+**Component:** `app/core/tracker_entry.py`, `static/viewer/tracker_entry.js`, `app/layouts/layout_navbar.py`. Record: [D-154](decisions/D-154-tracker-entry-page-and-menu.md).
+The bar's Tracker label opens `/tracker`: six well-known spacecraft and six groups beside the front page's live globe, and one main button to the full tracker, which stays at
+`/sat_visualisation`. Tracker's list has two steps: eight things satellites are for, then the fleets and satellites the tracker can show of each, chosen and counted by rule
+from `fleet_profiles`, GCAT's purposes and `satellite_uses`. Supersedes the parts of D-147 and D-153 that gave Tracker no list.

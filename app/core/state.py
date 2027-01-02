@@ -455,6 +455,11 @@ def initialise_app_data(raw=None, source=None, origin=None):
     from app.core import satellite_uses, who_its_for
     uses = satellite_uses.build(objects_doc["records"], detail_records)
     counted = who_its_for.junk(objects_doc["records"])
+    # The Tracker's own page and its list in the bar (D-154): which fleets, their counts and links, a few kilobytes
+    from app.core import tracker_entry
+    from app.core.fleet_profile_pages import title
+    services = {(r["fleet_kind"], r["fleet_name"]): r["service"] for r in (_dataset_doc(datasets.get("fleet_profiles"), "fleet_profiles") or {}).get("records", [])}
+    tracker = tracker_entry.build(objects_doc["records"], detail_records, uses, services, title)
     # The page per object (/satellite/<SATCAT number>, D-062): the fields it shows, kept compressed in blocks
     from app.core.satellite_page import PageStore   # imported here: that module reads this one's get_app_data
     satellite_pages = PageStore(objects_doc, detail_records)
@@ -518,7 +523,7 @@ def initialise_app_data(raw=None, source=None, origin=None):
     app_data['data']['forecasts'] = forecasts   # app/core/explore_forecasts.py (None: not published)
     app_data['data']['launches'] = launches   # app/core/launches.py (None: not published; D-118)
     app_data['data']['launch_records'] = launch_records   # app/core/launch_records.py (None: launches_past not published; D-135)
-    app_data['data'].update(uses=uses, counted=counted)   # app/core/satellite_uses.py, app/core/who_its_for.py (D-144)
+    app_data['data'].update(uses=uses, counted=counted, tracker_entry=tracker)   # app/core/satellite_uses.py, app/core/who_its_for.py (D-144)
     app_data['data']['launch_history'] = launch_history   # app/core/launch_history.py (None: launches_past not published; D-143)
     app_data['data']['launches_by_country'] = launches_by_country   # HTML ("": no yearly history)
     app_data['data']['radio'] = radio   # app/core/radio.py (None: not published; D-128)

@@ -107,6 +107,33 @@ main[tabindex="-1"]:focus { outline: 0; }   /* where the link lands: the whole p
 .st-nav-pop-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 4px; width: 420px; max-width: 100%; }
 .st-nav-pop-cols p { margin: 8px 12px 2px; color: var(--st-muted); font-size: var(--st-fs-xs); }
 .st-nav-pop-pv { max-height: calc(100dvh - var(--st-bar-h) - 12px); overflow-y: auto; overscroll-behavior: contain; }
+/* Tracker's list has two steps (D-154): the groups, then what is in one beside them. The second column is as tall as its longest
+   list, so nothing moves from group to group; on a phone it takes the first one's place. */
+.st-nav-pop-two { width: 520px; }
+.st-nav-pop-pv.st-nav-pop-two { max-width: calc(100vw - 16px); }
+.st-nav-pop-two > a:first-child { font-weight: 600; }
+.st-nav-n { margin-left: auto; padding-left: 12px; color: var(--st-muted); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.st-nav-two { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 4px; margin: 4px 0; padding: 4px 0; border: solid var(--st-line); border-width: 1px 0; }
+.st-nav-pop button { width: 100%; border: 0; background: none; font-family: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.st-nav-step::after { content: ""; flex: none; margin-left: auto; width: 7px; height: 7px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); opacity: .7; }
+.st-nav-pop .st-nav-step:hover, .st-nav-pop .st-nav-step:focus-visible, .st-nav-step[aria-expanded=true] { background: var(--st-hover); }
+.st-nav-subs { display: grid; padding-left: 4px; border-left: 1px solid var(--st-line); }
+.st-nav-sub { grid-area: 1 / 1; }
+.st-nav-sub[hidden] { display: block; visibility: hidden; }
+.st-nav-sub p { margin: 6px 12px 2px; color: var(--st-fg); font-size: var(--st-fs-sm); font-weight: 600; }
+.st-nav-pop .st-nav-back { display: none; }
+.st-nav-pop-two .st-nav-pop-all { gap: 5px; border-top: 0; margin-top: 0; }
+@media (pointer: coarse) { .st-nav-pop-pv.st-nav-pop-two .st-nav-pop-item { min-height: 44px; } }
+@media (max-width: 767.98px) {
+  .st-nav-pop-two { width: auto; }
+  .st-nav-two { display: block; }
+  .st-nav-subs { padding: 0; border: 0; }
+  .st-nav-sub[hidden] { display: none; }
+  .st-nav-step[aria-expanded=true]:not(:hover, :focus-visible) { background: none; }
+  .st-nav-pop .st-nav-back { display: flex; border-bottom: 1px solid var(--st-line); border-radius: 0; color: var(--st-accent-hi); font-weight: 600; }
+  .st-nav-pop-two.is-in > a, .is-in .st-nav-steps { display: none; }
+  .is-in .st-nav-two { border: 0; margin: 0; padding: 0; }
+}
 /* the last label's list opens leftwards, so it stays on the screen (More follows it in the page, and is not drawn there) */
 .st-nav > .st-nav-pv:nth-last-child(2) .st-nav-pop-pv { left: auto; right: 0; }
 .st-fresh { display: inline-flex; flex: none; align-items: center; gap: var(--st-2); color: var(--st-muted); font-size: var(--st-fs-xs);

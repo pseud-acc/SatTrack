@@ -7,7 +7,7 @@ import re
 import pytest
 from plotly.utils import PlotlyJSONEncoder
 
-LABELS = [("Tracker", "/sat_visualisation"), ("Passes", "/passes"), ("Launches", "/launches"), ("In orbit", "/in-orbit"),
+LABELS = [("Tracker", "/tracker"), ("Passes", "/passes"), ("Launches", "/launches"), ("In orbit", "/in-orbit"),
           ("Re-entries", "/re-entries"), ("What satellites do", "/what-satellites-do"), ("Data", "/data")]
 LISTS = {"Passes": ["Passes over me", "Radio satellites"],
          "Launches": ["Coming up", "Every launch", "Rockets and failures", "Left in orbit", "All launches"],
@@ -32,7 +32,7 @@ def test_seven_labels_in_the_owners_order_then_more():
 
 def test_each_labels_list_is_its_own_pages():
     got = {s["label"]: [i["label"] for i in s.get("items", [])] for s in model()}
-    assert got["Tracker"] == []
+    assert got["Tracker"][0] == "Full tracker" and got["Tracker"][-1] == "What to watch"   # the rest: tests/app/test_tracker_entry.py
     for label, want in LISTS.items():
         assert got[label] == want, label
     from app.core.satellite_uses import items
@@ -41,12 +41,12 @@ def test_each_labels_list_is_its_own_pages():
 
 def test_no_list_but_in_orbits_has_more_than_six_entries(monkeypatch):
     """Owner, 31 Dec 2026: no list under a label longer than six; 2 Jan 2027: In orbit's holds every place under it, in
-    two groups (D-153). With every optional page there, too."""
+    two groups (D-153), and Tracker's has two steps, each of them short (D-154). With every optional page there, too."""
     from app.core.state import get_app_data
     drawn = get_app_data()["data"]["explore_html"]
     monkeypatch.setitem(drawn, "orbit-changes", "x")
     monkeypatch.setitem(drawn, "orbit-history", "x")
-    lists = {s["label"]: s.get("items", []) for s in model()}
+    lists = {s["label"]: s.get("items", []) for s in model() if s["label"] != "Tracker"}
     assert [i["label"] for i in lists["In orbit"]][:6] == ["Fleets", "Space stations", "Close passes", "Orbit changes", "Orbit history", "Growth since 1957"]
     for label, items in lists.items():
         assert len(items) <= (13 if label == "In orbit" else 6), (label, [i["label"] for i in items])
@@ -85,7 +85,7 @@ def test_in_orbits_list_is_the_pages_own_two_groups_on_both_kinds_of_page(client
     def walk(node):
         if isinstance(node, dict):
             props = node.get("props", {})
-            if props.get("role") == "group":
+            if props.get("role") == "group" and "st-nav-sub" not in props.get("className", ""):   # Tracker's second step is its own test
                 yield props["aria-label"], [(c["props"]["children"], c["props"]["href"]) for c in props["children"] if "href" in c["props"]]
             for v in node.values():
                 yield from walk(v)
@@ -99,7 +99,7 @@ def test_every_tab_with_a_list_has_its_own_page_in_it():
     """On a phone the tab opens the list, not the page (owner, 2 Jan 2027, D-153), so the page must be an entry: the last
     one, except Passes', whose page is the first of its two."""
     for s in model():
-        if s.get("items") and s["label"] in ("Passes", "Launches", "In orbit", "Re-entries"):
+        if s.get("items") and s["label"] in ("Tracker", "Passes", "Launches", "In orbit", "Re-entries"):
             assert s["items"][0 if s["label"] == "Passes" else -1]["href"] == s["href"], s["label"]
 
 

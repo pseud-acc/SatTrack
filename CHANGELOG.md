@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.62.0] - 2027-01-02
+
+### Added
+
+- A page of what to watch, at /tracker: follow the space station, Tiangong, Hubble, Landsat 9 or two famous dead satellites on a live globe, see what each is over, how high it is and when it next passes above you, or light up a whole group such as Starlink or GPS.
+- A list under Tracker in the top bar: pick what satellites are for, then open the tracker with just that fleet, system or satellite. On a phone the list opens from the Tracker tab.
+
+### Changed
+
+- Tracker in the top bar opens the new page. The full tracker is the first entry in its list and the main button on the page; its own address, and every link to it, works as before.
+
 ## [2.61.0] - 2027-01-02
 
 ### Added

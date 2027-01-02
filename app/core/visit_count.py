@@ -101,7 +101,7 @@ def page_group(path):
     known, item = parent(path)
     if known:
         return before(known, item is not None)
-    if path in ("/launches", "/re-entries", "/in-orbit"):   # the subject's way in, written by the server (app/core/launches_entry.py)
+    if path in ("/launches", "/re-entries", "/in-orbit", "/tracker"):   # the subject's way in, written by the server (app/core/launches_entry.py)
         return before(path)
     for section in ("/satellite", "/fleets", "/data", "/radio", "/what-satellites-do", "/for"):
         if path == section and section != "/satellite":

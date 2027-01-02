@@ -87,7 +87,7 @@ const LAND_VIEWS = [{ lon: 15, lat: 20 }, { lon: 100, lat: 25 }, { lon: -80, lat
 export class StoryGlobe {
   // canvas: the globe; over: lines and labels; frame(): {x, y, r} in px, where the Earth sits and its radius
   // starsAfter: a promise the stars and the Moon (3 MB) wait for, where the satellites should come first
-  constructor(canvas, over, { earth, lights, sky, frame, font, starsAfter }) {
+  constructor(canvas, over, { earth, lights, sky, frame, font, starsAfter, touch }) {
     this.canvas = canvas; this.over = over; this.frame = frame; this.font = font;
     const gl = this.gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "low-power" });
     if (!gl) throw new Error("no WebGL");
@@ -104,7 +104,7 @@ export class StoryGlobe {
     this.watch.observe(canvas);
     this.onShow = () => this.wake();
     document.addEventListener("visibilitychange", this.onShow);
-    this.drag();
+    this.drag(touch);
   }
 
   build() {
@@ -407,10 +407,11 @@ export class StoryGlobe {
     };
   }
 
-  // A mouse drag turns the globe. Touch is left to the page, so a swipe always scrolls it
-  drag() {
-    const c = this.canvas; let from = null;
-    c.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" || e.button) return; from = [e.clientX, e.clientY, this.cam.lat, this.cam.lon]; this.held = true; c.setPointerCapture(e.pointerId); });
+  // A mouse drag turns the globe. Touch is left to the page, so a swipe always scrolls it; a page that asks for it (touch: true)
+  // lets a sideways swipe turn the globe, and an upward one still scrolls
+  drag(touch) {
+    const c = this.canvas; let from = null; if (touch) c.style.touchAction = "pan-y";
+    c.addEventListener("pointerdown", (e) => { if ((e.pointerType === "touch" && !touch) || e.button) return; from = [e.clientX, e.clientY, this.cam.lat, this.cam.lon]; this.held = true; c.setPointerCapture(e.pointerId); });
     c.addEventListener("pointermove", (e) => { if (!from) return; this.spin = false;
       this.cam.lon = from[3] - (e.clientX - from[0]) * 0.3; this.cam.lat = Math.max(-80, Math.min(80, from[2] + (e.clientY - from[1]) * 0.3)); this.to.lat = this.to.lon = undefined; });
     for (const end of ["pointerup", "pointercancel"]) c.addEventListener(end, () => { from = null; this.held = false; });

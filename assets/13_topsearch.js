@@ -63,6 +63,9 @@
   }
   function open(id) {
     if (window.sattrackDid) window.sattrackDid("satellite_opened_search");
+    show(id);
+  }
+  function show(id) {
     var v = window.sattrackViewer, globe = document.getElementById("globe");
     if (location.pathname === "/sat_visualisation" && v && v.ready && v.selectSatcat && globe && globe.offsetParent !== null) {
       v.selectSatcat(Number(id), { fly: true });
@@ -268,8 +271,40 @@
   function setMenu(b, on, focus) {
     var m = menuOf(b); if (!m) return;
     m.hidden = !on; b.setAttribute("aria-expanded", String(on)); tabs();
+    if (on && m.querySelector(".st-nav-step")) { m.classList.remove("is-in"); step(m, phone.matches ? null : m.querySelector(".st-nav-step")); m.scrollTop = 0; }
     if (on && focus) { var first = m.querySelector("a"); if (first) first.focus(); }
   }
+
+  // Tracker's list has two steps (D-154): what satellites are for, then what there is of each. With room, the second list is
+  // beside the first and one group is always open; on a phone a group's list takes the place of the first, with a way back.
+  function step(m, b) {
+    var all = m.querySelectorAll(".st-nav-step");
+    for (var i = 0; i < all.length; i++) {
+      all[i].setAttribute("aria-expanded", String(all[i] === b));
+      document.getElementById(all[i].getAttribute("aria-controls")).hidden = all[i] !== b;
+    }
+  }
+  function inside(m, b) { return document.getElementById(b.getAttribute("aria-controls")).querySelectorAll(m.classList.contains("is-in") ? "a, button" : "a"); }
+  function into(m, b, focus) {
+    step(m, b); m.classList.toggle("is-in", phone.matches); m.scrollTop = 0;
+    if (focus) inside(m, b)[0].focus();
+  }
+  function back(m) {
+    var b = m.querySelector(".st-nav-step[aria-expanded=true]");
+    m.classList.remove("is-in"); if (phone.matches) step(m, null); if (b) b.focus();
+  }
+  // the mouse opens a group by resting on it. While it is on its way to the second list, groups it only crosses stay shut
+  var last = null, rest = null;
+  document.addEventListener("pointermove", function (e) {
+    var two = e.pointerType === "mouse" && !phone.matches && e.target.closest && e.target.closest(".st-nav-two");
+    if (!two) { last = null; return; }
+    var b = e.target.closest(".st-nav-step"), from = last || { x: e.clientX, y: e.clientY };
+    last = { x: e.clientX, y: e.clientY };
+    if (!b || b.getAttribute("aria-expanded") === "true") { clearTimeout(rest); return; }
+    var to = two.lastChild.getBoundingClientRect(), dx = last.x - from.x, k = dx > 0 ? (to.left - last.x) / dx : -1, y = last.y + (last.y - from.y) * k;
+    clearTimeout(rest);
+    rest = setTimeout(function () { step(two.parentNode, b); }, k >= 0 && y > to.top - 40 && y < to.bottom + 40 ? 320 : 60);
+  });
   function closeMenus(except) {
     var open = document.querySelectorAll("[data-st-menu][aria-expanded=true]");
     for (var i = 0; i < open.length; i++) if (open[i] !== except) setMenu(open[i], false);
@@ -287,22 +322,40 @@
       b.removeAttribute("data-st-kept");
       closeMenus(b); setMenu(b, keep || b.getAttribute("aria-expanded") !== "true", e.detail === 0); return;
     }
-    if (e.target.closest && e.target.closest(".st-nav-pop a")) { closeMenus(); return; }
+    var s = e.target.closest && e.target.closest(".st-nav-step, .st-nav-back");
+    if (s) {
+      clearTimeout(rest);
+      if (s.classList.contains("st-nav-back")) back(s.closest(".st-nav-pop")); else into(s.closest(".st-nav-pop"), s, phone.matches || e.detail === 0);
+      return;
+    }
+    var link = e.target.closest && e.target.closest(".st-nav-pop a");
+    if (link) {
+      closeMenus();
+      // one satellite: on the tracker itself it is chosen in place, as from the search box
+      var one = (link.getAttribute("href") || "").match(/^\/sat_visualisation#v=1&sat=(\d+)$/);
+      if (one && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) { e.preventDefault(); show(one[1]); }
+      return;
+    }
     if (!(e.target.closest && e.target.closest(".st-nav-pop"))) closeMenus();
   });
   document.addEventListener("keydown", function (e) {
     var m = e.target.closest && e.target.closest(".st-nav-pop");
     if (e.key === "Escape") {
+      if (m && m.classList.contains("is-in")) { back(m); return; }
       var b = m ? document.querySelector('[data-st-menu="' + m.id + '"]') : (e.target.closest && e.target.closest("[data-st-menu]"));
       if (!b) b = pvButton(e.target);   // the tab that opened it, on a phone
       if (b && b.getAttribute("aria-expanded") === "true") { setMenu(b, false); (phone.matches && tabOf(b) || b).focus(); }
       return;
     }
     if (m && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      var items = m.querySelectorAll("a"), k = Array.prototype.indexOf.call(items, e.target);
+      var sub = e.target.closest(".st-nav-sub"), items = sub ? inside(m, m.querySelector(".st-nav-step[aria-expanded=true]")) : m.querySelectorAll(
+        ".st-nav-pop > a, .st-nav-pop-cols a, .st-nav-step"), k = Array.prototype.indexOf.call(items, e.target);
       e.preventDefault();
-      items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+      var next = items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+      next.focus(); if (!phone.matches && next.classList.contains("st-nav-step")) step(m, next);
     }
+    if (m && e.key === "ArrowRight" && e.target.classList.contains("st-nav-step")) { e.preventDefault(); into(m, e.target, true); }
+    if (m && e.key === "ArrowLeft" && e.target.closest(".st-nav-sub")) { e.preventDefault(); back(m); }
   });
 
   // The labels' preview menus (owner, 24 Dec 2026: "add the short fleets menu ... Should be similar for other tabs"):

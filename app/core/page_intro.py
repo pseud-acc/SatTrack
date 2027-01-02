@@ -48,10 +48,10 @@ def _groups(d, key):
 def menu():
     """[(label, address or None, [(label, address)])]: the bar's labels in order, each with the pages its menu lists,
     then the footer's links under "This site". A page is listed once, where it comes first; the "All ..." entries are
-    the label's own page. More is left out: it repeats other labels' pages."""
+    the label's own page, and the tracker's filters (D-154) are left to its own page. More is left out: it repeats other labels' pages."""
     from app.layouts.layout_navbar import FOOTER_LINKS, bar_model
     out, seen = [], set()
-    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", [])]) for s in bar_model() if not s.get("phone")] + [
+    for label, href, items in [(s["label"], s.get("href"), [(i["label"], i["href"]) for i in s.get("items", []) if "steps" not in s or not set("?#") & set(i["href"])]) for s in bar_model() if not s.get("phone")] + [
             ("This site", None, [(label, href) for _, label, href, _ in FOOTER_LINKS])]:
         seen.add(href)
         under = []
@@ -498,7 +498,8 @@ def llms_txt(d):
 
 
 # What the pages the server writes in full are, for /llms.txt (their own HTML says the rest)
-SERVER_PAGES = {"/in-orbit": "Everything circling Earth on a live globe, with the way to fleets, space stations, close passes and orbit changes, and to the numbers.",
+SERVER_PAGES = {"/tracker": "What to watch on a live globe: six well-known spacecraft, or a whole group such as Starlink or GPS, then the full tracker.",
+                "/in-orbit": "Everything circling Earth on a live globe, with the way to fleets, space stations, close passes and orbit changes, and to the numbers.",
                 "/re-entries": "What is about to fall back to Earth and how sure each forecast is, every re-entry since 1957, and the numbers.",
                 "/launches": "The next rocket launch with a countdown, the schedule, every launch since 1957, each rocket’s record and what launches left in orbit.",
                 "/fleets": "Constellations, satellite systems and operators, each with its satellites and how it has grown.",

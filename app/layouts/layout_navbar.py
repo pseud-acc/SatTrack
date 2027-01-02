@@ -9,7 +9,8 @@ runs, /llms.txt and the sitemap.
 The owner's picks (menu mock-ups, 31 Dec 2026: "menu A, by topic"):
 - Seven labels, each opening a page, in this order: Tracker, Passes, Launches, In orbit, Re-entries, What satellites do
   and Data. Passes is a label of its own; Fleets sits under In orbit; the Events page is retired.
-- Each label but Tracker has a short list of its pages (a small arrow beside it, or hovering with a mouse). No list
+- Tracker opens what to watch (D-154), and its list has two steps: what satellites are for, then the fleets and satellites the tracker can show.
+- Each label has a short list of its pages (a small arrow beside it, or hovering with a mouse). No list
   holds more than PREVIEW_MAX entries: Launches and Re-entries list their subject's tabs (app/core/topic_tabs.py), In
   orbit lists what joined it and ends with "All in orbit", whose page has a row for every page under the label.
 - Below 1024 px What satellites do folds into More, the last entry, so no name is cut, wrapped or shrunk: from 768 px
@@ -73,7 +74,7 @@ def launch_links():
 # (id, label, href, section): section is what app/callbacks/callback_navbar.py section_for returns for the pages under
 # the label. A page the server writes (SERVER_PAGES) is a full page load from a Dash page.
 SECTIONS = (
-    ("nav-viz", "Tracker", "/sat_visualisation", "tracker"),
+    ("nav-viz", "Tracker", "/tracker", "tracker"),   # D-154: what to watch; the tracker itself is /sat_visualisation, first in the list
     ("nav-passes", "Passes", "/passes", "passes"),
     ("nav-launches", "Launches", "/launches", "launches"),
     ("nav-orbit", "In orbit", "/in-orbit", "orbit"),
@@ -82,7 +83,7 @@ SECTIONS = (
     ("nav-data", "Data", "/data", "data"),
 )
 SERVER_PAGES = ("/what-satellites-do", "/fleets", "/data", "/radio", "/for")   # pages the server writes in full (a full page load from a Dash page)
-SERVER_PAGE = ("/launches", "/re-entries", "/in-orbit")   # ... and one whose own pages (/launches/...) are Dash's: this address alone
+SERVER_PAGE = ("/launches", "/re-entries", "/in-orbit", "/tracker")   # ... and one whose own pages (/launches/...) are Dash's: this address alone
 
 # Below 1024 px the longest label gives way to More, which lists it (D-147): the seven names don't fit beside the brand,
 # the search icon and the update time, and a name is never cut, wrapped or made smaller. On a phone, where a sixth tab
@@ -187,6 +188,16 @@ def _uses_preview():
     return [_item("nav-why", href.rsplit("/", 1)[-1], title, href) for _, title, href in items()]
 
 
+def _tracker_steps():
+    """Tracker's list, in two steps (D-154; app/core/tracker_entry.py): {"first": entry, "groups": [(key, name, entries)], "last": entries}."""
+    from app.core.tracker_entry import menu
+    def item(x, group=""):
+        return {**_item("nav-viz", f"{group}{x['key']}", x["label"], x["href"]), "count": x["count"]}
+    m = menu()
+    return {"first": item(m["first"]), "groups": [(key, name, [item(x, f"{key}-") for x in found]) for key, name, found in m["groups"]],
+            "last": [item(x) for x in m["last"]]}
+
+
 PREVIEWS = {"nav-passes": (_passes_preview, None), "nav-launches": (_launches_preview, "All launches"), "nav-orbit": (_orbit_preview, "All in orbit"),
             "nav-reentries": (_reentries_preview, "All re-entries"), "nav-why": (_uses_preview, None), "nav-data": (data_links, None)}
 
@@ -207,11 +218,17 @@ def preview_items(label_id, href):
 
 def bar_model():
     """The bar's labels in order: [{"id", "label", "href", "section"}] (with "preview": the list's id, and "items", for
-    the labels that have a list; "groups", the same entries under two headings, for In orbit), then More as {"id", "label", "section", "menu", "phone", "items": [{"id", "label",
+    the labels that have a list; "groups", the same entries under two headings, for In orbit; "steps", in two steps, for Tracker), then More as {"id", "label", "section", "menu", "phone", "items": [{"id", "label",
     "href"}]}, drawn below 1024 px only."""
     out = []
     for i, label, href, section in SECTIONS:
         s = {"id": i, "label": label, "href": href, "section": section}
+        if i == "nav-viz":
+            steps = _tracker_steps()
+            s.update(preview=f"{i}-menu", more=f"{i}-more", steps=steps,
+                     items=[steps["first"]] + [x for _, _, found in steps["groups"] for x in found] + steps["last"])
+            out.append(s)
+            continue
         items = preview_items(i, href)
         if items:
             s.update(preview=f"{i}-menu", more=f"{i}-more", items=items)
@@ -272,7 +289,8 @@ def _page_entries():
     words = dict(zip(KEYS, ("gps galileo glonass beidou navigation satnav phone", "weather forecast meteosat goes storms", "calls internet television tv starlink phone",
                             "earth observation pictures landsat sentinel imaging land", "telescopes science hubble chandra astronomy", "space stations astronauts crew people")))
     uses = items()
-    pages = [("Tracker", "/sat_visualisation", "globe map live satellites"),
+    pages = [("Full tracker", "/sat_visualisation", "globe map live satellites filter"),
+             ("Tracker: what to watch", "/tracker", "follow a satellite live space station hubble starlink gps start"),
              *([(NAME, ROUTE, "what are satellites for uses purpose")] if uses else []),
              *[(f"{title}: what satellites do", href, words[key]) for key, title, href in uses],
              ("Fleets", "/fleets", "constellations satellite systems operators")]
@@ -383,12 +401,27 @@ def _is_all(item):
 def _item_html(i, all_=False):
     esc = html_escape
     ext = ' target="_blank" rel="noopener"' if i.get("external") else ""
-    text = esc(i["label"]) + (' <span aria-hidden="true">&rarr;</span>' if all_ else "")
+    text = esc(i["label"]) + (' <span aria-hidden="true">&rarr;</span>' if all_ else "") + (f'<span class="st-nav-n">{i["count"]:,}</span>' if i.get("count") else "")
     return (f'<a href="{esc(i["href"])}" class="st-nav-pop-item{" st-nav-pop-all" if all_ else ""}" '
             f'id="{esc(i["id"])}"{ext}>{text}</a>')
 
 
+def _steps_html(s):
+    """The two steps (D-154): the groups as buttons, and each group's entries, which assets/13_topsearch.js shows one at a
+    time beside them, or in their place on a phone."""
+    esc, m, own = html_escape, s["steps"], s["id"]
+    steps = "".join(f'<button type="button" class="st-nav-pop-item st-nav-step" id="{own}-step-{key}" aria-expanded="false" aria-controls="{own}-sub-{key}">{esc(name)}</button>'
+                    for key, name, _ in m["groups"])
+    subs = "".join(f'<div class="st-nav-sub" id="{own}-sub-{key}" role="group" aria-label="{esc(name)}" hidden><button type="button" class="st-nav-pop-item st-nav-back">'
+                   f'<span aria-hidden="true">&larr;&nbsp;</span>All groups</button><p aria-hidden="true">{esc(name)}</p>{"".join(map(_item_html, found))}</div>' for key, name, found in m["groups"])
+    return (f'<div class="st-nav-pop st-nav-pop-pv st-nav-pop-two" id="{esc(s["preview"])}" hidden>{_item_html(m["first"])}'
+            + (f'<div class="st-nav-two"><div class="st-nav-steps">{steps}</div><div class="st-nav-subs">{subs}</div></div>' if steps else "")
+            + "".join(_item_html(i, _is_all(i)) for i in m["last"]) + "</div>")
+
+
 def _pop_html(s):
+    if "steps" in s:
+        return _steps_html(s)
     esc, cols, items = html_escape, "", s["items"]
     if "groups" in s:
         cols = '<div class="st-nav-pop-cols">' + "".join(
@@ -463,10 +496,12 @@ def _dash_item(i, all_=False):
     """A preview entry: a Dash link for a Dash page, a full page load for a server page or a link with a query (the
     tracker reads its query on load), a new tab for the data definitions."""
     text = [i["label"], html.Span(" \u2192", **{"aria-hidden": "true"})] if all_ else i["label"]
+    if i.get("count"):
+        text = [i["label"], html.Span(f"{i['count']:,}", className="st-nav-n")]
     cls = "st-nav-pop-item" + (" st-nav-pop-all" if all_ else "") + (" st-nav-pop-phone" if i.get("phone") else "")
     if i.get("external"):
         return html.A(text, href=i["href"], id=i["id"], className=cls, target="_blank", rel="noopener")
-    if "?" in i["href"] or i["href"] in SERVER_PAGE or any(i["href"].startswith(p) for p in SERVER_PAGES):
+    if i["id"].startswith("nav-viz-") or "?" in i["href"] or i["href"] in SERVER_PAGE or any(i["href"].startswith(p) for p in SERVER_PAGES):
         return html.A(text, href=i["href"], id=i["id"], className=cls)
     return dcc.Link(text, href=i["href"], id=i["id"], className=cls)
 
@@ -480,7 +515,16 @@ def _dash_link(s):
                        href=s["href"], id=s["id"], className=f"st-nav-{s['section']}", **extra)
     if "preview" not in s:
         return dbc.NavItem(link, className=_where(s).strip() or None)
-    items, cols = s["items"], []
+    items, cols, kind = s["items"], [], ""
+    if "steps" in s:
+        kind, m = " st-nav-pop-two", s["steps"]
+        steps = [html.Button(name, type="button", id=f"{s['id']}-step-{key}", className="st-nav-pop-item st-nav-step",
+                             **{"aria-expanded": "false", "aria-controls": f"{s['id']}-sub-{key}"}) for key, name, _ in m["groups"]]
+        subs = [html.Div([html.Button([html.Span("\u2190\u00a0", **{"aria-hidden": "true"}), "All groups"], type="button", className="st-nav-pop-item st-nav-back"),
+                          html.P(name, **{"aria-hidden": "true"}), *map(_dash_item, found)],
+                         id=f"{s['id']}-sub-{key}", className="st-nav-sub", role="group", hidden=True, **{"aria-label": name}) for key, name, found in m["groups"]]
+        cols = [_dash_item(m["first"])] + ([html.Div([html.Div(steps, className="st-nav-steps"), html.Div(subs, className="st-nav-subs")], className="st-nav-two")] if steps else [])
+        items = m["last"]
     if "groups" in s:
         cols = [html.Div([html.Div([html.P(name, **{"aria-hidden": "true"}), *map(_dash_item, entries)], role="group", **{"aria-label": name})
                           for name, entries in s["groups"]], className="st-nav-pop-cols")]
@@ -492,7 +536,7 @@ def _dash_link(s):
                     **{"aria-expanded": "false", "aria-controls": s["preview"], "data-st-menu": s["preview"],
                        "aria-label": f"More in {s['label']}"}),
         html.Div(cols + [_dash_item(i, _is_all(i)) for i in items], id=s["preview"],
-                 className="st-nav-pop st-nav-pop-pv", hidden=True),
+                 className="st-nav-pop st-nav-pop-pv" + kind, hidden=True),
     ], className="nav-item st-nav-menu st-nav-pv" + _where(s))
 
 

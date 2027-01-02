@@ -1,0 +1,69 @@
+/* The Tracker's own page (D-154; app/core/tracker_entry.py): what to watch on the left, the live globe with the whole Earth in
+   view on the right, and under it what is chosen. One main button, at the top. The globe's canvases, the place picker and the
+   two kinds of link are What satellites do's (assets/08_what_satellites_do.css). */
+.te-page { max-width: 1366px; margin: 0 auto; padding: 16px 24px 32px; color: var(--st-muted); font-size: 15px; line-height: 1.45; }
+.te-page b { color: var(--st-fg); font-weight: 600; }
+.te-page h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -.01em; color: var(--st-fg); text-wrap: balance; }
+.te-page h2 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 600; color: var(--st-fg); }
+.te-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 14px; }
+.te-top p { margin: 4px 0 0; font-size: 16px; }
+.te-go { flex: none; justify-content: center; min-height: 52px; padding: 8px 28px; font-size: 18px; }
+.te-main { display: grid; grid-template-columns: 316px minmax(0, 1fr); gap: 0 24px; }
+
+/* what to watch: links into the tracker, which the script turns into buttons */
+.te-choose { display: grid; align-content: start; gap: 18px; }
+.te-rows { margin-top: 2px; }
+.te-rows :is(a, button) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 10px; border: 0; border-radius: 5px; background: none; color: var(--st-fg);
+  font: inherit; line-height: 1.25; text-align: left; text-decoration: none; }
+.te-rows :is(a, button):hover { background: var(--st-hover); color: var(--st-fg); }
+.te-rows .is-on { background: var(--st-accent-soft); box-shadow: inset 2px 0 0 var(--st-accent-hi); font-weight: 600; }
+.te-n, .te-over { margin-left: auto; text-align: right; font-size: 13px; font-weight: 400; color: var(--st-muted); font-variant-numeric: tabular-nums; }
+
+.te-sky { position: relative; height: clamp(320px, calc(100dvh - 320px), 660px); border-radius: 6px; overflow: hidden; background: var(--st-story-sky); }
+.te-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; align-items: start; padding-top: 12px; }
+.te-words { grid-column: 1; }
+.te-page .te-words h2 { font-size: 20px; }
+.te-words p { margin: 2px 0 0; min-height: 22px; }
+.te-facts { grid-column: 1; display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 32px; margin: 6px 0 0; min-height: 42px; }
+.te-facts[hidden] { display: none; }
+.te-facts dt { font-weight: 400; font-size: 13px; color: var(--st-muted); }
+.te-facts dd { margin: 0; color: var(--st-fg); font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.te-act { grid-column: 2; grid-row: 1 / span 2; display: grid; justify-items: end; gap: 2px; }
+.te-act .wd-place select { min-height: 44px; }
+
+.te-more { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--st-line); }
+.te-page .te-more h2 { font-size: 20px; }
+.te-more ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; margin: 10px 0 0; padding: 0; list-style: none; }
+.te-page :is(.te-more, .te-src) a { color: var(--st-accent-hi); }
+.te-src { margin: 24px 0 0; font-size: 13px; max-width: 110ch; }
+.te-page :is(a, button, select):focus-visible { outline: 2px solid var(--st-accent-hi); outline-offset: 2px; }
+
+.te-page.is-off .te-sky { display: none; }   /* no globe here: every choice is a link into the tracker */
+@media (scripting: none) { .te-sky { display: none; } }
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .te-main { grid-template-columns: 236px minmax(0, 1fr); gap: 0 16px; }
+  .te-over { display: none; }
+  .te-card { grid-template-columns: minmax(0, 1fr); }
+  .te-act { grid-column: 1; grid-row: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+  .te-facts { gap: 4px 20px; }
+}
+@media (pointer: coarse) { .te-rows :is(a, button) { min-height: 44px; } }
+@media (max-width: 767.98px) {
+  .te-page { padding: 12px 16px 24px; }
+  .te-page h1 { font-size: 25px; }
+  .te-top { display: block; margin-bottom: 10px; }
+  .te-top p { font-size: 15px; }
+  .te-go { width: 100%; margin-top: 10px; }
+  .te-main { display: flex; flex-direction: column; }
+  .te-right { display: contents; }
+  .te-sky { order: 1; height: clamp(230px, 34dvh, 290px); margin: 0 -16px; border-radius: 0; }
+  .te-card { order: 2; grid-template-columns: minmax(0, 1fr); }
+  .te-facts { grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.1fr); gap: 4px 12px; }
+  .te-act { grid-column: 1; grid-row: auto; justify-items: start; }
+  .te-choose { order: 3; margin-top: 12px; gap: 14px; }
+  .te-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .te-rows :is(a, button) { min-height: 44px; padding: 4px 8px; border-bottom: 1px solid var(--st-line); border-radius: 0; }
+  .te-over, .te-n { display: none; }
+  .te-more ul { grid-template-columns: minmax(0, 1fr); }
+}
