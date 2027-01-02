@@ -60,6 +60,8 @@ version is deployed.
 ### Added
 - **Fleets and operators list every satellite they have ever had**, not only those in orbit today. The Satellites tab now has the ones that came down, with
   the date, and those still up whose orbit isn't public. Choose All, Working, Not working or No longer in orbit. The download has them too.
+- **A fleet's list has the same total as its figures over time.** Rocket stages and parts that the US catalogue calls satellites are no longer in it, and a few
+  satellites it files under their rocket now are.
 - **An operator with nothing working shows what it flew**, on the first tab of its page: each satellite, when it was launched and what became of it.
 
 ## [2.61.0] - 2027-01-02

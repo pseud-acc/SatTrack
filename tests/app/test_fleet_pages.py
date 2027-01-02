@@ -547,7 +547,7 @@ def test_every_operator_has_a_page_by_todays_operator(client):
         else:
             assert globe == [], slug
         tabs = [a["id"] for a in p.links if a.get("role") == "tab"]
-        assert tabs == ["tab-fleet-now", "tab-fleet-over"] + (["tab-fleet-sats"] if launched or past_of("operator", name) else [])
+        assert tabs == ["tab-fleet-now", "tab-fleet-over"] + (["tab-fleet-sats"] if listed(launched) or past_of("operator", name) else [])
         assert "by current operator" in p.by_id["fleet-citation"]
         assert [a["href"] for a in p.links if a.get("id") == "fleet-crumb-kind"] == ["/fleets/operator"]
         text = response.get_data(as_text=True)
@@ -998,10 +998,21 @@ def members_of(kind, name):
 
 @functools.cache
 def unheld():
-    """Full history's payloads that the tracker doesn't hold."""
-    held = {r["satcat_id"] for r in read("objects.json.gz")["records"]}
+    """Full history's payloads that the tracker doesn't hold as a payload."""
+    held = {r["satcat_id"] for r in read("objects.json.gz")["records"] if r["object_type"] == "PAYLOAD"}
     return [x for x in read("satellite_lifecycle.json.gz")["records"] if x["sat_type_class"] == "P" and x["satcat_id"] not in held
             and not (x["satcat_id"] is None and int(x["jcat"][1:]) in held)]
+
+
+@functools.cache
+def not_payloads():
+    """What Space-Track types as a payload and GCAT as a stage, a part or debris, but for what is left of a satellite that broke up."""
+    return {x["satcat_id"] for x in read("satellite_lifecycle.json.gz")["records"] if x["sat_type_class"] != "P"
+            and not (x["sat_type_class"] == "D" and x["gcat_name"].endswith(" debris"))}
+
+
+def listed(records):
+    return sorted(r["satcat_id"] for r in records if r["satcat_id"] not in not_payloads())
 
 
 def past_of(kind, name):
@@ -1037,9 +1048,9 @@ def test_every_fleet_lists_its_satellites(client, expected):
         assert doc.status_code == 200 and doc.mimetype == "application/json"
         rows = doc.get_json()["rows"]
         check_past(rows, e["kind"], e["name"])
-        assert sorted(r[0] for r in tracked(rows)) == sorted(m["satcat_id"] for m in members)
+        assert sorted(r[0] for r in tracked(rows)) == listed(members)
         by_id = {m["satcat_id"]: m for m in members}
-        for sid, name, status, launch, orbit, alt, operator, launch_operator, ended, _ in tracked(rows):
+        for sid, name, status, launch, orbit, alt, operator, launch_operator, ended, _, _ in tracked(rows):
             assert ended == ""
             m = by_id[sid]
             assert name == m["object_name"] and orbit == (m["orbit_class"] or "")
@@ -1073,10 +1084,10 @@ def test_operator_satellites_are_those_it_runs_today(client):
     moved = 0
     for name, runs in run_by().items():
         slug = next((s for s, (nm, _, _) in ops.items() if nm == name), None)
-        if slug is None:
+        if slug is None or not (listed(runs) or past_of("operator", name)):   # the tracker has only a stage of it: no list
             continue
         rows = client.get(f"/fleets/operator/{slug}/satellites.json").get_json()["rows"]
-        assert sorted(r[0] for r in tracked(rows)) == sorted(r["satcat_id"] for r in runs), name
+        assert sorted(r[0] for r in tracked(rows)) == listed(runs), name
         past = check_past(rows, "operator", name)
         _, p = page(client, f"/fleets/operator/{slug}")
         assert ("payloads it runs today in the tracker" in p.by_id["fleet-sats-count"]) == (not past)
@@ -1158,7 +1169,7 @@ def test_launch_only_operators_have_pages_that_say_so(client):
         launched = launched_by().get(name, [])
         if launched:
             got = client.get(f"/fleets/operator/{slug}/satellites.json").get_json()["rows"]
-            assert sorted(r[0] for r in tracked(got)) == sorted(r["satcat_id"] for r in launched)
+            assert sorted(r[0] for r in tracked(got)) == listed(launched)
             check_past(got, "launch", name)
             assert "it launched, all now run by others or no longer working" in p.by_id["fleet-sats-count"]
         table = re.search(r'id="fleet-yearly">(.*?)</table>', text, re.S).group(1)
@@ -1246,7 +1257,7 @@ def test_a_former_names_satellites_list_redirects_over_http(client, monkeypatch)
 
 def life(number, name="Copia", **more):
     return {"jcat": f"S{number}", "satcat_id": number, "gcat_name": name, "sat_type_class": "P", "gcat_launch_date": "2022-05-02",
-            "operational_status": "Inactive", "flag_earth_orbit": 0, "orbit_end_kind": "came_down_to_earth", "descent_date": "2025-01-22T00:00:00",
+            "operational_status": "Inactive", "flag_still_operating": 0, "current_status": "Reentered", "operational_orbit_class": "LEO", "flag_earth_orbit": 0, "orbit_end_kind": "came_down_to_earth", "descent_date": "2025-01-22T00:00:00",
             "descent_date_precision": "day", "operator_group_name": "Gone Co", "current_operator_group_name": "Gone Co", "owner_state_name": "New Zealand",
             "current_owner_state_name": "New Zealand", "purpose_group": "Technology", "satellite_program_display_name": None,
             "satellite_program_display_name_source": None, "lifecycle_satellite_system_name": None, **more}
@@ -1258,7 +1269,7 @@ def store_with_past(objects, lives, rows, fallen=()):
     from app.core.fleet_past import Past
     objects = [{"current_operator_group_name": r["operator_group_name"], "object_name": f"SAT {r['satcat_id']}", "launch_date": "2020-01-01", **r} for r in objects]
     store = FleetStore(objects, None, None, "2026-12-23T15:00:00", "2026-12-23 15:00", yearly_index(yearly_doc(rows)), pd.DataFrame(objects), True)
-    past = Past(r["satcat_id"] for r in objects)
+    past = Past(objects)
     for x in lives:
         past.add(x)
     store.take_past(past.done(), fallen)
@@ -1289,7 +1300,7 @@ def test_a_name_is_a_link_only_where_there_is_a_page():
 def test_a_working_fleet_says_how_many_are_gone_and_lists_them_all():
     lives = [life(2, operator_group_name="Op A", current_operator_group_name="Op A"),
              life(3, name="Secret", operator_group_name="Op A", current_operator_group_name="Op A", orbit_end_kind="in_orbit", flag_earth_orbit=1,
-                  operational_status="Active", descent_date=None, descent_date_precision=None),
+                  operational_status="Active", flag_still_operating=1, descent_date=None, descent_date_precision=None),
              life(4, name="Probe", operator_group_name="Op A", current_operator_group_name="Op A", orbit_end_kind="other_end",
                   descent_date="1966-03-01T06:56:00", descent_date_precision="month?")]
     store = store_with_past([payload(1)], lives, GONE_ROWS)
@@ -1317,3 +1328,46 @@ def test_without_the_full_history_the_lists_are_the_trackers():
     store = store_with_past([payload(1)], [], GONE_ROWS)
     store.take_past(None)
     assert not store.has_list(store.get("operator/gone-co")) and "in the tracker's catalogue" in store.render(store.get("operator/op-a"))
+
+
+def up(number, name, **more):
+    """A payload in Earth orbit, working, of Op A."""
+    return life(number, name=name, **{"operator_group_name": "Op A", "current_operator_group_name": "Op A", "orbit_end_kind": "in_orbit", "flag_earth_orbit": 1,
+                                      "operational_status": "Active", "flag_still_operating": 1, "current_status": "In Earth orbit", "descent_date": None,
+                                      "descent_date_precision": None, **more})
+
+
+def test_gcat_says_what_is_a_payload_in_a_fleets_list():
+    """One total on a page (D-157): the figures over time count GCAT's payloads, so the list does too. A stage Space-Track types
+    as a payload is left out; a payload it types as the stage it is bolted to is in; a satellite that broke up is listed by
+    its largest piece, outside the count; one docked with another craft is in, but not as in orbit on its own."""
+    objects = [payload(1), payload(2), payload(3), {**payload(4), "object_type": "ROCKET BODY"}, payload(5)]
+    store = store_with_past(objects, [up(1, "Good"), up(2, "Stage 2", sat_type_class="R"), up(3, "Kosmos-1 main debris", sat_type_class="D"),
+                                      up(4, "Bolted"), up(5, "Docked ship", flag_earth_orbit=0, current_status="Docked with S36086 Poisk")], GONE_ROWS)
+    op = store.get("operator/op-a")
+    assert {(r[0], r[2], r[4], r[9], r[10]) for r in store.sats(op)} == {
+        (1, "Working", "LEO", 1, "working"), (3, "Broke up", "LEO", 1, "broke"), (4, "Working", "LEO", 0, "working"),
+        (5, "Working", "Joined to another craft", 1, "joined")}
+    text = store.render(op)
+    assert "3 payloads it runs today: 2 working and 1 joined to another craft. 1 more broke up and is listed by the largest piece still in orbit." in text
+
+
+def test_a_satellite_that_only_still_transmits_is_explained():
+    store = store_with_past([payload(1), payload(2)], [up(1, "On"), up(2, "Old", flag_still_operating=0)], GONE_ROWS)
+    assert "1 of the working has finished its mission but still transmits, so the figures on the other tabs leave it out." in store.render(store.get("operator/op-a"))
+
+
+def test_every_list_has_the_total_of_the_figures_over_time(app_module):
+    """Each fleet's list against fleet_yearly's own rule, worked out from Full history's records in the sample."""
+    from app.core.state import get_app_data
+    store = get_app_data()["data"]["fleet_pages"]
+    life_rows = [x for x in read("satellite_lifecycle.json.gz")["records"]]
+    checked = 0
+    for op in store.operators:
+        key = "operator_group_name" if op.launch_only else "current_operator_group_name"
+        mine = [x for x in life_rows if x["sat_type_class"] == "P" and x[key] == op.name]
+        rows = [r for r in (store.sats(op) if store.has_list(op) else []) if not (r[2] == "Broke up" and r[9] == 1)]
+        fresh = {r[0] for r in rows if r[0] in store.past.unseen}
+        assert len(rows) - len(fresh) == len(mine), op.name
+        checked += bool(mine)
+    assert checked > 10

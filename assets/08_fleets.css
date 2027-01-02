@@ -100,6 +100,8 @@
 /* the Satellites tab: a satellite's operator at launch, under today's where they differ */
 .x-frame .fl-sats .fl-launchop { display: block; overflow-wrap: anywhere; }
 .x-frame .fl-sats .fl-ended { display: block; white-space: nowrap; }   /* when it came down, under "Came down" */
+@media (max-width: 389.98px) { .x-frame .fl-sats :is(th, td) { padding-inline: 2px; } }   /* room for a date under the status */
+@media (max-width: 359.98px) { .x-frame .fl-sats .fl-ended { font-size: var(--st-fs-xs); } }
 .x-frame .fp-switch[hidden] { display: none; }
 .x-frame #fleet-sats-show:not([hidden]) { display: flex; }
 

@@ -41,7 +41,7 @@ CONTROLS = {
     r"fleet-sats-(prev|next)": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"fleet-sat-\d+": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"fleet-sats-csv(-more)?": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
-    r"fleet-sats-show-(all|working|idle|gone)": "test_past_satellites_are_listed_and_can_be_chosen",
+    r"fleet-sats-show-(all|working|idle|joined|beyond|gone|broke)": "test_past_satellites_are_listed_and_can_be_chosen",
     r"fleet-flown-(\d+|all)|fleet-gone-list": "test_past_satellites_are_listed_and_can_be_chosen",
     r"fleet-sats-src-info": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"tab-fleet-(constellations|systems|operators)": "test_the_tabs_show_one_pane_and_follow_the_address",
@@ -770,11 +770,9 @@ def test_past_satellites_are_listed_and_can_be_chosen(page, base_url):
     page.goto(f"{base_url}{path}#pane-fleet-sats", wait_until="load")
     wait_until(page, "() => !!window.sattrackPage.sats")
     full = json_mod.loads(page.evaluate(f"fetch('{path}/satellites.json').then(r => r.text())"))["rows"]
-    groups = {"working": [r for r in full if r[2] == "Working"], "idle": [r for r in full if r[2] == "Not working"]}
-    groups["gone"] = [r for r in full if r not in groups["working"] and r not in groups["idle"]]
-    groups["all"] = full
+    groups = {key: [r for r in full if r[10] == key] for key in ("working", "idle", "joined", "beyond", "gone", "broke")} | {"all": full}
     assert groups["gone"]
-    for key in ("gone", "working", "idle", "all"):
+    for key in groups:
         button = page.locator(f"#fleet-sats-show-{key}")
         if not groups[key]:
             expect(button).to_have_count(0)

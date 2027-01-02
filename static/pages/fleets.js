@@ -586,11 +586,8 @@
       state.sats = { key: sortKey, desc: desc, at: at, count: rowsOn.length, show: showing, ids: rows.map(function (r) { return r[0]; }) };
     };
     // which to list: a press keeps the order and the other choices where they are
-    var KIND = { working: "Working", idle: "Not working" };
     var pick = function () {
-      rowsOn = showing === "all" ? all : all.filter(function (r) {
-        return showing === "gone" ? r[2] !== KIND.working && r[2] !== KIND.idle : r[2] === KIND[showing];
-      });
+      rowsOn = showing === "all" ? all : all.filter(function (r) { return r[10] === showing; });
     };
     var choose = document.getElementById("fleet-sats-show");
     var sortBy = function (key) {

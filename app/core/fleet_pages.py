@@ -65,7 +65,7 @@ from urllib.parse import quote
 
 from flask import redirect, request
 
-from app.core.fleet_past import AWAY, DOWN, LOST
+from app.core.fleet_past import AWAY, BEYOND, BROKE, DOWN, JOINED, LOST, WORKING
 from app.core.fleet_profile_pages import (decisions_of, facts, fcc_documents, organisation, Page as ProfilePage, Profiles, land_json,
                                           title as profile_title)
 from app.core import explore_over_time, fleet_redirects
@@ -93,16 +93,28 @@ OPERATOR_LIST = "operator"    # /fleets/operator: every operator
 SATS_PAGE = 100               # the Satellites tab: rows written by the server; the page script pages through the rest
 SAT_ROUTE, FALL_ROUTE = "/satellite/", "/re-entries/"
 GONE = (DOWN, LOST, AWAY)     # no longer in orbit
+# what a list can be narrowed to: key, the choice, and its words in the sentence above. working and idle are the headline's
+# (Earth orbit, on their own), so the two counts on a page are the same
+GROUPS = (("working", "Working", "working"), ("idle", "Not working", "in Earth orbit but not working"), ("joined", JOINED, "joined to another craft"),
+          ("beyond", BEYOND, "beyond Earth orbit"), ("gone", "No longer in orbit", "no longer in orbit"), ("broke", BROKE, "broke up"))
+
+
+def group_of(status, orbit):
+    return ("broke" if status == BROKE else "gone" if status in GONE else "joined" if orbit == JOINED else "beyond" if orbit == BEYOND
+            else "working" if status == WORKING else "idle")
+
+
 SATS_SORTS = (("name", "Name"), ("id", "Catalogue no."), ("status", "Status"), ("launch", "Launched"),
               ("orbit", "Orbit"), ("operator", "Operator"))
 SATS_COLUMNS = (   # the Satellites CSV: column, definition (from the publisher's own documentation)
     ("satcat_id", "Catalogue number: the US Satellite Catalog (SATCAT) number Space-Track gives each object (NORAD_CAT_ID)."),
     ("object_name", "The object's name in Space-Track's catalogue (OBJECT_NAME); GCAT's name where SatTrack holds no public orbit for it."),
     ("status", "Working or not working: the tracker's status, from GCAT's operational status (psatcat) by SatTrack's rule. For a satellite no longer "
-               "in orbit: came down, lost from tracking or left Earth orbit, from GCAT's current status."),
+               "in orbit: came down, lost from tracking, left Earth orbit or broke up, from GCAT's current status."),
     ("launch_date", "The launch day in GCAT's catalogue (LDate), blank where GCAT gives no day."),
     ("orbit_class", "SatTrack's orbit class (LEO, MEO, GEO, HEO and others) from Space-Track's latest element set; 'No public orbit' "
-                    "or 'Beyond Earth orbit' for one still in space without an element set."),
+                    "or 'Beyond Earth orbit' for one still in space without an element set; 'Joined to another craft' for one docked with "
+                    "or attached to another, which the counts of satellites in orbit leave out."),
     ("mean_altitude_km", "Height above the equator of a circular orbit with the element set's mean motion (MEAN_MOTION), "
                          "in km; for an elliptical orbit, its middle height."),
     ("operator", "GCAT's owner/operator of the object (the operator at launch, as GCAT names it)."),
@@ -653,19 +665,29 @@ class FleetStore:
         """An operator's are those it ran when they came down; for one that runs nothing today, those it launched."""
         return ("launch" if f.kind == "operator" and (f.launch_only or not self.today) else f.kind, f.name)
 
+    def held(self, f):
+        """The satellites of f the tracker holds (SATCAT numbers). With Full history they are those the figures over time
+        count, so a page has one total (D-157), with any too new for GCAT and the largest piece of each that broke up."""
+        if self.past is None:
+            return f.members
+        if f.kind != "operator" and not f.has_history:
+            return [i for i in f.members if i not in self.past.other or i in self.past.broken]
+        return [*self.past.held.get(self._past_key(f), ()), *(i for i in f.members if i in self.past.unseen or i in self.past.broken)]
+
     def has_past(self, f):
         return self.past is not None and self.list_rows is not None and self.past.has(*self._past_key(f))
 
     def has_list(self, f):
-        return self.list_rows is not None and (len(f.members) > 0 or self.has_past(f))
+        return self.list_rows is not None and (len(self.held(f)) > 0 or self.has_past(f))
 
     def sats(self, f):
         """f's payloads from the list view's rows: [(satcat_id, name, status, launch day, orbit class, altitude km,
-        operator, operator at launch, day it came down, page)], newest launch first (then the highest catalogue number), with
+        operator, operator at launch, day it came down, page, group)], newest launch first (then the highest catalogue number), with
         those the tracker doesn't hold. page: 1 for a satellite's page, 2 for its re-entry's, 0 for neither. Built on each
         request, never kept: the largest (Starlink, over 11,000) takes a few milliseconds."""
         df = self.list_rows
-        sub = df.loc[df["satcat_id"].isin(f.members)]
+        sub = df.loc[df["satcat_id"].isin(self.held(f))]
+        broken, joined = (self.past.broken, self.past.joined) if self.past is not None else ((), ())
         out = []
         none = [None] * len(sub)
         if self.today:   # today's operator group, and the one at launch beside it
@@ -677,21 +699,22 @@ class FleetStore:
                 sub["satcat_id"], sub["object_name"], sub["operational_status"], sub["orbit_class"], sub["mean_motion"],
                 sub.get("launch_date", none), ops, launch_ops):
             alt = altitude_km(mm)
-            row = (int(sid), text(name), "Working" if status == "Active" else "Not working", text(launch), text(orbit),
+            row = (int(sid), text(name), BROKE if sid in broken else "Working" if status == "Active" else "Not working", text(launch),
+                   JOINED if sid in joined else text(orbit),
                    round(alt) if alt is not None and alt > 0 else None, text(operator))
-            out.append((*row, text(launch_op) if self.today else "", "", 1))
+            out.append((*row, text(launch_op) if self.today else "", "", 1, group_of(row[2], row[4])))
         if self.has_past(f):
             for x in self.past.of(*self._past_key(f)):
                 page = 2 if x["status"] == DOWN and x["satcat_id"] and self.fallen is not None and x["satcat_id"] in self.fallen else 0
                 out.append((x["satcat_id"], x["name"], x["status"], x["launch"], x["orbit"], None, x["operator"] if self.today else x["launch_operator"],
-                            x["launch_operator"] if self.today else "", x["ended"], page))
+                            x["launch_operator"] if self.today else "", x["ended"], page, group_of(x["status"], x["orbit"])))
         out.sort(key=lambda r: (r[3], r[0] or 0), reverse=True)
         return out
 
     def sats_json(self, f):
         rows = self.sats(f)
         return json.dumps({"fleet": f.name, "count": len(rows),
-                           "columns": ["satcat_id", "name", "status", "launch", "orbit", "alt_km", "operator", "launch_operator", "ended", "page"],
+                           "columns": ["satcat_id", "name", "status", "launch", "orbit", "alt_km", "operator", "launch_operator", "ended", "page", "group"],
                            "rows": rows}, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
     def sats_csv(self, f):
@@ -718,7 +741,9 @@ class FleetStore:
         whole list (/fleets/<slug>/satellites.json) when the tab opens, then sorts and pages it. Each row opens the
         satellite's page; the CSV has every row with the columns' definitions."""
         rows = self.sats(f)
-        working = sum(1 for r in rows if r[2] == "Working")
+        groups = Counter(r[10] for r in rows)
+        pieces = sum(1 for r in rows if r[2] == BROKE and r[9] == 1)   # GCAT counts these as debris, so no count here has them
+        working, total = groups["working"], len(rows) - pieces
         head = "".join(f'<th data-key="{k}"{" class=fl-n" if k == "id" else ""}'
                        f'{" class=fl-wide" if k in ("orbit", "operator") else ""}>{label}</th>' for k, label in SATS_SORTS)
         body = "".join(self._sat_row(r) for r in rows[:SATS_PAGE])
@@ -730,18 +755,23 @@ class FleetStore:
             whose = " it runs today"
         else:
             whose = " launched by it (the tracker's catalogue names the operator at launch)"
-        gone = sum(1 for r in rows if r[2] in GONE)
-        idle = len(rows) - working - gone
+        gone = groups["gone"]
         if f.kind == "operator" and not f.launch_only and self.today and gone:
             whose = " it runs, or ran until they came down"
-        count = (f"{n(len(rows))} payloads{whose} in the tracker's catalogue, {n(working)} of them working (the tracker's count: satellites with public orbits)."
-                 if not self.has_past(f) else
-                 f"{n(len(rows))} {'payload' if len(rows) == 1 else 'payloads'}{whose}: {n(working)} working, {n(idle)} in space but not working, {n(gone)} no longer in orbit.")
-        kinds = [(k, label, c) for k, label, c in (("working", "Working", working), ("idle", "Not working", idle), ("gone", "No longer in orbit", gone)) if c]
-        filters = "" if len(kinds) < 2 or not gone else (
+        said = and_list([f"{n(c)} {words}" for k, _, words in GROUPS if (c := groups[k] - (pieces if k == "broke" else 0)) or k == "working"])
+        more_pieces = (f" {n(pieces)} more broke up and {'is' if pieces == 1 else 'are'} listed by the largest piece still in orbit." if pieces else "")
+        count = (f"{n(total)} payloads{whose} in the tracker's catalogue, {n(working)} of them working (the tracker's count: satellites with public orbits)."
+                 if not self.has_past(f) and len(groups) < 3 and not pieces else
+                 f"{n(total)} {'payload' if total == 1 else 'payloads'}{whose}: {said}.{more_pieces}")
+        kinds = [(k, label, groups[k]) for k, label, _ in GROUPS if groups[k]]
+        filters = "" if len(kinds) < 2 or not set(groups) - {"working", "idle"} else (
             '<div class="fp-switch" id="fleet-sats-show" role="group" aria-label="Which satellites to list" hidden>' + "".join(
                 f'<button type="button" id="fleet-sats-show-{k}" data-show="{k}" aria-pressed="{"true" if k == "all" else "false"}">{label} {n(c)}</button>'
                 for k, label, c in [("all", "All", len(rows)), *kinds]) + "</div>")
+        signal = self.past.signal[self._past_key(f)] if self.past is not None and f.has_history else 0
+        if signal:
+            count += (f" {n(signal)} of the working {'has' if signal == 1 else 'have'} finished {'its' if signal == 1 else 'their'} mission but still "
+                      f"{'transmits' if signal == 1 else 'transmit'}, so the figures on the other tabs leave {'it' if signal == 1 else 'them'} out.")
         moved = (" Where another operator launched one, its name is under today's operator."
                  if self.today and any(r[7] and r[7] != r[6] for r in rows) else "")
         more = (f' The first {SATS_PAGE} are shown, newest launch first; <a id="fleet-sats-csv-more" '
@@ -788,7 +818,7 @@ class FleetStore:
 
     @staticmethod
     def _sat_row(r):
-        sid, name, status, launch, orbit, alt, operator, launch_op, ended, page = r
+        sid, name, status, launch, orbit, alt, operator, launch_op, ended, page, _ = r
         where = f"{esc(orbit)}{', ' + n(alt) + ' km' if alt is not None else ''}"
         if launch_op and launch_op != operator:   # sold or handed on: the operator at launch too, quietly
             operator_html = f'{esc(operator)}<small class="fl-from fl-launchop">launched by {esc(launch_op)}</small>'
