@@ -316,6 +316,7 @@ def test_the_stars_never_say_more_than_the_word_for_the_brightness(visit):
 
     def shown():
         v.wait("!window.sattrackPasses.busy")
+        v.show_all()   # the brightest come first
         rows = [(int(r.locator(".p-stars").get_attribute("aria-label")[0]), r.locator(".p-bright").inner_text()) for r in page.locator(".p-pass.is-vis").all()]
         assert rows and all(n <= MOST.get(word, 5) for n, word in rows), rows
         return {word for _, word in rows}

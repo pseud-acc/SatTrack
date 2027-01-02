@@ -187,6 +187,7 @@ HERE = "test_passes_layout"
 CONTROLS = {
     # D-150: tests/e2e/test_tonights_sky.py
     "p-detail-more": "test_the_details_panel_scrolls_by_itself",
+    "p-detail-body": "test_the_details_panel_scrolls_by_itself",   # the keyboard scrolls it
     "p-cloud-on": "test_no_forecast_until_pressed_then_the_night_and_every_pass_have_it",
     "p-cloud-off": "test_no_forecast_until_pressed_then_the_night_and_every_pass_have_it",
     "p-cloud-again": "test_a_forecast_that_cant_be_reached_says_so_and_the_passes_stay",

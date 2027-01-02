@@ -61,7 +61,7 @@ It is one function, `rated()` in `passes_core.js`, called where the worker learn
 |---|---|---|---|---|---|
 | Worth looking up, tonight | 90 | 64 | 0 | 0 / 2 / 17 / 19 / 52 | 18 / 17 / 48 / 2 / 5 |
 | Worth looking up, 10 days | 925 | 663 | 0 | 4 / 23 / 159 / 233 / 506 | 182 / 213 / 454 / 23 / 53 |
-| All satellites, tonight | 39,068 | 18,213 | 0 | 5,154 / 9,262 / 11,346 / 6,088 / 7,218 | 22,087 / 5,340 / 5,587 / 3,110 / 2,944 |
+| All satellites, tonight | 39,068 | 24,263 | 0 | 5,155 / 9,258 / 11,349 / 6,088 / 7,218 | 22,093 / 5,333 / 11,635 / 2 / 5 |
 
 ## One Passes page (2 Jan 2027)
 The owner approved one page with the whole tool in it, and the details panel that scrolls by itself. Passes in the menu opens `/passes`, and `/passes/tonight`,
