@@ -256,6 +256,14 @@ export class StoryGlobe {
     return [this.ctr[0] + f * s[0], this.ctr[1] - f * s[1], !(k < 1 && near < 0.997) && s[2] < EYE - 0.2];
   }
 
+  // true once the view has stopped: not being dragged, flown or turned, and eased to within a hair of where it was sent.
+  // Easing counts drawn frames, so on a slow machine it can take many seconds; waiting a fixed time proves nothing.
+  get atRest() {
+    const { cam, to } = this, off = (a, b) => b === undefined ? 0 : Math.abs(((b - a + 540) % 360 + 360) % 360 - 180);
+    return this.frames > 0 && !this.path && !this.held && !(this.spin && !this.still)
+      && off(cam.lat, to.lat) < 0.005 && off(cam.lon, to.lon) < 0.005 && Math.abs(to.zoom - cam.zoom) < 0.001 && Math.abs((this.wide || WIDE) - WIDE) < 0.001;
+  }
+
   wake() { if (this.live && !this.raf && this.seen && !document.hidden) { this.last = 0; this.raf = requestAnimationFrame((t) => this.tick(t)); } }
 
   tick(now) {

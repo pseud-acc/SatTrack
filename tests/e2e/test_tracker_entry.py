@@ -146,13 +146,19 @@ def test_the_globe_never_turns_because_the_page_scrolls(page, base_url):
     page.goto(base_url + "/tracker", wait_until="load")
     drawn(page)
     page.locator("[data-group]").last.click()   # a group: nothing for the globe to follow
-    page.wait_for_timeout(3000)
-    still = page.evaluate("() => ({ ...window.sattrackEntry.globe.cam })")
+    # The turn to the group eases by drawn frames: 3 s was not enough on a slow machine (CI, 2 Jan 2027), so ask the globe
+    page.wait_for_function("() => window.sattrackEntry.globe.atRest", timeout=TIMEOUT)
+    where = "() => { const g = window.sattrackEntry.globe; return { cam: { ...g.cam }, to: { ...g.to }, frames: g.frames }; }"
+    still = page.evaluate(where)
     page.mouse.move(900, 400)
     page.mouse.wheel(0, 300)
+    page.wait_for_function("() => scrollY > 50", timeout=TIMEOUT)
+    page.wait_for_function("(n) => window.sattrackEntry.globe.frames > n + 10", arg=still["frames"], timeout=TIMEOUT)   # drawn since
     page.wait_for_timeout(800)
-    after = page.evaluate("() => ({ ...window.sattrackEntry.globe.cam })")
-    assert after["lon"] == pytest.approx(still["lon"], abs=0.05) and after["zoom"] == pytest.approx(still["zoom"], abs=0.01)
+    after = page.evaluate(where)
+    assert after["to"] == still["to"]   # nothing sent it anywhere
+    assert after["cam"]["lon"] == pytest.approx(still["cam"]["lon"], abs=0.05) and after["cam"]["lat"] == pytest.approx(still["cam"]["lat"], abs=0.05)
+    assert after["cam"]["zoom"] == pytest.approx(still["cam"]["zoom"], abs=0.01)
     assert page.errors == []
 
 
