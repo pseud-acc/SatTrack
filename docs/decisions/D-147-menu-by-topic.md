@@ -1,6 +1,6 @@
 # D-147 The menu by topic, and every address under its topic
 
-**Status:** Proposed: the owner chose the design from the mock-ups on 31 Dec 2026; awaiting their look at the preview
+**Status:** Proposed: the owner chose the design from the mock-ups on 31 Dec 2026; awaiting their look at the preview. **Partly superseded by [D-153](D-153-in-orbit-globe-first.md)** (2 Jan 2027): what the In orbit page holds, its list (now longer than six) and lists on phones
 **Date:** 2026-12-31 · **PRs:** this branch (`feature/menu-by-topic`)
 **Component:** `app/layouts/layout_navbar.py` (the bar), `app/core/addresses.py` (the addresses that moved), `app/callbacks/callback_navbar.py`,
 `app/core/explore_landing.py` (the In orbit page), `app/core/launches_entry.py` (Launches' own page), `assets/04_shell.css`, `run_app.py` · **Tier:** hard to reverse (public addresses)

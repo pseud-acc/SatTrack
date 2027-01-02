@@ -184,6 +184,11 @@ def uses_script_url():
     return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
 
 
+def page_script_url(name):
+    """A page's own module in static/viewer/, e.g. the In orbit page's in_orbit.js (D-153)."""
+    return f"/static/viewer/{name}?v={_sha256(VIEWER_DIR / name)[:12]}"
+
+
 def fleet_preload_header(script):
     """{"Link": ...} for a fleet page with a globe: its script and the globe's module, dataset, worker and first pictures,
     asked for with the page instead of one after another once the page has loaded. {} when the globe can't run here."""

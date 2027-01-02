@@ -93,6 +93,8 @@ def test_the_label_and_a_crumb_load_the_page_from_a_dash_page_and_its_rows_lead_
         pg.goto(base_url + "/launches/rockets", wait_until="domcontentloaded")
         expect(pg.locator("#launches-title")).to_have_text("Rockets and failures", timeout=TIMEOUT)
         (pg.locator("#nav-launches").tap if phone else pg.locator("#nav-launches").click)()
+        if phone:   # the tab opens its list, whose last entry is the page (D-153)
+            pg.locator("#nav-launches-pv-all").tap()
         expect(pg).to_have_url(base_url + "/launches", timeout=TIMEOUT)
         expect(pg.locator("#page-launches h1")).to_have_text("Rocket launches", timeout=TIMEOUT)
         expect(pg.locator("#nav-launches")).to_have_attribute("aria-current", "page")

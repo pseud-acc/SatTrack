@@ -41,7 +41,7 @@ def test_the_old_over_time_tab_of_launches_leads_to_who_launched_the_most(client
     assert r.status_code == 301 and r.headers["Location"].endswith("/launches/every?view=countries")
 
 
-@pytest.mark.parametrize("path", ["/explore/fragment/summary", "/satellite/25544", "/passes", "/fleets", "/data", "/radio", "/in-orbit", "/launches", "/re-entries"])
+@pytest.mark.parametrize("path", ["/explore/fragment/growth", "/satellite/25544", "/passes", "/fleets", "/data", "/radio", "/in-orbit", "/launches", "/re-entries"])
 def test_nothing_else_is_redirected(path):
     assert addresses.moved_to(path) is None
 
@@ -66,7 +66,7 @@ def test_head_is_redirected_too(client):
 
 @pytest.mark.parametrize("path, cid", [
     ("/re-entries/numbers", "page-explore-reentries"), ("/re-entries/soon", "page-explore-reentries-soon"), ("/re-entries/past", "page-explore-reentries-history"),
-    ("/in-orbit/close-passes", "page-explore-close-passes"), ("/in-orbit", "page-explore"), ("/in-orbit/junk", "page-explore-junk"),
+    ("/in-orbit/close-passes", "page-explore-close-passes"), ("/in-orbit/growth", "page-explore-growth"), ("/in-orbit/junk", "page-explore-junk"),
     ("/launches/left-in-orbit", "page-explore-launches"), ("/launches/every", "page-events-launches-every"), ("/launches/upcoming", "page-events-launches"),
     ("/launches/rockets", "page-events-launches-rockets")])
 def test_a_new_address_draws_its_own_page(client, callbacks, path, cid):
@@ -79,9 +79,9 @@ def test_a_new_address_draws_its_own_page(client, callbacks, path, cid):
 
 # an old address as a link would name it; the fragment endpoints (/explore/fragment/...) are the pages' own files, not pages
 OLD = re.compile(r"""(?<![\w.])/(?:events|explore)(?![\w.]|/fragment)""")
-PAGES = ["/", "/sat_visualisation", "/passes", "/in-orbit", "/in-orbit/countries", "/launches/left-in-orbit", "/in-orbit/junk", "/re-entries/numbers",
+PAGES = ["/", "/sat_visualisation", "/passes", "/in-orbit/growth", "/in-orbit/countries", "/launches/left-in-orbit", "/in-orbit/junk", "/re-entries/numbers",
          "/re-entries/soon", "/re-entries/past", "/in-orbit/close-passes", "/launches/upcoming", "/launches/rockets", "/sources", "/faq", "/about"]
-SERVER = ["/launches", "/re-entries", "/fleets", "/fleets/starlink", "/what-satellites-do", "/data", "/data/api", "/data/cite", "/radio", "/for", "/sitemap.xml", "/llms.txt", "/robots.txt"]
+SERVER = ["/launches", "/re-entries", "/in-orbit", "/fleets", "/fleets/starlink", "/what-satellites-do", "/data", "/data/api", "/data/cite", "/radio", "/for", "/sitemap.xml", "/llms.txt", "/robots.txt"]
 
 
 def test_no_page_links_to_an_old_address(client, callbacks):
@@ -96,7 +96,7 @@ def test_no_page_links_to_an_old_address(client, callbacks):
 
 def test_no_fragment_links_to_an_old_address(client, app_module):
     views = sorted(app_module.app_data["data"]["explore_html"])
-    assert {"summary", "reentries", "close-passes"} <= set(views)
+    assert {"growth", "reentries", "close-passes"} <= set(views)
     paths = [f"/explore/fragment/{v}" for v in views] + [f"/explore/fragment/reentries/{p}" for p in ("overview", "soon", "history")]
     paths += ["/explore/fragment/launches/every", "/explore/fragment/launches/1958-bet"]
     for path in paths:

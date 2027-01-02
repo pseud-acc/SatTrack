@@ -256,8 +256,10 @@
       if (el && el !== seen[id]) { seen[id] = el; mount(el, id); }
     });
   }
-  check();
-  new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+  var phone = window.matchMedia("(max-width: 767.98px)");
+  function look() { check(); tabs(); }
+  look();
+  new MutationObserver(look).observe(document.documentElement, { childList: true, subtree: true });
 
   // The bar's one menu, Tools (owner, 24 Dec 2026): a button that opens a short list of links, on the Dash pages and
   // the server's alike. Enter, Space or a tap opens it and moves to its first entry; Escape or a tap elsewhere closes
@@ -265,7 +267,7 @@
   function menuOf(b) { return document.getElementById(b.getAttribute("data-st-menu")); }
   function setMenu(b, on, focus) {
     var m = menuOf(b); if (!m) return;
-    m.hidden = !on; b.setAttribute("aria-expanded", String(on));
+    m.hidden = !on; b.setAttribute("aria-expanded", String(on)); tabs();
     if (on && focus) { var first = m.querySelector("a"); if (first) first.focus(); }
   }
   function closeMenus(except) {
@@ -292,7 +294,8 @@
     var m = e.target.closest && e.target.closest(".st-nav-pop");
     if (e.key === "Escape") {
       var b = m ? document.querySelector('[data-st-menu="' + m.id + '"]') : (e.target.closest && e.target.closest("[data-st-menu]"));
-      if (b && b.getAttribute("aria-expanded") === "true") { setMenu(b, false); b.focus(); }
+      if (!b) b = pvButton(e.target);   // the tab that opened it, on a phone
+      if (b && b.getAttribute("aria-expanded") === "true") { setMenu(b, false); (phone.matches && tabOf(b) || b).focus(); }
       return;
     }
     if (m && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -305,7 +308,28 @@
   // The labels' preview menus (owner, 24 Dec 2026: "add the short fleets menu ... Should be similar for other tabs"):
   // the label still opens its page; its chevron opens the list by click, tap or keyboard (above), and with a mouse
   // hovering the label or the list opens it too, and leaving both closes it after a moment. One list open at a time.
-  // Phones have none (assets/04_shell.css hides the chevrons; the tab opens the page).
+
+  // Phones (owner, 2 Jan 2027, D-153): there is no chevron; the tab itself opens its list, whose entries include the
+  // label's own page, and says so (aria-expanded). Caught before Dash's router sees the press. Without this script, and
+  // with Ctrl or a middle click, the tab is the link it always was.
+  function tabOf(b) { var w = b.closest(".st-nav-pv"); return w && w.querySelector(".nav-link"); }
+  function tabs() {
+    var all = document.querySelectorAll(".st-nav-pv > .st-nav-more");
+    for (var i = 0; i < all.length; i++) {
+      var a = tabOf(all[i]), on = all[i].getAttribute("aria-expanded");
+      if (!a) continue;
+      if (!phone.matches) { a.removeAttribute("aria-expanded"); a.removeAttribute("aria-controls"); continue; }
+      if (a.getAttribute("aria-expanded") !== on) a.setAttribute("aria-expanded", on);
+      a.setAttribute("aria-controls", all[i].getAttribute("data-st-menu"));
+    }
+  }
+  phone.addEventListener("change", function () { closeMenus(); tabs(); });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest(".st-nav-pv > .nav-link"), b = a && pvButton(a);
+    if (!b || !phone.matches || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return;
+    e.preventDefault(); e.stopPropagation();
+    closeMenus(b); setMenu(b, b.getAttribute("aria-expanded") !== "true", e.detail === 0);
+  }, true);
   var mouse = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 768px)"), leaveTimer = null;
   function pvButton(t) {
     var w = t && t.closest && t.closest(".st-nav-pv");

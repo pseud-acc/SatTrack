@@ -1,13 +1,13 @@
-"""The Explore landing page: the lifecycle of everything put in orbit since 1957 (D-109; History mock round 3, kept
-through round 6).
+"""Growth since 1957 (/in-orbit/growth): the lifecycle of everything put in orbit (D-109; History mock round 3, kept
+through round 6). It was the whole of the In orbit page until D-153 gave it a page of its own.
 
 figures(yearly_doc, summary_doc) counts what the page states from the two optional history datasets (history_yearly,
 history_summary: #208, #209, D-086), once at start-up. render(agg, hist) draws the page as an HTML fragment like the
 other Explore views (app/core/explore_render.py prefixes its class names with "x-"): a title and one finding, the main
-chart (objects in orbit at the end of each year by kind, and everything come down so far), four stage counts, and
-the views grouped by stage, each with one fact comparing since 1957 with now. No Data control until the data
-workbench exists (owner, 22 Dec 2026). assets/09_explore_landing.js adds the
-chart's year card (pointer, tap and arrow keys); the fragment carries no script.
+chart (objects in orbit at the end of each year by kind, and everything come down so far) and four stage counts.
+assets/09_explore_landing.js adds the chart's year card (pointer, tap and arrow keys); the fragment carries no script.
+entry_figures(agg, hist) gives the In orbit page (app/core/in_orbit_entry.py) its headline and one figure per page, from
+the same counts, so the two pages can't differ.
 
 Either dataset may be missing (they are optional, D-064): the page then keeps what it can count and leaves the rest
 out. Without history_yearly there is no chart, and "working now" and "left in orbit" are the tracked catalogue's counts
@@ -20,15 +20,17 @@ from app.helper.helper__app_data import ORBIT_NAMES
 
 esc = html.escape
 
-# The line icons: the same 24 px stroke style as the Explore views' icons (explore_render.ICON). One per view, and
-# one per stage.
+# The line icons: the same 24 px stroke style as the Explore views' icons (explore_render.ICON). One per page under In
+# orbit, and one per stage.
 ICON = {
     "countries": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     "launches": '<path d="M12 2c4 3 5 8 5 12H7c0-4 1-9 5-12z"/><circle cx="12" cy="9.500" r="1.800"/><path d="M7 14l-3 4h4M17 14l3 4h-4M10 18v3M14 18v3"/>',
     "orbits": '<circle cx="12" cy="12" r="3.500"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-25 12 12)"/><circle cx="20.300" cy="6.600" r="1.300"/>',
     "constellations": '<circle cx="5" cy="6" r="1.600"/><circle cx="12" cy="4" r="1.600"/><circle cx="19" cy="7" r="1.600"/><circle cx="7" cy="14" r="1.600"/><circle cx="15" cy="13" r="1.600"/><circle cx="11" cy="20" r="1.600"/><path d="M6.500 6l4-1.500M13.500 4.500l4 2M5.500 7.500l1 5M8.500 14l5-.700M16 11.500l2.500-3M8 15.500l2.500 3.500M14.500 14.500l-3 4.500"/>',
     "systems": '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2.500 9.500h4.500v5H2.500zM17 9.500h4.500v5H17zM7 12h2M15 12h2M12 9V6.500M10.500 5h3M12 15v2.500"/><path d="M8.500 20.500a5 5 0 0 1 7 0"/>',
-    "missions": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.300"/>',
+    "growth": '<path d="M3 20h18M4 17c6-1 9-3 11-6s3-5 5-7"/><path d="M16 4h4v4"/>',
+    # a dish: rings are not used (owner, 21 Dec 2026)
+    "missions": '<path d="M4.500 6.500a9 9 0 0 0 12 12z"/><path d="M10.500 12.500l4-4"/><circle cx="15.300" cy="7.700" r="1.200"/><path d="M15.500 3.500a5 5 0 0 1 5 5M8 17l-2 4h6l-1-2.500"/>',
     "junk": '<path d="M4 6l4-2 2 3.500-3.500 2zM14 4.500l5 1-1.500 4-3.500-1zM11 12l3.500 1.500-1.500 3.500-3-2zM4.500 15l3 1-1 3.500-3-1zM17 14.500l3.500 2-2 3-2.500-1.500z"/>',
     "reentries": '<path d="M2.500 21a13 13 0 0 1 19 0"/><path d="M5 3.500c6.500.5 11 5 11.500 12M14 13.500l2.500 2.500 2.500-2.500"/>',
     "fleets": '<path d="M3 17.500a13 13 0 0 1 18 0"/><circle cx="5" cy="13" r="1.600"/><circle cx="12" cy="10.500" r="1.600"/><circle cx="19" cy="13" r="1.600"/>',
@@ -60,21 +62,9 @@ NOTES = {
 # The two notes written on the wide chart itself (the mock's); the rest are in the year card
 MARKED = (1991, 2019)
 
-# Operators share the Missions page, "Missions and operators" (D-114); the old Operators address redirects there
-VIEW_HREF = {"launches": "/launches/left-in-orbit", "countries": "/in-orbit/countries",
-             "missions": "/in-orbit/missions", "orbits": "/in-orbit/orbits", "constellations": "/in-orbit/constellations",
-             "systems": "/in-orbit/systems", "junk": "/in-orbit/junk", "reentries": "/re-entries/numbers"}
-VIEW_NAME = {"launches": "Launches", "countries": "Countries", "missions": "Missions and operators",
-             "orbits": "Orbits", "constellations": "Constellations", "systems": "Satellite systems",
-             "junk": "Space junk", "reentries": "Re-entries"}
-STAGES = (("up", "Going up", "how often things are launched, and from where", ("launches",)),
-          ("work", "At work", "who owns and runs them, what for, and where they fly",
-           ("countries", "missions", "orbits", "constellations", "systems")),
-          ("left", "Left in orbit", "what stays up when the work is done", ("junk",)),
-          ("down", "Came down", "how, when and where things come back", ("reentries",)))
-# What joined the page with the menu by topic (D-147): rows whose figures depend on the time or on data loaded after
-# the page is drawn, so run_app.py puts them in as the page is sent (live_rows)
-FLEETS_SLOT, NOW_SLOT = "<!--in-orbit-fleets-->", "<!--in-orbit-now-->"
+GROWTH = "/in-orbit/growth"
+# where three of the stage counts lead ("working now" opens the tracker)
+STAGE_HREF = {"launches": "/launches/left-in-orbit", "junk": "/in-orbit/junk", "reentries": "/re-entries/numbers"}
 TRACKER_WORKING = "/sat_visualisation?status=Active"
 
 
@@ -104,9 +94,9 @@ def figures(yearly_doc, summary_doc):
     if not yearly and not summary:
         return None
     out = {"years": None, "rows": None, "last_year": None, "ever": None, "ever_source": None, "in_orbit": None,
-           "working": None, "left": None, "came_down": None, "launches": None, "launch_peak": None,
+           "working": None, "left": None, "came_down": None, "launch_peak": None,
            "owners_ever": None, "owners_now": None, "missions": None, "orbits": None,
-           "constellations": None, "systems": None, "junk": None, "came_down_year": None, "no_public_orbit": None,
+           "constellations": None, "systems": None, "no_public_orbit": None,
            "attribution": []}
     for doc in (yearly_doc, summary_doc):
         for line in (doc or {}).get("attribution") or []:
@@ -199,15 +189,11 @@ def _yearly(records, out):
     if out["ever"] is None:   # without history_summary: everything that entered orbit, by year
         out["ever"] = total("entered_orbit", "all", "all", ("payload", "rocket_stage", "debris", "component"))
         out["ever_source"] = "entered"
-    # the last full year's descents (the current year is still running)
-    if len(years) > 1:
-        out["came_down_year"] = (years[-2], down_each[-2])
 
-    # Going up: GCAT launch-log launches to orbit
+    # The year with the most orbital launches (GCAT's launch log), for the chart's notes
     launches = series("orbital_launches", "all", "all", "orbital_launch")
     if any(launches):
         peak = max(range(len(years)), key=lambda j: (launches[j], years[j]))
-        out["launches"] = sum(launches)
         out["launch_peak"] = (years[peak], launches[peak])
 
     pay_ever = total("entered_orbit", "all", "all", ("payload",))
@@ -251,19 +237,12 @@ def _yearly(records, out):
     if s_ever:
         out["systems"] = (len(sy), s_ever, s_now)
 
-    # Space junk (owner, 22 Dec 2026: so it cannot read as junk shrinking): what is up now against its peak year, its
-    # share of everything in orbit, and how much working satellites grew since that peak
-    junk = [i[j] + r[j] + d[j] for j in range(len(years))]
-    if out["in_orbit"] and max(junk):
-        p = max(range(len(years)), key=lambda j: (junk[j], -years[j]))
-        out["junk"] = {"latest": junk[-1], "peak_year": years[p], "peak": junk[p], "share": junk[-1] / out["in_orbit"],
-                       "working_peak": w[p], "working_latest": w[-1]}
-
 
 # ---------------------------------------------------------------------------------------------------------- drawing
 def share_words(x):
     """A share in words where a simple fraction is close (within 3 points), else a percentage. Above a half up to 55%
-    reads "just over half" (owner, 22 Dec 2026, site-wide; the same rule as explore_ui.share_of)."""
+    reads "just over half" (owner, 22 Dec 2026, site-wide; the same rule as explore_ui.share_of). The In orbit page's
+    headline says it."""
     if 0.5 < x <= 0.55:
         return "just over half"
     for frac, word in ((1 / 4, "a quarter"), (1 / 3, "a third"), (1 / 2, "half"), (2 / 3, "two thirds"),
@@ -271,28 +250,6 @@ def share_words(x):
         if abs(x - frac) <= 0.03:
             return word
     return f"{round(100 * x)}%"
-
-
-def fold(k):
-    """A growth factor in words: "5-fold", or "more than 5-fold" when it is not close to a whole number."""
-    whole = int(k)
-    return f"{whole}-fold" if k - whole < 0.05 else f"more than {whole}-fold"
-
-
-def junk_fact(jk):
-    """The Space junk row: junk still up against its peak year, its share of what is in orbit, and (when working
-    satellites at least doubled since that peak) why that share is lower than it was."""
-    b = lambda v: f"<b>{v}</b>"
-    latest, peak, py = jk["latest"], jk["peak"], jk["peak_year"]
-    if latest >= peak:
-        line = f"{b(n(latest))} pieces of junk are still up, the most ever; they're {b(share_words(jk['share']))} of what's in orbit"
-        return line
-    where = "close to" if latest >= 0.9 * peak else "down from"
-    line = (f"{b(n(latest))} pieces of junk are still up, {where} the {py} peak of {b(n(peak))}; they're "
-            f"{b(share_words(jk['share']))} of what's in orbit")
-    if jk["working_peak"] and jk["working_latest"] >= 2 * jk["working_peak"]:
-        line += f" only because working satellites grew {b(fold(jk['working_latest'] / jk['working_peak']))} since {py}"
-    return line
 
 
 def icon(key, cls):
@@ -385,17 +342,17 @@ def _stage_counts(hist, T, drawn):
     if hist and hist.get("ever"):
         items.append(("launches", "all", hist["ever"],
                       "put in orbit since 1957" if hist["ever_source"] == "catalogued" else "entered orbit since 1957",
-                      VIEW_HREF["launches"], "ever"))
+                      STAGE_HREF["launches"], "ever"))
     from_history = bool(hist and hist.get("rows"))
     working = hist["working"] if from_history else T["w"]
     left = hist["left"] if from_history else T["i"] + T["r"] + T["d"]
     items.append(("working", "w", working, "working now" if from_history else "working satellites tracked now",
                   TRACKER_WORKING, "working"))
     items.append(("junk", "d", left, "left in orbit, out of use" if from_history
-                  else "inactive satellites, rocket bodies and debris tracked now", VIEW_HREF["junk"], "left"))
+                  else "inactive satellites, rocket bodies and debris tracked now", STAGE_HREF["junk"], "left"))
     if hist and hist.get("came_down") is not None:
         items.append(("reentries", "down", hist["came_down"], "came back down",
-                      VIEW_HREF["reentries"] if "reentries" in drawn else None, "down"))
+                      STAGE_HREF["reentries"] if "reentries" in drawn else None, "down"))
     # no line under any figure, so the four sit level (owner, 24 Dec 2026: "remove the text below working now as it
     # means the numbers arent aligned"); the no-public-orbit note is in "How this is counted"
     out = []
@@ -406,66 +363,34 @@ def _stage_counts(hist, T, drawn):
     return '<div class="lstages">' + "".join(out) + "</div>"
 
 
-def _facts(A, hist, T):
-    """One fact per view: since 1957 against now where the history allows, else what is in orbit now."""
-    h = hist or {}
-    b = lambda v: f"<b>{v}</b>"
-    f = {}
-    if h.get("launches"):
-        py, pn = h["launch_peak"]
-        f["launches"] = f'{b(n(h["launches"]))} orbital launches since 1957; {b(n(pn))} in {py}, the most in a year'
-    elif A.get("sites"):
-        f["launches"] = f'{b(len(A["sites"]))} launch sites put today\'s objects in orbit'
-    if h.get("owners_ever"):
-        f["countries"] = (f'{b(h["owners_ever"])} countries and organisations have owned a satellite since 1957; '
-                          f'{b(h["owners_now"])} have one in orbit now')
-    else:
-        f["countries"] = f'{b(sum(1 for c in A["countries"] if c["w"]))} countries and organisations own a working satellite'
-    if h.get("missions"):
-        name, a, z = h["missions"]
-        f["missions"] = f'{esc(name)} is {b(a)} of all satellites ever launched and {b(z)} of those up now'
-    else:
-        f["missions"] = f'{b(len(A["missions"]))} kinds of mission'
-    if h.get("orbits"):
-        name, a, z = h["orbits"]
-        f["orbits"] = f'{esc(name)}: {b(a)} of everything put in orbit since 1957, {b(z)} of what is up now'
-    else:
-        low = next((o for o in A["orbits"] if o["name"] == "LEO"), None)
-        if low:
-            f["orbits"] = f'{b(n(low["w"]))} working satellites are in low Earth orbit'
-    if h.get("constellations"):
-        a, z = h["constellations"]
-        f["constellations"] = f'{b(a)} of all satellites ever launched belong to a constellation; {b(z)} of those working now do'
-    else:
-        f["constellations"] = f'{b(len(A["constellations"]))} constellations'
-    if h.get("systems"):
-        k, ever, now = h["systems"]
-        f["systems"] = f'{b(n(ever))} satellites launched for {k} systems since 1957; {b(n(now))} work now'
-    else:
-        f["systems"] = f'{b(len(A["systems"]))} satellite systems'
-    left = h["left"] if h.get("rows") else T["i"] + T["r"] + T["d"]
-    if h.get("junk"):
-        f["junk"] = junk_fact(h["junk"])
-    else:
-        f["junk"] = f'{b(n(left))} inactive satellites, rocket bodies and pieces of debris tracked now'
-    RX = A.get("reentries")
-    if h.get("came_down") is not None and h.get("ever"):
-        line = f'{b(n(h["came_down"]))} of {b(n(h["ever"]))} objects have come down'
-        if h.get("came_down_year"):
-            yr, cnt = h["came_down_year"]
-            line += f'; {b(n(cnt))} in {yr}'
-        f["reentries"] = line
-    elif RX:
-        f["reentries"] = (f'{b(n(RX["recent_count"]))} objects came down in the last 12 months' if "recent_count" in RX
-                          else f'{b(n(RX["total"]))} objects have come down')
-    return f
+def entry_figures(A, hist):
+    """What the In orbit page states (app/core/in_orbit_entry.py), as plain values for JSON: the headline's count and its
+    working satellites, where they come from, whether there is a chart, and for each numbers row [figure, unit]: what is
+    up now, from the history where it allows, else from the tracked catalogue."""
+    h, T = hist or {}, A["totals"]
+    full = bool(h.get("rows"))
+    low = next((o for o in A["orbits"] if o["name"] == "LEO"), None)
+    rows = {"junk": [n(h["left"] if full else T["i"] + T["r"] + T["d"]), "pieces up"],
+            "countries": [n(h["owners_now"]), "up now"] if h.get("owners_ever")
+            else [n(sum(1 for c in A["countries"] if c["w"])), "with a working satellite"],
+            "missions": [h["missions"][2], h["missions"][0].lower()] if h.get("missions") else [n(len(A["missions"])), "kinds of mission"],
+            "constellations": [h["constellations"][1], "of working ones"] if h.get("constellations") else [n(len(A["constellations"])), "of them"],
+            "systems": [n(h["systems"][2]), "working"] if h.get("systems") else [n(len(A["systems"])), "of them"]}
+    if h.get("orbits"):   # "Low Earth orbit" reads "in low orbit": the page's heading has said whose
+        rows["orbits"] = [h["orbits"][2], "in " + h["orbits"][0].replace(" Earth", "").lower()]
+    elif low:
+        rows["orbits"] = [n(low["w"]), "working in low orbit"]
+    if full and h.get("ever"):
+        rows["growth"] = [n(h["ever"]), "put up"]
+    return {"in_orbit": h["in_orbit"] if full else A["tracked"], "working": h["working"] if full else T["w"],
+            "history": full, "rows": rows}
 
 
 def render(A, hist):
-    """The landing page's fragment (class names not yet prefixed). A: explore_data.build_explore()'s result, with
+    """The growth page's fragment (class names not yet prefixed). A: explore_data.build_explore()'s result, with
     "reentries" set when the Re-entries view is drawn; hist: figures()'s result or None."""
     T = A["totals"]
-    drawn = set(VIEW_HREF) - ({"reentries"} if not A.get("reentries") else set())
+    drawn = {"reentries"} if A.get("reentries") else set()
     h = hist or {}
     if h.get("ever") and h.get("in_orbit") is not None:
         title = "Everything put in orbit since 1957, and what became of it"
@@ -476,21 +401,6 @@ def render(A, hist):
         title = "Explore what is in orbit"
         lede = (f'<b>{n(A["tracked"])}</b> tracked objects are in orbit, <b>{n(T["w"])}</b> of them working satellites.'
                 + (f' Since 1957, <b>{n(h["came_down"])}</b> objects have come back down.' if h.get("came_down") else ""))
-    facts = _facts(A, hist, T)
-    stages = []
-    for sid, head, sub, views in STAGES:
-        rows = [FLEETS_SLOT] if sid == "work" else []
-        if sid == "left":
-            stages.append(NOW_SLOT)
-        for v in views:
-            if v not in drawn or v not in facts:
-                continue
-            soon = "<!--fx-soon-->" if v == "reentries" else ""   # run_app.py: "N coming down soon" (D-077)
-            rows.append(f'<a class="lrow" id="explore-view-{v}" href="{VIEW_HREF[v]}">{icon(v, sid)}'
-                        f'<strong class="lname">{VIEW_NAME[v]}</strong><span class="lfact">{facts[v]}{soon}</span></a>')
-        if rows:
-            stages.append(f'<section class="lstage-group" id="explore-stage-group-{sid}"><h2 class="lhead">{head}'
-                          f'<small>{sub}</small></h2><div class="lrows">{"".join(rows)}</div></section>')
     credits = list(h.get("attribution") or [])
     credits.append("Objects tracked now: USSPACECOM via Space-Track.org; owners and operators: GCAT "
                    "(J. McDowell, planet4589.org), CC BY 4.0")
@@ -510,54 +420,10 @@ def render(A, hist):
            "year is counted to date. Debris is dated from the break-up that made it, and includes parts shed at launch. "
            "A satellite is working when GCAT lists it as still operating, so these counts can differ a little from the "
            "tracker's, which follow the latest orbit data." + tracked_note + " Junk is inactive satellites, rocket stages and "
-           "debris. The comparisons count satellites by their owner at launch.</p></details>") if h.get("rows") else ""
-    body = ('<h1 class="ptitle">' + title + '</h1><p class="plede">' + lede + "</p>"
+           "debris.</p></details>") if h.get("rows") else ""
+    body = ('<div class="crumbs"><a href="/in-orbit">In orbit</a>' + (" <span>/</span> Growth since 1957" if h.get("ever") else "") + '</div><h1 class="ptitle">' + title + '</h1><p class="plede">' + lede + "</p>"
             + (chart(hist) if h.get("rows") else "")
             + _stage_counts(hist, T, drawn)
-            + "".join(stages)
             + how
             + '<p class="srcline">' + esc("; ".join(credits)) + ".</p>")
     return f'<div class="frame"><div class="page landing">{body}</div></div>'
-
-
-
-def _row(key, stage, name, href, fact):
-    return (f'<a class="lrow" id="explore-view-{key}" href="{esc(href)}">{icon(key, stage)}'
-            f'<strong class="lname">{name}</strong><span class="lfact">{fact}</span></a>')
-
-
-def live_rows(data, at):
-    """{slot: HTML} for the rows of what joined In orbit with the menu by topic (D-147), in the page's own row style:
-    Fleets and Space stations at the head of "At work", and a group of their own, "On the move", for Close passes, Orbit changes and Orbit history.
-    Each row is drawn only while its page is, with a figure the app already holds: the Fleets section's own counts,
-    the stations the tracker's filter shows, and the two figures the Events page gave (app/core/events_entry.py)."""
-    from app.core import events_entry
-    from app.core.explore_render import _prefix
-    b = lambda v: f"<b>{v}</b>"
-    work, now = [], []
-    store = data.get("fleet_pages")
-    if store is not None:
-        groups = len(store.fleets)
-        fact = f'{b(n(groups))} constellations and satellite systems'
-        if store.operators:
-            fact += f', and {b(n(len(store.operators)))} operators'
-        work.append(_row("fleets", "work", "Fleets", "/fleets", fact + ", each with a page of its own"))
-    stations = data.get("fleet_stations") or {}
-    said = f'{b(n(stations["working"]))} working now, ' if stations.get("working") else ""
-    work.append(_row("stations", "work", "Space stations", stations.get("href") or "/sat_visualisation?stations=1",
-                     said + ("live on the globe" if said else "The ISS, Tiangong and the crews on board, live on the globe")))
-    # a row for each page that is drawn, with its figure when the app holds one: a page is never left without its row
-    drawn = data.get("explore_html", {})
-    close = events_entry.close_passes_card(data, at)
-    if "close-passes" in drawn:
-        now.append(_row("close", "now", "Close passes", "/in-orbit/close-passes",
-                        f'{b(close["figure"])} {esc(close["label"])}' if close else "Which satellites pass near each other, and how near"))
-    moves = events_entry.orbit_changes_card(data)
-    if "orbit-changes" in drawn:
-        now.append(_row("changes", "now", "Orbit changes", "/in-orbit/orbit-changes",
-                        f'{b(moves["figure"])} {esc(moves["label"])}' if moves else "Satellites that raised, lowered or moved their orbit"))
-        if "orbit-history" in drawn:   # the second tab of Orbit changes, two presses from the bar this way
-            now.append(_row("history", "now", "Orbit history", "/in-orbit/orbit-history", "One satellite’s height and orbit over time, and when it moved"))
-    group = (f'<section class="lstage-group" id="explore-stage-group-now"><h2 class="lhead">On the move'
-             f'<small>what is passing close, and which satellites have changed orbit</small></h2><div class="lrows">{"".join(now)}</div></section>') if now else ""
-    return {FLEETS_SLOT: _prefix("".join(work)), NOW_SLOT: _prefix(group)}

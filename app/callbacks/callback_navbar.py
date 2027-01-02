@@ -24,7 +24,7 @@ from dash.dependencies import Input, Output, State
 from app.core.addresses import IN_ORBIT, LAUNCHES, LEFT_IN_ORBIT, REENTRIES, moved_to   # noqa: F401 (run_app.py reads moved_to here)
 
 # Where each page lives (the menu by topic, D-147; the old addresses redirect, app/core/addresses.py). Two layouts
-# draw them, under the view keys they have always had: the Explore layout (the In orbit page and its views, Close
+# draw them, under the view keys they have always had: the Explore layout (the views of what is in orbit, Close
 # passes, the re-entry pages, What launches left in orbit) and the Events layout (the other Launches pages, Orbit
 # changes and Orbit history).
 ORBIT_VIEWS = ("orbit-changes", "orbit-history")   # drawn by create_events_layout (D-107)
@@ -51,7 +51,8 @@ def _clean(pathname):
 def view_key(pathname):
     """The Explore layout's view key for a path: "countries" for /in-orbit/countries, "reentries/soon" for /re-entries,
     "reentries/history" for /re-entries/past, "reentries" for /re-entries/numbers, "reentries/<number>" for one
-    object's page, "launches" for /launches/left-in-orbit; None for /in-orbit itself (the summary) and any other path."""
+    object's page, "launches" for /launches/left-in-orbit; None for /in-orbit itself (the server writes it, app/core/in_orbit_entry.py) and
+    any other path."""
     path = _clean(pathname)
     rest = _under(path, REENTRIES)
     if rest is not None:

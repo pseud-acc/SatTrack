@@ -200,9 +200,7 @@ def test_an_objects_page_opens_from_the_list_and_leads_back(page, base_url):
 
 def test_explore_and_home_lead_to_the_section(page, base_url):
     page.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
-    line = page.locator("#explore-card-forecasts")
-    expect(line).to_contain_text("coming down soon", timeout=TIMEOUT)
-    line.click()
+    page.locator('#page-in-orbit a[href="/re-entries/numbers"]').click()
     expect(page.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
     page.goto(base_url + "/", wait_until="domcontentloaded")
     page.locator("#home-pick-down").click(timeout=TIMEOUT)   # the front page's re-entry story (D-129)

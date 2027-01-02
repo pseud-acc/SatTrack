@@ -9,7 +9,7 @@ without a browser in tests/app/test_menu_by_topic.py and tests/app/test_top_bar.
   do is in More); five tabs and More along the bottom on a phone (Data is in More too).
 - Each label opens its page and is lit there, with aria-current for screen readers.
 - More opens by mouse, touch and keyboard, whole on the screen, and each entry opens its page.
-- The labels' lists open by mouse, keyboard and touch; never on a phone.
+- The labels' lists open by mouse, keyboard and touch; on a phone the tab itself opens its list (D-153).
 - The search finds a fleet (and opens its page), a page, and a satellite, by mouse and by keyboard, on a laptop and a
   phone.
 - "Data updated" goes in the tracker's full screen (the owner accepted that, min2-stamp=B).
@@ -78,7 +78,7 @@ def test_the_bar_fits_at_every_width(browser, base_url, width, height):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path in ("/in-orbit", "/fleets"):   # a Dash page and a server-written one
+        for path in ("/in-orbit/growth", "/fleets"):   # a Dash page and a server-written one
             pg.goto(base_url + path, wait_until="load")
             expect(pg.locator("#nav-viz")).to_be_visible(timeout=TIMEOUT)
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the search script has run
@@ -157,7 +157,7 @@ def test_more_opens_by_click_tap_and_keyboard_and_each_entry_opens_its_page(brow
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path in ("/in-orbit", "/fleets"):   # a Dash page and a server-written one
+        for path in ("/in-orbit/growth", "/fleets"):   # a Dash page and a server-written one
             button, menu = pg.locator("#nav-etc"), pg.locator("#nav-etc-menu")
             for ident in want:
                 pg.goto(base_url + path, wait_until="load")
@@ -232,13 +232,14 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
     """Owner, 24 Dec 2026: "Should be similar for other tabs - events should also show preview options". With a mouse,
     hovering a label opens its short list and leaving closes it; one list at a time; the chevron opens it by keyboard
     (Enter on its first entry, Escape back on the chevron); the label itself still opens its page; each list is on the
-    screen, its entries never wider than it, never more than six (owner, 31 Dec 2026). A choice opens its page."""
+    screen, its entries never wider than it, never more than six (owner, 31 Dec 2026) but In orbit's, which has two groups side by
+    side (D-153). A choice opens its page."""
     context = context_for(browser, width)
     try:
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path in ("/in-orbit", "/fleets"):   # a Dash page and a server-written one
+        for path in ("/in-orbit/growth", "/fleets"):   # a Dash page and a server-written one
             pg.goto(base_url + path, wait_until="load")
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # the bar's script has run
             for i in PREVIEWS:
@@ -251,7 +252,7 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
                 expect(more).to_have_attribute("aria-expanded", "true")
                 assert pg.locator(".st-nav-pop:visible").count() == 1, i   # one at a time
                 items = menu.locator("a")
-                assert 2 <= items.count() <= 6, i
+                assert 2 <= items.count() <= (13 if i == "nav-orbit" else 6), i
                 if i == "nav-why":   # its uses, each a page of its own; the label is the page of them all (D-144)
                     assert all("/what-satellites-do/" in a.get_attribute("href") for a in items.all())
                 elif i in ("nav-orbit", "nav-launches", "nav-reentries"):   # its pages, then the label's own page: the page of them all
@@ -262,6 +263,10 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
                     it = items.nth(k)
                     assert on_screen(pg, it), (i, k)
                     assert it.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), (i, k)   # text never overflows
+                if i == "nav-orbit":   # two columns, named, and nothing to scroll for
+                    heads = [h.bounding_box() for h in menu.locator("[role=group]").all()]
+                    assert len(heads) == 2 and heads[0]["y"] == heads[1]["y"] and heads[0]["x"] + heads[0]["width"] <= heads[1]["x"]
+                    assert menu.evaluate("e => e.scrollHeight <= e.clientHeight + 1")
                 pg.mouse.move(5, pg.viewport_size["height"] - 5)   # leaving closes it
                 expect(menu).to_be_hidden(timeout=TIMEOUT)
             more = pg.locator("#nav-orbit-more")
@@ -300,7 +305,7 @@ def test_a_list_opens_over_the_analytics_question_not_behind_it(browser, base_ur
     context = browser.new_context(ask_analytics=True, viewport={"width": width, "height": 800})
     try:
         pg = context.new_page()
-        for path in ("/in-orbit", "/fleets"):   # a Dash page and a server-written one
+        for path in ("/in-orbit/growth", "/fleets"):   # a Dash page and a server-written one
             pg.goto(base_url + path, wait_until="load")
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
             expect(pg.locator("#analytics-ask")).to_be_visible(timeout=TIMEOUT)
@@ -329,9 +334,9 @@ def test_a_list_opens_over_the_analytics_question_not_behind_it(browser, base_ur
         context.close()
 
 
-def test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone(browser, base_url):
+def test_the_preview_menus_open_by_touch_on_a_tablet(browser, base_url):
     """Touch, no mouse: the chevron opens the list and a second tap closes it, a tap elsewhere closes it too, and the
-    label opens its page. On a phone the labels are tabs along the bottom with no chevrons: the tab opens the page."""
+    label opens its page."""
     context = browser.new_context(viewport={"width": 820, "height": 1180}, has_touch=True, is_mobile=True)
     try:
         pg = context.new_page()
@@ -354,16 +359,75 @@ def test_the_preview_menus_open_by_touch_on_a_tablet_and_never_on_a_phone(browse
         expect(pg).to_have_url(re.compile(r"/launches$"), timeout=TIMEOUT)
     finally:
         context.close()
-    context = context_for(browser, 390)
+
+
+TABS = ("nav-passes", "nav-launches", "nav-orbit", "nav-reentries")   # a phone's tabs with a list
+
+
+@pytest.mark.parametrize("width,height", [(390, 844), (320, 568), (667, 375)])
+def test_on_a_phone_a_tab_opens_its_list_and_the_list_opens_the_page(browser, base_url, width, height):
+    """Owner, 2 Jan 2027 (D-153): a tap on a tab with several pages opens its list, on the screen and big enough to tap,
+    with the tab's own page in it; the same tap, a tap elsewhere or Escape closes it. One list at a time. A phone on its side
+    has the same lists under the bar. On a Dash page and a server-written one."""
+    context = browser.new_context(viewport={"width": width, "height": height}, has_touch=True, is_mobile=True)
+    try:
+        pg = context.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        for path in ("/in-orbit/growth", "/fleets"):   # a Dash page and a server-written one
+            pg.goto(base_url + path, wait_until="load")
+            expect(pg.locator("#nav-orbit")).to_have_attribute("aria-expanded", "false", timeout=TIMEOUT)   # the bar's script has run
+            for i in TABS:
+                tab, menu = pg.locator(f"#{i}"), pg.locator(f"#{i}-menu")
+                expect(pg.locator(f"#{i}-more")).to_be_hidden()
+                tab.tap()
+                expect(menu).to_be_visible(timeout=TIMEOUT)
+                expect(tab).to_have_attribute("aria-expanded", "true")
+                assert tab.get_attribute("aria-controls") == f"{i}-menu" and pg.locator(".st-nav-pop:visible").count() == 1, i
+                assert pg.url == base_url + path, i   # it opened a list, not the page
+                assert tab.get_attribute("href") in [a.get_attribute("href") for a in menu.locator("a").all()], i
+                assert on_screen(pg, menu), (i, width)
+                for a in menu.locator("a").all():
+                    a.scroll_into_view_if_needed()   # a short screen scrolls the list, never the page behind it
+                    assert a.bounding_box()["height"] >= 40 and on_screen(pg, a) and a.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), i
+                assert pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+            tab.tap()   # the same tab closes it
+            expect(menu).to_be_hidden()
+            expect(tab).to_have_attribute("aria-expanded", "false")
+            pg.locator("#nav-orbit").tap()
+            expect(pg.locator("#nav-orbit-menu")).to_be_visible()
+            pg.locator("#nav-home").evaluate("e => e.parentElement.click()")   # a press elsewhere
+            expect(pg.locator("#nav-orbit-menu")).to_be_hidden()
+            pg.locator("#nav-orbit").focus()   # a keyboard on a phone or a narrow window
+            pg.keyboard.press("Enter")
+            expect(pg.locator("#nav-orbit-menu a").first).to_be_focused(timeout=TIMEOUT)
+            pg.keyboard.press("Escape")
+            expect(pg.locator("#nav-orbit-menu")).to_be_hidden()
+            expect(pg.locator("#nav-orbit")).to_be_focused()
+            pg.locator("#nav-orbit").tap()
+            pg.locator("#nav-orbit-pv-junk").tap()
+            expect(pg).to_have_url(base_url + "/in-orbit/junk", timeout=TIMEOUT)
+            expect(pg.locator("#nav-orbit-menu")).to_be_hidden()
+        pg.locator("#nav-orbit").tap()
+        pg.locator("#nav-orbit-pv-all").tap()
+        expect(pg.locator("#page-in-orbit h1")).to_have_text("In orbit", timeout=TIMEOUT)
+        pg.locator("#nav-viz").tap()   # a tab with no list is still a link
+        expect(pg).to_have_url(re.compile("/sat_visualisation"), timeout=TIMEOUT)
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_without_scripts_a_tab_opens_its_page(browser, base_url):
+    context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, java_script_enabled=False)
     try:
         pg = context.new_page()
         pg.goto(base_url + "/fleets", wait_until="load")
-        expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
-        for i in PREVIEWS:
-            expect(pg.locator(f"#{i}-more")).to_be_hidden()
-        pg.locator("#nav-launches").tap()
-        expect(pg).to_have_url(re.compile(r"/launches$"), timeout=TIMEOUT)
-        expect(pg.locator(".st-nav-pop:visible")).to_have_count(0)
+        pg.locator("#nav-orbit").tap()
+        expect(pg).to_have_url(base_url + "/in-orbit", timeout=TIMEOUT)
+        expect(pg.locator("#io-nums a")).to_have_count(7)
+        expect(pg.locator(".x-io-sky")).to_be_hidden()   # no empty box where the globe would be
+        expect(pg.locator("#io-key")).to_be_visible()
     finally:
         context.close()
 
@@ -381,7 +445,7 @@ def test_search_finds_a_fleet_a_page_and_a_satellite(browser, base_url, width):
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
 
-        def type_(text, path="/in-orbit"):
+        def type_(text, path="/in-orbit/growth"):
             pg.goto(base_url + path, wait_until="load")
             expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)
             if phone:
@@ -460,7 +524,7 @@ def test_the_update_time_goes_in_full_screen_and_comes_back(page, base_url):
 
 def test_the_footers_links_lead_somewhere(page, base_url):
     """Site info moved to the footer (D-121): each internal link opens its page, each outside one a new tab."""
-    page.goto(base_url + "/in-orbit", wait_until="domcontentloaded")
+    page.goto(base_url + "/in-orbit/growth", wait_until="domcontentloaded")
     links = page.locator("#app-footer .st-footer-links a")
     expect(links).to_have_count(8, timeout=TIMEOUT)
     for a in links.all():

@@ -69,35 +69,38 @@ def open_tracker(page, base_url):
 
 
 def test_in_orbit_leads_to_each_view_and_back(page, base_url):
-    """The In orbit label (D-147; History's place) opens the summary, whose rows open each view's page with its own
-    topic lit (In orbit; Launches and Re-entries for theirs); the front page's last story and a
-    landing row do too; the footer's FAQ opens with its topics closed, the Data label opens Sources, the footer's About
+    """The In orbit label (D-147) opens its page, whose rows open each view's page (D-153) with its own topic lit (In orbit;
+    Launches and Re-entries for theirs), whose crumb leads back; the front page's last story opens the chart; the footer's FAQ opens with its topics closed, the Data label opens Sources, the footer's About
     opens with no label lit; nothing in the bar or the footer is a dead end."""
     page.goto(base_url + "/", wait_until="domcontentloaded")
     expect(page.locator("#home-title")).to_be_visible(timeout=TIMEOUT)
     expect(page.locator("#home-story-now")).to_be_visible(timeout=TIMEOUT)
-    for key, heading in (("summary", "Everything put in orbit since 1957, and what became of it"),
+    for key, heading in (("growth", "Everything put in orbit since 1957, and what became of it"),
                          ("constellations", "Satellite constellations"), ("systems", "Satellite systems"),
                          ("countries", "Ownership by country"),
                          ("missions", "Missions and operators"), ("orbits", "Orbits and altitudes"),
                          ("launches", "What launches left in orbit"), ("junk", "Space junk"), ("reentries", "Re-entries in numbers")):
         page.locator("#nav-orbit").click()
-        expect(page.locator(".x-lrow").first).to_be_visible(timeout=TIMEOUT)
-        if key != "summary":
-            href = {"reentries": "/re-entries/numbers", "launches": "/launches/left-in-orbit"}.get(key, f"/in-orbit/{key}")
-            page.locator(f'.x-lrow[href="{href}"]').click()
-        expect(page.locator(".x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
+        expect(page.locator("#page-in-orbit h1")).to_have_text("In orbit", timeout=TIMEOUT)
+        href = {"reentries": "/re-entries/numbers", "launches": "/launches/left-in-orbit"}.get(key, f"/in-orbit/{key}")
+        page.locator(f'#page-in-orbit a[href="{href}"]').click()
+        expect(page).to_have_url(base_url + href, timeout=TIMEOUT)
+        expect(page.locator("#page-content .x-ptitle")).to_have_text(heading, timeout=TIMEOUT)
         lit = {"reentries": "#nav-reentries", "launches": "#nav-launches"}.get(key, "#nav-orbit")   # each page's own topic (D-147)
         expect(page.locator(lit)).to_have_class(re.compile(r"\bactive\b"))
         expect(page.locator(".st-topbar .st-nav .nav-link.active:visible")).to_have_count(1)
-    page.locator("#nav-orbit").click()
-    # the landing's rows: the eight views, and Fleets, Space stations and Close passes (D-147); Operators share Missions (D-114)
-    expect(page.locator(".x-lrow")).to_have_count(11)
+    page.go_back()
+    expect(page.locator("#page-in-orbit h1")).to_have_text("In orbit", timeout=TIMEOUT)
+    # three tiles (Fleets, Space stations, Close passes) and the seven pages of totals
+    expect(page.locator(".x-io-tile")).to_have_count(3)
+    expect(page.locator("#io-nums a")).to_have_count(7)
     page.locator("#nav-home").click()
     page.locator("#home-pick-past").click()                        # the front page's "Since 1957" story (D-129)
     page.locator("#home-story-past-go").click()
-    expect(page).to_have_url(re.compile(r"/in-orbit$"))
-    page.locator('.x-lrow[href="/in-orbit/systems"]').click()
+    expect(page).to_have_url(re.compile(r"/in-orbit/growth$"))
+    expect(page.locator("#explore-lifecycle")).to_be_visible(timeout=TIMEOUT)
+    page.locator("#page-content .x-crumbs a").first.click()
+    page.locator("#io-systems").click()
     expect(page).to_have_url(re.compile(r"/in-orbit/systems$"))
     expect(page.locator(".x-scard").first).to_be_visible(timeout=TIMEOUT)
     expect(page.locator(".x-pagefaq .x-qa").first).to_be_visible()
@@ -128,7 +131,7 @@ def test_in_orbit_leads_to_each_view_and_back(page, base_url):
 
 def test_fleets_re_entries_and_passes_lead_where_the_old_menus_did(page, base_url):
     """What the Fleets, Events and Tools menus held (owner's menu B, 12 Dec 2026), none a dead end under the menu by
-    topic (D-147): the In orbit page's Fleets row opens the entry page, whose first row opens its fleet's page (D-120),
+    topic (D-147): the In orbit page's Fleets tile opens the entry page, whose first row opens its fleet's page (D-120),
     whose globe button opens the tracker filtered to it (the Filter tab's badge counts the change); the Re-entries
     label opens Coming down soon, whose tabs open the other re-entry pages; the Passes label opens Passes.
     "Compare them all" for constellations and systems: tests/e2e/test_fleet_pages.py."""
@@ -138,7 +141,7 @@ def test_fleets_re_entries_and_passes_lead_where_the_old_menus_did(page, base_ur
     # one the request recorder would count (conftest.watch_requests)
     page.wait_for_load_state("networkidle")
     page.locator("#nav-orbit").click()
-    row = page.locator('.x-lrow[href="/fleets"]')
+    row = page.locator('.x-io-tile[href="/fleets"]')
     expect(row).to_be_visible(timeout=TIMEOUT)
     page.wait_for_load_state("networkidle")   # /fleets is a full page load too
     row.click()
@@ -197,7 +200,7 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         pg = context.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        for path, ready in (("/", "#home-story-now"), ("/in-orbit", "#explore-lifecycle"), ("/in-orbit/missions", ".x-mgrid"),
+        for path, ready in (("/", "#home-story-now"), ("/in-orbit", "#io-nums"), ("/in-orbit/growth", "#explore-lifecycle"), ("/in-orbit/missions", ".x-mgrid"),
                             ("/in-orbit/systems", ".x-scard"), ("/in-orbit/junk", ".x-sqrow"),
                             ("/in-orbit/countries", ".x-ptitle"), ("/launches/left-in-orbit", ".x-ptitle"),
                             ("/faq", ".x-thead"), ("/sources", "#sources-caution"), ("/about", "#about-creator")):
@@ -209,8 +212,8 @@ def test_home_and_explore_fit_a_phone(browser, base_url):
         expect(pg.locator(".x-openall")).to_be_hidden()
         pg.locator(".x-thead").first.tap()
         expect(pg.locator(".x-qa:visible").first).to_be_visible()
-        pg.locator("#nav-orbit").tap()   # a tab along the bottom (D-121)
-        pg.locator('.x-lrow[href="/in-orbit/missions"]').tap()
+        pg.locator("#nav-orbit").tap()   # a tab along the bottom (D-121) opens its list (D-153)
+        pg.locator("#nav-orbit-pv-missions").tap()
         expect(pg.locator(".x-ptitle")).to_have_text("Missions and operators", timeout=TIMEOUT)
         assert errors == []
     finally:

@@ -1,6 +1,6 @@
 # D-148 Every area with several pages has a short page of its own; Re-entries gets one
 
-**Status:** Accepted (owner, 31 Dec 2026, on the preview: "reentries preview looks good")
+**Status:** Accepted (owner, 31 Dec 2026, on the preview: "reentries preview looks good"). **What it says of In orbit is superseded by [D-153](D-153-in-orbit-globe-first.md)** (2 Jan 2027), which makes that page meet the rule; on a phone the tab now opens the area's list first
 **Date:** 2026-12-31 · **PRs:** this branch (`feature/reentries-entry`, on top of `feature/menu-by-topic`)
 **Component:** `app/core/entry_page.py` (what every such page shares), `app/core/reentries_entry.py`, `app/core/launches_entry.py`,
 `app/core/addresses.py`, `docs/UX_RULES.md` (rule N8) · **Tier:** hard to reverse (a public address moves)
