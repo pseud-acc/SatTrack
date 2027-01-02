@@ -19,6 +19,7 @@ TIMEOUT = 90_000
 SIZES = [(320, 568), (360, 740), (390, 844), (667, 375), (768, 1024), (1024, 768), (1366, 768), (1440, 900)]
 FIT = """(root) => { const bad = [];
   for (const e of document.querySelectorAll(`${root}, ${root} *`)) { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (e.matches('.te-main')) continue;   // on a phone the globe runs to both edges of the screen, past this box's sides on purpose
     if (r.width && s.visibility !== 'hidden' && (r.right > innerWidth + 0.5 || r.left < -0.5 || e.scrollWidth > e.clientWidth + 1 && s.display !== 'inline' && e.tagName !== 'SELECT')) bad.push(e.id || e.className || e.tagName); }
   return { bad, page: document.documentElement.scrollWidth - innerWidth }; }"""
 OVER = """() => { const bad = [], boxes = [...document.querySelectorAll('.te-top > *, .te-rows > *, .te-sky, .te-words, .te-facts > *, #te-follow, .wd-place, .te-more li, .te-src')].map(e => [e.textContent.slice(0, 20), e.getBoundingClientRect()]).filter(b => b[1].width);
@@ -237,7 +238,7 @@ def test_what_the_list_opens_is_what_it_says(page, base_url):
         page.locator(f"#{ident}").click()
     press(many_id)
     wait_for_globe(page)
-    page.wait_for_function("(n) => window.sattrackViewer.shownIds ? window.sattrackViewer.shownIds.length === n : document.body.innerText.includes(n.toLocaleString('en-GB'))",
+    page.wait_for_function("(n) => Object.values(window.sattrackViewer.matchCounts).reduce((a, b) => a + b, 0) === n",
                            arg=int(count.replace(",", "")), timeout=TIMEOUT)
     press(one)
     want = page.evaluate("(id) => Number(document.getElementById(id).getAttribute('href').split('sat=')[1])", one)
