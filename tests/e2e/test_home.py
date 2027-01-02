@@ -225,7 +225,7 @@ def test_a_story_chosen_before_the_globes_script_arrives_is_shown_once_it_does(p
     page.wait_for_timeout(300)
     assert showing(page)[:2] == ["past"] * 2
     page.locator("#home-story-past-go").click()
-    expect(page).to_have_url(re.compile(r"/in-orbit$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/in-orbit/growth$"), timeout=TIMEOUT)   # the chart since 1957 (D-153)
     assert page.errors == []
 
 
