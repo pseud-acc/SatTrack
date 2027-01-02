@@ -281,6 +281,8 @@ def test_the_preview_menus_open_by_mouse_and_keyboard(browser, base_url, width):
         # a click on the label opens its page (not the list); a choice in a list opens its page
         pg.locator("#nav-orbit").click()
         expect(pg).to_have_url(re.compile(r"/in-orbit$"), timeout=TIMEOUT)
+        expect(pg.locator("#top-search-open")).to_be_attached(timeout=TIMEOUT)   # a page of its own (D-153): the bar's script has run
+        pg.mouse.move(5, pg.viewport_size["height"] - 5)
         pg.locator("#nav-orbit").hover()
         pg.locator("#nav-orbit-pv-close-passes").click()
         expect(pg).to_have_url(re.compile(r"/in-orbit/close-passes$"), timeout=TIMEOUT)
