@@ -1,4 +1,4 @@
-"""Builds the sea-ice picture every globe and map draws over the Earth (D-154), static/ice/sea-ice-march.png.
+"""Builds the sea-ice picture every globe and map draws over the Earth (D-155), static/ice/sea-ice-march.png.
 
 Natural Earth II, the Earth's picture on every globe, draws land and open water only, so the Arctic Ocean is blue all
 year. This adds measured sea ice: a typical March, clear wherever there is none.

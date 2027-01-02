@@ -32,7 +32,7 @@ SATCHECKER_ACKNOWLEDGEMENT = (
 # D-140: the FCC's credit, as the fcc_filings dataset carries it (pipeline/scripts/export_app_csvs.py FCC_ATTRIBUTION)
 FCC_CREDIT = "Satellite filings: US Federal Communications Commission (FCC)"
 
-# D-154: the sea ice's citation (the publisher's condition of use) and the acknowledgement NASA's picture service asks for, word for word
+# D-155: the sea ice's citation (the publisher's condition of use) and the acknowledgement NASA's picture service asks for, word for word
 SEA_ICE_CITATION = ("Meier, W., Markus, T. and Comiso, J. (2018), AMSR-E/AMSR2 Unified L3 Daily 12.5 km Brightness Temperatures, Sea Ice "
                     "Concentration, Motion & Snow Depth Polar Grids, Version 1. NASA National Snow and Ice Data Center Distributed "
                     "Active Archive Center, doi:10.5067/RA1MIJOYPK3P")
@@ -100,7 +100,7 @@ REGISTER = [
     _source("sources-globe", "pictures", "The tracker's globe", "CesiumJS", "https://cesium.com/platform/cesiumjs/",
             "Draws the globes in the tracker, re-entries and close passes (Apache-2.0). Those on the front page and "
             "Upcoming launches are SatTrack's own."),
-    # D-154 (vendor/sea_ice.py)
+    # D-155 (vendor/sea_ice.py)
     _source("sources-sea-ice", "pictures", "Sea ice", "NASA National Snow and Ice Data Center", "https://doi.org/10.5067/RA1MIJOYPK3P",
             "The white over the polar seas is a typical March, not today's ice: the sea ice measured by the AMSR2 instrument on Japan's "
             "GCOM-W satellite, averaged over 36 March days from 2013 to 2024 and recoloured.",

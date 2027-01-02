@@ -14,7 +14,7 @@ export const nightLevel = (shade) => 1 - 0.7 * shade;   // the night side's brig
 export const SKY_URL = "/static/sky/";
 export const narrowScreen = () => Math.min(window.innerWidth || Infinity, (window.screen && window.screen.width) || Infinity) < 768;
 // Sea ice, which Natural Earth II leaves out: a typical March from 2013 to 2024, clear where there
-// is none (vendor/sea_ice.py, D-154). The one place its address is written: app/core/viewer.py reads this line.
+// is none (vendor/sea_ice.py, D-155). The one place its address is written: app/core/viewer.py reads this line.
 export const ICE_URL = "/static/ice/sea-ice-march.png";
 // City lights on the night side (owner, 13 Dec 2026: on, with no switch): NASA's Black Marble 2016 with everything but
 // the lights made clear (vendor/night_lights.py), drawn only where the globe is in night. The globe's night shading darkens

@@ -363,7 +363,7 @@ def test_a_tap_on_the_map_sets_the_place(visit):
     v.wait("document.querySelector('#p-map') && document.querySelector('#p-map').getBoundingClientRect().width > 0")
     box = rect(page, "#p-map")
     assert abs(box["width"] / box["height"] - 2) < 0.02
-    assert page.locator("#p-map .p-map-ice").get_attribute("src") == SEA_ICE   # laid over the whole map (D-154)
+    assert page.locator("#p-map .p-map-ice").get_attribute("src") == SEA_ICE   # laid over the whole map (D-155)
     ice, whole = rect(page, "#p-map .p-map-ice"), rect(page, "#p-map .p-map-inner")
     assert all(abs(ice[k] - whole[k]) < 1 for k in ("x", "y", "width", "height"))
     tiles = page.locator("#p-map img:not(.p-map-ice)").evaluate_all("els => els.map(e => new URL(e.src).pathname)")

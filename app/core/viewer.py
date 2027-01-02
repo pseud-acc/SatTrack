@@ -109,7 +109,7 @@ def viewer_config(manifest):
 HOME_LIGHTS = "/static/lights/black-marble-2016-home.png"   # 2048 x 1024, made by vendor/night_lights.py
 
 
-# Measured sea ice for a typical March, clear elsewhere (vendor/sea_ice.py, D-154). Every globe and map draws this one
+# Measured sea ice for a typical March, clear elsewhere (vendor/sea_ice.py, D-155). Every globe and map draws this one
 # picture over Natural Earth, which has none. Its address is written once, in static/viewer/globe_look.js, and read from there
 SEA_ICE = re.search(r'ICE_URL = "([^"]+)"', (VIEWER_DIR / "globe_look.js").read_text(encoding="utf-8")).group(1)
 

@@ -1,4 +1,4 @@
-"""The sea ice on every globe and map (D-154): one picture, where the ice is and isn't, and nobody left out.
+"""The sea ice on every globe and map (D-155): one picture, where the ice is and isn't, and nobody left out.
 
 The picture is read here with zlib alone, not with the script that made it (vendor/sea_ice.py)."""
 import re

@@ -1,4 +1,4 @@
-"""The sea ice is on the globes as they are drawn, and a globe still works without it (D-154)."""
+"""The sea ice is on the globes as they are drawn, and a globe still works without it (D-155)."""
 import pytest
 
 from app.core.viewer import SEA_ICE

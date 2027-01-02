@@ -1,4 +1,4 @@
-# D-154 Measured sea ice on every globe: one picture over Natural Earth
+# D-155 Measured sea ice on every globe: one picture over Natural Earth
 
 **Status:** Accepted (owner, 2 Jan 2027: March ice, from the mock-ups, and the picture kept in the repository; approved on the preview)
 **Date:** 2027-01-02 · **PRs:** v2.60.0 (`feature/sea-ice`)
