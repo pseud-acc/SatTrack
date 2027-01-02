@@ -335,7 +335,13 @@
       if (link.getAttribute("href") === "/sat_visualisation" && location.pathname === "/sat_visualisation" && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) location.assign("/sat_visualisation");
       // one satellite: on the tracker itself it is chosen in place, as from the search box
       var one = (link.getAttribute("href") || "").match(/^\/sat_visualisation#v=1&sat=(\d+)$/);
-      if (one && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) { e.preventDefault(); show(one[1]); }
+      if (one && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) {
+        e.preventDefault();
+        // the pressed link is hidden now: the focus goes back to what opened the list, so Tab carries on from there
+        var from = document.querySelector('[data-st-menu="' + link.closest(".st-nav-pop").id + '"]');
+        if (from) (phone.matches && tabOf(from) || from).focus();
+        show(one[1]);
+      }
       return;
     }
     if (!(e.target.closest && e.target.closest(".st-nav-pop"))) closeMenus();

@@ -243,6 +243,8 @@ def test_what_the_list_opens_is_what_it_says(page, base_url):
     press(one)
     want = page.evaluate("(id) => Number(document.getElementById(id).getAttribute('href').split('sat=')[1])", one)
     page.wait_for_function("(id) => window.sattrackViewer && window.sattrackViewer.selection && window.sattrackViewer.selection.satcat_id === id", arg=want, timeout=TIMEOUT)
+    expect(page.locator("#nav-viz-menu")).to_be_hidden()
+    expect(page.locator("#nav-viz-more")).to_be_focused()   # chosen in place: the keyboard carries on from the bar
     press("nav-viz-pv-full")
     page.wait_for_function("() => location.pathname === '/sat_visualisation' && !location.search && !location.hash.includes('sat=') && window.sattrackViewer && window.sattrackViewer.ready", timeout=TIMEOUT)
     assert page.errors == []

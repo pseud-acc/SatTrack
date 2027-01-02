@@ -29,6 +29,8 @@ def test_every_menu_page_has_one_main_part_a_heading_and_a_skip_link_first(page,
     paths = menu_pages(page)
     assert {"/", "/sat_visualisation", "/passes", "/launches", "/fleets", "/in-orbit", "/data", "/about"} <= set(paths)
     for path in paths:
+        if "#" in path:   # Tracker's list has several satellites of the one page (D-154): without this only the part after the # changes, and nothing loads
+            page.goto("about:blank")
         page.goto(base_url + path)
         page.wait_for_function(READY, timeout=TIMEOUT)
         assert page.evaluate("document.querySelectorAll('h1').length") == 1, path
@@ -103,7 +105,7 @@ def test_the_bars_arrows_and_name_are_24_px_or_more_and_cover_nothing(browser, b
         found = pg.evaluate("""() => [...document.querySelectorAll('.st-nav-more, #nav-home')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect();
             const next = e.closest('.nav-item') && e.closest('.nav-item').nextElementSibling;
             return {id: e.id, w: r.width, h: r.height, gap: next && next.getClientRects().length ? next.getBoundingClientRect().left - r.right : 99}; })""")
-        assert len(found) == (7 if width >= 1024 else 6)   # the brand and each list's arrow; What satellites do is in More below 1024 px (D-147)
+        assert len(found) == (8 if width >= 1024 else 7)   # the brand and each list's arrow; What satellites do is in More below 1024 px (D-147)
         for b in found:
             assert b["w"] >= 24 and b["h"] >= 24 and b["gap"] >= 0, b
     finally:
