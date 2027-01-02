@@ -34,6 +34,8 @@ DIFFERS = "operator/nro"                          # by operator at launch: 324 w
 
 # Each control the pages show, by id (or id pattern), and the test below that checks what it does
 CONTROLS = {
+    r"\(no id\) <a href=.https://docs\.fcc\.gov/.+": "test_the_filings_controls_are_checked_in_their_own_file",   # a plain link
+    r"ff-.+": "test_the_filings_controls_are_checked_in_their_own_file",
     r"tab-fleet-(now|over|sats|data)": "test_the_tabs_show_one_pane_and_follow_the_address",
     r"fleet-sats-sort-(name|id|status|launch|orbit|operator)": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
     r"fleet-sats-(prev|next)": "test_the_satellites_tab_sorts_pages_and_opens_satellites",
@@ -71,6 +73,12 @@ CONTROLS = {
 CONTROLS_JS = """() => [...document.querySelectorAll('main a[href], main button')]
   .filter(e => !e.hidden && e.getBoundingClientRect().width > 0 && !e.closest('[hidden]'))
   .map(e => e.id || ('(no id) ' + e.outerHTML.slice(0, 80)))"""
+
+
+def test_the_filings_controls_are_checked_in_their_own_file():
+    """The US filings' switch, buttons and bubbles on these pages (D-151)."""
+    from tests.e2e import test_fcc_filings
+    assert callable(test_fcc_filings.test_the_switch_hides_the_filings_on_every_fleets_page)
 
 
 def test_the_pages_read_in_full_without_javascript(browser, base_url):

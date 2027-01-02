@@ -3245,7 +3245,8 @@ margin, no countdown; Coming down soon moves to `/re-entries/soon`, its old addr
 **Component:** `int__fcc__fleet_or_single_satellite`, dataset `fcc_filings`, `app/core/fcc_filings_page.py`. Record: [D-151](decisions/D-151-fcc-filings-pages.md).
 A fixed rule says whether a filing is about a fleet or a single satellite and which part of it says so; a filing that doesn't say is left unknown and counted as
 such. The list at `/data/fcc_filings` is searched and narrowed by the server, its downloads hold the rows shown, and an outcome is given only where the
-FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the FCC withdrew and reissued gives way to the new one by rule. Amends D-146's "No fleet flag".
+FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the FCC withdrew and reissued gives way to the new one by rule. Amends D-146's "No fleet flag". On the Fleets pages a filing is matched to its fleet by four fixed rules, never a list; a switch hides
+the filings on all of them; planned fleets have one ruler at `/fleets/planned`; a fleet's page has a tower of what flies, is allowed and is asked for.
 
 ## D-155 Measured sea ice on every globe: one picture over Natural Earth
 **Date:** 2027-01-02 · **Status:** Accepted (owner: March, and the picture kept in the repository, an exception for this one file)

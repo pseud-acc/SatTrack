@@ -16,8 +16,8 @@
 -- name the erratum's file number: X then carries fcc_replaced_by_notice_id, and Y the day it was reissued.
 --
 -- fcc_sentence is the FCC's own words with only line breaks joined. fcc_satellite_count is filled only for a request for
--- a new system, and only when that sentence states exactly one count of the system's satellites in figures. Otherwise it
--- stays empty and the sentence speaks for itself.
+-- a new system, and only when that sentence states exactly one count of the system's satellites, in figures or in millions
+-- ("one million", D-151). Otherwise it stays empty and the sentence speaks for itself.
 with cte_stg__fcc__notice as (
     select
         fcc_notice_id
@@ -433,6 +433,8 @@ with cte_stg__fcc__notice as (
                 then coalesce(list_filter(sentences, lambda s: regexp_matches(s, '(?i)\b(?:\d[\d,]*|million|hundred|thousand)\b[^.]{0,60}\b(?:satellites|spacecraft|space stations)\b'))[1], sentences[1])
             else sentences[1]
         end as fcc_sentence
+        -- "one million" and "2 million" put in figures, to read a count from; fcc_sentence stays the FCC's own words
+        , regexp_replace(regexp_replace(fcc_sentence, '(?i)\bone million\b', '1,000,000', 'g'), '(?i)\b(\d{1,3}) million\b', '\1,000,000', 'g') as sentence_in_figures
         , flag_new_system_request
         , is_request
     from cte_sentence_list
@@ -456,13 +458,14 @@ with cte_stg__fcc__notice as (
         , fcc_replaced_by_notice_id
         , flag_fcc_note
         , fcc_sentence
+        , sentence_in_figures
         , flag_new_system_request
         , case
             when flag_new_system_request = 1 and is_request
-                then list_distinct(regexp_extract_all(fcc_sentence, '(?i)\b(?:(?:constellation|system)[^.;,]{0,40}?\b(?:of|comprising|comprised of)|will (?:comprise|consist of))\s+(?:up to |approximately |a total of )*(\d{1,3}(?:,\d{3})+|\d+)\s+(?:[a-z()/-]+\s+){0,6}?(?:satellites|spacecraft|space stations)\b', 1))
+                then list_distinct(regexp_extract_all(sentence_in_figures, '(?i)\b(?:(?:constellation|system)[^.;,]{0,40}?\b(?:of|comprising|comprised of)|will (?:comprise|consist of))\s+(?:up to |approximately |a total of )*(\d{1,3}(?:,\d{3})+|\d+)\s+(?:[a-z()/-]+\s+){0,6}?(?:satellites|spacecraft|space stations)\b', 1))
         end as counts
         -- "22 satellites in each of 24 orbital planes" describes the layout, not another total
-        , list_distinct(regexp_extract_all(regexp_replace(fcc_sentence, '(?i)\b\d+ satellites (?:in each|per)\b', '', 'g'), '(?i)\b(\d{1,3}(?:,\d{3})+|\d+)\s+(?:[a-z()/-]+\s+){0,6}?(?:satellites|spacecraft|space stations)\b', 1)) as all_counts
+        , list_distinct(regexp_extract_all(regexp_replace(sentence_in_figures, '(?i)\b\d+ satellites (?:in each|per)\b', '', 'g'), '(?i)\b(\d{1,3}(?:,\d{3})+|\d+)\s+(?:[a-z()/-]+\s+){0,6}?(?:satellites|spacecraft|space stations)\b', 1)) as all_counts
     from cte_sentence
 )
 
@@ -504,7 +507,7 @@ with cte_stg__fcc__notice as (
         -- one count, and no second count anywhere in the sentence that could be the right one
         , case when len(c.counts) = 1 and len(c.all_counts) = 1 then try_cast(replace(c.counts[1], ',', '') as integer) end as fcc_satellite_count
         , case
-            when len(c.counts) = 1 and len(c.all_counts) = 1 then cast(regexp_matches(c.fcc_sentence, '(?i)\bup to (?:\w+ ){0,3}?' || c.counts[1] || '\b') as integer)
+            when len(c.counts) = 1 and len(c.all_counts) = 1 then cast(regexp_matches(c.sentence_in_figures, '(?i)\bup to (?:\w+ ){0,3}?' || c.counts[1] || '\b') as integer)
         end as flag_satellite_count_is_maximum
         , n._loaded_at as fcc_read_at
         , {{ helper__audit_fields() }}

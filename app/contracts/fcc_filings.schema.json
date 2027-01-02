@@ -216,7 +216,7 @@
             "null"
           ],
           "minimum": 1,
-          "description": "Satellites asked for, only when the sentence states one total of a new system in figures; null otherwise (show the sentence)."
+          "description": "Satellites asked for, only when the sentence states one total of a new system, in figures or in millions; null otherwise (show the sentence)."
         },
         "flag_satellite_count_is_maximum": {
           "enum": [

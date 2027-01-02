@@ -55,6 +55,15 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.61.0] - 2027-01-02
+
+### Added
+- **Planned fleets, a new page under Fleets**: the satellite fleets companies have put before the US regulator, one bar each on one ruler, with everything
+  working today marked on it. Press a fleet for the regulator's or the company's own words, and where the request stands.
+- **On a fleet's page**, a picture to scale of what flies now, what it is allowed to launch and what it has asked for, where its US filings say: Starlink, Amazon Leo and Globalstar, for example.
+- **On the Fleets page**, US filings on each fleet's row, and the companies that have asked for a fleet but have none flying. A switch hides them, on every Fleets
+  page alike.
+
 ## [2.60.0] - 2027-01-02
 
 ### Added
