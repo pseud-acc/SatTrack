@@ -71,6 +71,8 @@ def test_the_page_and_the_list_fit(browser, base_url, width, height):
         opener.click()
         menu = pg.locator("#nav-viz-menu")
         expect(menu).to_be_visible()
+        # the longest name a fleet has, in every group's first entry
+        pg.evaluate("() => { for (const s of document.querySelectorAll('.st-nav-sub')) s.querySelector('a').firstChild.textContent = 'Disaster Monitoring Constellation'; }")
         for step in menu.locator(".st-nav-step").all():
             step.click()
             sub = pg.locator("#" + step.get_attribute("aria-controls"))
