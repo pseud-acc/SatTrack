@@ -274,6 +274,16 @@ DRIFTS = {
 }
 
 
+def test_the_reason_names_the_page_it_stopped_on(env):
+    """A walk that stops at the same old page every run must say which (2 Jan 2027: nine pages read, then nothing new)."""
+    site, clock = Icfs(numbered(2000), fail_at={8: {"result": {}}, 10: {"result": {}}}), Clock()      # the 8th and 10th requests: page 7
+    ingest(env, site, clock, run="run_1")
+    for run in ("run_2", "run_3"):
+        out = ingest(env, site, clock, run=run)
+        assert out["stage_status"] == "skipped" and site.pages[-1] == 7
+        assert out["reason"].startswith("stopped on page 7: the shape changed"), out
+
+
 @pytest.mark.parametrize("drift", sorted(DRIFTS))
 def test_a_changed_shape_stores_nothing_and_keeps_the_last_good_data(env, drift):
     good, clock = Icfs(numbered(150)), Clock()
