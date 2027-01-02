@@ -3248,7 +3248,7 @@ such. The list at `/data/fcc_filings` is searched and narrowed by the server, it
 FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the FCC withdrew and reissued gives way to the new one by rule. Amends D-146's "No fleet flag".
 
 ## D-153 In orbit opens on the live globe; its totals and its chart are pages of their own; phone tabs open their lists
-**Date:** 2027-01-02 · **Status:** Proposed (the owner chose the design from the mock-up; awaiting their look at the preview)
+**Date:** 2027-01-02 · **Status:** Accepted (owner, on the preview)
 **Component:** `app/core/in_orbit_entry.py`, `static/viewer/in_orbit.js`, `app/layouts/layout_navbar.py`. Record: [D-153](decisions/D-153-in-orbit-globe-first.md).
 `/in-orbit` is written by the server: the front page's live globe with every object coloured by kind and a key beside it, a tile per live tool, a row with one
 figure per page of totals. The chart since 1957 is `/in-orbit/growth`. One definition of the two groups feeds the page and In orbit's list, which holds all

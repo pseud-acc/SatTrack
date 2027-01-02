@@ -1,6 +1,6 @@
 # D-153 In orbit opens on the live globe; its totals and its chart are pages of their own; phone tabs open their lists
 
-**Status:** Proposed: the owner chose the design from the mock-up on 2 Jan 2027 ("In orbits looks good - start building"); awaiting their look at the preview
+**Status:** Accepted (owner, 2 Jan 2027, on the mock-up: "In orbits looks good - start building"; on the preview: "In orbit looks good - open PR, and merge when checks pass")
 **Date:** 2027-01-02 · **PRs:** this branch (`feature/in-orbit-page`)
 **Component:** `app/core/in_orbit_entry.py` (the page and the one list of what is under it), `static/viewer/in_orbit.js`, `static/viewer/story_globe.js`,
 `app/core/home_globe_data.py`, `app/core/explore_landing.py` (Growth since 1957), `app/layouts/layout_navbar.py`, `assets/13_topsearch.js`,
