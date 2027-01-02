@@ -13,14 +13,15 @@ export const place = (lat, lon, r = 1) => { const a = lat * RAD, o = lon * RAD;
   return [r * Math.cos(a) * Math.cos(o), r * Math.cos(a) * Math.sin(o), r * Math.sin(a)]; };
 
 const DOT_VS = `attribute vec3 p,q;attribute vec2 w;attribute vec4 m;uniform vec3 r,u,c,hot;uniform vec2 ctr,sz;
-uniform float R,g,t,dp,fade,year,mode,small;varying vec4 col;
+uniform float R,g,t,dp,fade,year,mode,small;uniform vec3 kind[4];varying vec4 col;
 void main(){float a=w.x*t;vec3 e=(p*cos(a)+q*sin(a))*(1.+w.y*t);vec3 P=vec3(e.x*cos(g)+e.y*sin(g),-e.x*sin(g)+e.y*cos(g),e.z);
 vec3 s=vec3(dot(P,r),dot(P,u),dot(P,c)),E=vec3(0,0,${EYE}.),D=s-E;float k=clamp(-dot(E,D)/dot(D,D),0.,1.);
 bool hid=!(dot(p,p)>0.)||(k<1.&&length(E+k*D)<.998)||s.z>${EYE}.-.2;
 vec3 grey=vec3(.62,.68,.77),blue=vec3(.41,.77,.97),kc=m.x>.5?blue:grey;float A=m.x>.5?.85:.42,S=(m.x>.5?1.7:1.35)*small;
 if(mode>.5&&mode<1.5)A*=mix(1.,.28,fade);
 if(mode>1.5&&mode<2.5){if(m.y>.5){kc=mix(kc,hot,fade);A=1.;S=mix(S,m.z,fade);}else A*=mix(1.,.16,fade);}
-if(mode>2.5){if(m.w>year)hid=true;else if(year-m.w<1.5&&m.w>0.&&fade<.999){kc=vec3(1.);S=3.*small;A=1.;}}
+if(mode>3.5){kc=kind[int(m.y+.5)];A=m.x>.5?.85:.8;S=(m.x>.5?1.7:1.5)*small;}
+else if(mode>2.5){if(m.w>year)hid=true;else if(year-m.w<1.5&&m.w>0.&&fade<.999){kc=vec3(1.);S=3.*small;A=1.;}}
 col=vec4(kc,A);gl_PointSize=S*dp;vec2 o=ctr+R*vec2(s.x,-s.y)*${K}/(${EYE}.-s.z);
 gl_Position=hid?vec4(9,9,9,1):vec4(o.x/sz.x*2.-1.,1.-o.y/sz.y*2.,0,1);}`;
 const DOT_FS = `precision mediump float;varying vec4 col;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;
@@ -164,15 +165,16 @@ export class StoryGlobe {
     this.marks();
   }
 
-  marks() {   // per dot: working, picked out by the story, its size when picked, launch year
+  marks() {   // per dot: working, picked out by the story (or its kind, in mode 4), its size when picked, launch year
     if (!this.data) return;
-    const { count, flags, years } = this.data, pick = flags[this.scene.flag], size = this.scene.size || 4, m = new Float32Array(4 * count);
+    const { count, flags, years } = this.data, pick = this.scene.mode === 4 ? flags.working.map((w, i) => (w ? 0 : flags.rocket_stage[i] ? 2 : flags.debris[i] ? 3 : 1)) : flags[this.scene.flag], size = this.scene.size || 4, m = new Float32Array(4 * count);
     for (let i = 0; i < count; i++) { m[4 * i] = flags.working[i]; m[4 * i + 1] = pick ? pick[i] : 0; m[4 * i + 2] = size; m[4 * i + 3] = years[i]; }
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.markBuf); gl.bufferData(gl.ARRAY_BUFFER, m, gl.DYNAMIC_DRAW);
   }
 
-  // scene: {mode: 0 all · 1 dimmed · 2 picked out by `flag` · 3 year by year, hot: "#rrggbb", view: {lat, lon, zoom} or a
+  // scene: {mode: 0 all · 1 dimmed · 2 picked out by `flag` · 3 year by year · 4 each kind in its
+  // own colour, kinds: [working, inactive, rocket stages, debris] as [r, g, b] out of 255, hot: "#rrggbb", view: {lat, lon, zoom} or a
   // function giving it, spin, draw(pen), instant: true for no fade (a press or a pointer moving down a list)}
   show(scene) {
     this.path = null; this.scene = scene; this.sides = new Map(); this.since = scene.instant ? -Infinity : performance.now(); this.spin = !!scene.spin; this.marks();
@@ -307,6 +309,7 @@ export class StoryGlobe {
       gl.uniform1f(p.u("g"), this.gmst); gl.uniform1f(p.u("t"), this.seconds); gl.uniform1f(p.u("fade"), S.years ? (this.year < S.years[1] ? fade * 0.99 : 1) : fade);
       gl.uniform1f(p.u("mode"), S.mode || 0); gl.uniform1f(p.u("year"), this.year); gl.uniform1f(p.u("small"), f.small || 1);
       gl.uniform3f(p.u("hot"), ...[1, 3, 5].map((i) => parseInt(hot.slice(i, i + 2), 16) / 255));
+      if (S.kinds) gl.uniform3fv(p.u("kind[0]"), S.kinds.flat().map((v) => v / 255));
       const set = (name, n, stride, off) => { const a = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, n, gl.FLOAT, false, stride, off); return a; };
       gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBuf); const on = [set("p", 3, 32, 0), set("q", 3, 32, 12), set("w", 2, 32, 24)];
       gl.bindBuffer(gl.ARRAY_BUFFER, this.markBuf); on.push(set("m", 4, 16, 0));

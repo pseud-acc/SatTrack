@@ -81,7 +81,7 @@ GUIDES = {
         "name": "Teachers and students", "title": "Satellites for the classroom: live and free", "heading": "Real satellites, live, in a lesson",
         "what": "Showing a class what is up there, with nothing to install.", "gets": ("orbits", "uses", "launches", "fleets", "falls"),
         "description": "Show a class every satellite in orbit, live: what they are for, how many there are, and how orbit has filled up since 1957. Free, with no account and nothing to install.",
-        "start": (("/in-orbit", "Watch orbit fill up, year by year"), (USES, "See what satellites do for us"), ("/in-orbit/junk", "Find out how much is junk")),
+        "start": (("/in-orbit/growth", "Watch orbit fill up, year by year"), (USES, "See what satellites do for us"), ("/in-orbit/junk", "Find out how much is junk")),
         "good": "It is free, needs no account, and every figure names its source. There are no lesson plans or worksheets. Some data pages use technical terms, which the dictionary explains."},
     "researchers": {
         "name": "Analysts and researchers", "title": "Satellite catalogue data, free to download and cite", "heading": "Every object since 1957, in one file",

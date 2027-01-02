@@ -11,7 +11,7 @@ from _support import APP_DATA_DIR
 
 SITE = "https://www.sattrackapp.com"
 PAGES = ["/", "/sat_visualisation", "/passes", "/launches/upcoming", "/re-entries/soon", "/re-entries/past",
-         "/in-orbit/close-passes", "/in-orbit/orbit-changes", "/in-orbit/orbit-history", "/in-orbit", "/re-entries/numbers",
+         "/in-orbit/close-passes", "/in-orbit/orbit-changes", "/in-orbit/orbit-history", "/in-orbit/growth", "/re-entries/numbers",
          "/in-orbit/constellations", "/in-orbit/systems", "/in-orbit/countries", "/in-orbit/missions", "/in-orbit/orbits",
          "/launches/left-in-orbit", "/in-orbit/junk", "/sources", "/faq", "/about", "/privacy"]
 
@@ -91,8 +91,9 @@ def test_an_unknown_address_is_a_404_with_a_way_back(client, path):
 
 
 def test_a_trailing_slash_and_one_objects_page(client):
-    _, page = get(client, "/in-orbit/")
-    assert tag(page, r'<link rel="canonical" href="([^"]*)"') == SITE + "/in-orbit"
+    for path in ("/in-orbit", "/in-orbit/growth"):
+        _, page = get(client, path + "/")
+        assert tag(page, r'<link rel="canonical" href="([^"]*)"') == SITE + path
     response, page = get(client, "/in-orbit/orbit-history/25544")
     assert response.status_code == 200 and "25544" in tag(page, r"<title>(.*?)</title>")
     assert tag(page, r'<link rel="canonical" href="([^"]*)"') == SITE + "/in-orbit/orbit-history/25544"

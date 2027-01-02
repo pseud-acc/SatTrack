@@ -55,6 +55,17 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.62.0] - 2027-01-02
+
+### Added
+- **In orbit opens on a live globe**: everything circling Earth, where it is right now, coloured by what it is: working satellites, inactive ones, rocket
+  stages and debris. Under it are the live tools, then the totals, each with its figure.
+- **Growth since 1957 has a page of its own**, at `/in-orbit/growth`: the chart of how orbit filled up, year by year, with its totals.
+
+### Changed
+- **On a phone, tapping Passes, Launches, In orbit or Re-entries opens a list of everything there**, so each page is two taps away. The tab's own page is in the list.
+- In orbit's list in the menu now has every page under it, in two groups: Explore and The numbers.
+
 ## [2.61.0] - 2027-01-02
 
 ### Added

@@ -2,7 +2,7 @@
 The Explore, Sources and FAQ pages (D-059; owner's N2 choice of 28 Nov 2026: "less is more": Overview, Tracker, an
 Explore menu, Sources and FAQ).
 
-- Explore: a summary page and one page per view. Each is a host element that assets/09_explore.js fills with the view
+- Explore: Growth since 1957 and one page per view. Each is a host element that assets/09_explore.js fills with the view
   the server drew at start-up (app/core/explore_render.py, served at /explore/fragment/<view>). If the views could
   not be drawn, the pages fall back to the ranked tables built here from app/core/catalogue_summary.py.
 - Sources: where each kind of data comes from, the required credits and the conjunction caution.
@@ -21,6 +21,7 @@ from app.core.version import build
 from app.layouts.components.filters.orbit_filter import ORBIT_HELP
 
 TRACKER = "/sat_visualisation"
+GROWTH = "/in-orbit/growth"
 MENU_TITLE = {"missions": "Missions and operators"}
 MENU_TEXT = {"missions": "What the satellites are for, and who runs them."}
 MERGED_VIEWS = {"operators": "missions"}   # the Operators page is part of Missions and operators (D-114); its old address redirects
@@ -32,8 +33,9 @@ def n(value):
 
 
 def explore_links():
-    """(key, title, href, description) for the summary and each view: the Explore menu's items, in order."""
-    out = [("summary", "Summary", "/in-orbit", "The catalogue at a glance.")]
+    """(key, title, href, description) for each view of what is in orbit, in order. Growth since 1957 only while the data
+    has the yearly history its chart needs (D-153)."""
+    out = [("growth", "Growth since 1957", GROWTH, "How orbit filled up, year by year.")] if get_app_data()["data"].get("in_orbit", {}).get("history") else []
     # Operators share the Missions page (D-114): one menu item, "Missions and operators"
     out += [(key, MENU_TITLE.get(key, title), f"/in-orbit/{key}", MENU_TEXT.get(key, text))
             for key, (title, text, _) in VIEWS.items() if key not in MERGED_VIEWS]
@@ -79,7 +81,7 @@ EVENTS_VIEWS = ("orbit-changes", "orbit-history")   # app/core/orbit_changes.py 
 def create_events_layout(view_key, search=None):
     """The pages callback_navbar.events_key names: Orbit changes' two tabs and one satellite's history at
     /in-orbit/orbit-history/<SATCAT number>, and the Launches pages under /launches (D-118, D-143). An address it
-    doesn't draw shows the In orbit page, as an unknown /in-orbit/ view does."""
+    doesn't draw shows Growth since 1957, as an unknown /in-orbit/ view does."""
     if not view_key:
         return create_explore_layout(None)
     if view_key == "launches/upcoming":   # Launches > Coming up (D-118): drawn per request, from the launches' own clock
@@ -105,7 +107,7 @@ def create_events_layout(view_key, search=None):
 
 
 def create_explore_layout(view_key=None):
-    """The Explore summary (view_key None or unknown) or one view's page. A view drawn by app/core/explore_render.py
+    """Growth since 1957 (view_key None or unknown) or one view's page. A view drawn by app/core/explore_render.py
     is fetched into the page by assets/09_explore.js; any other falls back to the ranked table."""
     drawn = get_app_data()["data"].get("explore_html", {})
     view_key = MERGED_VIEWS.get(view_key, view_key)   # a page merged into another (D-114), if reached inside the app
@@ -120,11 +122,11 @@ def create_explore_layout(view_key=None):
             return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host", id=page_id,
                             **{"data-st-fragment": f"/explore/fragment/reentries/{part or 'overview'}"})
     if view_key in EVENTS_VIEWS or (view_key or "").startswith("orbit-history/"):
-        view_key = None   # Orbit changes has no /in-orbit/ address (the Events layout draws it, D-107): the summary
-    key = view_key if view_key in drawn and view_key != "faq" else ("summary" if view_key not in VIEWS else None)
+        view_key = None   # the Events layout draws these (D-107); were this one ever asked, it draws Growth since 1957
+    key = view_key if view_key in drawn and view_key != "faq" else ("growth" if view_key not in VIEWS else None)
     if key in drawn:
         return html.Div(html.Div("Loading…", className="st-x-wait"), className="st-x-host",
-                        id="page-explore" if key == "summary" else f"page-explore-{key}",
+                        id=f"page-explore-{key}",
                         **{"data-st-fragment": f"/explore/fragment/{key}"})
     summary = get_app_data()["data"]["summary"]
     totals, views = summary["totals"], summary["views"]
@@ -142,7 +144,7 @@ def create_explore_layout(view_key=None):
         return _page("Explore the catalogue",
                      f"{n(totals['working'])} working satellites, grouped six ways. Counts are of working "
                      "satellites: payloads with status Active.",
-                     _subnav("summary"), html.Div(cards, className="st-tiles"), page_id="page-explore")
+                     _subnav("growth"), html.Div(cards, className="st-tiles"), page_id="page-explore-growth")
     title, text, noun = VIEWS[view_key]
     view = views[view_key]
     if not view["groups"]:

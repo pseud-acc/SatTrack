@@ -59,6 +59,8 @@ def test_the_label_and_a_crumb_load_the_page_from_a_dash_page_and_its_rows_lead_
         pg.goto(base_url + "/re-entries/numbers", wait_until="domcontentloaded")
         expect(pg.locator(".x-ptitle")).to_have_text("Re-entries in numbers", timeout=TIMEOUT)
         (pg.locator("#nav-reentries").tap if phone else pg.locator("#nav-reentries").click)()
+        if phone:   # the tab opens its list, whose last entry is the page (D-153)
+            pg.locator("#nav-reentries-pv-all").tap()
         expect(pg).to_have_url(base_url + "/re-entries", timeout=TIMEOUT)
         expect(pg.locator(f"{PAGE} h1")).to_have_text("Re-entries from orbit", timeout=TIMEOUT)
         expect(pg.locator("#nav-reentries")).to_have_attribute("aria-current", "page")

@@ -3226,7 +3226,7 @@ request asks for. The two sources are never mixed in one field: the filing syste
 answer stores nothing and keeps the last good data. 25 fields are added to `fcc_filings`; none is renamed or removed.
 
 ## D-147 The menu by topic, and every address under its topic
-**Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview)
+**Date:** 2026-12-31 · **Status:** Proposed (the owner chose the design from the mock-ups; awaiting their look at the preview); what the In orbit page holds, its list's length and the lack of lists on phones superseded by D-153
 **Component:** `app/layouts/layout_navbar.py`, `app/core/addresses.py`. Record: [D-147](decisions/D-147-menu-by-topic.md).
 Seven labels, each a subject: Tracker, Passes, Launches, In orbit, Re-entries, What satellites do, Data. No list has more than six entries. The Events
 page is retired and every page's address moves under its subject, each old address answering 301. Where the bar has no room the last labels fold into
@@ -3234,7 +3234,7 @@ More; no name is shrunk. Launches has a short page of its own at `/launches`, wr
 page); Coming up is at `/launches/upcoming`. Supersedes the menu parts of D-121 and D-144; fires D-143's "menu arranged by topic" trigger.
 
 ## D-148 Every area with several pages has a short page of its own; Re-entries gets one
-**Date:** 2026-12-31 · **Status:** Accepted (owner, on the preview)
+**Date:** 2026-12-31 · **Status:** Accepted (owner, on the preview); what it says of In orbit superseded by D-153
 **Component:** `app/core/entry_page.py`, `app/core/reentries_entry.py`. Record: [D-148](decisions/D-148-entry-page-for-every-tabbed-area.md).
 The rule (UX rule N8): an area with several pages has a short, server-written page that its label opens in one press, with one focal
 thing and a row per page with one figure. One builder writes them all. Re-entries' is `/re-entries`: the next object to fall with its
@@ -3247,6 +3247,13 @@ A fixed rule says whether a filing is about a fleet or a single satellite and wh
 such. The list at `/data/fcc_filings` is searched and narrowed by the server, its downloads hold the rows shown, and an outcome is given only where the
 FCC's own list, or the labelled grant stamp on a ruling, gives one; an order the FCC withdrew and reissued gives way to the new one by rule. Amends D-146's "No fleet flag". On the Fleets pages a filing is matched to its fleet by four fixed rules, never a list; a switch hides
 the filings on all of them; planned fleets have one ruler at `/fleets/planned`; a fleet's page has a tower of what flies, is allowed and is asked for.
+
+## D-153 In orbit opens on the live globe; its totals and its chart are pages of their own; phone tabs open their lists
+**Date:** 2027-01-02 · **Status:** Accepted (owner, on the preview)
+**Component:** `app/core/in_orbit_entry.py`, `static/viewer/in_orbit.js`, `app/layouts/layout_navbar.py`. Record: [D-153](decisions/D-153-in-orbit-globe-first.md).
+`/in-orbit` is written by the server: the front page's live globe with every object coloured by kind and a key beside it, a tile per live tool, a row with one
+figure per page of totals. The chart since 1957 is `/in-orbit/growth`. One definition of the two groups feeds the page and In orbit's list, which holds all
+of them in two columns, an exception to D-147's six. On a phone a tab with several pages opens its list, the tab's own page in it. Supersedes those parts of D-147 and D-148.
 
 ## D-155 Measured sea ice on every globe: one picture over Natural Earth
 **Date:** 2027-01-02 · **Status:** Accepted (owner: March, and the picture kept in the repository, an exception for this one file)

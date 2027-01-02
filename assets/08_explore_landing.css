@@ -1,4 +1,4 @@
-/* The Explore landing page: the lifecycle since 1957 (D-109; app/core/explore_landing.py). Colours from the design
+/* Growth since 1957: the lifecycle of everything put in orbit (D-109, D-153; app/core/explore_landing.py). Colours from the design
    tokens: working, inactive, rocket stages and debris as everywhere on the site; came down in the re-entries' pink. */
 .x-frame .x-landing { --lc-all: var(--st-fg); --lc-down: var(--st-how-re); }
 
@@ -49,10 +49,7 @@
 .x-frame .x-lico.x-d, .x-frame .x-lico.x-left { stroke: var(--d); }
 .x-frame .x-lico.x-down { stroke: var(--lc-down); }
 
-/* the views, grouped by stage */
-.x-frame .x-lstage-group { margin-top: 30px; }
-.x-frame .x-lhead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0; font-size: var(--st-fs-lg); }
-.x-frame .x-lhead small { font-size: var(--st-fs-sm); font-weight: 400; color: var(--muted); }
+/* rows that lead to a subject's pages (app/core/entry_page.py) */
 .x-frame .x-lrows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); column-gap: 28px;
   margin-top: 8px; border-top: 1px solid var(--line); }
 .x-frame .x-lrow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 2px 12px; align-items: center; padding: 12px 4px;
@@ -63,7 +60,6 @@
 .x-frame .x-lname { font-weight: 600; font-size: var(--st-fs-md); }
 .x-frame .x-lfact { font-size: var(--st-fs-sm); color: var(--muted); }
 .x-frame .x-lfact b { color: var(--fg); font-weight: 600; }
-.x-frame .x-lfact .x-fx-soon { display: block; color: var(--fg); }
 
 /* the method */
 .x-frame .x-lhow { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--line); font-size: var(--st-fs-sm); color: var(--muted); }

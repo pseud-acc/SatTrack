@@ -1,77 +1,16 @@
-"""What the Events page said about each kind of event (D-112). The page is retired (D-147): the In orbit page's rows for
-Close passes and Orbit changes (app/core/explore_landing.py live_rows) read these figures. Once: one card per kind of
-event, in the front page's story-card style (app/layouts/layout_home.py story_card): Re-entries (amber), Close
-passes (red) and Orbit changes (green). Each card has a big figure, its label, one sentence, two small figures and a
-button to its section.
-
-Every figure and sentence is worked out here from the app's data, as on the front page (app/core/home_now.py): a card
-is drawn only while its page is (the Events menu's own conditions, app/layouts/layout_navbar.py) and its data is held;
-a sentence or small figure the data can't give is left out, never typed in, and every link goes to a page the app
-draws (the no-dead-controls rule).
-
-- Re-entries: Space-Track's re-entry forecasts (D-077), counted as the Re-entries "Soon" list counts them, and GCAT's
-  re-entry history (the reentry_summary dataset, D-064), counted as Re-entries in numbers counts it.
-- Close passes: the passes still to come in SatTrack's latest close-pass screen (D-097/D-098), as the front page's Next
-  card counts them, with the screen's own window and cut-off.
-- Orbit changes: the likely manoeuvres of the last 7 days (D-092, D-102), as the front page's Now card counts them;
-  only while the Orbit changes pages are drawn (SATTRACK_ORBIT_CHANGES, D-107).
+"""The orbit changes of the last 7 days, for the In orbit page's Orbit changes tile (app/core/in_orbit_entry.py; D-112, D-153):
+the likely manoeuvres (D-092, D-102) counted as the front page's Now card counts them. The rest of the retired Events
+page's cards (D-147) are gone. Drawn only while the Orbit changes pages are (SATTRACK_ORBIT_CHANGES, D-107) and the file is
+held; nothing is typed in.
 """
 from datetime import timedelta
 
-NEXT_HOURS = 24   # the close passes counted: those in the next 24 hours, as on the home page (owner, 24 Dec 2026)
 
-from app.core.home_now import _dist, _km, _n, _when
-
-# How often the close-pass screen runs: every pipeline run (D-098), and the pipeline runs every 6 hours (EventBridge,
-# D-078; CLAUDE.md "Data flow"). Not in the close_passes dataset, so it is stated here, with its sources.
-RUN_EVERY_HOURS = 6
-
-
-def _plural(n, one, many):
-    return one if n == 1 else many
-
-
-def close_passes_card(data, at):
-    """Close passes: the pairs passing in the next 24 hours and the closest of them (owner, 24 Dec 2026: "in the next 24
-    hours", no "screen" in visitor text), with the window and cut-off as the small figures. Drawn while the Close
-    passes page is and its dataset is held."""
-    cp = data.get("close_pass_summary")
-    if "close-passes" not in data.get("explore_html", {}) or not cp:
-        return None
-    ahead = [miss for t, miss in cp.get("passes", []) if at <= t < at + timedelta(hours=NEXT_HOURS)]
-    km, hours = cp.get("threshold_km"), cp.get("window_hours")
-    span = f"in the next {NEXT_HOURS} hours"
-    misses = [m for m in ahead if m is not None]
-    small = []
-    if hours:
-        small.append({"icon": "clock", "figure": f"{hours:g} h", "words": f"ahead, screened every {RUN_EVERY_HOURS} hours",
-                      "href": "/in-orbit/close-passes"})
-    if km:
-        small.append({"icon": "target", "figure": _km(km), "words": "cut-off for a close pass",
-                      "href": "/in-orbit/close-passes"})
-    return {"key": "close", "tense": "Close passes", "art": "passes", "figure": _n(len(ahead)),
-            "label": f"{_plural(len(ahead), 'pair passing', 'pairs passing')} {f'within {_km(km)}' if km else 'close'} {span}",
-            "say": ["The closest still to come misses by ", (_dist(min(misses)), True), "."] if misses else None,
-            "small": small, "go": "See close passes", "href": "/in-orbit/close-passes", "sources": ["Space-Track"]}
-
-
-def orbit_changes_card(data):
-    """Orbit changes: the likely manoeuvres of the 7 days before the recent-manoeuvres file was made (as the Orbit
-    changes page's "Last 7 days" and the front page's Now card count them), with links to its two tabs. Drawn only
-    while its pages are (SATTRACK_ORBIT_CHANGES) and the file is held."""
-    drawn = data.get("explore_html", {})
+def orbit_changes_this_week(data):
+    """How many likely manoeuvres fall in the 7 days before the recent-manoeuvres file was made (as the Orbit changes
+    page's "Last 7 days" counts them); None when its page isn't drawn or the file isn't held."""
     s = data.get("orbit_change_summary")
-    if "orbit-changes" not in drawn or not s:
+    if "orbit-changes" not in data.get("explore_html", {}) or not s:
         return None
     since = s["generated_at"] - timedelta(days=7)
-    week = [sid for t, sid in s["events"] if since <= t <= s["generated_at"]]
-    moved = len(set(week))
-    small = [{"icon": "sat", "figure": _n(moved), "words": _plural(moved, "satellite moved", "satellites moved"),
-              "href": "/in-orbit/orbit-changes"}]
-    if "orbit-history" in drawn:
-        small.append({"icon": "chart", "figure": "History", "words": "one satellite’s orbit over time",
-                      "href": "/in-orbit/orbit-history"})
-    return {"key": "orbit", "tense": "Orbit changes", "art": "moves", "figure": _n(len(week)),
-            "label": _plural(len(week), "orbit change", "orbit changes") + " this week",
-            "say": ["Satellites that ", ("raised, lowered or moved", True), " their orbit in the last 7 days."],
-            "small": small, "go": "See orbit changes", "href": "/in-orbit/orbit-changes", "sources": ["Space-Track"]}
+    return sum(1 for t, _ in s["events"] if since <= t <= s["generated_at"])

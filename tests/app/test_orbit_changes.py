@@ -60,9 +60,9 @@ def test_the_history_page_and_its_address_per_satellite(client, pages_on):
         assert getattr(page, "data-st-fragment") == "/explore/fragment/orbit-history"
     # a number that isn't one doesn't open the history page
     assert getattr(create_events_layout("orbit-history/abc"), "data-st-fragment", None) != "/explore/fragment/orbit-history"
-    # Events pages live under /events/ (owner, 19 Dec 2026): the pages have no /in-orbit/ address at all
+    # Events pages live under /events/ (owner, 19 Dec 2026): the Explore layout never draws them
     for key in ("orbit-changes", "orbit-history", "orbit-history/25544"):
-        assert getattr(create_explore_layout(key), "data-st-fragment", None) == "/explore/fragment/summary"
+        assert getattr(create_explore_layout(key), "data-st-fragment", None) == "/explore/fragment/growth"
 
 
 def test_both_tabs_link_to_each_other(client, pages_on):

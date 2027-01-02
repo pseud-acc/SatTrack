@@ -1,9 +1,10 @@
-"""The words each page has before its scripts run (D-132): there with scripts off, gone once the page is drawn."""
+"""The words each page has before its scripts run (D-132): there with scripts off, gone once the page is drawn. A page the
+server writes in full has none to take away: /in-orbit's own check with scripts off is in test_in_orbit_entry.py (D-153)."""
 from playwright.sync_api import expect
 
 from test_viewer import TIMEOUT_S, check_security
 
-PATHS = ["/", "/sat_visualisation", "/passes", "/launches/upcoming", "/in-orbit", "/sources", "/faq", "/privacy", "/about"]
+PATHS = ["/", "/sat_visualisation", "/passes", "/launches/upcoming", "/in-orbit/growth", "/sources", "/faq", "/privacy", "/about"]
 
 
 def test_with_scripts_off_every_page_says_what_it_is_and_leads_on(browser, base_url):

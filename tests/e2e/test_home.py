@@ -225,7 +225,7 @@ def test_a_story_chosen_before_the_globes_script_arrives_is_shown_once_it_does(p
     page.wait_for_timeout(300)
     assert showing(page)[:2] == ["past"] * 2
     page.locator("#home-story-past-go").click()
-    expect(page).to_have_url(re.compile(r"/in-orbit$"), timeout=TIMEOUT)
+    expect(page).to_have_url(re.compile(r"/in-orbit/growth$"), timeout=TIMEOUT)   # the chart since 1957 (D-153)
     assert page.errors == []
 
 
@@ -380,7 +380,8 @@ def test_every_control_leads_somewhere(page, base_url):
     """No dead controls: every link answers, the credits' ⓘ opens and closes, and the page's one search box is its own."""
     open_home(page, base_url, "ready")
     hrefs = set(page.evaluate("[...document.querySelectorAll('.st-fp a[href]')].map(a => a.getAttribute('href'))"))
-    assert {"/sat_visualisation", "/fleets", "/in-orbit", "/about", "/data/api"} <= hrefs, hrefs
+    assert {"/sat_visualisation", "/fleets", "/in-orbit/growth", "/about", "/data/api"} <= hrefs, hrefs   # the history story leads to its chart (D-153)
+    expect(page.locator("#nav-orbit")).to_have_attribute("href", "/in-orbit")   # the way to everything in orbit: the bar, one press
     for href in sorted(h for h in hrefs if not h.startswith("/sat_visualisation")):
         assert page.request.get(base_url + href).status == 200, href
     chips = page.locator("#home-quick a")

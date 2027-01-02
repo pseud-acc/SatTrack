@@ -50,7 +50,7 @@ def test_every_menu_page_has_one_main_part_a_heading_and_a_skip_link_first(page,
 def test_there_are_never_two_main_parts_while_a_page_loads(page, base_url):
     page.add_init_script("""window.__most = 0; (function look() { const n = [...document.querySelectorAll('main')]
         .filter(m => m.getAttribute('role') !== 'none').length; window.__most = Math.max(window.__most, n); requestAnimationFrame(look); })();""")   # at every frame drawn
-    for path in ("/", "/passes", "/in-orbit", "/in-orbit/close-passes"):
+    for path in ("/", "/passes", "/in-orbit", "/in-orbit/growth", "/in-orbit/close-passes"):
         page.goto(base_url + path)
         page.wait_for_function(READY, timeout=TIMEOUT)
         assert page.evaluate("window.__most") == 1, path

@@ -351,20 +351,17 @@ def test_no_forecasts_right_now(client, monkeypatch):
     words = visible(html)
     assert "0 objects with an open forecast" in words and "Coming down soon" in words and "No recent falls to show." in words
     assert 'id="fx-where"' not in html and 'href="/re-entries/past"' in html   # no empty map
-    assert "coming down soon" not in client.get("/explore/fragment/summary").get_data(as_text=True)
 
 
 def test_without_the_dataset_reentries_is_as_before(client, callbacks, monkeypatch):
     """An export without reentry_predictions (or one that cannot be read): the D-075 view at every address under
-    /re-entries, no forecast fragments, no line on the card or the home page."""
+    /re-entries, no forecast fragments, nothing about them on the home page."""
     from app.core.state import get_app_data
     monkeypatch.setitem(get_app_data()["data"], "forecasts", None)
     for part in ("overview", "soon", "history", "38248"):
         fragment(client, part, status=404)
     for path in ("/re-entries/numbers", "/re-entries", "/re-entries/past"):
         assert by_id(page(callbacks, path), "page-explore-reentries")["props"]["data-st-fragment"] == "/explore/fragment/reentries"
-    summary = client.get("/explore/fragment/summary").get_data(as_text=True)
-    assert "coming down soon" not in summary and "fx-soon" not in summary
     home = page(callbacks, "/")   # the front page: no re-entry story, no link to the forecasts
     assert by_id(home, "home-title") and not [h for h in links(home) if "reentries" in h]
 
@@ -380,10 +377,7 @@ def test_a_dataset_that_cannot_be_read_is_left_out():
 
 # ---- the other pages that mention forecasts ----------------------------------------------------------------------
 
-def test_the_explore_card_and_the_home_row_count_the_forecasts(client, callbacks, soon):
-    summary = client.get("/explore/fragment/summary").get_data(as_text=True)
-    assert f'<span class="x-fx-soon" id="explore-card-forecasts">{len(soon)} coming down soon</span>' in summary
-    assert "<!--fx-soon-->" not in summary
+def test_the_home_row_counts_the_forecasts(callbacks, soon):
     home = page(callbacks, "/")   # the front page's re-entry story (D-129)
     assert f"{len(soon)} forecasts" in text(by_id(home, "home-pick-down"))
     go = by_id(home, "home-story-down-go")
