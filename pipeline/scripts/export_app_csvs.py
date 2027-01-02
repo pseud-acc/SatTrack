@@ -159,6 +159,10 @@ TRANSMITTERS_ATTRIBUTION = ["Radio frequencies: SatNOGS DB (db.satnogs.org), CC 
 AMSAT_ATTRIBUTION = ["Satellite status data: AMSAT, https://status.amsat.org"]
 AMATEUR_NAMES_ATTRIBUTION = [*AMSAT_ATTRIBUTION, "Amateur radio satellite names: CelesTrak (Dr T.S. Kelso)"]
 
+# Space stations (D-156): GCAT's people tables and catalogues alone, so its citation; no Space-Track field, no caution.
+CREWS_ATTRIBUTION = ["People in space: GCAT (J. McDowell, planet4589.org), CC BY 4.0"]
+COMPONENTS_ATTRIBUTION = ["Space station pieces: GCAT (J. McDowell, planet4589.org), CC BY 4.0"]
+
 # Everything that has come down since 1957 (D-138): GCAT's records with CelesTrak's constellation names.
 PAST_REENTRIES_ATTRIBUTION = [*GCAT_ATTRIBUTION, "Constellation groups: CelesTrak (Dr T.S. Kelso)"]
 
@@ -265,6 +269,15 @@ DATASETS = {
                         "caution": None, "run": "details", "optional": True},
     "amateur_names": {"schema": 1, "key": "satcat_id", "min_records": 0, "attribution": AMATEUR_NAMES_ATTRIBUTION,
                       "caution": None, "run": "details", "optional": True},
+    # Space stations (D-156): who went to each and when, and the pieces each is made of, built by the enrichment unit.
+    # Optional: a missing mart or a failed check leaves only that dataset out; one odd record is left out alone. 791 visits and
+    # 130 pieces on GCAT's files of 25 Dec 2026 and 1 Jan 2027: fewer than 500 or 60 means a break.
+    "station_crews": {"schema": 1, "key": ["station_satcat_id", "person_id", "launch_datetime"], "min_records": 500,
+                      "attribution": CREWS_ATTRIBUTION, "caution": None, "run": "details", "optional": True,
+                      "leave_out_bad_records": True},
+    "station_components": {"schema": 1, "key": ["component_name", "joined_datetime"], "min_records": 60,
+                           "attribution": COMPONENTS_ATTRIBUTION, "caution": None, "run": "details", "optional": True,
+                           "leave_out_bad_records": True},
 }
 
 # The zipped CSV of a dataset (csv_zip): its definitions come from the dbt docs blocks its analysis's YAML names
@@ -286,7 +299,8 @@ HISTORY_INDEX_SCHEMA = 1
 # The reference datasets (D-082, amended): dataset -> the envelope's schema version and the credit line's label
 REFERENCE = {"zones": {"schema": 1, "label": "Time zones"}, "places": {"schema": 1, "label": "Place names"},
              "wmm": {"schema": 1, "label": "Magnetic model"},
-             "fleet_facts": {"schema": 1, "label": "Fleet facts"}}   # SatTrack's own file (D-136)
+             "fleet_facts": {"schema": 1, "label": "Fleet facts"},   # SatTrack's own files (D-136, D-156)
+             "satellite_stories": {"schema": 1, "label": "Satellite stories"}}
 REFERENCE_FILES = PUBLISHERS_FILES + [p for p in OWN_REFERENCE_FILES if p.dataset in REFERENCE]
 
 

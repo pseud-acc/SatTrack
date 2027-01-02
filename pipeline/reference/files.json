@@ -22,5 +22,13 @@
     "file": "manoeuvre_precision_by_year.csv",
     "sha256": "dbf368f117cd64b8d636c11977c61eed598e96b0785a38c4b4351653f21eaa8e",
     "what": "The years an orbit class's manoeuvres are shown in. Written by pipeline/scripts/orbit_history_bootstrap.py (D-092, D-106)."
+  },
+  {
+    "dataset": "satellite_stories",
+    "title": "Satellite stories, each statement with its source",
+    "version": "2027-01-02",
+    "file": "satellite_stories.json",
+    "sha256": "41b2bc53f65b76a7365287cb3a7b802998f1d06fa337d819dd270dc823052c2e",
+    "what": "What the site tells of satellites and space stations in words, with the page behind each statement and each photo's credit and licence. Kept by hand (D-156)."
   }
 ]

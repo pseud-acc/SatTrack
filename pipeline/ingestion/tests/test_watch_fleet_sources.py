@@ -87,3 +87,23 @@ def test_the_watch_fails_loudly_when_the_site_cannot_give_the_facts(tmp_path, mo
     with pytest.raises(SystemExit, match="nothing was checked"):
         watch.main(["--state", str(tmp_path / "s.json"), "--report", str(tmp_path / "r.md")])
     assert asked == ["https://www.sattrackapp.com/data/fleet_facts.json"] and not (tmp_path / "s.json").exists()
+
+
+def test_the_stories_plans_are_checked_with_the_fleets_quotes(pages, monkeypatch, tmp_path):
+    """D-156: only the stories' sources that carry a quote are read; a story whose page changed its words is named."""
+    facts, stories = tmp_path / "facts.json", tmp_path / "stories.json"
+    facts.write_text(json.dumps({"dataset": "fleet_facts", "records": [{"purpose": {"url": "https://a.example/1", "quote": "24 satellites"}}]}))
+    stories.write_text(json.dumps({"dataset": "satellite_stories", "records": [{"ending": {"sources": [
+        {"label": "Plan", "url": "https://b.example/plan", "quote": "through 2030"}, {"label": "Past", "url": "https://b.example/past", "quote": None}]}}]}))
+    monkeypatch.setattr(watch, "FACTS", str(facts))
+    monkeypatch.setattr(watch, "STORIES", str(stories))
+    pages.update({"https://a.example/1": ("24 satellites", None), "https://b.example/plan": ("through 2032", None)})
+    asked, real = [], watch.read
+    monkeypatch.setattr(watch, "read", lambda url: asked.append(url) or real(url))
+    run = ["--state", str(tmp_path / "s.json"), "--report", str(tmp_path / "r.md"), "--only", "quotes"]
+    watch.main(run)
+    report = (tmp_path / "r.md").read_text(encoding="utf-8")
+    assert "**words not found**: https://b.example/plan" in report and sorted(asked) == ["https://a.example/1", "https://b.example/plan"]
+    monkeypatch.setattr(watch, "STORIES", str(facts))           # not the stories: said so, and the fleets are still checked
+    watch.main(run)
+    assert "their plans were not checked" in (tmp_path / "r.md").read_text(encoding="utf-8")

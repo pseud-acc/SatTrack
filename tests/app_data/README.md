@@ -220,3 +220,8 @@ Pegasus F05 Stage 4 754; CZ-6A Y21 Stage 2 705; Iridium 33 680. GCAT (J. McDowel
 - `fcc_filings.json.br`, `.gz`: 49 real US satellite filings (D-140, D-146, D-151), chosen for the page's kinds, outcomes and fleets, built on
   31 Dec 2026 by the project's own models and export query from FCC notices and filing-system answers already saved. `run_id` "sample".
   Satellite filings: US Federal Communications Commission (FCC).
+
+`station_crews.json.br/.gz` (791 records), `station_components.json.br/.gz` (130) and `satellite_stories.json.br/.gz` (D-156): made on 2 Jan 2027
+by the export's own code over a local build of the marts, from GCAT's people tables of 25 Dec 2026 and its satellite and auxiliary
+catalogues of 1 Jan 2027 (J. McDowell, planet4589.org, CC BY 4.0). The first two are whole. The stories are 9 of the 16 records of the version
+pinned in `pipeline/reference/files.json`: the five stations, Hubble, one famous satellite, one comparison and the spellings of names.

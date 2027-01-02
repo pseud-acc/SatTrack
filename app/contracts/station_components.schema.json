@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.sattrackapp.com/contracts/station_components.schema.json",
+  "title": "SatTrack station_components dataset",
+  "description": "The pieces space stations are made of, from GCAT’s satellite and auxiliary catalogues: one record per piece, sorted by name and date.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset",
+    "schema",
+    "count",
+    "generated_at",
+    "run_id",
+    "key",
+    "attribution",
+    "caution",
+    "records"
+  ],
+  "properties": {
+    "dataset": {
+      "const": "station_components"
+    },
+    "schema": {
+      "const": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of records; equals the length of records."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the export wrote the file (UTC)."
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pipeline run that built the data."
+    },
+    "key": {
+      "const": [
+        "component_name",
+        "joined_datetime"
+      ],
+      "description": "The fields that together identify a record."
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "The credit, shown wherever the data is used."
+    },
+    "caution": {
+      "type": "null",
+      "description": "No caution: the dataset holds no Space-Track data."
+    },
+    "citation_url": {
+      "type": "string",
+      "pattern": "^https://www\\.sattrackapp\\.com/data/v1/[a-z_0-9]+/(latest|runs/\\d{4}-\\d{2}-\\d{2}T\\d{4}Z|daily/\\d{4}-\\d{2}-\\d{2})\\.json$",
+      "description": "This file's own address for citing it (D-122): its dated copy, or latest for a dataset without dated copies"
+    },
+    "citation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A ready-made 'cite as' line: SatTrack, the dataset, its run, citation_url, then the attribution lines and the caution (D-122)"
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_name",
+        "satcat_id",
+        "joined_datetime",
+        "mass_kg",
+        "total_mass_kg",
+        "length_m",
+        "diameter_m",
+        "gcat_updated_at"
+      ],
+      "description": "One piece.",
+      "properties": {
+        "component_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its name in GCAT."
+        },
+        "satcat_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Its catalogue number, where it has one."
+        },
+        "joined_datetime": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When it joined, or was launched if it is the first, UTC."
+        },
+        "mass_kg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Its mass in kg."
+        },
+        "total_mass_kg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Its mass with fuel and what was launched inside it, in kg."
+        },
+        "length_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Length in metres."
+        },
+        "diameter_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Diameter in metres."
+        },
+        "gcat_updated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$",
+          "description": "When GCAT issued the catalogue, UTC."
+        }
+      }
+    }
+  }
+}

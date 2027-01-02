@@ -117,8 +117,32 @@ def fleet_facts_file(doc=None) -> bytes:
     return json.dumps(doc or fleet_facts_doc()).encode()
 
 
+def satellite_stories_doc() -> dict:
+    """Two made-up records in the form of the real file, every field there: a spacecraft that never circled the Earth, and the
+    spellings of names."""
+    page = {"label": "Testers, the plan", "url": "https://example.gov/plan", "quote": None}
+    photo = {"file": "test", "caption": "A test.", "focus": None, "credit": "Testers", "work": None, "original_url": "https://example.gov/photo",
+             "licence": "CC BY 4.0", "licence_url": "https://creativecommons.org/licenses/by/4.0/", "changes": "Resized.", "note": None,
+             "caption_while_aboard": None}
+    empty = dict.fromkeys(("satcat_id", "flag_circles_earth", "name", "short_name", "name_in_link", "kind_words", "flag_now", "launched_date",
+                           "status_words", "first_resident_launch_date", "weight_t", "card", "summary", "photo", "why", "doing", "people", "stays",
+                           "height", "built", "ending", "comparison", "person_names"))
+    lists = {"weight_sources": [], "facts": [], "moments": []}
+    return {"satellite_stories": [
+        {"story_key": "test-craft", "kind": "craft", "display_order": 1, **empty, **lists, "flag_circles_earth": 0, "name": "Test craft",
+         "short_name": "Test", "name_in_link": "the test craft", "kind_words": "Made up", "flag_now": 1, "launched_date": "2020-01-01",
+         "status_words": "Far away", "card": {"text": "It tests.", "sources": [page], "photo": photo, "photo_label": None},
+         "summary": {"title": "A test", "text": "It is for tests.", "sources": [page]}, "photo": photo, "checked_on": "2027-01-02"},
+        {"story_key": "people-names", "kind": "person_names", "display_order": 1, **empty, **lists,
+         "person_names": [{"person_id": "AS-00001", "name": "Yuri Gagarin"}], "checked_on": "2027-01-02"}]}
+
+
+def satellite_stories_file(doc=None) -> bytes:
+    return json.dumps(doc or satellite_stories_doc()).encode()
+
+
 def own_pin(dataset: str, data: bytes, version: str = "2026-12-28") -> ReferenceFile:
-    digest, ext = hashlib.sha256(data).hexdigest(), ".json" if dataset == "fleet_facts" else ".csv"
+    digest, ext = hashlib.sha256(data).hexdigest(), ".json" if dataset in ("fleet_facts", "satellite_stories") else ".csv"
     return ReferenceFile(dataset, "SatTrack", f"Title of {dataset}", version,
                          f"warehouse/reference/{dataset}/{version}_{digest[:12]}{ext}", digest, "sources named in each record",
                          "https://www.sattrackapp.com")

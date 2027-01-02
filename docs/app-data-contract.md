@@ -44,6 +44,9 @@ to the same envelope.
 | `fleet_daily` | Feature | The same fleets by day: launched and came down so far, in orbit and working, on each day one changed (GCAT, D-131) | Whole file, with the Fleets pages | Published by the first pipeline run after its merge |
 | `fleet_profiles` | Feature | One record per fleet with everything its full page shows: growth, plans, orbits, coverage, launches, close passes, trains, night sky (D-134) | Server at start-up; one fleet's record to its page | Published by the first pipeline run after its merge |
 | `fleet_facts` | Feature | What operators and regulators say about each fleet: purpose, plans, licences, deadlines and dates, each with its page, words and date (D-134, D-136) | Server at start-up, with the Fleets pages | Published by the first pipeline run after its merge |
+| `station_crews` | Feature | Everyone who has been to a space station: who, when they went up and came down, in which ships, and whether they were still in space on the tables' own date (GCAT, D-156) | Server at start-up, with the Satellite stories pages | Published by the first pipeline run after its merge |
+| `station_components` | Feature | The pieces space stations are made of: when each joined, its weight and size (GCAT, D-156) | Server at start-up, with the Satellite stories pages | Published by the first pipeline run after its merge |
+| `satellite_stories` | Feature | What the site tells of satellites and space stations in words, with the page behind each statement and each photo's credit and licence (D-136, D-156) | Server at start-up, with the Satellite stories pages | Published by the first pipeline run after its merge |
 | `fleet_names` | Feature | Every name each constellation, satellite system and operator group has had, by the code its publisher keeps (CelesTrak's group code, GCAT's operator group code), with the current name; for the Fleets pages' rename redirects (D-120 as built) | Whole file, at start-up (server only) | **Published** (owner, 24 Dec 2026: "start the automatic rename redirects") |
 | `debris_breakups` | Feature | Catalogued debris grouped by the break-up it came from (launch and separation year, groups of 50 or more pieces): the parent object's GCAT ID, name and owner State, pieces catalogued and still in Earth orbit (GCAT, D-125) | Whole file, with the Space junk page | **Published** (owner, 24 Dec 2026: "yes, add the named break-ups in this PR"); the page's break-up notes read it |
 | `launch_sites`, `organisations` | Feature | Reference lists | Whole file | With plan 5.2 |
@@ -607,6 +610,25 @@ The envelope also has `checked_on`, `services`, `night_sky` and `source` (as the
 place in private storage, not a public address). Kept by hand in the bucket, pinned in `pipeline/reference/files.json`; contract:
 `app/contracts/fleet_facts.schema.json`. The weekly watch on the sources reads it at `/data/fleet_facts.json`. 39 records, 33 kB
 Brotli, 155 kB of JSON on the 28 Dec 2026 file.
+
+## `station_crews`, `station_components` and `satellite_stories` (D-156): space stations and the stories
+
+All are schema 1 and optional: without them the pages say less, and none breaks. `caution` is `null`. Times are UTC, `YYYY-MM-DDTHH:MM:SS`.
+
+**`station_crews`** (key `["station_satcat_id", "person_id", "launch_datetime"]`; query `app__station_crews.sql`): one record per person and
+launch to a space station, any of the twelve since 1971. Crews that docked and could not go aboard are included. `landing_datetime` is `null` while the
+person is in space. `flag_aboard` is only true on `people_updated_at`, the day GCAT issued its people tables: always show that day beside it.
+A record that breaks the contract is left out alone. 791 records, 13 kB Brotli on GCAT's files of 25 Dec 2026.
+
+**`station_components`** (key `["component_name", "joined_datetime"]`; query `app__station_components.sql`): one record per piece. GCAT's
+auxiliary numbers are not published, because it says they may come to mean other objects. `total_mass_kg` counts fuel and what was launched
+inside the piece. 130 records, 3 kB Brotli on GCAT's files of 1 Jan 2027.
+
+**`satellite_stories`** (key `story_key`): one record per story, per list of comparisons, and one of people's names as they write them. `kind`
+says which. Every field is in every record, `null` or empty where it doesn't apply, so a spacecraft that never went round the Earth has
+`flag_circles_earth` 0 and no `height`. `{braces}` in the words take figures worked out from the data. `sources` name the page or dataset behind
+the words; `quote` is filled only for plans that may change. Kept by hand in the bucket, pinned in `pipeline/reference/files.json`, checked
+against its contract before it replaces the last good version. 16 records, 14 kB Brotli on the file of 2 Jan 2027.
 
 ## `fleet_yearly` (published, D-086): the Fleets pages' summary
 

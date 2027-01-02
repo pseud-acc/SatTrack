@@ -3253,3 +3253,9 @@ the filings on all of them; planned fleets have one ruler at `/fleets/planned`; 
 **Component:** `static/ice/`, `static/viewer/story_globe.js`, `static/viewer/globe_look.js`, `app/core/viewer.py`. Record: [D-155](decisions/D-155-sea-ice-on-every-globe.md).
 Natural Earth II has no sea ice, so the Arctic Ocean was blue on every globe. One 46 KB picture with transparency, a typical March at both Poles measured from
 space (NASA AMSR2, 2013 to 2024), is blended by the site's own globe and added as a second layer on the Cesium globes. Builds on D-022.
+
+## D-156 Satellite stories: written facts in the bucket, people and station pieces from GCAT, photos with the site
+**Date:** 2027-01-02 · **Status:** Accepted (owner, on the mock-up and on the photos); the upload and the run await the owner's yes
+**Component:** stage `gcat_extra`, `fct__station_crew_stay`, `fct__station_component`, datasets `station_crews`, `station_components`, `satellite_stories`. Record: [D-156](decisions/D-156-satellite-stories-and-space-stations.md).
+GCAT's tables of people in space and its auxiliary catalogue are loaded by a stage that can't hold anything else back. The stories' words are one
+pinned file in the bucket, with the page behind every statement; the weekly watch checks the plans. Photos stay with the site, an exception the owner agreed.

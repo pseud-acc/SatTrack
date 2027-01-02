@@ -1461,6 +1461,148 @@ models:
         description: '{{ doc("col__inserted_date_time") }}'
       - name: inserted_by
         description: '{{ doc("col__inserted_by") }}'
+  - name: int__jsr__human_ride
+    description: "One row per person flight: who, when, in which ships and what it docked with, from GCAT human spaceflight tables (D-156)."
+    data_tests:   # warnings only: these models never hold the other data back (D-156)
+      - model_health:
+          name: mh__int__jsr__human_ride__pk_unique
+          arguments: {check: pk_unique, columns: [ride_role_code]}
+          config: {severity: warn}
+      - model_health:
+          name: mh__int__jsr__human_ride__pk_not_null
+          arguments: {check: pk_not_null, columns: [ride_role_code]}
+          config: {severity: warn}
+      - model_health:
+          name: mh__int__jsr__human_ride__row_count_match
+          arguments: {check: row_count_match, compare_to: "ref('stg__jsr__rides')", relationship: lte}
+          config: {severity: warn}
+    columns:
+      - name: ride_role_code
+        description: '{{ doc("col__ride_role_code") }}'
+      - name: person_id
+        description: '{{ doc("col__person_id") }}'
+      - name: gcat_person_name
+        description: '{{ doc("col__gcat_person_name") }}'
+      - name: family_name
+        description: '{{ doc("col__family_name") }}'
+      - name: given_name
+        description: '{{ doc("col__given_name") }}'
+      - name: flag_family_name_first
+        description: '{{ doc("col__flag_family_name_first") }}'
+      - name: citizen_country_code
+        description: '{{ doc("col__citizen_country_code") }}'
+      - name: human_mission_id
+        description: '{{ doc("col__human_mission_id") }}'
+      - name: launch_ship_name
+        description: '{{ doc("col__launch_ship_name") }}'
+      - name: launch_datetime
+        description: '{{ doc("col__launch_datetime") }}'
+      - name: landing_datetime
+        description: '{{ doc("col__landing_datetime") }}'
+      - name: landing_ship_name
+        description: '{{ doc("col__landing_ship_name") }}'
+      - name: flag_aboard
+        description: '{{ doc("col__flag_aboard") }}'
+      - name: docked_station_refs
+        description: '{{ doc("col__docked_station_refs") }}'
+      - name: mission_docked_station_ref
+        description: '{{ doc("col__mission_docked_station_ref") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+  - name: int__jsr__station_crew_stay
+    description: "One row per person, flight and space station reached, from GCAT human spaceflight tables (D-156)."
+    data_tests:   # warnings only: these models never hold the other data back (D-156)
+      - model_health:
+          name: mh__int__jsr__station_crew_stay__pk_unique
+          arguments: {check: pk_unique, columns: [station_crew_stay_sk]}
+          config: {severity: warn}
+      - model_health:
+          name: mh__int__jsr__station_crew_stay__pk_not_null
+          arguments: {check: pk_not_null, columns: [station_crew_stay_sk]}
+          config: {severity: warn}
+    columns:
+      - name: station_crew_stay_sk
+        description: '{{ doc("col__station_crew_stay_sk") }}'
+      - name: ride_role_code
+        description: '{{ doc("col__ride_role_code") }}'
+      - name: station_satcat_id
+        description: '{{ doc("col__station_satcat_id") }}'
+        data_tests:
+          - not_null:
+              name: not_null__int__jsr__station_crew_stay__station_satcat_id   # a station name GCAT has started to use: add it to the model
+              config: {severity: warn}
+      - name: station_name
+        description: '{{ doc("col__station_name") }}'
+      - name: person_id
+        description: '{{ doc("col__person_id") }}'
+      - name: gcat_person_name
+        description: '{{ doc("col__gcat_person_name") }}'
+      - name: family_name
+        description: '{{ doc("col__family_name") }}'
+      - name: given_name
+        description: '{{ doc("col__given_name") }}'
+      - name: flag_family_name_first
+        description: '{{ doc("col__flag_family_name_first") }}'
+      - name: citizen_country_code
+        description: '{{ doc("col__citizen_country_code") }}'
+      - name: human_mission_id
+        description: '{{ doc("col__human_mission_id") }}'
+      - name: launch_ship_name
+        description: '{{ doc("col__launch_ship_name") }}'
+      - name: launch_datetime
+        description: '{{ doc("col__launch_datetime") }}'
+      - name: landing_datetime
+        description: '{{ doc("col__landing_datetime") }}'
+      - name: landing_ship_name
+        description: '{{ doc("col__landing_ship_name") }}'
+      - name: flag_aboard
+        description: '{{ doc("col__flag_aboard") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
+  - name: int__jsr__station_component
+    description: "One row per piece of a space station, with the day it joined, from GCAT satellite and auxiliary catalogues (D-156)."
+    data_tests:   # warnings only: these models never hold the other data back (D-156)
+      - model_health:
+          name: mh__int__jsr__station_component__pk_unique
+          arguments: {check: pk_unique, columns: [jcat]}
+          config: {severity: warn}
+      - model_health:
+          name: mh__int__jsr__station_component__pk_not_null
+          arguments: {check: pk_not_null, columns: [jcat]}
+          config: {severity: warn}
+    columns:
+      - name: jcat
+        description: '{{ doc("col__jcat") }}'
+      - name: satcat_id
+        description: '{{ doc("col__satcat_id") }}'
+      - name: component_name
+        description: '{{ doc("col__component_name") }}'
+      - name: sat_type
+        description: '{{ doc("col__sat_type") }}'
+      - name: joined_datetime
+        description: '{{ doc("col__joined_datetime") }}'
+      - name: mass_kg
+        description: '{{ doc("col__mass_kg") }}'
+      - name: total_mass_kg
+        description: '{{ doc("col__total_mass_kg") }}'
+      - name: length_m
+        description: '{{ doc("col__length_m") }}'
+      - name: diameter_m
+        description: '{{ doc("col__diameter_m") }}'
+      - name: _source_updated_at
+        description: '{{ doc("col___source_updated_at") }}'
+      - name: inserted_date_time
+        description: '{{ doc("col__inserted_date_time") }}'
+      - name: inserted_by
+        description: '{{ doc("col__inserted_by") }}'
 
 unit_tests:
   - name: ut__int__jsr__satellite_current__first_row_of_a_repeated_jcat
@@ -1764,3 +1906,70 @@ unit_tests:
         - {grouping_kind: system, grouping_name: "Search & Rescue (SARSAT)", active_satellite_count: 2, inactive_satellite_count: 0, flag_hosted_system: 1, majority_purpose_group: null, majority_purpose_group_satellite_count: null, runner_up_purpose_group: null, flag_purpose_group_tied: 0}
         - {grouping_kind: system, grouping_name: "Tie A", active_satellite_count: 2, inactive_satellite_count: 0, flag_hosted_system: 0, majority_purpose_group: "Earth observation", majority_purpose_group_satellite_count: 1, runner_up_purpose_group: "Weather", flag_purpose_group_tied: 1}
         - {grouping_kind: system, grouping_name: "Tie B", active_satellite_count: 2, inactive_satellite_count: 0, flag_hosted_system: 0, majority_purpose_group: "Science", majority_purpose_group_satellite_count: 1, runner_up_purpose_group: "Technology", flag_purpose_group_tied: 1}
+
+  - name: unit__int__jsr__human_ride__home_docked_and_names
+    description: >-
+      A person's flight (D-156). Coming home in another ship does not end it early (Polyakov), and someone with no landing is
+      still up. A part that docked names what with. A Shuttle flight is one part: its mission's station counts when its ship
+      docked (STS-88) and not when it only flew near (STS-63). Names: the starred forename, and the family name first for a
+      citizen of China.
+    model: int__jsr__human_ride
+    given:
+      - input: ref('stg__jsr__rides')
+        rows:
+          - {ride_role_code: TM18/VK, launch_ship_name: Soyuz TM-18, human_mission_id: H1, person_id: P1, _source_updated_at: 2026-12-25}
+          - {ride_role_code: STS88/CDR, launch_ship_name: STS-88, human_mission_id: H2, person_id: P2, _source_updated_at: 2026-12-25}
+          - {ride_role_code: STS63/CDR, launch_ship_name: STS-63, human_mission_id: H3, person_id: P2, _source_updated_at: 2026-12-25}
+          - {ride_role_code: SZ23/CDR, launch_ship_name: Shenzhou 23, human_mission_id: H4, person_id: P3, _source_updated_at: 2026-12-25}
+      - input: ref('stg__jsr__segments')
+        rows:
+          - {ride_role_code: TM18/VK, ride_segment_number: 1, segment_start_event: Launch on Soyuz TM-18, segment_end_event: Docked with Mir, segment_start_date_raw: "1994 Jan  8 1005:34", segment_end_date_raw: "1994 Jan 10 1150:20"}
+          - {ride_role_code: TM18/VK, ride_segment_number: 2, segment_start_event: Expedition Mir EO-15, segment_end_event: Transfer to Soyuz TM-20, segment_start_date_raw: "1994 Jan 10 1150:20", segment_end_date_raw: "1995 Mar 22 0043:08"}
+          - {ride_role_code: TM18/VK, ride_segment_number: 3, segment_start_event: Soyuz TM-20, segment_end_event: Landed on Soyuz TM-20, segment_start_date_raw: "1995 Mar 22 0043:08", segment_end_date_raw: "1995 Mar 22 0404:05"}
+          - {ride_role_code: STS88/CDR, ride_segment_number: 1, segment_start_event: Launch on STS-88, segment_end_event: Landed on STS-88, segment_start_date_raw: "1998 Dec  4 0835:34", segment_end_date_raw: "1998 Dec 16 0353:29"}
+          - {ride_role_code: STS63/CDR, ride_segment_number: 1, segment_start_event: Launch on STS-63, segment_end_event: Landed on STS-63, segment_start_date_raw: "1995 Feb  3 0522:04", segment_end_date_raw: "1995 Feb 11 1150:19"}
+          - {ride_role_code: SZ23/CDR, ride_segment_number: 1, segment_start_event: Launch on Shenzhou 23, segment_end_event: Docked with Tianhe, segment_start_date_raw: "2026 May 24 1508:00", segment_end_date_raw: "2026 May 24 2140:00"}
+          - {ride_role_code: SZ23/CDR, ride_segment_number: 2, segment_start_event: Expedition, segment_end_event: null, segment_start_date_raw: "2026 May 24 2140:00", segment_end_date_raw: null}
+      - input: ref('stg__jsr__astro')
+        rows:
+          - {person_id: P1, gcat_person_name: "Polyakov, Valeriy Vladimirovich", citizen_country_code: RU}
+          - {person_id: P2, gcat_person_name: "Cooper, Leroy *Gordon", citizen_country_code: US}
+          - {person_id: P3, gcat_person_name: "Yang Liwei", citizen_country_code: CN}
+      - input: ref('stg__jsr__missions')
+        rows:
+          - {human_mission_id: H1, jcat: S1, station_ref: Mir}
+          - {human_mission_id: H2, jcat: S2, station_ref: ISS}
+          - {human_mission_id: H3, jcat: S3, station_ref: Mir}
+          - {human_mission_id: H4, jcat: S4, station_ref: Tianhe}
+      - input: ref('stg__jsr__satcat')
+        rows:
+          - {jcat: S1, phase_status: DK}
+          - {jcat: S2, phase_status: DK}
+          - {jcat: S3, phase_status: L}
+          - {jcat: S4, phase_status: DK}
+      - input: ref('stg__jsr__satcat100k')
+        rows: []
+    expect:
+      rows:
+        - {ride_role_code: TM18/VK, family_name: Polyakov, given_name: Valeriy, flag_family_name_first: 0, landing_ship_name: Soyuz TM-20, flag_aboard: 0, docked_station_refs: Mir, mission_docked_station_ref: Mir}
+        - {ride_role_code: STS88/CDR, family_name: Cooper, given_name: Gordon, flag_family_name_first: 0, landing_ship_name: STS-88, flag_aboard: 0, docked_station_refs: null, mission_docked_station_ref: ISS}
+        - {ride_role_code: STS63/CDR, family_name: Cooper, given_name: Gordon, flag_family_name_first: 0, landing_ship_name: STS-63, flag_aboard: 0, docked_station_refs: null, mission_docked_station_ref: null}
+        - {ride_role_code: SZ23/CDR, family_name: Yang, given_name: Liwei, flag_family_name_first: 1, landing_ship_name: null, flag_aboard: 1, docked_station_refs: Tianhe, mission_docked_station_ref: Tianhe}
+
+  - name: unit__int__jsr__station_crew_stay__reached
+    description: >-
+      Which station a flight reached (D-156): the one its parts docked with, whatever its mission says; a ship is no station;
+      the mission's when no part names one; and a station with a new name keeps its row without a number.
+    model: int__jsr__station_crew_stay
+    given:
+      - input: ref('int__jsr__human_ride')
+        rows:
+          - {ride_role_code: A/1, person_id: P1, docked_station_refs: "Mir|Soyuz TM-7", mission_docked_station_ref: ISS}
+          - {ride_role_code: B/1, person_id: P2, docked_station_refs: null, mission_docked_station_ref: ISS}
+          - {ride_role_code: C/1, person_id: P3, docked_station_refs: Agena, mission_docked_station_ref: null}
+          - {ride_role_code: D/1, person_id: P4, docked_station_refs: null, mission_docked_station_ref: New Station}
+    expect:
+      rows:
+        - {ride_role_code: A/1, station_satcat_id: 16609, station_name: Mir}
+        - {ride_role_code: B/1, station_satcat_id: 25544, station_name: International Space Station}
+        - {ride_role_code: D/1, station_satcat_id: null, station_name: New Station}

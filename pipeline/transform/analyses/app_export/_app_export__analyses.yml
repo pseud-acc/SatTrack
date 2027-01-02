@@ -465,3 +465,14 @@ analyses:
       The amateur_names dataset for the app (amateur_names.json.br / .gz; docs/app-data-contract.md, decision D-126): one
       record per tracked satellite with a name radio operators use for it, keyed by satcat_id, and where the name comes
       from (AMSAT's listings, else CelesTrak's amateur group). E.g. SO-50 for SAUDISAT 1C (NORAD 27607).
+  - name: app__station_crews
+    description: >-
+      The station_crews dataset for the app (station_crews.json.br / .gz; docs/app-data-contract.md, decision D-156): one record
+      per person and launch to a space station, with the ships they went up and came home in and whether they were still in
+      space when GCAT issued its people tables (people_updated_at). Credit: "People in space: GCAT (J. McDowell,
+      planet4589.org), CC BY 4.0".
+  - name: app__station_components
+    description: >-
+      The station_components dataset for the app (station_components.json.br / .gz; docs/app-data-contract.md, decision D-156):
+      one record per piece of a space station, with the day it joined, its weight and its size. Credit: "Space station
+      pieces: GCAT (J. McDowell, planet4589.org), CC BY 4.0".

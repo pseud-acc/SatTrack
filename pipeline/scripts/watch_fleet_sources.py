@@ -7,7 +7,8 @@ is used: rulings are found by number, names by pattern, filings by the regulator
 Turning a find into a fact stays a separate, reviewed step.
 
 The facts are read from the site, which publishes the version in use (D-136), so this needs no access to the private
-bucket. If the site can't give them, nothing is checked and the run fails, so GitHub says so.
+bucket. If the site can't give them, nothing is checked and the run fails, so GitHub says so. The satellite stories' plans
+(D-156: how a space station or a telescope will end) are checked with the quotes; without that file the report says so.
 
 Three checks, none of which changes a fact:
 - Rulings: US regulator (FCC) decisions are numbered in order (DA 26-1078, FCC 26-70), one text file each. Every number
@@ -34,6 +35,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 FACTS = "https://www.sattrackapp.com/data/fleet_facts.json"
+STORIES = "https://www.sattrackapp.com/data/satellite_stories.json"
 AGENT = {"User-Agent": "Mozilla/5.0 (compatible; link-check)"}
 RULING = "https://docs.fcc.gov/public/attachments/{series}-{year}-{number}A1.txt"
 GAP = 25                    # numbers are published out of order: stop after this many in a row that don't exist yet
@@ -110,6 +112,18 @@ def quotes(facts):
                 walk(v)
     walk(facts)
     return out
+
+
+def plans(address):
+    """{address: {quoted words}} for the satellite stories' sources that carry a quote, or None when the file can't be read."""
+    text, _why = read(address) if address.startswith("https://") else (Path(address).read_text(encoding="utf-8"), None)
+    try:
+        doc = json.loads(text or "")
+        if doc["dataset"] != "satellite_stories":
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        return None
+    return {url: words for url, words in quotes(doc).items() if words}
 
 
 def check_quotes(pages):
@@ -242,13 +256,18 @@ def main(argv=None):
         else:
             lines.append("Left out: SEC_CONTACT is not set.")
     if a.only in (None, "quotes"):
-        found = check_quotes(quotes(facts))
+        pages, told = quotes(facts), plans(STORIES)
+        for url, words in (told or {}).items():
+            pages[url].update(words)
+        found = check_quotes(pages)
         state["pages"], report = new_page_problems(found, state.get("pages"))
         news += len(report)
         lines.append(f"\n## Quoted words\n\n{sum(why is None for _, why, _ in found)} pages still hold every word we quote. "
                      f"{sum(why == 'PDF' for _, why, _ in found)} are PDFs, which this can't read. "
                      f"{len(state['pages'])} others have a problem. To look at now: {len(report)}.\n")
         lines += [f"- **{why}**: {url}" + (f' (“{q[:140]}”)' if q else "") for url, why, q in report]
+        if told is None:
+            lines.append("\nThe satellite stories could not be read, so their plans were not checked.")
     state["news"] = news
     a.state.write_text(json.dumps(state, indent=1) + "\n", encoding="utf-8")
     a.report.write_text("\n".join(lines) + "\n", encoding="utf-8")

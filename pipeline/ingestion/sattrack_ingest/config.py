@@ -56,6 +56,36 @@ GCAT_FILES = [
 ]
 
 
+@dataclass(frozen=True)
+class GcatExtraFile:
+    """A GCAT file only one feature reads (D-156). It holds no unit: one that can't be read, or has lost a column or most of
+    its rows, leaves the last good copy, so it can never hold back the site's other data."""
+    table: str
+    url: str
+    min_rows: int
+    columns: tuple      # every column the staging model reads
+
+
+# The people who have been to space (a part of GCAT with an address of its own) and the objects without a US catalogue
+# number, which hold most pieces of the space stations. Rows in the files of 25 Dec 2026: 1,662 rides, 3,364 segments,
+# 794 people and 430 missions; 12,107 objects in the file of 1 Jan 2027.
+GCAT_ASTRO_BASE = "https://planet4589.org/space/astro/tsv"
+GCAT_EXTRA_FILES = [
+    GcatExtraFile("rides", f"{GCAT_ASTRO_BASE}/rides.tsv", 1000,
+                  ("No", "RoleCode", "Mission", "HSFID", "Role", "ID", "LDate", "Segments")),
+    GcatExtraFile("segments", f"{GCAT_ASTRO_BASE}/segments.tsv", 2500,
+                  ("RideRoleCode", "SegNo", "SegRoleCode", "ID", "Date1", "Event1", "Date2", "Event2")),
+    GcatExtraFile("astro", f"{GCAT_ASTRO_BASE}/astro.tsv", 400, ("No", "Name", "Citizen", "Missions")),
+    GcatExtraFile("missions", f"{GCAT_ASTRO_BASE}/missions.tsv", 300,
+                  ("HSFID", "HSFTAG", "JTAG", "Ship", "LDate", "EDate", "Station")),
+    GcatExtraFile("auxcat", f"{GCAT_BASE}/cat/auxcat.tsv", 10_000,
+                  ("JCAT", "Satcat", "Launch_Tag", "Piece", "Type", "Name", "PLName", "LDate", "Parent", "SDate", "Primary", "DDate",
+                   "Status", "Dest", "Owner", "State", "Manufacturer", "Bus", "Motor", "Mass", "MassFlag", "DryMass", "DryFlag",
+                   "TotMass", "TotFlag", "Length", "LFlag", "Diameter", "DFlag", "Span", "SpanFlag", "Shape", "ODate", "Perigee", "PF",
+                   "Apogee", "AF", "Inc", "IF", "OpOrbit", "OQUAL", "AltNames")),
+]
+
+
 # CelesTrak groups (D-026, D-047). CelesTrak is the golden source for constellations and satellite systems: only the
 # groups listed here are downloaded, and the dbt models name each grouping by CelesTrak's own title. Every other group
 # on CelesTrak's GP index is excluded; the excluded list holds the groups the index showed on 2026-11-22 (fetch run

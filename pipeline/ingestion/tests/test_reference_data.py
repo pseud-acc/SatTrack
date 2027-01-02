@@ -227,7 +227,7 @@ def folder(tmp_path, monkeypatch):
     return tmp_path
 
 
-OWN = {"fleet_facts": own.fleet_facts_file, "prediction_error": own.prediction_error_file,
+OWN = {"fleet_facts": own.fleet_facts_file, "satellite_stories": own.satellite_stories_file, "prediction_error": own.prediction_error_file,
        "manoeuvre_precision_by_year": own.precision_file}
 
 
@@ -266,7 +266,7 @@ def test_a_new_version_that_cannot_be_used_keeps_the_last_good_one(con, folder, 
     store_own(con, folder, dataset, good)
     path = reference_data.own_path(own.own_pin(dataset, good))
     path.unlink()
-    broken = b"{}" if dataset == "fleet_facts" else good.replace(b"0.", b"-0.")
+    broken = b"{}" if dataset in ("fleet_facts", "satellite_stories") else good.replace(b"0.", b"-0.")
     new = {"missing": None, "wrong hash": good + b" ", "broken": broken}[problem]
     if new is not None:
         path.write_bytes(new)
@@ -308,3 +308,27 @@ def test_the_error_table_must_be_measured_both_ways():
     one_way = "\n".join(x for x in lines if not x.startswith("made-up,debris,lt450,after_")).encode()
     with pytest.raises(reference_data.ReferenceError, match="one direction"):
         reference_data.records("prediction_error", one_way)
+
+
+def told(**kw):
+    doc = own.satellite_stories_doc()
+    doc["satellite_stories"][0].update(kw)
+    return doc
+
+
+def test_the_stories_are_sorted_by_their_address_and_follow_their_contract():
+    rows, extra = reference_data.satellite_stories(own.satellite_stories_file())
+    assert [r["story_key"] for r in rows] == ["people-names", "test-craft"] and extra == {}
+    reference_data.check_contract("satellite_stories", rows, extra)
+
+
+@pytest.mark.parametrize("doc, message", [
+    (told(weight_sources=[{"label": "x", "url": "https://en.wikipedia.org/wiki/Mir", "quote": None}]), "not a source we use"),
+    (told(weight_sources=[{"label": "x", "url": "http://example.gov", "quote": None}]), "not a source we use"),
+    (told(colour="blue"), "colour"), (told(story_key="people-names"), "repeated"), (told(name="x" * 80), "name"),
+    ({"satellite_stories": []}, "empty")])
+def test_a_story_that_breaks_a_rule_keeps_the_last_good_file(con, folder, doc, message):
+    store_own(con, folder, "satellite_stories", own.satellite_stories_file())
+    got = store_own(con, folder, "satellite_stories", own.satellite_stories_file(doc))
+    assert got["stage_status"] == "warn" and message in got["satellite_stories"]
+    assert len(reference_data.records("satellite_stories", reference_data.stored(con, "satellite_stories")["body"])[0]) == 2

@@ -23,6 +23,7 @@ SatTrack's own files (D-136; pins in pipeline/reference/files.json) go through t
 bytes come from REFERENCE_DIR, where `sattrack_state.py pull` puts them, and afterwards that folder is rewritten from the
 table, so the steps that read a file there always find the last good copy. Their transforms are also their checks:
   fleet_facts                  published as an app dataset, like the three above
+  satellite_stories            published as an app dataset (D-156)
   prediction_error             read by scripts/close_pass_error.py; not published
   manoeuvre_precision_by_year  read by orbit_history_products.py; not published
 """
@@ -235,6 +236,29 @@ def fleet_facts(data: bytes) -> tuple[list[dict], dict]:
             {"checked_on": doc["checked_on"], "services": doc["services"], "night_sky": doc["night_sky"]})
 
 
+def satellite_stories(data: bytes) -> tuple[list[dict], dict]:
+    """What the site tells of satellites and space stations in words (D-156), one record per story, sorted by its key. No page
+    it rests on may be Wikipedia's or a rival tracker's, and every photo names its credit, its licence and where it came
+    from. The fields are in the contract."""
+    rows = json.loads(data.decode("utf-8"))["satellite_stories"]
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k.endswith("url") and v is not None and (not str(v).startswith("https://") or any(w in str(v).lower() for w in NOT_A_SOURCE)):
+                    raise ReferenceError(f"satellite_stories: {path}: not a source we use: {str(v)[:100]}")
+                walk(v, f"{path}/{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{path}/{i}")
+    for r in rows:
+        walk(r, r.get("story_key"))
+    keys = [r.get("story_key") for r in rows]
+    if not keys or None in keys or len(set(keys)) != len(keys):
+        raise ReferenceError("satellite_stories: empty, or a repeated story_key")
+    return sorted(rows, key=lambda r: r["story_key"]), {}
+
+
 def _table(name: str, data: bytes, key: tuple) -> list[dict]:
     rows = list(csv.DictReader(io.StringIO(data.decode("utf-8"))))
     keys = [tuple(r[k] for k in key) for r in rows]
@@ -282,9 +306,11 @@ def manoeuvre_precision_by_year(data: bytes) -> tuple[list[dict], dict]:
 
 
 TRANSFORMS = {"zones": tz_zones, "places": naturalearth_places, "wmm": wmm_cof, "fleet_facts": fleet_facts,
+              "satellite_stories": satellite_stories,
               "prediction_error": prediction_error, "manoeuvre_precision_by_year": manoeuvre_precision_by_year}
 # Each dataset's key (unique and sorted in the published file) and credit line
-KEYS = {"zones": "zone", "places": "ne_id", "wmm": ["n", "m"], "fleet_facts": "fleet_name"}
+KEYS = {"zones": "zone", "places": "ne_id", "wmm": ["n", "m"], "fleet_facts": "fleet_name",
+        "satellite_stories": "story_key"}
 
 
 def records(dataset: str, body: bytes) -> tuple[list[dict], dict]:
@@ -295,7 +321,7 @@ def records(dataset: str, body: bytes) -> tuple[list[dict], dict]:
 def check_contract(dataset: str, rows: list[dict], extra: dict) -> None:
     """Facts kept by hand can break their contract, which the export would only find once they had replaced the last good
     copy: check the records and their extra fields before storing them."""
-    if dataset != "fleet_facts":
+    if dataset not in ("fleet_facts", "satellite_stories"):
         return
     from jsonschema import Draft202012Validator
     contract = json.loads((CONTRACTS_DIR / f"{dataset}.schema.json").read_text(encoding="utf-8"))
