@@ -66,6 +66,18 @@ version is deployed.
 - **On a phone, tapping Passes, Launches, In orbit or Re-entries opens a list of everything there**, so each page is two taps away. The tab's own page is in the list.
 - In orbit's list in the menu now has every page under it, in two groups: Explore and The numbers.
 
+## [2.59.2] - 2027-01-02
+
+### Fixed
+- **Re-entered objects: choosing a big object shows the whole of its card.** When the card's photo loaded while the page was still moving, the page could stop
+  with the top of the card behind the menu bar.
+
+## [2.59.1] - 2027-01-02
+
+### Fixed
+- **Filters in the satellite list stay as you set them.** If you typed in, cleared or changed a column's filter soon after another one, the list could go
+  back to how it was before.
+
 ## [2.59.0] - 2027-01-01
 
 ### Added

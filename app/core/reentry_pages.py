@@ -755,12 +755,13 @@ STORIES = {
                 ("https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/ATV/Successful_re-entry_marks_bright_future_for_ATV", "ESA")),
     41765: told("China’s second space station. Unlike the first, it was steered into the South Pacific.",
                 ("https://en.cmse.gov.cn/missions/TG2SL/", "China Manned Space"))}
-PICTURES = {i: {"file": f"/static/reentries/{i}.jpg", "caption": caption, "credit": credit} for i, caption, credit in (
-    (6633, "Skylab, photographed by its last crew as they left in 1974", "NASA, SL4-143-4706"),
-    (16609, "Mir from the space shuttle Atlantis, January 1997", "NASA, STS081-330-002"),
-    (21225, "Compton held by the shuttle’s arm before release, April 1991", "NASA, STS037-99-056"),
-    (32686, "Jules Verne nearing the space station, 31 March 2008", "NASA, ISS016-E-034177"),
-    (6634, "The same type of stage being lifted for a test. This isn’t the one that fell.", "NASA, 6761059"))}
+# size: the file's own, so the card keeps the photo's place while it loads and the page scrolls to where the card will stay
+PICTURES = {i: {"file": f"/static/reentries/{i}.jpg", "caption": caption, "credit": credit, "size": size} for i, caption, credit, size in (
+    (6633, "Skylab, photographed by its last crew as they left in 1974", "NASA, SL4-143-4706", (620, 423)),
+    (16609, "Mir from the space shuttle Atlantis, January 1997", "NASA, STS081-330-002", (620, 540)),
+    (21225, "Compton held by the shuttle’s arm before release, April 1991", "NASA, STS037-99-056", (620, 527)),
+    (32686, "Jules Verne nearing the space station, 31 March 2008", "NASA, ISS016-E-034177", (620, 432)),
+    (6634, "The same type of stage being lifted for a test. This isn’t the one that fell.", "NASA, 6761059", (620, 740)))}
 
 
 def page_ids(F, R):
