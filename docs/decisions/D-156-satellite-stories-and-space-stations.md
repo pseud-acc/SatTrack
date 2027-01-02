@@ -1,7 +1,7 @@
 # D-156 Satellite stories: written facts in the bucket, people and station pieces from GCAT, photos with the site
 
 **Status:** Accepted for the design (owner, 2 Jan 2027: "Satellite stories is perfect now") and for the photos (owner, 2 Jan 2027); the upload and
-the pipeline run await the owner's yes · **Date:** 2027-01-02 · **PRs:** two, data first (`feature/satellite-stories`), then the pages
+the pipeline run await the owner's yes · **Date:** 2027-01-02 · **PRs:** two, data first (`chore/satellite-stories-data`), then the pages (`feature/satellite-stories`)
 **Component:** stage `gcat_extra`, `fct__station_crew_stay`, `fct__station_component`, datasets `station_crews`, `station_components`,
 `satellite_stories`, `app/core/satellite_stories.py` · **Tier:** full
 

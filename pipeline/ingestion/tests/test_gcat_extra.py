@@ -2,6 +2,7 @@
 with one raises, replaces the last good copy or lets people tables of two issues mix. No network: each address answers here."""
 from __future__ import annotations
 
+import contextlib
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,6 +12,10 @@ import duckdb
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    import requests  # noqa: F401 - the tests' environment has none
+except ImportError:
+    sys.modules["requests"] = SimpleNamespace(Session=None, RequestException=OSError)
 from sattrack_ingest import extractors, raw_writer  # noqa: E402
 from sattrack_ingest.config import GCAT_EXTRA_FILES, RunContext  # noqa: E402
 
@@ -38,6 +43,8 @@ def site(monkeypatch, tmp_path):
             raise answer
         return (SimpleNamespace(status_code=answer, content=b"") if isinstance(answer, int) else
                 SimpleNamespace(status_code=200, content=answer.encode())), 0
+    # its own stand-in: whichever test file ran first may have left another one
+    monkeypatch.setattr(extractors, "requests", SimpleNamespace(Session=contextlib.nullcontext, RequestException=OSError))
     monkeypatch.setattr(extractors, "_get", get)
     monkeypatch.setattr(raw_writer, "RAW_HISTORY_DIR", tmp_path)
     monkeypatch.setattr(extractors, "GCAT_EXTRA_FILES", [SimpleNamespace(**{**vars(f), "min_rows": ROWS}) for f in GCAT_EXTRA_FILES])
