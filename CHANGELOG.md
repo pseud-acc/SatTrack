@@ -55,6 +55,20 @@ The site's footer shows the version and the build ("SatTrack v2.3.0 · build 44b
 the newest heading below; the build is the exact commit that is live, which also moves when a pull request without a
 version is deployed.
 
+## [2.61.2] - 2027-01-02
+
+### Fixed
+- **Pages with yearly figures no longer drop to 0 in the first days of a year.** On 1 January a satellite came down before anything had been launched in 2027, which
+  opened the new year in our figures with no counts in it, and the pages read that as zero. Nothing had really changed. What was wrong, and what it says now:
+  - **Fleets and operators:** SpaceX had 0 working satellites, now 11,087; the National Reconnaissance Office had 0, and 343 fewer "this year", now 343 and no change.
+  - **Every operator:** 0 operators with a working satellite, now 747. The table of the largest operators is back in order, and the yearly charts and downloads are right.
+  - **Countries:** the United States had 0 satellites in orbit "now", now 14,279.
+  - **Operators and missions:** communications satellites had 0 in orbit "now", now 16,187.
+  - **Orbits:** low Earth orbit had "gained -14,733 objects since 2019"; it gained 14,416.
+  - **Junk:** "Junk grew to 0 objects", now 17,255.
+  - **Constellations:** the chart of how they have grown had gone, and is back. **Satellite systems:** "JPSS added -2 working satellites", now BeiDou's 34 more.
+- **Launches** gave 2026's 311 launches as "so far this year". It now says "in 2026" until the first launch of 2027 is listed.
+
 ## [2.61.1] - 2027-01-02
 
 ### Fixed
