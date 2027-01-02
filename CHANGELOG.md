@@ -1649,6 +1649,7 @@ Work a visitor would not notice: documentation, tests, upkeep, tidying code, and
 changes with no effect on the site. One line per pull request, newest first, dated the day it merged. No version
 numbers: a version belongs to a change visitors can see, listed above. The list starts on 12 Dec 2026; earlier
 maintenance is in the versions above and in the commits on `main`.
+- 2027-01-02: Pipeline: the run report says why an FCC reader was skipped, and on which page it stopped (D-146)
 - 2027-01-01: browser tests: a stalled install of the browser's system packages is ended before the next try, so it no longer blocks it; the clock speed checks measure for longer when a frame is late
 - 2027-01-01: browser tests: the five that measure speed run with no other test beside them, and 20 checks wait for their result on a busy machine instead of looking once
 - 2026-12-31: browser tests: eight groups named by subject (it was four numbered ones), with two tests at once inside each (pytest-xdist), to shorten the wait for a pull request's checks
