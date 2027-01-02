@@ -559,7 +559,7 @@ export function mount(root, config) {
     if (hero || !box || !config.globe || !box.clientWidth) return;
     const [canvas, layer2] = all("canvas", box), h = [...S().height_km].sort((a, b) => a - b), far = 1 + h[Math.floor((h.length - 1) * 0.97)] / RE, n = h.length;
     if (far >= 3 && !sky) return;   // which side it faces depends on where these satellites are now (facing); the rest show the Earth at once
-    hero = new StoryGlobe(canvas, layer2, { earth: config.globe.earth, lights: config.globe.lights, sky: config.globe.sky, starsAfter: satellitesIn, font, frame: (W, H) => ({ x: W / 2, y: H / 2, r: Math.min(W, H) * (far > 2 ? 0.44 : 0.45) / far, grow: 0.5, small: 0.8 }) });
+    hero = new StoryGlobe(canvas, layer2, { earth: config.globe.earth, ice: config.globe.ice, lights: config.globe.lights, sky: config.globe.sky, starsAfter: satellitesIn, font, frame: (W, H) => ({ x: W / 2, y: H / 2, r: Math.min(W, H) * (far > 2 ? 0.44 : 0.45) / far, grow: 0.5, small: 0.8 }) });
     hero.show({ mode: 2, flag: "fleet", size: n > 4000 ? 1.7 : n > 400 ? 2.6 : n > 60 ? 3.6 : 5.5, hot: CYAN, view: { lat: 22, lon: facing(far), zoom: 1 }, spin: false });
     hero.cam = { ...hero.cam, ...hero.to }; hero.spin = false; hero.pictures.catch(off);
     window.sattrackFleet.globe = hero;

@@ -217,7 +217,7 @@ function startPage() {
 function off(error) { status.error = String((error && error.message) || error); root.classList.add("is-off"); if (label) label.hidden = true; }
 function begin() {
   const url = (u) => new URL(u, location.href).href;
-  globe = new StoryGlobe(one(".wd-gl"), one(".wd-ov"), { earth: config.earth, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily, frame });
+  globe = new StoryGlobe(one(".wd-gl"), one(".wd-ov"), { earth: config.earth, ice: config.ice, lights: config.lights, sky: config.sky, font: getComputedStyle(root).fontFamily, frame });
   status.globe = globe; if (label) label.hidden = false;
   let first; const dots = new Promise((r) => { first = r; });
   Promise.all([globe.pictures, dots]).then(() => { root.classList.add("is-drawn"); status.drawn = true; }).catch(off);

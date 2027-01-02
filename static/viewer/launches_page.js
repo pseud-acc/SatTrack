@@ -227,7 +227,7 @@ export function mount(root, config) {
     if (!box) return;
     if (!g) { off("no globe here"); return; }
     try {
-      globe = new StoryGlobe(one(".st-la-globe", box), one(".st-la-over", box), { earth: g.earth, lights: g.lights, sky: g.sky, font, frame: room });
+      globe = new StoryGlobe(one(".st-la-globe", box), one(".st-la-over", box), { earth: g.earth, ice: g.ice, lights: g.lights, sky: g.sky, font, frame: room });
       globe.spin = false; startSites(); globe.show(scene());
       globe.cam = { ...globe.cam, ...globe.to };   // it opens where it belongs; only a press turns it
       globe.pictures.then(() => box.classList.add("is-drawn")).catch(off);
